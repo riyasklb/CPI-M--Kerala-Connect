@@ -1,0 +1,254 @@
+import '../utils/org_format.dart';
+
+/// Levels of the party organisation, from the top down.
+enum OrgLevel {
+  state('State', 'State Committee', 'State Committee'),
+  district('District', 'District Committee', 'District Committees'),
+  area('Area', 'Area Committee', 'Area Committees'),
+  local('Local', 'Local Committee', 'Local Committees'),
+  branch('Branch', 'Branch', 'Branches');
+
+  const OrgLevel(this.short, this.title, this.plural);
+
+  final String short;
+  final String title;
+  final String plural;
+
+  /// The level directly below this one, or null for branches.
+  OrgLevel? get below =>
+      index + 1 < OrgLevel.values.length ? OrgLevel.values[index + 1] : null;
+}
+
+enum CommitteeRole {
+  secretary,
+  secretariat,
+  member;
+
+  String labelAt(OrgLevel level) => switch (this) {
+        CommitteeRole.secretary =>
+          level == OrgLevel.branch ? 'Branch Secretary' : 'Secretary',
+        CommitteeRole.secretariat => 'Secretariat Member',
+        CommitteeRole.member =>
+          level == OrgLevel.branch ? 'Branch Member' : 'Committee Member',
+      };
+}
+
+class Member {
+  const Member({
+    required this.id,
+    required this.name,
+    required this.occupation,
+    required this.memberSince,
+    required this.phoneSuffix,
+  });
+
+  final String id;
+  final String name;
+  final String occupation;
+  final int memberSince;
+  final String phoneSuffix;
+
+  /// "K. P. Anil" -> "KA"
+  String get initials {
+    final parts = name.split(' ').where((p) => p.isNotEmpty).toList();
+    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
+    return (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase();
+  }
+
+  String get maskedPhone => '+91 9•••• ••$phoneSuffix';
+}
+
+/// One person's place on a committee.
+class Seat {
+  const Seat(this.memberId, this.role);
+
+  final String memberId;
+  final CommitteeRole role;
+}
+
+/// A committee or a branch.
+class OrgUnit {
+  OrgUnit({
+    required this.id,
+    required this.name,
+    required this.level,
+    required this.place,
+    required this.parentId,
+    required this.seats,
+    this.reportedMembership = 0,
+  });
+
+  final String id;
+  final String name;
+  final OrgLevel level;
+  final String place;
+  final String? parentId;
+  final List<Seat> seats;
+
+  /// Party membership reported by this unit. 0 = add up the units below.
+  final int reportedMembership;
+}
+
+String defaultVenueFor(OrgUnit u) => switch (u.level) {
+      OrgLevel.state => 'AKG Centre, Thiruvananthapuram',
+      OrgLevel.district => '${u.place} District Committee office',
+      OrgLevel.area => '${u.place} Area Committee office',
+      OrgLevel.local => '${u.place} Local Committee office',
+      OrgLevel.branch => 'Community hall, ${u.place}',
+    };
+
+enum MeetingStatus { scheduled, held }
+
+class Meeting {
+  Meeting({
+    required this.id,
+    required this.unitId,
+    required this.title,
+    required this.startsAt,
+    required this.venue,
+    required this.agenda,
+    this.status = MeetingStatus.scheduled,
+    Set<String>? present,
+    this.minutes = '',
+  }) : present = present ?? <String>{};
+
+  final String id;
+  final String unitId;
+  final String title;
+  final DateTime startsAt;
+  final String venue;
+  final List<String> agenda;
+  MeetingStatus status;
+
+  /// Member ids marked present.
+  final Set<String> present;
+  String minutes;
+
+  bool get isHeld => status == MeetingStatus.held;
+}
+
+enum ActionStatus {
+  open('Open'),
+  inProgress('In progress'),
+  done('Done');
+
+  const ActionStatus(this.label);
+
+  final String label;
+
+  ActionStatus get next =>
+      ActionStatus.values[(index + 1) % ActionStatus.values.length];
+}
+
+/// A decision or task assigned to someone on a committee.
+class ActionItem {
+  ActionItem({
+    required this.id,
+    required this.unitId,
+    required this.title,
+    required this.assigneeId,
+    required this.due,
+    this.status = ActionStatus.open,
+    this.meetingId,
+  });
+
+  final String id;
+  final String unitId;
+  final String title;
+  final String assigneeId;
+  final DateTime due;
+  ActionStatus status;
+
+  /// The meeting where this was decided, if any.
+  final String? meetingId;
+
+  bool get isDone => status == ActionStatus.done;
+  bool get isOverdue => !isDone && daysFromToday(due) < 0;
+}
+
+enum CircularPriority { normal, urgent }
+
+enum ResponseStatus {
+  pending('Pending'),
+  acknowledged('Acknowledged'),
+  actedOn('Acted on');
+
+  const ResponseStatus(this.label);
+
+  final String label;
+}
+
+class CircularResponse {
+  const CircularResponse({required this.status, this.at, this.note = ''});
+
+  final ResponseStatus status;
+  final DateTime? at;
+  final String note;
+}
+
+/// A directive a committee sends to every unit directly below it.
+class Circular {
+  Circular({
+    required this.id,
+    required this.fromUnitId,
+    required this.title,
+    required this.body,
+    required this.issuedAt,
+    required this.dueBy,
+    required this.targetIds,
+    this.priority = CircularPriority.normal,
+    this.forwardedFromId,
+    Map<String, CircularResponse>? responses,
+  }) : responses = responses ??
+            {
+              for (final t in targetIds)
+                t: const CircularResponse(status: ResponseStatus.pending),
+            };
+
+  final String id;
+  final String fromUnitId;
+  final String title;
+  final String body;
+  final DateTime issuedAt;
+  final DateTime dueBy;
+  final List<String> targetIds;
+  final CircularPriority priority;
+
+  /// Set when a committee passed on a circular it received.
+  final String? forwardedFromId;
+  final Map<String, CircularResponse> responses;
+
+  bool get isUrgent => priority == CircularPriority.urgent;
+
+  CircularResponse responseOf(String unitId) =>
+      responses[unitId] ?? const CircularResponse(status: ResponseStatus.pending);
+
+  int count(ResponseStatus status) =>
+      targetIds.where((t) => responseOf(t).status == status).length;
+
+  int get respondedCount => targetIds.length - count(ResponseStatus.pending);
+
+  bool get isOverdue =>
+      daysFromToday(dueBy) < 0 && respondedCount < targetIds.length;
+}
+
+/// How well a committee is functioning, from 0 to 1 per part.
+class UnitHealth {
+  const UnitHealth({this.attendance, this.replies, this.tasksOnTrack});
+
+  /// Share of the committee present at held meetings.
+  final double? attendance;
+
+  /// Share of received circulars that have been answered.
+  final double? replies;
+
+  /// Share of tasks that are not overdue.
+  final double? tasksOnTrack;
+
+  /// 0-100: the average of the parts there is data for.
+  int get score {
+    final parts = [attendance, replies, tasksOnTrack].whereType<double>().toList();
+    if (parts.isEmpty) return 0;
+    return (parts.reduce((a, b) => a + b) / parts.length * 100).round();
+  }
+}

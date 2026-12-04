@@ -3,6 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'organisation/org_ui.dart';
+import 'organisation/screens/meetings_screen.dart';
+import 'organisation/screens/organisation_hub_screen.dart';
+import 'organisation/screens/profile_screen.dart';
+import 'organisation/screens/tasks_screen.dart';
+
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -56,27 +62,28 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
       tag: 'Party News',
       title: 'People’s welfare remains our commitment: CPI(M)',
       meta: 'Jul 28, 2025 • 5 min read',
-      imageAsset: 'assets/images/news_cm.jpg',
+      imageAsset: 'assets/images/608722-pinarayi-vijayan.jpg',
     ),
     _NewsItem(
       tag: 'State Committee',
       title: 'Public outreach campaign expands across all 14 districts',
       meta: 'Jul 26, 2025 • 4 min read',
-      imageAsset: 'assets/images/gallery_1.jpg',
+      imageAsset: 'assets/images/leaders_rally.jpg',
     ),
     _NewsItem(
       tag: 'Statement',
       title: 'Strengthening local self-governance and cooperative sector',
       meta: 'Jul 24, 2025 • 3 min read',
-      imageAsset: 'assets/images/gallery_3.jpg',
+      imageAsset: 'assets/images/grassroots_flag.jpg',
     ),
   ];
 
   final List<String> _galleryAssets = const [
-    'assets/images/gallery_1.jpg',
-    'assets/images/gallery_2.jpg',
-    'assets/images/gallery_3.jpg',
-    'assets/images/gallery_4.jpg',
+    'assets/images/Gemini_Generated_Image_vnrhwevnrhwevnrh.png',
+    'assets/images/grassroots_flag.jpg',
+    'assets/images/leaders_rally.jpg',
+    'assets/images/cm_press_meet.jpg',
+    'assets/images/cm_portrait.jpg',
   ];
 
   @override
@@ -109,7 +116,10 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
             ),
           ),
 
-          // Scrollable body
+          // Scrollable body: Home here; the other tabs come from lib/organisation.
+          if (_selectedNavIndex != 0)
+            Positioned.fill(child: StatusBarScrim(child: _organisationTab(_selectedNavIndex)))
+          else
           SingleChildScrollView(
             padding: const EdgeInsets.only(bottom: 115),
             child: Column(
@@ -172,7 +182,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
             children: [
               // Rally & Red Flag background image
               Image.asset(
-                'assets/images/hero_flag.jpg',
+                'assets/images/Gemini_Generated_Image_vnrhwevnrhwevnrh.png',
                 fit: BoxFit.cover,
                 alignment: Alignment.centerRight,
                 errorBuilder: (_, __, ___) => Container(
@@ -743,8 +753,9 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                   ).createShader(rect),
                   blendMode: BlendMode.dstIn,
                   child: Image.asset(
-                    'assets/images/event_bg.jpg',
+                    'assets/images/Gemini_Generated_Image_vnrhwevnrhwevnrh.png',
                     fit: BoxFit.cover,
+                    cacheWidth: 900,
                     errorBuilder: (_, __, ___) => Container(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
@@ -952,6 +963,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
               child: Image.asset(
                 _galleryAssets[index],
                 fit: BoxFit.cover,
+                cacheWidth: 360,
                 errorBuilder: (_, __, ___) => Container(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -974,12 +986,20 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
     );
   }
 
+  /// Organisation, Meetings, Tasks and Profile tabs.
+  Widget _organisationTab(int index) => switch (index) {
+        1 => const OrganisationHubScreen(),
+        2 => const OrgMeetingsScreen(),
+        3 => const OrgTasksScreen(),
+        _ => const OrgProfileScreen(),
+      };
+
   Widget _buildFloatingBottomNav() {
     const items = [
       (icon: Icons.home_rounded, label: 'Home'),
-      (icon: Icons.newspaper_rounded, label: 'Updates'),
-      (icon: Icons.calendar_month_rounded, label: 'Events'),
-      (icon: Icons.handshake_rounded, label: 'Services'),
+      (icon: Icons.account_tree_rounded, label: 'Organisation'),
+      (icon: Icons.event_note_rounded, label: 'Meetings'),
+      (icon: Icons.task_alt_rounded, label: 'Tasks'),
       (icon: Icons.person_rounded, label: 'Profile'),
     ];
 
@@ -1039,12 +1059,19 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                             children: [
                               Icon(item.icon, color: Colors.white, size: 22),
                               const SizedBox(height: 1),
-                              Text(
-                                item.label,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 3),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    item.label,
+                                    maxLines: 1,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
@@ -1061,12 +1088,16 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                           size: 22,
                         ),
                         const SizedBox(height: 3),
-                        Text(
-                          item.label,
-                          style: const TextStyle(
-                            color: Color(0xFF2B2D30),
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            item.label,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              color: Color(0xFF2B2D30),
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ],
