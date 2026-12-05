@@ -274,3 +274,63 @@ class UnitHealth {
     return (parts.reduce((a, b) => a + b) / parts.length * 100).round();
   }
 }
+
+enum ApplicationKind {
+  join('New membership'),
+  renew('Renewal');
+
+  const ApplicationKind(this.label);
+
+  final String label;
+}
+
+enum ApplicationStatus {
+  pending('Waiting for review'),
+  approved('Approved'),
+  declined('Not approved');
+
+  const ApplicationStatus(this.label);
+
+  final String label;
+}
+
+/// Someone asking to join the party, or a member renewing, through a branch.
+class MembershipApplication {
+  MembershipApplication({
+    required this.id,
+    required this.kind,
+    required this.name,
+    required this.age,
+    required this.phone,
+    required this.occupation,
+    required this.locality,
+    required this.branchId,
+    required this.submittedAt,
+    this.recommendedBy = '',
+    this.membershipNumber = '',
+    this.status = ApplicationStatus.pending,
+    this.decisionNote = '',
+  });
+
+  final String id;
+  final ApplicationKind kind;
+  final String name;
+  final int age;
+  final String phone;
+  final String occupation;
+  final String locality;
+
+  /// The branch the application goes to.
+  final String branchId;
+  final DateTime submittedAt;
+
+  /// Party members recommending a new applicant.
+  final String recommendedBy;
+
+  /// For renewals: the existing membership number.
+  final String membershipNumber;
+  ApplicationStatus status;
+  String decisionNote;
+
+  bool get isPending => status == ApplicationStatus.pending;
+}

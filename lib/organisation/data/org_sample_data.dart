@@ -66,6 +66,7 @@ class _SampleBuilder {
       _addMeetings(u);
       _addActions(u);
     }
+    _addMemberTask();
     _addCirculars();
     return OrgRepository(
       units: _units,
@@ -73,7 +74,85 @@ class _SampleBuilder {
       meetings: _meetings,
       actions: _actions,
       circulars: _circulars,
+      applications: _sampleApplications(),
     );
+  }
+
+  /// Gives the demo branch member (first non-secretary seat of Amaravathi
+  /// branch) a task of their own, decided at the branch's last meeting.
+  void _addMemberTask() {
+    const branchId = 'd-ernakulam-kochi-fort-kochi-amaravathi';
+    final branch = _units[branchId];
+    if (branch == null) return;
+    final seat = branch.seats.firstWhere((s) => s.role == CommitteeRole.member);
+    _actions.add(ActionItem(
+      id: 'ac-$branchId-member',
+      unitId: branchId,
+      title: 'Collect membership fees from houses in Ward 2',
+      assigneeId: seat.memberId,
+      due: DateTime(_today.year, _today.month, _today.day + 5),
+      meetingId: 'mt-$branchId-1',
+    ));
+  }
+
+  /// A few applications waiting at Fort Kochi and Vanchiyoor branches.
+  List<MembershipApplication> _sampleApplications() {
+    const fortKochi = 'd-ernakulam-kochi-fort-kochi';
+    const vanchiyoor = 'd-thiruvananthapuram-thiruvananthapuram-city-vanchiyoor';
+    DateTime ago(int days) =>
+        DateTime(_today.year, _today.month, _today.day - days, 10, 30);
+    final list = [
+      MembershipApplication(
+        id: 'app-1',
+        kind: ApplicationKind.join,
+        name: 'Aswathy K. R.',
+        age: 24,
+        phone: '+91 9•••• ••318',
+        occupation: 'Nurse',
+        locality: 'Amaravathi, Ward 2',
+        branchId: '$fortKochi-amaravathi',
+        submittedAt: ago(1),
+        recommendedBy: 'Branch members of Amaravathi',
+      ),
+      MembershipApplication(
+        id: 'app-2',
+        kind: ApplicationKind.join,
+        name: 'Rahul P. S.',
+        age: 29,
+        phone: '+91 9•••• ••507',
+        occupation: 'Fish worker',
+        locality: 'Veli',
+        branchId: '$fortKochi-veli',
+        submittedAt: ago(3),
+        recommendedBy: 'Two members of Veli branch',
+      ),
+      MembershipApplication(
+        id: 'app-3',
+        kind: ApplicationKind.renew,
+        name: 'Sherin Thomas',
+        age: 41,
+        phone: '+91 9•••• ••226',
+        occupation: 'Teacher',
+        locality: 'Amaravathi, Ward 3',
+        branchId: '$fortKochi-amaravathi',
+        submittedAt: ago(4),
+        membershipNumber: 'EKM-FK-0412',
+      ),
+      MembershipApplication(
+        id: 'app-4',
+        kind: ApplicationKind.join,
+        name: 'Nikhil Raj',
+        age: 22,
+        phone: '+91 9•••• ••894',
+        occupation: 'Student',
+        locality: 'Vanchiyoor',
+        branchId: '$vanchiyoor-vanchiyoor-north',
+        submittedAt: ago(2),
+        recommendedBy: 'Local committee member',
+      ),
+    ];
+    // Keep only applications whose branch exists in the sample organisation.
+    return [for (final a in list) if (_units.containsKey(a.branchId)) a];
   }
 
   OrgUnit _unit({

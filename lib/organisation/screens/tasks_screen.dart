@@ -128,6 +128,7 @@ class _OrgTasksScreenState extends State<OrgTasksScreen> {
                       index: tab,
                       onChanged: (i) => setState(() => _tab = i),
                     ),
+                    if (session.isSecretary) ...[
                     const SizedBox(height: 12),
                     FilledButton.icon(
                       onPressed: _add,
@@ -139,6 +140,7 @@ class _OrgTasksScreenState extends State<OrgTasksScreen> {
                             : 'Add a task for your committee',
                       ),
                     ),
+                    ],
                     const SizedBox(height: 14),
                     if (shown.isEmpty)
                       EmptyHint(
@@ -171,8 +173,10 @@ class _OrgTasksScreenState extends State<OrgTasksScreen> {
                           ),
                         ),
                     const SizedBox(height: 4),
-                    const Text(
-                      'Tap the circle on a task to move it to the next status.',
+                    Text(
+                      session.isSecretary
+                          ? 'Tap the circle on a task to move it to the next status.'
+                          : 'Tap the circle on your own task to update it.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: OrgColors.muted, fontSize: 11.5),
                     ),

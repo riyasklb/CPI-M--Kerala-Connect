@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'home/donate_screen.dart';
 import 'home/home_pages.dart';
+import 'home/public_pages.dart';
+import 'home/sign_in_screen.dart';
 import 'organisation/data/org_models.dart';
 import 'organisation/data/org_repository.dart';
 import 'organisation/data/org_session.dart';
@@ -13,6 +16,7 @@ import 'organisation/org_routes.dart';
 import 'organisation/org_ui.dart';
 import 'organisation/screens/circulars_screen.dart';
 import 'organisation/screens/meetings_screen.dart';
+import 'organisation/screens/membership_screen.dart';
 import 'organisation/screens/organisation_hub_screen.dart';
 import 'organisation/screens/tasks_screen.dart';
 import 'organisation/utils/org_format.dart';
@@ -65,26 +69,10 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
   static const Color _bgBlush = Color(0xFFF6EDED);
   static const Color _darkText = Color(0xFF141414);
 
-  final List<_NewsItem> _newsItems = const [
-    _NewsItem(
-      tag: 'Party News',
-      title: 'People’s welfare remains our commitment: CPI(M)',
-      meta: 'Jul 28, 2025 • 5 min read',
-      imageAsset: 'assets/images/news_cm_speaker.jpg',
-    ),
-    _NewsItem(
-      tag: 'State Committee',
-      title: 'Public outreach campaign expands across all 14 districts',
-      meta: 'Jul 26, 2025 • 4 min read',
-      imageAsset: 'assets/images/leaders_rally.jpg',
-    ),
-    _NewsItem(
-      tag: 'Statement',
-      title: 'Strengthening local self-governance and cooperative sector',
-      meta: 'Jul 24, 2025 • 3 min read',
-      imageAsset: 'assets/images/grassroots_flag.jpg',
-    ),
-  ];
+  final List<NewsItem> _newsItems = sampleNews;
+
+  /// Programmes open to the public (shown to visitors instead of meetings).
+  final List<PublicEvent> _publicEvents = samplePublicEvents();
 
   final List<String> _galleryAssets = const [
     'assets/images/Gemini_Generated_Image_vnrhwevnrhwevnrh.png',
@@ -106,10 +94,29 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
 
   void _goToTab(int index) => setState(() => _selectedNavIndex = index);
 
+  bool get _isGuest => _session.isGuest;
+
+  void _push(Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+
+  void _openNewsList() => _push(NewsListScreen(items: _newsItems));
+
+  void _openEvents() => _push(PublicEventsScreen(events: _publicEvents));
+
+  void _openSignIn() => _push(const SignInScreen());
+
+  PublicEvent? get _nextPublicEvent {
+    final coming = _publicEvents
+        .where((e) => !e.startsAt.isBefore(dateOnly(DateTime.now())))
+        .toList()
+      ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    return coming.firstOrNull;
+  }
+
   void _openCirculars() => Navigator.of(context)
       .push(MaterialPageRoute<void>(builder: (_) => const CircularsScreen()));
 
-  void _openNews(_NewsItem item) => Navigator.of(context).push(
+  void _openNews(NewsItem item) => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => NewsDetailScreen(
             tag: item.tag,
@@ -167,7 +174,15 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
 
           // Scrollable body: Home here; the other tabs come from lib/organisation.
           if (_selectedNavIndex != 0)
-            Positioned.fill(child: StatusBarScrim(child: _organisationTab(_selectedNavIndex)))
+            Positioned.fill(
+              child: StatusBarScrim(
+                // Rebuild when someone signs in or out.
+                child: ListenableBuilder(
+                  listenable: _session,
+                  builder: (context, _) => _organisationTab(_selectedNavIndex),
+                ),
+              ),
+            )
           else
           ListenableBuilder(
             listenable: Listenable.merge([_repo, _session]),
@@ -181,7 +196,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                 _buildSectionHeader(
                   title: 'Latest News',
                   actionLabel: 'View All',
-                  onTap: _openCirculars,
+                  onTap: _openNewsList,
                 ),
                 const SizedBox(height: 9),
                 _buildLatestNewsCarousel(),
@@ -189,10 +204,14 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                 _buildSectionHeader(
                   title: 'Upcoming Events',
                   actionLabel: 'View Calendar',
-                  onTap: () => _goToTab(2),
+                  onTap: _isGuest ? _openEvents : () => _goToTab(2),
                 ),
                 const SizedBox(height: 9),
-                _buildUpcomingEventCard(_repo.nextMeetingFor(_session.unitId)),
+                // Visitors see public programmes; members see their meetings.
+                if (_isGuest)
+                  _buildPublicEventCard(_nextPublicEvent)
+                else
+                  _buildUpcomingEventCard(_repo.nextMeetingFor(_session.unitId)),
                 const SizedBox(height: 21),
                 _buildSectionHeader(
                   title: 'Photo Gallery',
@@ -390,7 +409,13 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 13),
-                    _buildKnowMoreButton(),
+                    Row(
+                      children: [
+                        _buildKnowMoreButton(),
+                        const SizedBox(width: 8),
+                        _buildDonateButton(),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -409,8 +434,10 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                   icon: Icons.newspaper_rounded,
                   title: 'Updates',
                   subtitle: 'News & Media',
-                  badge: _repo.pendingCircularsFor(_session.unitId),
-                  onTap: _openCirculars,
+                  badge: _session.isSecretary
+                      ? _repo.pendingCircularsFor(_session.unitId)
+                      : 0,
+                  onTap: _isGuest ? _openNewsList : _openCirculars,
                 ),
               ),
               const SizedBox(width: 8.5),
@@ -420,8 +447,10 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                   icon: Icons.calendar_month_rounded,
                   title: 'Events',
                   subtitle: 'Programmes',
-                  badge: _repo.awaitingMinutesWithin(_session.unitId).length,
-                  onTap: () => _goToTab(2),
+                  badge: _session.isSecretary
+                      ? _repo.awaitingMinutesWithin(_session.unitId).length
+                      : 0,
+                  onTap: _isGuest ? _openEvents : () => _goToTab(2),
                 ),
               ),
               const SizedBox(width: 8.5),
@@ -430,7 +459,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                   icon: Icons.handshake_rounded,
                   title: 'Public\nServices',
                   subtitle: 'Report an Issue',
-                  onTap: _reportIssue,
+                  onTap: _isGuest ? () => _push(const PublicIssueScreen()) : _reportIssue,
                 ),
               ),
               const SizedBox(width: 8.5),
@@ -439,7 +468,13 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                   icon: Icons.badge_rounded,
                   title: 'Membership',
                   subtitle: 'Join / Renew',
-                  onTap: () => _goToTab(1),
+                  // badge: applications waiting for review in our area
+                  badge: _session.isSecretary
+                      ? _repo.pendingApplicationsWithin(_session.unitId)
+                      : 0,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const MembershipScreen()),
+                  ),
                 ),
               ),
             ],
@@ -506,17 +541,17 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
           clipBehavior: Clip.none,
           children: [
             IconButton(
-              tooltip: 'Circulars',
-              onPressed: _openCirculars,
+              tooltip: _isGuest ? 'Sign in' : 'Circulars',
+              onPressed: _isGuest ? _openSignIn : _openCirculars,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
-              icon: const Icon(
-                Icons.notifications_none_rounded,
+              icon: Icon(
+                _isGuest ? Icons.account_circle_outlined : Icons.notifications_none_rounded,
                 color: Colors.white,
                 size: 23,
               ),
             ),
-            if (_repo.pendingCircularsFor(_session.unitId) > 0)
+            if (_session.isSecretary && _repo.pendingCircularsFor(_session.unitId) > 0)
             Positioned(
               right: 2,
               top: 0,
@@ -584,9 +619,48 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
     );
   }
 
+  /// White pill next to "Know More" that opens the donation page.
+  Widget _buildDonateButton() {
+    return InkWell(
+      onTap: () => Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const DonateScreen())),
+      borderRadius: BorderRadius.circular(24),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: Colors.white, width: 1.2),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.18),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.favorite_rounded, color: _brandRed, size: 12),
+            SizedBox(width: 5),
+            Text(
+              'Donate',
+              style: TextStyle(
+                color: _brandRed,
+                fontSize: 8.8,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildKnowMoreButton() {
     return InkWell(
-      onTap: () => _goToTab(1),
+      onTap: _isGuest ? _openNewsList : () => _goToTab(1),
       borderRadius: BorderRadius.circular(24),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
@@ -847,12 +921,37 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
   /// Next meeting for the signed-in committee (or the units below it).
   Widget _buildUpcomingEventCard(Meeting? meeting) {
     if (meeting == null) return _buildNoMeetingCard();
-    final d = meeting.startsAt;
     final unit = _repo.unit(meeting.unitId);
+    return _buildEventCard(
+      d: meeting.startsAt,
+      title: meeting.unitId == _session.unitId ? meeting.title : '${unit.name} meeting',
+      venue: meeting.venue,
+      onOpen: () => openMeeting(context, meeting.id),
+    );
+  }
+
+  /// Next public programme, for visitors.
+  Widget _buildPublicEventCard(PublicEvent? event) {
+    if (event == null) return _buildNoMeetingCard();
+    return _buildEventCard(
+      d: event.startsAt,
+      title: event.title,
+      venue: event.venue,
+      onOpen: () => _push(PublicEventDetailScreen(event: event)),
+    );
+  }
+
+  /// Event card in the reference style (date block, details, red button).
+  Widget _buildEventCard({
+    required DateTime d,
+    required String title,
+    required String venue,
+    required VoidCallback onOpen,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.5),
       child: GestureDetector(
-        onTap: () => openMeeting(context, meeting.id),
+        onTap: onOpen,
         child: Container(
         height: 70,
         decoration: BoxDecoration(
@@ -961,9 +1060,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
                             child: Text(
-                              meeting.unitId == _session.unitId
-                                  ? meeting.title
-                                  : '${unit.name} meeting',
+                              title,
                               maxLines: 1,
                               style: const TextStyle(
                                 color: _darkText,
@@ -983,7 +1080,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                               const SizedBox(width: 4),
                               Expanded(
                                 child: Text(
-                                  meeting.venue,
+                                  venue,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     color: Color(0xFF3A3232),
@@ -1022,7 +1119,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                   Padding(
                     padding: const EdgeInsets.only(right: 12),
                     child: InkWell(
-                      onTap: () => openMeeting(context, meeting.id),
+                      onTap: onOpen,
                       borderRadius: BorderRadius.circular(22),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -1161,7 +1258,13 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
   }
 
   /// Organisation, Meetings and Tasks tabs.
-  Widget _organisationTab(int index) => switch (index) {
+  Widget _organisationTab(int index) => _isGuest
+      ? switch (index) {
+          1 => const MembersOnlyScreen(title: 'Party', icon: Icons.account_tree_rounded),
+          2 => const MembersOnlyScreen(title: 'Meetings', icon: Icons.event_note_rounded),
+          _ => const MembersOnlyScreen(title: 'Tasks', icon: Icons.assignment_turned_in_rounded),
+        }
+      : switch (index) {
         1 => const OrganisationHubScreen(),
         2 => const OrgMeetingsScreen(),
         _ => const OrgTasksScreen(),
@@ -1584,19 +1687,6 @@ class _HeroRibbonPainter extends CustomPainter {
       old.top != top || old.pageColor != pageColor;
 }
 
-class _NewsItem {
-  final String tag;
-  final String title;
-  final String meta;
-  final String imageAsset;
-
-  const _NewsItem({
-    required this.tag,
-    required this.title,
-    required this.meta,
-    required this.imageAsset,
-  });
-}
 /// Faint Kerala skyline (palms, temple tower, church, mosque, buildings)
 /// drawn above the bottom bar when assets/images/kerala_skyline.png is absent.
 class _SkylinePainter extends CustomPainter {

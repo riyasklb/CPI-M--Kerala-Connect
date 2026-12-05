@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../data/org_models.dart';
 import '../data/org_repository.dart';
+import '../data/org_session.dart';
 import '../org_forms.dart';
 import '../org_tiles.dart';
 import '../org_ui.dart';
@@ -47,6 +48,7 @@ class MeetingDetailScreen extends StatelessWidget {
               final progress = repo.decisionProgress(meeting.id);
               final general = decisions.where((a) => a.agendaIndex == null).toList();
               final hasPassed = daysFromToday(meeting.startsAt) <= 0;
+              final isSecretary = OrgSession.instance.isSecretary;
               return ListView(
                 padding:
                     EdgeInsets.only(bottom: 32 + MediaQuery.paddingOf(context).bottom),
@@ -60,10 +62,31 @@ class MeetingDetailScreen extends StatelessWidget {
                         _FlowSteps(meeting: meeting, done: progress.done, total: progress.total),
                         const SizedBox(height: 16),
                         if (!meeting.isHeld) ...[
-                          _MinutesPrompt(
-                            hasPassed: hasPassed,
-                            onRecord: () => _recordMinutes(context),
-                          ),
+                          if (isSecretary)
+                            _MinutesPrompt(
+                              hasPassed: hasPassed,
+                              onRecord: () => _recordMinutes(context),
+                            )
+                          else
+                            const OrgCard(
+                              child: Row(
+                                children: [
+                                  Icon(Icons.info_outline_rounded, color: OrgColors.info),
+                                  SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      'The secretary records the minutes after the '
+                                      'meeting. Decisions will appear here.',
+                                      style: TextStyle(
+                                        color: OrgColors.text,
+                                        fontSize: 13.5,
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           const SizedBox(height: 22),
                         ],
                         const OrgSectionTitle('Agenda'),
@@ -98,7 +121,7 @@ class MeetingDetailScreen extends StatelessWidget {
                           const SizedBox(height: 22),
                           OrgSectionTitle(
                             'Decisions & follow-up',
-                            trailing: TextButton.icon(
+                            trailing: !isSecretary ? null : TextButton.icon(
                               onPressed: () =>
                                   showAddActionSheet(context, unit, meetingId: meeting.id),
                               style:

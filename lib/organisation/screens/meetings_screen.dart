@@ -138,6 +138,7 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
                         _day = null;
                       }),
                     ),
+                    if (session.isSecretary) ...[
                     const SizedBox(height: 12),
                     FilledButton.icon(
                       onPressed: _schedule,
@@ -149,6 +150,7 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
                             : 'Schedule a committee meeting',
                       ),
                     ),
+                    ],
                     if (selected != null && !_held)
                       Padding(
                         padding: const EdgeInsets.only(top: 10),

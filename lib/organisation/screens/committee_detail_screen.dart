@@ -544,13 +544,15 @@ class _MeetingsTab extends StatelessWidget {
     return ListView(
       padding: _tabPadding(context),
       children: [
-        FilledButton.icon(
-          onPressed: () => _schedule(context),
-          style: orgFilledButton,
-          icon: const Icon(Icons.add_rounded),
-          label: const Text('Schedule a meeting'),
-        ),
-        const SizedBox(height: 20),
+        if (OrgSession.instance.isSecretary) ...[
+          FilledButton.icon(
+            onPressed: () => _schedule(context),
+            style: orgFilledButton,
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Schedule a meeting'),
+          ),
+          const SizedBox(height: 20),
+        ],
         const OrgSectionTitle('Upcoming'),
         const SizedBox(height: 10),
         if (upcoming.isEmpty)
@@ -650,7 +652,8 @@ class _TasksTabState extends State<_TasksTab> {
                 ),
               ),
             ),
-            const SizedBox(width: 6),
+            if (OrgSession.instance.isSecretary) const SizedBox(width: 6),
+            if (OrgSession.instance.isSecretary)
             IconButton.filled(
               tooltip: 'Add task',
               onPressed: _add,

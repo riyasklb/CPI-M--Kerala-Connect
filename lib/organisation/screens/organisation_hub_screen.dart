@@ -13,6 +13,9 @@ import '../widgets/role_switcher.dart';
 import 'circulars_screen.dart';
 import 'committee_detail_screen.dart';
 import 'level_list_screen.dart';
+import 'member_home_screen.dart';
+import 'members_directory_screen.dart';
+import 'membership_screen.dart';
 import 'org_search_screen.dart';
 import 'task_list_screen.dart';
 
@@ -30,6 +33,8 @@ class OrganisationHubScreen extends StatelessWidget {
       child: ListenableBuilder(
         listenable: Listenable.merge([repo, session]),
         builder: (context, _) {
+          // Ordinary members get their own, simpler Party tab.
+          if (!session.isSecretary) return const MemberHomeScreen();
           final unit = session.unit;
           final subtree = repo.subtreeOf(unit.id);
           final inScope = {for (final u in subtree) u.id};
@@ -130,6 +135,38 @@ class OrganisationHubScreen extends StatelessWidget {
                           ),
                         ],
                       ),
+                    )),
+                    const SizedBox(height: 10),
+                    reveal(Row(
+                      children: [
+                        Expanded(
+                          child: _QuickLink(
+                            icon: Icons.contacts_rounded,
+                            title: 'Members',
+                            subtitle: 'Contact ${repo.membersWithin(unit.id).length}',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const MembersDirectoryScreen(),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _QuickLink(
+                            icon: Icons.how_to_reg_rounded,
+                            title: 'Membership',
+                            subtitle: switch (repo.pendingApplicationsWithin(unit.id)) {
+                              0 => 'Apply · renew',
+                              final n => '$n to review',
+                            },
+                            highlight: repo.pendingApplicationsWithin(unit.id) > 0,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(builder: (_) => const MembershipScreen()),
+                            ),
+                          ),
+                        ),
+                      ],
                     )),
                     if (next != null) ...[
                       const SizedBox(height: 16),
@@ -365,6 +402,71 @@ class _DashboardHeader extends StatelessWidget {
           child: _PulseCard(health: health, unitCount: unitCount),
         ),
       ],
+    );
+  }
+}
+
+class _QuickLink extends StatelessWidget {
+  const _QuickLink({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.highlight = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    return OrgCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: OrgColors.brandRed.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, color: OrgColors.brandRed, size: 19),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: OrgColors.text,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: highlight ? OrgColors.brandRed : OrgColors.muted,
+                    fontSize: 11.5,
+                    fontWeight: highlight ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

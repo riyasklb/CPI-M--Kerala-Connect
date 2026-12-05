@@ -373,6 +373,15 @@ class _ReplyPanel extends StatelessWidget {
                 style: const TextStyle(color: OrgColors.muted, fontSize: 12),
               ),
             ),
+          if (!OrgSession.instance.isSecretary)
+            const Padding(
+              padding: EdgeInsets.only(top: 10),
+              child: Text(
+                'Your branch secretary replies to circulars on behalf of the branch.',
+                style: TextStyle(color: OrgColors.muted, fontSize: 12.5),
+              ),
+            )
+          else ...[
           if (reply.status == ResponseStatus.pending) ...[
             const SizedBox(height: 12),
             FilledButton.icon(
@@ -418,6 +427,7 @@ class _ReplyPanel extends StatelessWidget {
                   'Passed on · ${copy.respondedCount}/${copy.targetIds.length} replied',
                 ),
               ),
+          ],
           ],
         ],
       ),

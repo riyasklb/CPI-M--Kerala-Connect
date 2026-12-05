@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'data/org_models.dart';
 import 'data/org_repository.dart';
+import 'data/org_session.dart';
 import 'org_routes.dart';
 import 'org_ui.dart';
 import 'utils/org_format.dart';
@@ -261,6 +262,9 @@ class ActionTile extends StatelessWidget {
     final assignee = repo.member(action.assigneeId);
     final overdue = action.isOverdue;
     final meetingId = showOrigin ? action.meetingId : null;
+    // Secretaries update any task; members only their own.
+    final session = OrgSession.instance;
+    final canUpdate = session.isSecretary || action.assigneeId == session.me.id;
     final origin = meetingId == null ? null : repo.meeting(meetingId);
     return OrgCard(
       onTap: onTap,
@@ -269,8 +273,10 @@ class ActionTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           IconButton(
-            tooltip: 'Mark as ${action.status.next.label.toLowerCase()}',
-            onPressed: () => repo.advanceAction(action.id),
+            tooltip: canUpdate
+                ? 'Mark as ${action.status.next.label.toLowerCase()}'
+                : action.status.label,
+            onPressed: canUpdate ? () => repo.advanceAction(action.id) : null,
             icon: Icon(action.status.icon, color: action.status.color),
           ),
           Expanded(

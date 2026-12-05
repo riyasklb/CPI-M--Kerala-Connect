@@ -1,9 +1,35 @@
 import 'package:flutter/material.dart';
 
+import '../data/org_models.dart';
 import '../data/org_repository.dart';
 import '../data/org_session.dart';
 import '../org_routes.dart';
 import '../org_ui.dart';
+
+enum ContactMethod {
+  call('Call', Icons.call_rounded),
+  whatsapp('WhatsApp', Icons.chat_rounded),
+  sms('SMS', Icons.sms_outlined);
+
+  const ContactMethod(this.label, this.icon);
+
+  final String label;
+  final IconData icon;
+}
+
+/// Calls or messages a member. The sample members have no real phone
+/// numbers, so this only explains what will happen once they do.
+void contactMember(BuildContext context, Member member, ContactMethod method) {
+  final action = switch (method) {
+    ContactMethod.call => 'call ${member.name} from your phone',
+    ContactMethod.whatsapp => 'open a WhatsApp chat with ${member.name}',
+    ContactMethod.sms => 'start a text message to ${member.name}',
+  };
+  showOrgSnack(
+    context,
+    'With real member records this will $action. Sample members have no phone numbers.',
+  );
+}
 
 /// Profile sheet: contact buttons and every committee the person sits on.
 Future<void> showMemberSheet(
@@ -28,9 +54,9 @@ class _MemberSheet extends StatelessWidget {
   final String? currentUnitId;
   final BuildContext hostContext;
 
-  void _demoOnly(BuildContext context, String what) {
+  void _contact(BuildContext context, Member member, ContactMethod method) {
     Navigator.of(context).pop();
-    showOrgSnack(hostContext, '$what is turned off in the demo.');
+    contactMember(hostContext, member, method);
   }
 
   @override
@@ -43,6 +69,8 @@ class _MemberSheet extends StatelessWidget {
       side: const BorderSide(color: OrgColors.line),
       backgroundColor: Colors.white,
       minimumSize: const Size.fromHeight(44),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     );
     return SingleChildScrollView(
@@ -77,23 +105,17 @@ class _MemberSheet extends StatelessWidget {
           const SizedBox(height: 14),
           Row(
             children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _demoOnly(context, 'Calling'),
-                  style: buttonStyle,
-                  icon: const Icon(Icons.call_rounded),
-                  label: const Text('Call'),
+              for (final method in ContactMethod.values) ...[
+                if (method != ContactMethod.call) const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _contact(context, member, method),
+                    style: buttonStyle,
+                    icon: Icon(method.icon, size: 18),
+                    label: Text(method.label),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _demoOnly(context, 'Messaging'),
-                  style: buttonStyle,
-                  icon: const Icon(Icons.chat_bubble_outline_rounded),
-                  label: const Text('Message'),
-                ),
-              ),
+              ],
             ],
           ),
           const SizedBox(height: 20),

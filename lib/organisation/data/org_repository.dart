@@ -16,7 +16,9 @@ class OrgRepository extends ChangeNotifier {
     required List<Meeting> meetings,
     required List<ActionItem> actions,
     List<Circular>? circulars,
+    List<MembershipApplication>? applications,
   })  : _units = units,
+        _applications = applications ?? [],
         _members = members,
         _meetings = meetings,
         _actions = actions,
@@ -38,6 +40,7 @@ class OrgRepository extends ChangeNotifier {
   final List<Meeting> _meetings;
   final List<ActionItem> _actions;
   final List<Circular> _circulars;
+  final List<MembershipApplication> _applications;
   final Map<String, List<String>> _children = {};
   int _nextId = 0;
 
@@ -417,6 +420,69 @@ class OrgRepository extends ChangeNotifier {
   List<Meeting> heldMeetingsWithin(String unitId) =>
       _meetings.where((m) => m.isHeld && isWithin(m.unitId, unitId)).toList()
         ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
+
+  // -------------------------------------------------------------- membership
+
+  /// Everyone holding a seat in [scopeId] or below it, each with their
+  /// highest seat, sorted by name.
+  List<({Member member, OrgUnit unit, CommitteeRole role})> membersWithin(String scopeId) {
+    final best = <String, ({Member member, OrgUnit unit, CommitteeRole role})>{};
+    for (final u in subtreeOf(scopeId)) {
+      for (final s in u.seats) {
+        final current = best[s.memberId];
+        if (current == null || u.level.index < current.unit.level.index) {
+          best[s.memberId] = (member: member(s.memberId), unit: u, role: s.role);
+        }
+      }
+    }
+    // Sort by given name: "K. P. Anil" files under Anil.
+    String key(Member m) => m.name.replaceFirst(RegExp(r'^([A-Z]\.\s*)+'), '');
+    return best.values.toList()..sort((a, b) => key(a.member).compareTo(key(b.member)));
+  }
+
+  /// Applications sent to branches in [scopeId] or below it, newest first.
+  List<MembershipApplication> applicationsWithin(String scopeId) =>
+      _applications.where((a) => isWithin(a.branchId, scopeId)).toList()
+        ..sort((a, b) => b.submittedAt.compareTo(a.submittedAt));
+
+  int pendingApplicationsWithin(String scopeId) =>
+      applicationsWithin(scopeId).where((a) => a.isPending).length;
+
+  MembershipApplication submitApplication({
+    required ApplicationKind kind,
+    required String name,
+    required int age,
+    required String phone,
+    required String occupation,
+    required String locality,
+    required String branchId,
+    String recommendedBy = '',
+    String membershipNumber = '',
+  }) {
+    final application = MembershipApplication(
+      id: 'new-application-${_nextId++}',
+      kind: kind,
+      name: name,
+      age: age,
+      phone: phone,
+      occupation: occupation,
+      locality: locality,
+      branchId: branchId,
+      submittedAt: DateTime.now(),
+      recommendedBy: recommendedBy,
+      membershipNumber: membershipNumber,
+    );
+    _applications.add(application);
+    notifyListeners();
+    return application;
+  }
+
+  void decideApplication(String id, ApplicationStatus status, {String note = ''}) {
+    _applications.firstWhere((a) => a.id == id)
+      ..status = status
+      ..decisionNote = note;
+    notifyListeners();
+  }
 
   static int _newestFirst(Circular a, Circular b) => b.issuedAt.compareTo(a.issuedAt);
 
