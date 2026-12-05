@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../data/org_models.dart';
@@ -9,6 +9,7 @@ import '../org_tiles.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
 import 'record_minutes_screen.dart';
+import '../../l10n/l10n.dart';
 
 /// A single meeting: agenda, minutes, and the decisions taken with how far
 /// each has been carried out.
@@ -196,7 +197,7 @@ class _MeetingHeader extends StatelessWidget {
           Row(
             children: [
               IconButton(
-                tooltip: 'Back',
+                tooltip: tr('Back'),
                 onPressed: () => Navigator.of(context).maybePop(),
                 icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
               ),

@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import 'data/org_models.dart';
+import '../l10n/l10n.dart';
 
 /// Colours matched to the home screen.
 class OrgColors {
@@ -63,8 +64,8 @@ InputDecoration orgInput(String label, {String? hint, IconData? icon}) {
         borderSide: BorderSide(color: color, width: width),
       );
   return InputDecoration(
-    labelText: label,
-    hintText: hint,
+    labelText: tr(label),
+    hintText: trn(hint),
     prefixIcon: icon == null ? null : Icon(icon),
     filled: true,
     fillColor: Colors.white,

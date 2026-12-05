@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../organisation/data/org_repository.dart';
@@ -7,6 +7,7 @@ import '../organisation/org_ui.dart';
 import '../organisation/screens/membership_screen.dart';
 import '../organisation/utils/org_format.dart';
 import 'home_pages.dart';
+import '../l10n/l10n.dart';
 
 // ------------------------------------------------------------------ data
 
@@ -297,7 +298,7 @@ class PublicEventDetailScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   IconButton(
-                    tooltip: 'Back',
+                    tooltip: tr('Back'),
                     onPressed: () => Navigator.of(context).maybePop(),
                     icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                   ),
@@ -463,7 +464,7 @@ class _PublicIssueScreenState extends State<PublicIssueScreen> {
             maxLines: 8,
             textCapitalization: TextCapitalization.sentences,
             decoration: orgInput('What is the issue?', hint: 'Describe it and where it is')
-                .copyWith(errorText: _errors['issue']),
+                .copyWith(errorText: trn(_errors['issue'])),
           ),
           const SizedBox(height: 12),
           InkWell(
@@ -472,7 +473,7 @@ class _PublicIssueScreenState extends State<PublicIssueScreen> {
             child: InputDecorator(
               decoration: orgInput('Your area (branch)', icon: Icons.home_work_outlined)
                   .copyWith(
-                errorText: _errors['branch'],
+                errorText: trn(_errors['branch']),
                 suffixIcon: const Icon(Icons.arrow_drop_down_rounded),
               ),
               child: Text(
@@ -493,14 +494,14 @@ class _PublicIssueScreenState extends State<PublicIssueScreen> {
             controller: _name,
             textCapitalization: TextCapitalization.words,
             decoration: orgInput('Your name', icon: Icons.person_outline_rounded)
-                .copyWith(errorText: _errors['name']),
+                .copyWith(errorText: trn(_errors['name'])),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _phone,
             keyboardType: TextInputType.phone,
             decoration: orgInput('Mobile number', icon: Icons.phone_outlined)
-                .copyWith(errorText: _errors['phone']),
+                .copyWith(errorText: trn(_errors['phone'])),
           ),
           const SizedBox(height: 10),
           const Text(

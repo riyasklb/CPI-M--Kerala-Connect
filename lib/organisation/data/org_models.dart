@@ -334,3 +334,32 @@ class MembershipApplication {
 
   bool get isPending => status == ApplicationStatus.pending;
 }
+
+
+/// Someone who offered to volunteer from the public "Get involved" page.
+class VolunteerSignup {
+  VolunteerSignup({
+    required this.id,
+    required this.name,
+    required this.phone,
+    required this.age,
+    required this.branchId,
+    required this.skills,
+    required this.availability,
+    required this.submittedAt,
+    this.note = '',
+  });
+
+  final String id;
+  final String name;
+  final String phone;
+  final int age;
+  final String branchId;
+  final List<String> skills;
+  final String availability;
+  final DateTime submittedAt;
+  final String note;
+
+  /// Set when the branch secretary has called the volunteer back.
+  bool contacted = false;
+}

@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../data/org_models.dart';
 import '../data/org_session.dart';
 import '../org_ui.dart';
 import 'role_switcher.dart';
+import '../../l10n/l10n.dart';
 
 /// "Ernakulam", "Kerala" etc. for the signed-in committee.
 String scopeName(OrgUnit unit) => unit.level == OrgLevel.state ? 'Kerala' : unit.place;

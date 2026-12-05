@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../data/org_models.dart';
@@ -9,6 +9,7 @@ import '../org_routes.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
 import 'committee_detail_screen.dart';
+import '../../l10n/l10n.dart';
 
 /// One circular: the message, the viewing committee's reply, and every
 /// recipient's status, including how far each one passed it down.
@@ -180,7 +181,7 @@ class _CircularHeader extends StatelessWidget {
           Row(
             children: [
               IconButton(
-                tooltip: 'Back',
+                tooltip: tr('Back'),
                 onPressed: () => Navigator.of(context).maybePop(),
                 icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
               ),

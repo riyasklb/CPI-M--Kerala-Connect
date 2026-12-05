@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../data/org_models.dart';
@@ -11,6 +11,7 @@ import '../org_ui.dart';
 import '../widgets/org_visuals.dart';
 import '../widgets/page_header.dart';
 import 'committee_detail_screen.dart';
+import '../../l10n/l10n.dart';
 
 /// Tasks tab: what is assigned to the signed-in secretary, their committee's
 /// open tasks, everything overdue below them, and what has been done.

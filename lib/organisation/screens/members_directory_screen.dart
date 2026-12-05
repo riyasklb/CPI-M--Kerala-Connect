@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../data/org_models.dart';
 import '../data/org_repository.dart';
 import '../data/org_session.dart';
 import '../org_ui.dart';
 import '../widgets/member_sheet.dart';
+import '../../l10n/l10n.dart';
 
 /// Everyone on a committee or branch in the signed-in committee's area,
 /// with quick ways to get in touch.
@@ -195,12 +196,12 @@ class _MemberRow extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'Call ${member.name}',
+            tooltip: tr('Call ${member.name}'),
             onPressed: () => contactMember(context, member, ContactMethod.call),
             icon: const Icon(Icons.call_rounded, color: OrgColors.success),
           ),
           IconButton(
-            tooltip: 'WhatsApp ${member.name}',
+            tooltip: tr('WhatsApp ${member.name}'),
             onPressed: () => contactMember(context, member, ContactMethod.whatsapp),
             icon: const Icon(Icons.chat_rounded, color: Color(0xFF1FA855)),
           ),

@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../organisation/org_ui.dart';
 import '../organisation/utils/org_format.dart';
+import '../l10n/l10n.dart';
 
 /// Contribution to a Party fund. The payment step is not connected yet:
 /// once a payment gateway is set up, "Donate" hands over to UPI / card.
@@ -122,7 +123,7 @@ class _DonateScreenState extends State<DonateScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   IconButton(
-                    tooltip: 'Back',
+                    tooltip: tr('Back'),
                     onPressed: () => Navigator.of(context).maybePop(),
                     icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                   ),
@@ -221,7 +222,7 @@ class _DonateScreenState extends State<DonateScreen> {
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       onChanged: (_) => setState(() {}),
                       decoration: orgInput('Amount in ₹', icon: Icons.currency_rupee_rounded)
-                          .copyWith(errorText: _errors['amount']),
+                          .copyWith(errorText: trn(_errors['amount'])),
                     ),
                   ] else if (_errors['amount'] != null)
                     Padding(
@@ -237,14 +238,14 @@ class _DonateScreenState extends State<DonateScreen> {
                     controller: _name,
                     textCapitalization: TextCapitalization.words,
                     decoration: orgInput('Full name', icon: Icons.person_outline_rounded)
-                        .copyWith(errorText: _errors['name']),
+                        .copyWith(errorText: trn(_errors['name'])),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: _phone,
                     keyboardType: TextInputType.phone,
                     decoration: orgInput('Mobile number', icon: Icons.phone_outlined)
-                        .copyWith(errorText: _errors['phone']),
+                        .copyWith(errorText: trn(_errors['phone'])),
                   ),
                   const SizedBox(height: 10),
                   TextField(
@@ -261,7 +262,7 @@ class _DonateScreenState extends State<DonateScreen> {
                       'PAN (optional)',
                       hint: 'Needed for a tax-deduction receipt',
                       icon: Icons.badge_outlined,
-                    ).copyWith(errorText: _errors['pan']),
+                    ).copyWith(errorText: trn(_errors['pan'])),
                   ),
                   const SizedBox(height: 18),
                   const _Label('Pay with'),
@@ -355,7 +356,7 @@ class _Label extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
-        text.toUpperCase(),
+        tr(text).toUpperCase(),
         style: const TextStyle(
           color: OrgColors.muted,
           fontSize: 11.5,

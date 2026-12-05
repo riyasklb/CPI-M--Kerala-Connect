@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import 'data/org_models.dart';
 import 'data/org_repository.dart';
 import 'org_ui.dart';
 import 'utils/org_format.dart';
+import '../l10n/l10n.dart';
 
 Future<Meeting?> showScheduleMeetingSheet(BuildContext context, OrgUnit unit) =>
     showOrgSheet<Meeting>(context, _ScheduleMeetingForm(unit: unit));
@@ -89,7 +90,7 @@ class _ScheduleMeetingFormState extends State<_ScheduleMeetingForm> {
         TextField(
           controller: _title,
           textCapitalization: TextCapitalization.sentences,
-          decoration: orgInput('Title', icon: Icons.title_rounded).copyWith(errorText: _error),
+          decoration: orgInput('Title', icon: Icons.title_rounded).copyWith(errorText: trn(_error)),
         ),
         const SizedBox(height: 12),
         Row(
@@ -203,7 +204,7 @@ class _AddActionFormState extends State<_AddActionForm> {
           autofocus: true,
           textCapitalization: TextCapitalization.sentences,
           decoration: orgInput('What needs to be done?', icon: Icons.task_alt_rounded)
-              .copyWith(errorText: _error),
+              .copyWith(errorText: trn(_error)),
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
@@ -320,7 +321,7 @@ class _IssueCircularFormState extends State<_IssueCircularForm> {
           controller: _title,
           textCapitalization: TextCapitalization.sentences,
           decoration: orgInput('Subject', icon: Icons.subject_rounded)
-              .copyWith(errorText: _error),
+              .copyWith(errorText: trn(_error)),
         ),
         const SizedBox(height: 12),
         TextField(

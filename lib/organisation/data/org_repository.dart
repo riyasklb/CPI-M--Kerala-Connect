@@ -41,6 +41,7 @@ class OrgRepository extends ChangeNotifier {
   final List<ActionItem> _actions;
   final List<Circular> _circulars;
   final List<MembershipApplication> _applications;
+  final List<VolunteerSignup> _volunteers = [];
   final Map<String, List<String>> _children = {};
   int _nextId = 0;
 
@@ -481,6 +482,41 @@ class OrgRepository extends ChangeNotifier {
     _applications.firstWhere((a) => a.id == id)
       ..status = status
       ..decisionNote = note;
+    notifyListeners();
+  }
+
+  /// Volunteer offers sent to branches in [scopeId] or below it, newest first.
+  List<VolunteerSignup> volunteersWithin(String scopeId) =>
+      _volunteers.where((v) => isWithin(v.branchId, scopeId)).toList()
+        ..sort((a, b) => b.submittedAt.compareTo(a.submittedAt));
+
+  VolunteerSignup submitVolunteer({
+    required String name,
+    required String phone,
+    required int age,
+    required String branchId,
+    required List<String> skills,
+    required String availability,
+    String note = '',
+  }) {
+    final signup = VolunteerSignup(
+      id: 'volunteer-${_nextId++}',
+      name: name,
+      phone: phone,
+      age: age,
+      branchId: branchId,
+      skills: List.unmodifiable(skills),
+      availability: availability,
+      submittedAt: DateTime.now(),
+      note: note,
+    );
+    _volunteers.add(signup);
+    notifyListeners();
+    return signup;
+  }
+
+  void markVolunteerContacted(String id, {bool contacted = true}) {
+    _volunteers.firstWhere((v) => v.id == id).contacted = contacted;
     notifyListeners();
   }
 

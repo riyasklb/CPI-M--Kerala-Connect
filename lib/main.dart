@@ -1,14 +1,16 @@
 import 'dart:math' as math;
 import 'dart:ui';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'home/donate_screen.dart';
 import 'home/home_pages.dart';
 import 'home/login_screen.dart';
 import 'home/public_pages.dart';
-import 'home/sign_in_screen.dart';
+import 'home/visitor/commitments_carousel.dart';
+import 'home/visitor/get_involved_screen.dart';
+import 'home/visitor/news_feed_screen.dart';
+import 'home/visitor/voter_help_screen.dart';
 import 'organisation/data/org_models.dart';
 import 'organisation/data/org_repository.dart';
 import 'organisation/data/org_session.dart';
@@ -21,10 +23,15 @@ import 'organisation/screens/membership_screen.dart';
 import 'organisation/screens/organisation_hub_screen.dart';
 import 'organisation/screens/tasks_screen.dart';
 import 'organisation/utils/org_format.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+
+import 'l10n/language_picker.dart';
+import 'l10n/l10n.dart';
 
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppLanguage.instance.load();
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -39,14 +46,22 @@ class CpimApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final language = AppLanguage.instance;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'CPI(M) Kerala',
+      // Malayalam calendar, buttons and screen-reader text when Malayalam is on.
+      locale: language.locale,
+      supportedLocales: [for (final l in AppLang.values) l.locale],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(
         useMaterial3: true,
         fontFamily: 'Inter',
+        // Inter has no Malayalam letters; Noto Sans Malayalam draws them.
+        fontFamilyFallback: const ['NotoSansMalayalam'],
         scaffoldBackgroundColor: const Color(0xFFF6EDED),
       ),
+      builder: (context, child) => LanguageScope(child: child!),
       home: const AppGate(),
     );
   }
@@ -88,7 +103,6 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
   final PageController _newsController = PageController();
   int _currentNewsPage = 0;
   int _selectedNavIndex = 0;
-  String _selectedLanguage = 'മലയാളം';
 
   static const Color _brandRed = Color(0xFFB80A0A);
   static const Color _deepRed = Color(0xFF7A0404);
@@ -222,7 +236,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                 _buildSectionHeader(
                   title: 'Latest News',
                   actionLabel: 'View All',
-                  onTap: _openNewsList,
+                  onTap: _isGuest ? () => _goToTab(1) : _openNewsList,
                 ),
                 const SizedBox(height: 9),
                 _buildLatestNewsCarousel(),
@@ -238,6 +252,16 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                   _buildPublicEventCard(_nextPublicEvent)
                 else
                   _buildUpcomingEventCard(_repo.nextMeetingFor(_session.unitId)),
+                const SizedBox(height: 21),
+                _buildSectionHeader(
+                  title: 'What We Stand For',
+                  actionLabel: 'Read',
+                  onTap: () => _push(
+                    const CommitmentViewer(items: partyCommitments),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const CommitmentsCarousel(),
                 const SizedBox(height: 21),
                 _buildSectionHeader(
                   title: 'Photo Gallery',
@@ -256,7 +280,10 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
             left: 13,
             right: 13,
             bottom: MediaQuery.of(context).padding.bottom + 2,
-            child: _buildFloatingBottomNav(),
+            child: ListenableBuilder(
+              listenable: _session,
+              builder: (context, _) => _buildFloatingBottomNav(),
+            ),
           ),
         ],
       ),
@@ -463,7 +490,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                   badge: _session.isSecretary
                       ? _repo.pendingCircularsFor(_session.unitId)
                       : 0,
-                  onTap: _isGuest ? _openNewsList : _openCirculars,
+                  onTap: _isGuest ? () => _goToTab(1) : _openCirculars,
                 ),
               ),
               const SizedBox(width: 8.5),
@@ -538,13 +565,18 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'CPI(M)',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 18.5,
-                  fontWeight: FontWeight.w700,
-                  height: 1.05,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'CPI(M)',
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18.5,
+                    fontWeight: FontWeight.w700,
+                    height: 1.05,
+                  ),
                 ),
               ),
               SizedBox(height: 4),
@@ -567,7 +599,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
           clipBehavior: Clip.none,
           children: [
             IconButton(
-              tooltip: _isGuest ? 'Sign in' : 'Circulars',
+              tooltip: tr(_isGuest ? 'Sign in' : 'Circulars'),
               onPressed: _isGuest ? _openSignIn : _openCirculars,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
@@ -595,52 +627,8 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
         ),
         const SizedBox(width: 10),
 
-        // Malayalam Language Switcher Pill
-        GestureDetector(
-          onTap: () {
-            setState(() {
-              _selectedLanguage =
-                  _selectedLanguage == 'മലയാളം' ? 'English' : 'മലയാളം';
-            });
-          },
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(
-                    color: Colors.white.withOpacity(0.75),
-                    width: 1,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      _selectedLanguage,
-                      style: GoogleFonts.notoSansMalayalam(
-                        color: Colors.white,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(width: 2),
-                    const Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      color: Colors.white,
-                      size: 13,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
+        // Language switch (English / മലയാളം)
+        const LanguageChip(),
       ],
     );
   }
@@ -686,7 +674,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
 
   Widget _buildKnowMoreButton() {
     return InkWell(
-      onTap: _isGuest ? _openNewsList : () => _goToTab(1),
+      onTap: () => _goToTab(1),
       borderRadius: BorderRadius.circular(24),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
@@ -1284,11 +1272,12 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
   }
 
   /// Organisation, Meetings and Tasks tabs.
+  /// Visitors get News, Join and Voter help instead.
   Widget _organisationTab(int index) => _isGuest
       ? switch (index) {
-          1 => const MembersOnlyScreen(title: 'Party', icon: Icons.account_tree_rounded),
-          2 => const MembersOnlyScreen(title: 'Meetings', icon: Icons.event_note_rounded),
-          _ => const MembersOnlyScreen(title: 'Tasks', icon: Icons.assignment_turned_in_rounded),
+          1 => const NewsFeedScreen(),
+          2 => const GetInvolvedScreen(),
+          _ => const VoterHelpScreen(),
         }
       : switch (index) {
         1 => const OrganisationHubScreen(),
@@ -1297,13 +1286,21 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
       };
 
   Widget _buildFloatingBottomNav() {
-    // Filled icons for every tab, as in the reference.
-    const items = [
-      (icon: Icons.home_rounded, label: 'Home'),
-      (icon: Icons.account_tree_rounded, label: 'Party'),
-      (icon: Icons.event_note_rounded, label: 'Meetings'),
-      (icon: Icons.assignment_turned_in_rounded, label: 'Tasks'),
-    ];
+    // Filled icons for every tab, as in the reference. Visitors get
+    // public tabs; members get their party work.
+    final items = _isGuest
+        ? const [
+            (icon: Icons.home_rounded, label: 'Home'),
+            (icon: Icons.newspaper_rounded, label: 'News'),
+            (icon: Icons.volunteer_activism_rounded, label: 'Join'),
+            (icon: Icons.how_to_vote_rounded, label: 'Voter'),
+          ]
+        : const [
+            (icon: Icons.home_rounded, label: 'Home'),
+            (icon: Icons.account_tree_rounded, label: 'Party'),
+            (icon: Icons.event_note_rounded, label: 'Meetings'),
+            (icon: Icons.assignment_turned_in_rounded, label: 'Tasks'),
+          ];
 
     return Container(
       height: 54,

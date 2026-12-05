@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../data/org_models.dart';
@@ -8,6 +8,7 @@ import '../org_tiles.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
 import '../widgets/org_visuals.dart';
+import '../../l10n/l10n.dart';
 
 /// Membership: apply to join, renew, and (for secretaries) review the
 /// applications sent to the branches under them.
@@ -43,7 +44,7 @@ class MembershipScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       IconButton(
-                        tooltip: 'Back',
+                        tooltip: tr('Back'),
                         onPressed: () => Navigator.of(context).maybePop(),
                         icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                       ),
@@ -115,6 +116,25 @@ class MembershipScreen extends StatelessWidget {
                           badge: pending,
                           onTap: () => _open(context, const ApplicationsScreen()),
                         ),
+                      ),
+                      const SizedBox(height: 10),
+                      FadeSlideIn(
+                        index: 3,
+                        child: Builder(builder: (context) {
+                          final offers = OrgRepository.instance
+                              .volunteersWithin(session.unitId)
+                              .where((v) => !v.contacted)
+                              .length;
+                          return _OptionCard(
+                            icon: Icons.volunteer_activism_rounded,
+                            title: 'Volunteer offers',
+                            text: offers == 0
+                                ? 'No new volunteers in ${session.unit.name}.'
+                                : '$offers new volunteer${offers == 1 ? '' : 's'} to call back.',
+                            badge: offers,
+                            onTap: () => _open(context, const VolunteerOffersScreen()),
+                          );
+                        }),
                       ),
                       ],
                       const SizedBox(height: 24),
@@ -408,7 +428,7 @@ class _MembershipApplicationScreenState extends State<MembershipApplicationScree
             controller: _name,
             textCapitalization: TextCapitalization.words,
             decoration: orgInput('Full name', icon: Icons.person_outline_rounded)
-                .copyWith(errorText: _errors['name']),
+                .copyWith(errorText: trn(_errors['name'])),
           ),
           const SizedBox(height: 12),
           Row(
@@ -420,7 +440,7 @@ class _MembershipApplicationScreenState extends State<MembershipApplicationScree
                   controller: _age,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: orgInput('Age').copyWith(errorText: _errors['age']),
+                  decoration: orgInput('Age').copyWith(errorText: trn(_errors['age'])),
                 ),
               ),
               const SizedBox(width: 10),
@@ -429,7 +449,7 @@ class _MembershipApplicationScreenState extends State<MembershipApplicationScree
                   controller: _phone,
                   keyboardType: TextInputType.phone,
                   decoration: orgInput('Mobile number', icon: Icons.phone_outlined)
-                      .copyWith(errorText: _errors['phone']),
+                      .copyWith(errorText: trn(_errors['phone'])),
                 ),
               ),
             ],
@@ -445,7 +465,7 @@ class _MembershipApplicationScreenState extends State<MembershipApplicationScree
             controller: _locality,
             textCapitalization: TextCapitalization.words,
             decoration: orgInput('Locality / ward', icon: Icons.place_outlined)
-                .copyWith(errorText: _errors['locality']),
+                .copyWith(errorText: trn(_errors['locality'])),
           ),
           const SizedBox(height: 18),
           const _FormSection('Branch'),
@@ -454,7 +474,7 @@ class _MembershipApplicationScreenState extends State<MembershipApplicationScree
             borderRadius: BorderRadius.circular(14),
             child: InputDecorator(
               decoration: orgInput('Branch', icon: Icons.home_work_outlined).copyWith(
-                errorText: _errors['branch'],
+                errorText: trn(_errors['branch']),
                 suffixIcon: const Icon(Icons.arrow_drop_down_rounded),
               ),
               child: Text(
@@ -488,7 +508,7 @@ class _MembershipApplicationScreenState extends State<MembershipApplicationScree
               controller: _number,
               textCapitalization: TextCapitalization.characters,
               decoration: orgInput('Membership number', icon: Icons.badge_outlined)
-                  .copyWith(errorText: _errors['number']),
+                  .copyWith(errorText: trn(_errors['number'])),
             ),
           const SizedBox(height: 18),
           if (_isJoin)
@@ -537,7 +557,7 @@ class _FormSection extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Text(
-        title.toUpperCase(),
+        tr(title).toUpperCase(),
         style: const TextStyle(
           color: OrgColors.muted,
           fontSize: 11.5,
@@ -699,7 +719,7 @@ class _SubmittedScreen extends StatelessWidget {
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(),
                 style: orgFilledButton,
-                child: const Text('Done'),
+                child: const Text('OK'),
               ),
             ],
           ),
@@ -922,6 +942,121 @@ class _ApplicationCard extends StatelessWidget {
               child: TextPill(text: a.status.label, color: statusColor),
             ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// Volunteer offers sent from the public "Get involved" page to branches
+/// under the signed-in secretary.
+class VolunteerOffersScreen extends StatelessWidget {
+  const VolunteerOffersScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = OrgRepository.instance;
+    final session = OrgSession.instance;
+    return Scaffold(
+      backgroundColor: OrgColors.background,
+      appBar: AppBar(
+        backgroundColor: OrgColors.background,
+        surfaceTintColor: Colors.transparent,
+        title: const Text('Volunteer offers', style: TextStyle(fontWeight: FontWeight.w700)),
+      ),
+      body: ListenableBuilder(
+        listenable: repo,
+        builder: (context, _) {
+          final offers = repo.volunteersWithin(session.unitId);
+          if (offers.isEmpty) {
+            return const EmptyHint(
+              icon: Icons.volunteer_activism_outlined,
+              message: 'No volunteer offers yet. They appear here when someone '
+                  'signs up from the app.',
+            );
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            itemCount: offers.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            itemBuilder: (context, i) {
+              final v = offers[i];
+              return OrgCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 20,
+                          backgroundColor: OrgColors.brandRed.withValues(alpha: 0.12),
+                          child: Text(
+                            v.name.isEmpty ? '?' : v.name[0].toUpperCase(),
+                            style: const TextStyle(
+                              color: OrgColors.brandRed,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(v.name,
+                                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                              Text(
+                                '${v.age} · ${repo.unit(v.branchId).name} · ${relativeDay(v.submittedAt)}',
+                                style: const TextStyle(color: OrgColors.muted, fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (v.contacted)
+                          const TextPill(text: 'Contacted', color: OrgColors.success),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final s in v.skills) TextPill(text: s, color: OrgColors.brandRed),
+                        TextPill(text: v.availability, color: OrgColors.info),
+                      ],
+                    ),
+                    if (v.note.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(v.note, style: const TextStyle(fontSize: 13)),
+                    ],
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => showOrgSnack(context, 'Call ${v.phone} (demo)'),
+                            style: orgOutlinedButton,
+                            icon: const Icon(Icons.call_rounded, size: 18),
+                            label: Text(v.phone),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: () =>
+                                repo.markVolunteerContacted(v.id, contacted: !v.contacted),
+                            style: orgFilledButton,
+                            child: Text(v.contacted ? 'Undo' : 'Mark contacted'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }

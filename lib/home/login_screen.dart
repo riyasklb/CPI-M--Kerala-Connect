@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -8,6 +8,8 @@ import '../organisation/data/org_repository.dart';
 import '../organisation/data/org_session.dart';
 import '../organisation/org_ui.dart';
 import '../organisation/screens/membership_screen.dart';
+import '../l10n/language_picker.dart';
+import '../l10n/l10n.dart';
 
 /// Login with mobile number and a one-time code (no passwords), styled on
 /// the reference design. "Skip for now" continues as a public visitor.
@@ -212,14 +214,17 @@ class _LoginScreenState extends State<LoginScreen> {
               width: w * 0.46,
               child: Column(
                 children: [
-                  const Text(
-                    'CPI(M)',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 40,
-                      fontWeight: FontWeight.w700,
-                      height: 1.0,
-                      letterSpacing: -0.5,
+                  const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'CPI(M)',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 40,
+                        fontWeight: FontWeight.w700,
+                        height: 1.0,
+                        letterSpacing: -0.5,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -317,7 +322,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         if (_otpError != null) setState(() => _otpError = null);
                       },
                       trailing: IconButton(
-                        tooltip: _showCode ? 'Hide code' : 'Show code',
+                        tooltip: tr(_showCode ? 'Hide code' : 'Show code'),
                         onPressed: () => setState(() => _showCode = !_showCode),
                         icon: Icon(
                           _showCode
@@ -410,6 +415,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
             ),
+            // Language switch, above everything so it can be tapped.
+            Positioned(
+              top: top + 8,
+              left: 14,
+              child: const LanguageChip(fontSize: 12),
+            ),
           ],
         ),
       ),
@@ -465,10 +476,10 @@ class _LoginScreenState extends State<LoginScreen> {
       onChanged: onChanged,
       style: const TextStyle(fontSize: 15.5, color: _ink, letterSpacing: 0.5),
       decoration: InputDecoration(
-        hintText: hint,
+        hintText: tr(hint),
         hintStyle: const TextStyle(color: Color(0xFF6E6466), fontSize: 15.5),
         counterText: '',
-        errorText: error,
+        errorText: trn(error),
         filled: true,
         fillColor: Colors.white.withValues(alpha: 0.55),
         contentPadding: const EdgeInsets.symmetric(vertical: 15),

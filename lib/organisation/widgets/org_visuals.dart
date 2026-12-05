@@ -1,9 +1,10 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../data/org_models.dart';
 import '../org_ui.dart';
+import '../../l10n/l10n.dart';
 
 Color healthColor(int score) => score >= 75
     ? OrgColors.success

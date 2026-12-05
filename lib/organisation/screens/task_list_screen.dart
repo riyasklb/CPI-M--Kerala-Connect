@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../data/org_models.dart';
 import '../data/org_repository.dart';
@@ -6,6 +6,7 @@ import '../org_routes.dart';
 import '../org_tiles.dart';
 import '../org_ui.dart';
 import 'committee_detail_screen.dart';
+import '../../l10n/l10n.dart';
 
 /// A plain list of tasks from several committees.
 class TaskListScreen extends StatelessWidget {

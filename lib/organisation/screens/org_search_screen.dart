@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../data/org_repository.dart';
 import '../data/org_session.dart';
 import '../org_tiles.dart';
 import '../org_ui.dart';
 import '../widgets/member_sheet.dart';
+import '../../l10n/l10n.dart';
 
 /// Find any committee (by name or place) or any member (by name).
 class OrgSearchScreen extends StatefulWidget {
@@ -40,15 +41,15 @@ class _OrgSearchScreenState extends State<OrgSearchScreen> {
           controller: _controller,
           autofocus: true,
           onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(
-            hintText: 'Search committees or members',
+          decoration: InputDecoration(
+            hintText: tr('Search committees or members'),
             border: InputBorder.none,
           ),
         ),
         actions: [
           if (_controller.text.isNotEmpty)
             IconButton(
-              tooltip: 'Clear',
+              tooltip: tr('Clear'),
               onPressed: () => setState(_controller.clear),
               icon: const Icon(Icons.close_rounded),
             ),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../data/org_models.dart';
@@ -10,6 +10,7 @@ import '../widgets/member_sheet.dart';
 import '../widgets/org_visuals.dart';
 import '../widgets/role_switcher.dart';
 import 'membership_screen.dart';
+import '../../l10n/l10n.dart';
 
 /// Party tab for an ordinary branch member: their membership card, branch,
 /// meetings, own tasks, branch circulars and fellow members. Read-only
@@ -440,7 +441,7 @@ class _CardField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          label.toUpperCase(),
+          tr(label).toUpperCase(),
           style: TextStyle(
             color: Colors.white.withValues(alpha: 0.65),
             fontSize: 9.5,
@@ -496,13 +497,13 @@ class _PersonRow extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'Call ${member.name}',
+            tooltip: tr('Call ${member.name}'),
             visualDensity: VisualDensity.compact,
             onPressed: () => contactMember(context, member, ContactMethod.call),
             icon: const Icon(Icons.call_rounded, color: OrgColors.success, size: 21),
           ),
           IconButton(
-            tooltip: 'WhatsApp ${member.name}',
+            tooltip: tr('WhatsApp ${member.name}'),
             visualDensity: VisualDensity.compact,
             onPressed: () => contactMember(context, member, ContactMethod.whatsapp),
             icon: const Icon(Icons.chat_rounded, color: Color(0xFF1FA855), size: 21),

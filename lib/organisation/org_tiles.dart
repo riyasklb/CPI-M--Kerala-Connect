@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import 'data/org_models.dart';
 import 'data/org_repository.dart';
@@ -6,6 +6,7 @@ import 'data/org_session.dart';
 import 'org_routes.dart';
 import 'org_ui.dart';
 import 'utils/org_format.dart';
+import '../l10n/l10n.dart';
 
 /// "Ernakulam › Kochi" for a unit (skips the State Committee and the unit).
 String? unitPathLabel(OrgUnit unit) {
@@ -273,9 +274,9 @@ class ActionTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           IconButton(
-            tooltip: canUpdate
+            tooltip: tr(canUpdate
                 ? 'Mark as ${action.status.next.label.toLowerCase()}'
-                : action.status.label,
+                : action.status.label),
             onPressed: canUpdate ? () => repo.advanceAction(action.id) : null,
             icon: Icon(action.status.icon, color: action.status.color),
           ),

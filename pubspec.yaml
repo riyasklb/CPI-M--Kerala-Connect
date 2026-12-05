@@ -9,8 +9,12 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   cupertino_icons: ^1.0.8
   google_fonts: ^6.2.1
+  url_launcher: ^6.3.3
+  shared_preferences: ^2.5.6
 
 dev_dependencies:
   flutter_test:
@@ -37,4 +41,16 @@ flutter:
         - asset: assets/fonts/Inter-SemiBold.ttf
           weight: 600
         - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+    # Noto Sans Malayalam (SIL Open Font License, see assets/fonts/OFL-NotoSansMalayalam.txt):
+    # draws Malayalam text, which Inter does not cover.
+    - family: NotoSansMalayalam
+      fonts:
+        - asset: assets/fonts/NotoSansMalayalam-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSansMalayalam-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/NotoSansMalayalam-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/NotoSansMalayalam-Bold.ttf
           weight: 700

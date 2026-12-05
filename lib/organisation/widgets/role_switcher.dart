@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../data/org_models.dart';
 import '../data/org_repository.dart';
 import '../data/org_session.dart';
 import '../org_ui.dart';
+import '../../l10n/l10n.dart';
 
 /// "View the app as..." sheet: one secretary at each level of the hierarchy.
 Future<void> showRoleSwitcher(BuildContext context) =>
@@ -123,7 +124,7 @@ class _GroupLabel extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
-        text.toUpperCase(),
+        tr(text).toUpperCase(),
         style: const TextStyle(
           color: OrgColors.muted,
           fontSize: 11.5,

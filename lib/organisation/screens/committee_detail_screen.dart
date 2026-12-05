@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../data/org_models.dart';
@@ -11,6 +11,7 @@ import '../org_ui.dart';
 import '../utils/org_format.dart';
 import '../widgets/member_sheet.dart';
 import '../widgets/org_visuals.dart';
+import '../../l10n/l10n.dart';
 
 enum CommitteeTab { structure, members, meetings, tasks, circulars }
 
@@ -133,7 +134,7 @@ class _CommitteeHeader extends StatelessWidget {
           Row(
             children: [
               IconButton(
-                tooltip: 'Back',
+                tooltip: tr('Back'),
                 onPressed: () => Navigator.of(context).maybePop(),
                 icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
               ),
@@ -453,7 +454,7 @@ class _MembersTab extends StatelessWidget {
         ..add(Padding(
           padding: const EdgeInsets.only(top: 16, bottom: 8),
           child: Text(
-            title.toUpperCase(),
+            tr(title).toUpperCase(),
             style: const TextStyle(
               color: OrgColors.muted,
               fontSize: 11.5,
@@ -655,7 +656,7 @@ class _TasksTabState extends State<_TasksTab> {
             if (OrgSession.instance.isSecretary) const SizedBox(width: 6),
             if (OrgSession.instance.isSecretary)
             IconButton.filled(
-              tooltip: 'Add task',
+              tooltip: tr('Add task'),
               onPressed: _add,
               style: IconButton.styleFrom(
                 backgroundColor: OrgColors.brandRed,

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../data/org_models.dart';
@@ -18,6 +18,7 @@ import 'members_directory_screen.dart';
 import 'membership_screen.dart';
 import 'org_search_screen.dart';
 import 'task_list_screen.dart';
+import '../../l10n/l10n.dart';
 
 /// Personal dashboard for whoever is signed in (see [OrgSession]): their
 /// committee, what needs their attention, and how the units below are doing.

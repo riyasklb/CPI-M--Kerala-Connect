@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../organisation/org_ui.dart';
+import '../l10n/l10n.dart';
 
 /// A news item opened from the Home screen. The article text will come from
 /// the party's news feed once it is connected; until then a note says so.
@@ -41,7 +42,7 @@ class NewsDetailScreen extends StatelessWidget {
                   child: CircleAvatar(
                     backgroundColor: Colors.black.withValues(alpha: 0.35),
                     child: IconButton(
-                      tooltip: 'Back',
+                      tooltip: tr('Back'),
                       onPressed: () => Navigator.of(context).maybePop(),
                       icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                     ),
@@ -130,7 +131,7 @@ class _GalleryViewerState extends State<GalleryViewer> {
                 child: Row(
                   children: [
                     IconButton(
-                      tooltip: 'Close',
+                      tooltip: tr('Close'),
                       onPressed: () => Navigator.of(context).maybePop(),
                       icon: const Icon(Icons.close_rounded, color: Colors.white),
                     ),

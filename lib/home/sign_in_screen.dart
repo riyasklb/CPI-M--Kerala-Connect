@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../organisation/org_ui.dart';
 import '../organisation/screens/membership_screen.dart';
 import 'login_screen.dart';
+import '../l10n/l10n.dart';
 
 /// Shown on the Party, Meetings and Tasks tabs to visitors who are not
 /// signed in.

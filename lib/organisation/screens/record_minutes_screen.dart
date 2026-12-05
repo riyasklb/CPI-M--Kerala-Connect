@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../data/org_models.dart';
 import '../data/org_repository.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
+import '../../l10n/l10n.dart';
 
 /// Minutes for one meeting: what was discussed under each agenda item and
 /// the decisions taken. Saving turns every decision into a task for the
@@ -308,7 +309,7 @@ class _RecordMinutesScreenState extends State<RecordMinutesScreen> {
                 ),
               ),
               IconButton(
-                tooltip: 'Remove decision',
+                tooltip: tr('Remove decision'),
                 visualDensity: VisualDensity.compact,
                 onPressed: () => _removeDecision(d),
                 icon: const Icon(Icons.close_rounded, size: 18, color: OrgColors.muted),
@@ -329,7 +330,7 @@ class _RecordMinutesScreenState extends State<RecordMinutesScreen> {
                     if (d.missingTitle) setState(() => d.missingTitle = false);
                   },
                   decoration: orgInput('What was decided?').copyWith(
-                    errorText: d.missingTitle ? 'Describe the decision' : null,
+                    errorText: trn(d.missingTitle ? 'Describe the decision' : null),
                   ),
                 ),
                 const SizedBox(height: 10),

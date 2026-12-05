@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../data/org_models.dart';
@@ -8,6 +8,8 @@ import '../org_routes.dart';
 import '../org_ui.dart';
 import '../widgets/org_visuals.dart';
 import '../widgets/role_switcher.dart';
+import '../../l10n/language_picker.dart';
+import '../../l10n/l10n.dart';
 
 /// Profile tab for the signed-in secretary.
 class OrgProfileScreen extends StatelessWidget {
@@ -188,23 +190,24 @@ class OrgProfileScreen extends StatelessWidget {
                     const SizedBox(height: 14),
                     const OrgSectionTitle('Settings'),
                     const SizedBox(height: 10),
-                    const OrgCard(
-                      padding: EdgeInsets.symmetric(vertical: 4),
+                    OrgCard(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Column(
                         children: [
                           _SettingRow(
                             icon: Icons.translate_rounded,
                             title: 'Language',
-                            value: 'മലയാളം / English',
+                            value: AppLanguage.instance.lang.label,
+                            onTap: () => showLanguagePicker(context),
                           ),
-                          Divider(height: 1, indent: 52, color: OrgColors.line),
-                          _SettingRow(
+                          const Divider(height: 1, indent: 52, color: OrgColors.line),
+                          const _SettingRow(
                             icon: Icons.notifications_none_rounded,
                             title: 'Notifications',
                             value: 'Circulars, meetings',
                           ),
-                          Divider(height: 1, indent: 52, color: OrgColors.line),
-                          _SettingRow(
+                          const Divider(height: 1, indent: 52, color: OrgColors.line),
+                          const _SettingRow(
                             icon: Icons.lock_outline_rounded,
                             title: 'Privacy',
                             value: 'Phone numbers hidden',
@@ -360,15 +363,21 @@ class _PositionTile extends StatelessWidget {
 }
 
 class _SettingRow extends StatelessWidget {
-  const _SettingRow({required this.icon, required this.title, required this.value});
+  const _SettingRow({
+    required this.icon,
+    required this.title,
+    required this.value,
+    this.onTap,
+  });
 
   final IconData icon;
   final String title;
   final String value;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
@@ -385,8 +394,11 @@ class _SettingRow extends StatelessWidget {
             ),
           ),
           Text(value, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+          if (onTap != null)
+            const Icon(Icons.chevron_right_rounded, color: OrgColors.muted, size: 20),
         ],
       ),
     );
+    return onTap == null ? row : InkWell(onTap: onTap, child: row);
   }
 }

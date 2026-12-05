@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../data/org_models.dart';
@@ -11,6 +11,7 @@ import '../org_ui.dart';
 import '../utils/org_format.dart';
 import '../widgets/org_visuals.dart';
 import '../widgets/page_header.dart';
+import '../../l10n/l10n.dart';
 
 /// Meetings tab: every meeting in the signed-in committee and below it.
 class OrgMeetingsScreen extends StatefulWidget {
@@ -84,7 +85,7 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
               list.add(Padding(
                 padding: const EdgeInsets.only(top: 10, bottom: 8),
                 child: Text(
-                  group.toUpperCase(),
+                  tr(group).toUpperCase(),
                   style: const TextStyle(
                     color: OrgColors.muted,
                     fontSize: 11.5,

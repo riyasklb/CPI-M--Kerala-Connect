@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import '../data/org_models.dart';
 import '../data/org_repository.dart';
 import '../data/org_session.dart';
 import '../org_tiles.dart';
 import '../org_ui.dart';
+import '../../l10n/l10n.dart';
 
 /// Every committee at one level, with a filter box.
 class LevelListScreen extends StatefulWidget {
