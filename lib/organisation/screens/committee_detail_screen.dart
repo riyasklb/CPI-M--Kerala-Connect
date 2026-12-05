@@ -12,6 +12,7 @@ import '../utils/org_format.dart';
 import '../widgets/member_sheet.dart';
 import '../widgets/org_visuals.dart';
 import '../../l10n/l10n.dart';
+import '../../app_features.dart';
 
 enum CommitteeTab { structure, members, meetings, tasks, circulars }
 
@@ -43,7 +44,7 @@ class CommitteeDetailScreen extends StatelessWidget {
       CommitteeTab.members,
       CommitteeTab.meetings,
       CommitteeTab.tasks,
-      CommitteeTab.circulars,
+      if (AppFeatures.circulars) CommitteeTab.circulars,
     ];
     final initialIndex = tabs.contains(initialTab) ? tabs.indexOf(initialTab) : 0;
 

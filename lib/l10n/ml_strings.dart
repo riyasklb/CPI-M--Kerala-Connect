@@ -775,6 +775,7 @@ const Map<String, String> _exact = {
   'Language': 'ഭാഷ',
   'Notifications': 'അറിയിപ്പുകൾ',
   'Circulars, meetings': 'സർക്കുലറുകൾ, യോഗങ്ങൾ',
+  'Meetings, tasks': 'യോഗങ്ങൾ, ചുമതലകൾ',
   'Privacy': 'സ്വകാര്യത',
   'Phone numbers hidden': 'ഫോൺ നമ്പറുകൾ മറച്ചിരിക്കുന്നു',
   'Signing out is turned off in the demo.': 'ഡെമോയിൽ സൈൻ ഔട്ട് ലഭ്യമല്ല.',

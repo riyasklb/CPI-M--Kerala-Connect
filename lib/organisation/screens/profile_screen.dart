@@ -10,6 +10,7 @@ import '../widgets/org_visuals.dart';
 import '../widgets/account_actions.dart';
 import '../../l10n/language_picker.dart';
 import '../../l10n/l10n.dart';
+import '../../app_features.dart';
 
 /// Profile of the logged-in member, with language and sign out.
 class OrgProfileScreen extends StatelessWidget {
@@ -121,7 +122,8 @@ class OrgProfileScreen extends StatelessWidget {
                                 icon: Icons.task_alt_rounded,
                               ),
                             ),
-                            const SizedBox(width: 10),
+                            if (AppFeatures.circulars) const SizedBox(width: 10),
+                            if (AppFeatures.circulars)
                             Expanded(
                               child: _StatTile(
                                 value: received.isEmpty ? '–' : '$answered/${received.length}',
@@ -163,7 +165,7 @@ class OrgProfileScreen extends StatelessWidget {
                           const _SettingRow(
                             icon: Icons.notifications_none_rounded,
                             title: 'Notifications',
-                            value: 'Circulars, meetings',
+                            value: AppFeatures.circulars ? 'Circulars, meetings' : 'Meetings, tasks',
                           ),
                           const Divider(height: 1, indent: 52, color: OrgColors.line),
                           const _SettingRow(

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../utils/org_format.dart' show daysFromToday;
 import 'org_models.dart';
 import '../../backend/backend.dart';
+import '../../app_features.dart';
 
 typedef SeatInfo = ({OrgUnit unit, CommitteeRole role});
 
@@ -209,7 +210,8 @@ class OrgRepository extends ChangeNotifier {
     final tasks = actionsOf(unitId);
     return UnitHealth(
       decisions: decisionRate(unitId),
-      replies: received.isEmpty
+      // Circular replies only count while circulars are switched on.
+      replies: !AppFeatures.circulars || received.isEmpty
           ? null
           : received
                   .where((c) => c.responseOf(unitId).status != ResponseStatus.pending)

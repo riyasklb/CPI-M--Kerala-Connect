@@ -29,6 +29,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'l10n/language_picker.dart';
 import 'l10n/l10n.dart';
+import 'app_features.dart';
+import 'organisation/widgets/account_actions.dart';
 
 
 Future<void> main() async {
@@ -539,10 +541,14 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                   icon: Icons.newspaper_rounded,
                   title: 'Updates',
                   subtitle: 'News & Media',
-                  badge: _session.isSecretary
+                  badge: _session.isSecretary && AppFeatures.circulars
                       ? _repo.pendingCircularsFor(_session.unitId)
                       : 0,
-                  onTap: _isGuest ? () => _goToTab(1) : _openCirculars,
+                  onTap: _isGuest
+                      ? () => _goToTab(1)
+                      : AppFeatures.circulars
+                          ? _openCirculars
+                          : _openNewsList,
                 ),
               ),
               const SizedBox(width: 8.5),
@@ -651,17 +657,29 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
           clipBehavior: Clip.none,
           children: [
             IconButton(
-              tooltip: tr(_isGuest ? 'Sign in' : 'Circulars'),
-              onPressed: _isGuest ? _openSignIn : _openCirculars,
+              tooltip: tr(_isGuest
+                  ? 'Sign in'
+                  : AppFeatures.circulars
+                      ? 'Circulars'
+                      : 'Profile'),
+              onPressed: _isGuest
+                  ? _openSignIn
+                  : AppFeatures.circulars
+                      ? _openCirculars
+                      : () => openProfile(context),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
               icon: Icon(
-                _isGuest ? Icons.account_circle_outlined : Icons.notifications_none_rounded,
+                _isGuest || !AppFeatures.circulars
+                    ? Icons.account_circle_outlined
+                    : Icons.notifications_none_rounded,
                 color: Colors.white,
                 size: 23,
               ),
             ),
-            if (_session.isSecretary && _repo.pendingCircularsFor(_session.unitId) > 0)
+            if (AppFeatures.circulars &&
+                _session.isSecretary &&
+                _repo.pendingCircularsFor(_session.unitId) > 0)
             Positioned(
               right: 2,
               top: 0,

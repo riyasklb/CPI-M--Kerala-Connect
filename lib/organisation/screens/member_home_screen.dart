@@ -11,6 +11,7 @@ import '../widgets/org_visuals.dart';
 import '../widgets/account_actions.dart';
 import 'membership_screen.dart';
 import '../../l10n/l10n.dart';
+import '../../app_features.dart';
 
 /// Party tab for an ordinary branch member: their membership card, branch,
 /// meetings, own tasks, branch circulars and fellow members. Read-only
@@ -157,7 +158,7 @@ class MemberHomeScreen extends StatelessWidget {
                           padding: const EdgeInsets.only(bottom: 10),
                           child: ActionTile(action: a),
                         )),
-                    if (circulars.isNotEmpty) ...[
+                    if (AppFeatures.circulars && circulars.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       reveal(const OrgSectionTitle('Circulars to your branch')),
                       const SizedBox(height: 10),

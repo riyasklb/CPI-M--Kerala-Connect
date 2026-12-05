@@ -19,6 +19,7 @@ import 'membership_screen.dart';
 import 'org_search_screen.dart';
 import 'task_list_screen.dart';
 import '../../l10n/l10n.dart';
+import '../../app_features.dart';
 
 /// Personal dashboard for whoever is signed in (see [OrgSession]): their
 /// committee, what needs their attention, and how the units below are doing.
@@ -100,6 +101,7 @@ class OrganisationHubScreen extends StatelessWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (AppFeatures.circulars) ...[
                           Expanded(
                             child: _AttentionTile(
                               icon: isTop
@@ -113,6 +115,7 @@ class OrganisationHubScreen extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 10),
+                          ],
                           Expanded(
                             child: _AttentionTile(
                               icon: Icons.task_alt_rounded,
@@ -230,7 +233,7 @@ class OrganisationHubScreen extends StatelessWidget {
                           child: _UnitHealthRow(unit: c),
                         )),
                     ],
-                    if (inbox.isNotEmpty || sent.isNotEmpty) ...[
+                    if (AppFeatures.circulars && (inbox.isNotEmpty || sent.isNotEmpty)) ...[
                       const SizedBox(height: 22),
                       reveal(OrgSectionTitle(
                         'Circulars',
@@ -637,8 +640,10 @@ class _PulseCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 MetricBar(label: 'Decisions', value: health.decisions),
                 const SizedBox(height: 6),
-                MetricBar(label: 'Replies', value: health.replies),
-                const SizedBox(height: 6),
+                if (AppFeatures.circulars) ...[
+                  MetricBar(label: 'Replies', value: health.replies),
+                  const SizedBox(height: 6),
+                ],
                 MetricBar(label: 'Tasks on time', value: health.tasksOnTrack),
               ],
             ),
@@ -891,10 +896,11 @@ class _UnitHealthRow extends StatelessWidget {
                       icon: Icons.gavel_rounded,
                       text: 'Decisions ${percent(health.decisions)}',
                     ),
-                    MetaText(
-                      icon: Icons.mark_email_read_rounded,
-                      text: 'Replies ${percent(health.replies)}',
-                    ),
+                    if (AppFeatures.circulars)
+                      MetaText(
+                        icon: Icons.mark_email_read_rounded,
+                        text: 'Replies ${percent(health.replies)}',
+                      ),
                     if (overdue > 0)
                       MetaText(
                         icon: Icons.warning_amber_rounded,
