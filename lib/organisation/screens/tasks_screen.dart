@@ -159,10 +159,14 @@ class _OrgTasksScreenState extends State<OrgTasksScreen> {
                             child: ActionTile(
                               action: shown[i],
                               showCommittee: true,
-                              onTap: session.canSee(shown[i].unitId)
-                                  ? () => openCommittee(context, shown[i].unitId,
-                                      tab: CommitteeTab.tasks)
-                                  : null,
+                              // Decisions open their meeting; other tasks
+                              // open the committee's task list.
+                              onTap: shown[i].meetingId != null
+                                  ? () => openMeeting(context, shown[i].meetingId!)
+                                  : session.canSee(shown[i].unitId)
+                                      ? () => openCommittee(context, shown[i].unitId,
+                                          tab: CommitteeTab.tasks)
+                                      : null,
                             ),
                           ),
                         ),

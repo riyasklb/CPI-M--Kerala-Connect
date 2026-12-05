@@ -116,7 +116,7 @@ class _CommitteeHeader extends StatelessWidget {
     final path = repo.pathTo(unit.id);
     final ancestors = path.sublist(0, path.length - 1);
     final secretary = repo.secretaryOf(unit.id);
-    final rate = repo.attendanceRate(unit.id);
+    final rate = repo.decisionRate(unit.id);
     final top = MediaQuery.paddingOf(context).top;
     final isBranch = unit.level == OrgLevel.branch;
 
@@ -285,7 +285,7 @@ class _CommitteeHeader extends StatelessWidget {
                     const SizedBox(width: 8),
                     _HeaderStat(
                       value: rate == null ? '–' : '${(rate * 100).round()}%',
-                      label: 'Attendance',
+                      label: 'Decisions',
                     ),
                     const SizedBox(width: 8),
                     _HeaderStat(

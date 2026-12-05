@@ -7,22 +7,26 @@ import '../org_forms.dart';
 import '../org_tiles.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
+import 'record_minutes_screen.dart';
 
-/// A single meeting: agenda, attendance roll-call, minutes and decisions.
+/// A single meeting: agenda, minutes, and the decisions taken with how far
+/// each has been carried out.
 class MeetingDetailScreen extends StatelessWidget {
   const MeetingDetailScreen({super.key, required this.meetingId});
 
   final String meetingId;
 
-  Future<void> _markHeld(BuildContext context) async {
-    final minutes = await showDialog<String>(
-      context: context,
-      builder: (_) => const _MinutesDialog(),
+  Future<void> _recordMinutes(BuildContext context) async {
+    final saved = await Navigator.of(context).push<int>(
+      MaterialPageRoute(builder: (_) => RecordMinutesScreen(meetingId: meetingId)),
     );
-    if (minutes == null) return;
-    OrgRepository.instance.markHeld(
-      meetingId,
-      minutes.isEmpty ? 'Meeting held. Minutes to be added.' : minutes,
+    if (saved == null || !context.mounted) return;
+    showOrgSnack(
+      context,
+      saved == 0
+          ? 'Minutes saved.'
+          : 'Minutes saved. $saved ${saved == 1 ? 'decision was' : 'decisions were'} '
+              'sent to members as tasks.',
     );
   }
 
@@ -35,185 +39,106 @@ class MeetingDetailScreen extends StatelessWidget {
         backgroundColor: OrgColors.background,
         body: StatusBarScrim(
           child: ListenableBuilder(
-          listenable: repo,
-          builder: (context, _) {
-            final meeting = repo.meeting(meetingId);
-            final unit = repo.unit(meeting.unitId);
-            final decisions = repo.actionsFromMeeting(meeting.id);
-            final total = unit.seats.length;
-            final present = meeting.present.length;
-            return ListView(
-              padding: EdgeInsets.only(bottom: 32 + MediaQuery.paddingOf(context).bottom),
-              children: [
-                _MeetingHeader(meeting: meeting, unit: unit),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const OrgSectionTitle('Agenda'),
-                      const SizedBox(height: 10),
-                      OrgCard(
-                        child: Column(
-                          children: [
-                            for (var i = 0; i < meeting.agenda.length; i++)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 5),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Container(
-                                      width: 24,
-                                      height: 24,
-                                      alignment: Alignment.center,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: OrgColors.brandRed.withValues(alpha: 0.10),
-                                      ),
-                                      child: Text(
-                                        '${i + 1}',
-                                        style: const TextStyle(
-                                          color: OrgColors.brandRed,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Padding(
-                                        padding: const EdgeInsets.only(top: 2),
-                                        child: Text(
-                                          meeting.agenda[i],
-                                          style: const TextStyle(
-                                            color: OrgColors.text,
-                                            fontSize: 14,
-                                            height: 1.35,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 22),
-                      OrgSectionTitle(
-                        'Attendance',
-                        trailing: Text(
-                          '$present / $total present',
-                          style: const TextStyle(
-                            color: OrgColors.success,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
+            listenable: repo,
+            builder: (context, _) {
+              final meeting = repo.meeting(meetingId);
+              final unit = repo.unit(meeting.unitId);
+              final decisions = repo.actionsFromMeeting(meeting.id);
+              final progress = repo.decisionProgress(meeting.id);
+              final general = decisions.where((a) => a.agendaIndex == null).toList();
+              final hasPassed = daysFromToday(meeting.startsAt) <= 0;
+              return ListView(
+                padding:
+                    EdgeInsets.only(bottom: 32 + MediaQuery.paddingOf(context).bottom),
+                children: [
+                  _MeetingHeader(meeting: meeting, unit: unit),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _FlowSteps(meeting: meeting, done: progress.done, total: progress.total),
+                        const SizedBox(height: 16),
+                        if (!meeting.isHeld) ...[
+                          _MinutesPrompt(
+                            hasPassed: hasPassed,
+                            onRecord: () => _recordMinutes(context),
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      OrgCard(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(4),
-                                child: LinearProgressIndicator(
-                                  value: total == 0 ? 0 : present / total,
-                                  minHeight: 6,
-                                  color: OrgColors.success,
-                                  backgroundColor: OrgColors.line,
-                                ),
-                              ),
-                            ),
-                            if (!meeting.isHeld)
-                              const Padding(
-                                padding: EdgeInsets.fromLTRB(14, 2, 14, 6),
-                                child: Text(
-                                  'Tap members to mark them present as they arrive.',
-                                  style: TextStyle(color: OrgColors.muted, fontSize: 12),
-                                ),
-                              ),
-                            for (final seat in unit.seats)
-                              _AttendanceRow(
-                                member: repo.member(seat.memberId),
-                                roleLabel: seat.role.labelAt(unit.level),
-                                present: meeting.present.contains(seat.memberId),
-                                onTap: () => repo.setPresent(
-                                  meeting.id,
-                                  seat.memberId,
-                                  !meeting.present.contains(seat.memberId),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 22),
-                      const OrgSectionTitle('Minutes'),
-                      const SizedBox(height: 10),
-                      if (meeting.isHeld)
-                        OrgCard(
-                          child: Text(
-                            meeting.minutes,
-                            style: const TextStyle(
-                              color: OrgColors.text,
-                              fontSize: 14,
-                              height: 1.45,
-                            ),
-                          ),
-                        )
-                      else
-                        OrgCard(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              const Text(
-                                'Minutes are recorded once the meeting has been held.',
-                                style: TextStyle(color: OrgColors.muted, fontSize: 13),
-                              ),
-                              const SizedBox(height: 12),
-                              FilledButton.icon(
-                                onPressed: () => _markHeld(context),
-                                style: orgFilledButton,
-                                icon: const Icon(Icons.edit_note_rounded),
-                                label: const Text('Mark as held & add minutes'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      const SizedBox(height: 22),
-                      OrgSectionTitle(
-                        'Decisions & tasks',
-                        trailing: TextButton.icon(
-                          onPressed: () =>
-                              showAddActionSheet(context, unit, meetingId: meeting.id),
-                          style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
-                          icon: const Icon(Icons.add_rounded, size: 18),
-                          label: const Text('Add'),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      if (decisions.isEmpty)
-                        const EmptyHint(
-                          icon: Icons.task_alt_rounded,
-                          message: 'No decisions recorded for this meeting yet.',
-                        )
-                      else
-                        for (final a in decisions)
+                          const SizedBox(height: 22),
+                        ],
+                        const OrgSectionTitle('Agenda'),
+                        const SizedBox(height: 10),
+                        for (var i = 0; i < meeting.agenda.length; i++)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 10),
-                            child: ActionTile(action: a),
+                            child: _AgendaItemCard(
+                              number: i + 1,
+                              title: meeting.agenda[i],
+                              note: meeting.noteFor(i),
+                              decisions:
+                                  decisions.where((a) => a.agendaIndex == i).toList(),
+                            ),
                           ),
-                    ],
+                        if (meeting.isHeld) ...[
+                          if (meeting.minutes.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            const OrgSectionTitle('Summary'),
+                            const SizedBox(height: 10),
+                            OrgCard(
+                              child: Text(
+                                meeting.minutes,
+                                style: const TextStyle(
+                                  color: OrgColors.text,
+                                  fontSize: 14,
+                                  height: 1.45,
+                                ),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 22),
+                          OrgSectionTitle(
+                            'Decisions & follow-up',
+                            trailing: TextButton.icon(
+                              onPressed: () =>
+                                  showAddActionSheet(context, unit, meetingId: meeting.id),
+                              style:
+                                  TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
+                              icon: const Icon(Icons.add_rounded, size: 18),
+                              label: const Text('Add'),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          if (decisions.isEmpty)
+                            const EmptyHint(
+                              icon: Icons.gavel_rounded,
+                              message: 'No decisions recorded for this meeting.',
+                            )
+                          else ...[
+                            OrgCard(
+                              child: DecisionProgress(meetingId: meeting.id),
+                            ),
+                            const SizedBox(height: 10),
+                            for (final a in general)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: ActionTile(action: a, showOrigin: false),
+                              ),
+                            if (general.length < decisions.length)
+                              Text(
+                                general.isEmpty
+                                    ? 'Each decision is listed under its agenda item above.'
+                                    : 'Other decisions are listed under their agenda items above.',
+                                style: const TextStyle(color: OrgColors.muted, fontSize: 12),
+                              ),
+                          ],
+                        ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            );
-          },
-        ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -232,7 +157,7 @@ class _MeetingHeader extends StatelessWidget {
     final d = meeting.startsAt;
     final days = daysFromToday(d);
     final status = meeting.isHeld
-        ? 'Held'
+        ? 'Minutes recorded'
         : days < 0
             ? 'Awaiting minutes'
             : 'Scheduled · ${relativeDay(d)}';
@@ -293,7 +218,7 @@ class _MeetingHeader extends StatelessWidget {
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 22,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     height: 1.15,
                   ),
                 ),
@@ -352,118 +277,234 @@ class _HeaderChip extends StatelessWidget {
   }
 }
 
-class _AttendanceRow extends StatelessWidget {
-  const _AttendanceRow({
-    required this.member,
-    required this.roleLabel,
-    required this.present,
-    required this.onTap,
-  });
+/// Scheduled → Minutes → Decisions → Follow-up, ticked off as the meeting
+/// moves along.
+class _FlowSteps extends StatelessWidget {
+  const _FlowSteps({required this.meeting, required this.done, required this.total});
 
-  final Member member;
-  final String roleLabel;
-  final bool present;
-  final VoidCallback onTap;
+  final Meeting meeting;
+  final int done;
+  final int total;
 
   @override
   Widget build(BuildContext context) {
-    final color = present ? OrgColors.success : OrgColors.muted;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        child: Row(
-          children: [
-            InitialsAvatar(member: member, size: 34),
-            const SizedBox(width: 10),
+    final held = meeting.isHeld;
+    final steps = [
+      (label: 'Scheduled', detail: formatDayMonth(meeting.startsAt), state: 2),
+      (label: 'Minutes', detail: held ? 'Recorded' : 'Pending', state: held ? 2 : 1),
+      (
+        label: 'Decisions',
+        detail: held ? '$total taken' : '–',
+        state: held ? (total > 0 ? 2 : 1) : 0,
+      ),
+      (
+        label: 'Follow-up',
+        detail: total == 0 ? '–' : '$done of $total done',
+        state: total == 0 ? 0 : (done == total ? 2 : 1),
+      ),
+    ];
+    return OrgCard(
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < steps.length; i++)
             Expanded(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          height: 2,
+                          color: i == 0
+                              ? Colors.transparent
+                              : steps[i].state > 0
+                                  ? OrgColors.success
+                                  : OrgColors.line,
+                        ),
+                      ),
+                      _StepDot(state: steps[i].state),
+                      Expanded(
+                        child: Container(
+                          height: 2,
+                          color: i == steps.length - 1
+                              ? Colors.transparent
+                              : steps[i + 1].state > 0
+                                  ? OrgColors.success
+                                  : OrgColors.line,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
                   Text(
-                    member.name,
+                    steps[i].label,
                     style: const TextStyle(
                       color: OrgColors.text,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   Text(
-                    roleLabel,
-                    style: const TextStyle(color: OrgColors.muted, fontSize: 11.5),
+                    steps[i].detail,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: OrgColors.muted, fontSize: 11),
                   ),
                 ],
               ),
             ),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: present
-                    ? OrgColors.success.withValues(alpha: 0.12)
-                    : OrgColors.line.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(present ? Icons.check_rounded : Icons.close_rounded,
-                      size: 14, color: color),
-                  const SizedBox(width: 4),
-                  Text(
-                    present ? 'Present' : 'Absent',
-                    style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }
 }
 
-class _MinutesDialog extends StatefulWidget {
-  const _MinutesDialog();
+class _StepDot extends StatelessWidget {
+  const _StepDot({required this.state});
 
-  @override
-  State<_MinutesDialog> createState() => _MinutesDialogState();
-}
-
-class _MinutesDialogState extends State<_MinutesDialog> {
-  final TextEditingController _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+  /// 0 = not started, 1 = in progress, 2 = done.
+  final int state;
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: OrgColors.background,
-      title: const Text('Minutes'),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        minLines: 4,
-        maxLines: 8,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: orgInput('Minutes', hint: 'What was discussed and decided?'),
+    final color = switch (state) {
+      2 => OrgColors.success,
+      1 => OrgColors.warning,
+      _ => OrgColors.line,
+    };
+    return Container(
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: state == 2 ? color : Colors.white,
+        border: Border.all(color: color, width: 2),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
-          style: FilledButton.styleFrom(backgroundColor: OrgColors.brandRed),
-          child: const Text('Save'),
-        ),
-      ],
+      child: state == 2
+          ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
+          : state == 1
+              ? Center(
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+                  ),
+                )
+              : null,
+    );
+  }
+}
+
+class _MinutesPrompt extends StatelessWidget {
+  const _MinutesPrompt({required this.hasPassed, required this.onRecord});
+
+  final bool hasPassed;
+  final VoidCallback onRecord;
+
+  @override
+  Widget build(BuildContext context) {
+    return OrgCard(
+      borderColor: hasPassed ? OrgColors.warning.withValues(alpha: 0.6) : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                hasPassed ? Icons.edit_note_rounded : Icons.event_available_rounded,
+                color: hasPassed ? OrgColors.warning : OrgColors.info,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  hasPassed
+                      ? 'Record what was discussed and the decisions taken. '
+                          'Each decision goes to the member responsible as a task.'
+                      : 'After the meeting, record the minutes here. Decisions '
+                          'become tasks for the members responsible.',
+                  style: const TextStyle(color: OrgColors.text, fontSize: 13.5, height: 1.35),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (hasPassed)
+            FilledButton.icon(
+              onPressed: onRecord,
+              style: orgFilledButton,
+              icon: const Icon(Icons.edit_note_rounded),
+              label: const Text('Record minutes & decisions'),
+            )
+          else
+            OutlinedButton.icon(
+              onPressed: onRecord,
+              style: orgOutlinedButton,
+              icon: const Icon(Icons.edit_note_rounded),
+              label: const Text('Record minutes'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AgendaItemCard extends StatelessWidget {
+  const _AgendaItemCard({
+    required this.number,
+    required this.title,
+    required this.note,
+    required this.decisions,
+  });
+
+  final int number;
+  final String title;
+  final String note;
+  final List<ActionItem> decisions;
+
+  @override
+  Widget build(BuildContext context) {
+    return OrgCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AgendaNumber(number),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      color: OrgColors.text,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (note.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 34, top: 6),
+              child: Text(
+                note,
+                style: const TextStyle(color: OrgColors.muted, fontSize: 13, height: 1.4),
+              ),
+            ),
+          for (final a in decisions)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: ActionTile(action: a, showOrigin: false),
+            ),
+        ],
+      ),
     );
   }
 }

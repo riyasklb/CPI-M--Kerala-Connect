@@ -110,7 +110,9 @@ class Meeting {
     this.status = MeetingStatus.scheduled,
     Set<String>? present,
     this.minutes = '',
-  }) : present = present ?? <String>{};
+    List<String>? agendaNotes,
+  })  : present = present ?? <String>{},
+        agendaNotes = agendaNotes ?? <String>[];
 
   final String id;
   final String unitId;
@@ -120,11 +122,19 @@ class Meeting {
   final List<String> agenda;
   MeetingStatus status;
 
-  /// Member ids marked present.
+  /// Member ids marked present (not used in the app for now).
   final Set<String> present;
+
+  /// Overall summary of the meeting.
   String minutes;
 
+  /// What was discussed under each agenda item (same order as [agenda]).
+  List<String> agendaNotes;
+
   bool get isHeld => status == MeetingStatus.held;
+
+  /// Discussion notes for agenda item [i], or '' if none were written.
+  String noteFor(int i) => i < agendaNotes.length ? agendaNotes[i] : '';
 }
 
 enum ActionStatus {
@@ -140,6 +150,14 @@ enum ActionStatus {
       ActionStatus.values[(index + 1) % ActionStatus.values.length];
 }
 
+/// One decision taken while recording minutes; becomes an [ActionItem].
+typedef NewDecision = ({
+  int? agendaIndex,
+  String title,
+  String assigneeId,
+  DateTime due,
+});
+
 /// A decision or task assigned to someone on a committee.
 class ActionItem {
   ActionItem({
@@ -150,6 +168,7 @@ class ActionItem {
     required this.due,
     this.status = ActionStatus.open,
     this.meetingId,
+    this.agendaIndex,
   });
 
   final String id;
@@ -161,6 +180,9 @@ class ActionItem {
 
   /// The meeting where this was decided, if any.
   final String? meetingId;
+
+  /// The agenda item of [meetingId] this decision was taken under, if any.
+  final int? agendaIndex;
 
   bool get isDone => status == ActionStatus.done;
   bool get isOverdue => !isDone && daysFromToday(due) < 0;
@@ -234,10 +256,10 @@ class Circular {
 
 /// How well a committee is functioning, from 0 to 1 per part.
 class UnitHealth {
-  const UnitHealth({this.attendance, this.replies, this.tasksOnTrack});
+  const UnitHealth({this.decisions, this.replies, this.tasksOnTrack});
 
-  /// Share of the committee present at held meetings.
-  final double? attendance;
+  /// Share of meeting decisions that have been carried out.
+  final double? decisions;
 
   /// Share of received circulars that have been answered.
   final double? replies;
@@ -247,7 +269,7 @@ class UnitHealth {
 
   /// 0-100: the average of the parts there is data for.
   int get score {
-    final parts = [attendance, replies, tasksOnTrack].whereType<double>().toList();
+    final parts = [decisions, replies, tasksOnTrack].whereType<double>().toList();
     if (parts.isEmpty) return 0;
     return (parts.reduce((a, b) => a + b) / parts.length * 100).round();
   }

@@ -4,10 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'home/home_pages.dart';
+import 'organisation/data/org_models.dart';
+import 'organisation/data/org_repository.dart';
+import 'organisation/data/org_session.dart';
+import 'organisation/org_forms.dart';
+import 'organisation/org_routes.dart';
 import 'organisation/org_ui.dart';
+import 'organisation/screens/circulars_screen.dart';
 import 'organisation/screens/meetings_screen.dart';
 import 'organisation/screens/organisation_hub_screen.dart';
 import 'organisation/screens/tasks_screen.dart';
+import 'organisation/utils/org_format.dart';
 
 
 void main() {
@@ -92,6 +100,45 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
     super.dispose();
   }
 
+  // ------------------------------------------------ navigation from Home
+  OrgRepository get _repo => OrgRepository.instance;
+  OrgSession get _session => OrgSession.instance;
+
+  void _goToTab(int index) => setState(() => _selectedNavIndex = index);
+
+  void _openCirculars() => Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => const CircularsScreen()));
+
+  void _openNews(_NewsItem item) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => NewsDetailScreen(
+            tag: item.tag,
+            title: item.title,
+            meta: item.meta,
+            imageAsset: item.imageAsset,
+          ),
+        ),
+      );
+
+  void _openGallery(int index) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => GalleryViewer(assets: _galleryAssets, initialIndex: index),
+        ),
+      );
+
+  /// "Report an Issue": logs it as a task for the signed-in committee.
+  Future<void> _reportIssue() async {
+    final action = await showAddActionSheet(context, _session.unit);
+    if (action != null && mounted) {
+      showOrgSnack(context, 'Added to ${_session.unit.name} tasks.');
+    }
+  }
+
+  Future<void> _scheduleMeeting() async {
+    final meeting = await showScheduleMeetingSheet(context, _session.unit);
+    if (meeting != null && mounted) openMeeting(context, meeting.id);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -102,14 +149,15 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
           Positioned(
             left: 0,
             right: 0,
-            bottom: MediaQuery.of(context).padding.bottom + 46,
+            // sits right on top of the bar, as in the reference
+            bottom: MediaQuery.of(context).padding.bottom + 2 + 54 - 3,
             child: Opacity(
-              opacity: 0.16,
+              opacity: 1,
               child: SizedBox(
-                height: 46,
+                height: 35,
                 child: Image.asset(
                   'assets/images/kerala_skyline.png',
-                  fit: BoxFit.cover,
+                  fit: BoxFit.fill,
                   errorBuilder: (_, __, ___) =>
                       const CustomPaint(painter: _SkylinePainter()),
                 ),
@@ -121,7 +169,9 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
           if (_selectedNavIndex != 0)
             Positioned.fill(child: StatusBarScrim(child: _organisationTab(_selectedNavIndex)))
           else
-          SingleChildScrollView(
+          ListenableBuilder(
+            listenable: Listenable.merge([_repo, _session]),
+            builder: (context, _) => SingleChildScrollView(
             padding: const EdgeInsets.only(bottom: 104),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,7 +181,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                 _buildSectionHeader(
                   title: 'Latest News',
                   actionLabel: 'View All',
-                  onTap: () {},
+                  onTap: _openCirculars,
                 ),
                 const SizedBox(height: 9),
                 _buildLatestNewsCarousel(),
@@ -139,20 +189,21 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                 _buildSectionHeader(
                   title: 'Upcoming Events',
                   actionLabel: 'View Calendar',
-                  onTap: () {},
+                  onTap: () => _goToTab(2),
                 ),
                 const SizedBox(height: 9),
-                _buildUpcomingEventCard(),
+                _buildUpcomingEventCard(_repo.nextMeetingFor(_session.unitId)),
                 const SizedBox(height: 21),
                 _buildSectionHeader(
                   title: 'Photo Gallery',
                   actionLabel: 'View All',
-                  onTap: () {},
+                  onTap: () => _openGallery(0),
                 ),
                 const SizedBox(height: 10),
                 _buildPhotoGallery(),
               ],
             ),
+          ),
           ),
 
           // Floating Pill Bottom Navigation Bar
@@ -173,15 +224,18 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
     final screenWidth = MediaQuery.of(context).size.width;
     // Top of the logo row; everything in the hero is laid out from here,
     // using the proportions of the reference mockup.
-    final heroTop = topPadding - 4;
-    // The rally photo already ends in the red ribbon + blush curve, so the
-    // hero simply stops where the photo ends (no painted wave needed).
+    final heroTop = topPadding - 12;
+    // The bottom ribbon + blush curve is painted on top of the photo so it
+    // follows the reference exactly (see _HeroRibbonPainter).
     const heroImageAspect = 1672 / 941;
     // Sized so the flag fills the right side (as in the reference) and the
     // photo's ribbon + crowd run down to the quick-action cards.
     final heroImageWidth = 1.269 * screenWidth;
     final heroImageTop = heroTop - 18;
-    final heroHeight = heroImageTop + heroImageWidth / heroImageAspect;
+    final heroHeight = math.max(
+      heroImageTop + heroImageWidth / heroImageAspect,
+      heroTop + 300,
+    );
 
     return Stack(
       clipBehavior: Clip.none,
@@ -287,6 +341,17 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                 ),
               ),
 
+              // Reference ribbon: thick red sweep on the left that slides under
+              // the cards, thin band rising to the top-right, blush below.
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _HeroRibbonPainter(
+                    top: heroTop,
+                    pageColor: _bgBlush,
+                  ),
+                ),
+              ),
+
               // Header & Hero Copy
               Padding(
                 padding: EdgeInsets.fromLTRB(20, heroTop, 18, 0),
@@ -337,36 +402,44 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
         Padding(
           padding: EdgeInsets.only(top: heroTop + 248, left: 16.5, right: 16.5),
           child: Row(
-            children: const [
+            children: [
+              // Updates -> circulars (badge: circulars waiting for our reply)
               Expanded(
                 child: _QuickActionCard(
                   icon: Icons.newspaper_rounded,
                   title: 'Updates',
                   subtitle: 'News & Media',
+                  badge: _repo.pendingCircularsFor(_session.unitId),
+                  onTap: _openCirculars,
                 ),
               ),
-              SizedBox(width: 8.5),
+              const SizedBox(width: 8.5),
+              // Events -> Meetings tab (badge: meetings waiting for minutes)
               Expanded(
                 child: _QuickActionCard(
                   icon: Icons.calendar_month_rounded,
                   title: 'Events',
                   subtitle: 'Programmes',
+                  badge: _repo.awaitingMinutesWithin(_session.unitId).length,
+                  onTap: () => _goToTab(2),
                 ),
               ),
-              SizedBox(width: 8.5),
+              const SizedBox(width: 8.5),
               Expanded(
                 child: _QuickActionCard(
                   icon: Icons.handshake_rounded,
                   title: 'Public\nServices',
                   subtitle: 'Report an Issue',
+                  onTap: _reportIssue,
                 ),
               ),
-              SizedBox(width: 8.5),
+              const SizedBox(width: 8.5),
               Expanded(
                 child: _QuickActionCard(
                   icon: Icons.badge_rounded,
                   title: 'Membership',
                   subtitle: 'Join / Renew',
+                  onTap: () => _goToTab(1),
                 ),
               ),
             ],
@@ -433,7 +506,8 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
           clipBehavior: Clip.none,
           children: [
             IconButton(
-              onPressed: () {},
+              tooltip: 'Circulars',
+              onPressed: _openCirculars,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
               icon: const Icon(
@@ -442,6 +516,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                 size: 23,
               ),
             ),
+            if (_repo.pendingCircularsFor(_session.unitId) > 0)
             Positioned(
               right: 2,
               top: 0,
@@ -511,7 +586,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
 
   Widget _buildKnowMoreButton() {
     return InkWell(
-      onTap: () {},
+      onTap: () => _goToTab(1),
       borderRadius: BorderRadius.circular(24),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
@@ -609,7 +684,9 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
               final item = _newsItems[index];
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 17),
-                child: Container(
+                child: GestureDetector(
+                  onTap: () => _openNews(item),
+                  child: Container(
                   decoration: BoxDecoration(
                     color: const Color(0xFFFAF3F3),
                     borderRadius: BorderRadius.circular(12),
@@ -740,6 +817,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                     ],
                   ),
                 ),
+                ),
               );
             },
           ),
@@ -766,10 +844,16 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
     );
   }
 
-  Widget _buildUpcomingEventCard() {
+  /// Next meeting for the signed-in committee (or the units below it).
+  Widget _buildUpcomingEventCard(Meeting? meeting) {
+    if (meeting == null) return _buildNoMeetingCard();
+    final d = meeting.startsAt;
+    final unit = _repo.unit(meeting.unitId);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.5),
-      child: Container(
+      child: GestureDetector(
+        onTap: () => openMeeting(context, meeting.id),
+        child: Container(
         height: 70,
         decoration: BoxDecoration(
           color: const Color(0xFFF9F1F1),
@@ -823,14 +907,14 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
               Row(
                 children: [
                   // Date column
-                  const SizedBox(
+                  SizedBox(
                     width: 75,
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          'AUG',
-                          style: TextStyle(
+                          monthShort(d).toUpperCase(),
+                          style: const TextStyle(
                             color: _brandRed,
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
@@ -838,8 +922,8 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                           ),
                         ),
                         Text(
-                          '02',
-                          style: TextStyle(
+                          twoDigits(d.day),
+                          style: const TextStyle(
                             color: _deepRed,
                             fontSize: 25,
                             fontWeight: FontWeight.w700,
@@ -847,8 +931,8 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                           ),
                         ),
                         Text(
-                          'Sat',
-                          style: TextStyle(
+                          weekdayShort(d),
+                          style: const TextStyle(
                             color: Color(0xFF3E3535),
                             fontSize: 9.5,
                             fontWeight: FontWeight.w600,
@@ -866,9 +950,9 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                   ),
 
                   // Event Title, Venue & Time
-                  const Expanded(
+                  Expanded(
                     child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -877,29 +961,31 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
                             child: Text(
-                              'State Committee Meeting',
+                              meeting.unitId == _session.unitId
+                                  ? meeting.title
+                                  : '${unit.name} meeting',
                               maxLines: 1,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 color: _darkText,
                                 fontSize: 10.2,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
-                          SizedBox(height: 4),
+                          const SizedBox(height: 4),
                           Row(
                             children: [
-                              Icon(
+                              const Icon(
                                 Icons.location_on_outlined,
                                 size: 10.5,
                                 color: Color(0xFF4A4040),
                               ),
-                              SizedBox(width: 4),
+                              const SizedBox(width: 4),
                               Expanded(
                                 child: Text(
-                                  'Thiruvananthapuram',
+                                  meeting.venue,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
+                                  style: const TextStyle(
                                     color: Color(0xFF3A3232),
                                     fontSize: 8.2,
                                     fontWeight: FontWeight.w400,
@@ -908,18 +994,18 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                               ),
                             ],
                           ),
-                          SizedBox(height: 3),
+                          const SizedBox(height: 3),
                           Row(
                             children: [
-                              Icon(
+                              const Icon(
                                 Icons.access_time_rounded,
                                 size: 10.5,
                                 color: Color(0xFF4A4040),
                               ),
-                              SizedBox(width: 4),
+                              const SizedBox(width: 4),
                               Text(
-                                '9:30 AM',
-                                style: TextStyle(
+                                '${formatTime(d)} · ${relativeDay(d)}',
+                                style: const TextStyle(
                                   color: Color(0xFF3A3232),
                                   fontSize: 8.2,
                                   fontWeight: FontWeight.w400,
@@ -936,7 +1022,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                   Padding(
                     padding: const EdgeInsets.only(right: 12),
                     child: InkWell(
-                      onTap: () {},
+                      onTap: () => openMeeting(context, meeting.id),
                       borderRadius: BorderRadius.circular(22),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -962,7 +1048,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'Register',
+                              'View',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 9.2,
@@ -986,6 +1072,39 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
           ),
         ),
       ),
+      ),
+    );
+  }
+
+  Widget _buildNoMeetingCard() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.5),
+      child: Container(
+        height: 70,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF9F1F1),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white, width: 1.5),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.event_busy_rounded, color: _brandRed, size: 22),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'No meetings scheduled yet',
+                style: TextStyle(color: _darkText, fontSize: 10.5, fontWeight: FontWeight.w600),
+              ),
+            ),
+            TextButton(
+              onPressed: _scheduleMeeting,
+              style: TextButton.styleFrom(foregroundColor: _brandRed),
+              child: const Text('Schedule', style: TextStyle(fontSize: 10)),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -998,7 +1117,9 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
         itemCount: _galleryAssets.length,
         separatorBuilder: (_, __) => const SizedBox(width: 4),
         itemBuilder: (context, index) {
-          return Container(
+          return GestureDetector(
+            onTap: () => _openGallery(index),
+            child: Container(
             width: 98,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(7),
@@ -1032,6 +1153,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                 ),
               ),
             ),
+            ),
           );
         },
       ),
@@ -1046,121 +1168,158 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
       };
 
   Widget _buildFloatingBottomNav() {
+    // Filled icons for every tab, as in the reference.
     const items = [
-      (icon: Icons.home_outlined, activeIcon: Icons.home_rounded, label: 'Home'),
-      (
-        icon: Icons.account_tree_outlined,
-        activeIcon: Icons.account_tree_rounded,
-        label: 'Party',
-      ),
-      (
-        icon: Icons.event_note_outlined,
-        activeIcon: Icons.event_note_rounded,
-        label: 'Meetings',
-      ),
-      (
-        icon: Icons.assignment_turned_in_outlined,
-        activeIcon: Icons.assignment_turned_in_rounded,
-        label: 'Tasks',
-      ),
+      (icon: Icons.home_rounded, label: 'Home'),
+      (icon: Icons.account_tree_rounded, label: 'Party'),
+      (icon: Icons.event_note_rounded, label: 'Meetings'),
+      (icon: Icons.assignment_turned_in_rounded, label: 'Tasks'),
     ];
 
     return Container(
-      height: 58,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      height: 54,
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.96),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: Colors.white, width: 1.5),
+        borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF5A0000).withOpacity(0.13),
-            blurRadius: 24,
+            color: const Color(0xFF7A1010).withOpacity(0.12),
+            blurRadius: 22,
             offset: const Offset(0, 8),
           ),
         ],
       ),
-      child: Row(
-        children: List.generate(items.length, (index) {
-          final isSelected = _selectedNavIndex == index;
-          final item = items[index];
-          return Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => setState(() => _selectedNavIndex = index),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 240),
-                    curve: Curves.easeOutCubic,
-                    width: isSelected ? 54 : 70,
-                    height: 45,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(22.5),
-                      // Selected: glowing red pill, as in the reference
-                      gradient: isSelected
-                          ? const RadialGradient(
-                              center: Alignment(-0.25, -0.45),
-                              radius: 1.05,
-                              colors: [
-                                Color(0xFFFF2B2B),
-                                Color(0xFFD10C0C),
-                                Color(0xFFA30505),
-                              ],
-                            )
-                          : null,
-                      boxShadow: isSelected
-                          ? [
-                              BoxShadow(
-                                color: const Color(0xFFE01010).withOpacity(0.45),
-                                blurRadius: 12,
-                                spreadRadius: 0.5,
-                                offset: const Offset(0, 4),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // Frosted-glass bar (clipped), with the tabs drawn unclipped on top
+          // so the selected tab's glow can spill outside the bar.
+          Positioned.fill(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.white.withOpacity(0.86),
+                  const Color(0xFFF8EEEE).withOpacity(0.80),
+                ],
+              ),
+              border: Border.all(
+                color: Colors.white.withOpacity(0.95),
+                width: 1.3,
+              ),
+            ),
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              children: List.generate(items.length, (index) {
+                final isSelected = _selectedNavIndex == index;
+                final item = items[index];
+                return Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => _selectedNavIndex = index),
+                    child: SizedBox(
+                      height: 54,
+                      child: Stack(
+                      clipBehavior: Clip.none,
+                      alignment: Alignment.center,
                       children: [
-                        Icon(
-                          isSelected ? item.activeIcon : item.icon,
-                          color: isSelected ? Colors.white : const Color(0xFF565C66),
-                          size: 21,
+                        // Glowing red rounded-square for the selected tab
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 240),
+                          curve: Curves.easeOutCubic,
+                          width: 54,
+                          height: 47,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(23),
+                            gradient: isSelected
+                                ? const RadialGradient(
+                                    center: Alignment(-0.2, -0.5),
+                                    radius: 1.1,
+                                    colors: [
+                                      Color(0xFFFF3030),
+                                      Color(0xFFF00A0A),
+                                      Color(0xFFC80202),
+                                    ],
+                                  )
+                                : null,
+                            boxShadow: isSelected
+                                ? [
+                                    BoxShadow(
+                                      color: const Color(0xFFFF1A1A)
+                                          .withOpacity(0.65),
+                                      blurRadius: 18,
+                                      spreadRadius: 2,
+                                    ),
+                                    BoxShadow(
+                                      color: const Color(0xFFFF0000)
+                                          .withOpacity(0.28),
+                                      blurRadius: 34,
+                                      spreadRadius: 8,
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                item.icon,
+                                size: 23,
+                                color: isSelected
+                                    ? Colors.white
+                                    : const Color(0xFF5B5F66),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                item.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.visible,
+                                softWrap: false,
+                                style: TextStyle(
+                                  color: isSelected
+                                      ? Colors.white
+                                      : const Color(0xFF1E1F22),
+                                  fontSize: 9.8,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.1,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: 1),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            item.label,
-                            maxLines: 1,
-                            style: TextStyle(
-                              color: isSelected ? Colors.white : const Color(0xFF2B2D30),
-                              fontSize: 9.5,
-                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                        // Short red underline sitting on the bar's bottom edge
+                        Positioned(
+                          bottom: 0,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 240),
+                            width: isSelected ? 24 : 0,
+                            height: 3,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFD50F0F),
+                              borderRadius: BorderRadius.circular(2),
                             ),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  // Short red underline under the selected tab
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 240),
-                    width: isSelected ? 24 : 0,
-                    height: 2,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFD60D0D),
-                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                ],
-              ),
+                );
+              }),
             ),
-          );
-        }),
+          ),
+        ],
       ),
     );
   }
@@ -1171,15 +1330,59 @@ class _QuickActionCard extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
+  final VoidCallback? onTap;
+
+  /// Red count in the corner (things waiting for you); hidden when 0.
+  final int badge;
 
   const _QuickActionCard({
     required this.icon,
     required this.title,
     required this.subtitle,
+    this.onTap,
+    this.badge = 0,
   });
 
   @override
   Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          _card(),
+          if (badge > 0)
+            Positioned(
+              top: -4,
+              right: -3,
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 17),
+                height: 17,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE01010),
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: Colors.white, width: 1.5),
+                ),
+                child: Text(
+                  '$badge',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    height: 1,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _card() {
     return Container(
       height: 77,
       padding: const EdgeInsets.fromLTRB(5, 8, 5, 7),
@@ -1264,6 +1467,121 @@ class _QuickActionCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Bottom of the hero, traced from the reference mockup. All y values are
+/// points below [top] (the logo row); x values are fractions of the width.
+class _HeroRibbonPainter extends CustomPainter {
+  final double top;
+  final Color pageColor;
+
+  const _HeroRibbonPainter({required this.top, required this.pageColor});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    Offset p(double fx, double y) => Offset(fx * w, top + y);
+
+    // Lower edge of the ribbon = upper edge of the blush area.
+    // Right edge high (199) -> under card 3 (247) -> left edge low (292).
+    void lowerEdge(Path path) {
+      final a = p(0.60, 247), c1 = p(0.86, 213), c2 = p(0.70, 238);
+      path
+        ..cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, a.dx, a.dy);
+      final b = p(0, 292), d1 = p(0.36, 257), d2 = p(0.13, 276);
+      path.cubicTo(d1.dx, d1.dy, d2.dx, d2.dy, b.dx, b.dy);
+    }
+
+    // 1. Red ribbon: thick on the left, tapering to a thin band that rises
+    //    to the top-right corner.
+    final ribbon = Path()..moveTo(0, top + 222);
+    var c1 = p(0.30, 226), c2 = p(0.48, 243), e = p(0.62, 237);
+    ribbon.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, e.dx, e.dy);
+    c1 = p(0.76, 229);
+    c2 = p(0.90, 196);
+    e = p(1.0, 180);
+    ribbon
+      ..cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, e.dx, e.dy)
+      ..lineTo(w, top + 199);
+    lowerEdge(ribbon);
+    ribbon.close();
+
+    final bounds = Rect.fromLTWH(0, top + 175, w, 125);
+    canvas.drawPath(
+      ribbon,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFFC80E0E),
+            Color(0xFFE82020),
+            Color(0xFFB20909),
+            Color(0xFFDD1717),
+            Color(0xFFA80707),
+          ],
+          stops: [0.0, 0.3, 0.55, 0.78, 1.0],
+        ).createShader(bounds),
+    );
+
+    // Silk sheen along the top of the ribbon.
+    final sheen = Path()..moveTo(0, top + 226);
+    c1 = p(0.30, 230);
+    c2 = p(0.48, 246);
+    e = p(0.62, 240);
+    sheen.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, e.dx, e.dy);
+    canvas.drawPath(
+      sheen,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5
+        ..color = Colors.white.withOpacity(0.10)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+    );
+    // Thin glossy highlight on the ribbon's upper edge (as in the reference).
+    final rimTop = Path()..moveTo(0, top + 223.5);
+    c1 = p(0.30, 227.5);
+    c2 = p(0.48, 244.5);
+    e = p(0.62, 238.5);
+    rimTop.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, e.dx, e.dy);
+    c1 = p(0.76, 230.5);
+    c2 = p(0.90, 197.5);
+    e = p(1.0, 181.5);
+    rimTop.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, e.dx, e.dy);
+    canvas.drawPath(
+      rimTop,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = const Color(0xFFFFB3B3).withOpacity(0.55)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 0.6),
+    );
+
+    // 2. Blush area below the ribbon (the page colour).
+    final blush = Path()..moveTo(w, top + 199);
+    lowerEdge(blush);
+    blush
+      ..lineTo(0, size.height)
+      ..lineTo(w, size.height)
+      ..close();
+    canvas.drawPath(blush, Paint()..color = pageColor);
+
+    // Soft white rim where the blush meets the ribbon.
+    final rim = Path()..moveTo(w, top + 199);
+    lowerEdge(rim);
+    canvas.drawPath(
+      rim,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = Colors.white.withOpacity(0.55)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _HeroRibbonPainter old) =>
+      old.top != top || old.pageColor != pageColor;
 }
 
 class _NewsItem {

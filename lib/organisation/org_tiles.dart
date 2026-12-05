@@ -116,37 +116,27 @@ class ChildUnitCard extends StatelessWidget {
   }
 }
 
-class AttendanceBar extends StatelessWidget {
-  const AttendanceBar({super.key, required this.present, required this.total});
+/// "2 of 3 decisions done" bar for a meeting whose minutes are recorded.
+class DecisionProgress extends StatelessWidget {
+  const DecisionProgress({super.key, required this.meetingId});
 
-  final int present;
-  final int total;
+  final String meetingId;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: total == 0 ? 0 : present / total,
-              minHeight: 5,
-              color: OrgColors.success,
-              backgroundColor: OrgColors.line,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          '$present/$total present',
-          style: const TextStyle(
-            color: OrgColors.success,
-            fontSize: 11.5,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ],
+    final p = OrgRepository.instance.decisionProgress(meetingId);
+    if (p.total == 0) {
+      return const TextPill(text: 'Minutes recorded', color: OrgColors.success);
+    }
+    final allDone = p.done == p.total;
+    return ProgressLine(
+      value: p.done / p.total,
+      label: p.total == 1
+          ? (allDone ? 'Decision done' : 'Decision not done yet')
+          : allDone
+              ? 'All ${p.total} decisions done'
+              : '${p.done} of ${p.total} decisions done',
+      color: allDone ? OrgColors.success : OrgColors.info,
     );
   }
 }
@@ -231,7 +221,7 @@ class MeetingTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 if (meeting.isHeld)
-                  AttendanceBar(present: meeting.present.length, total: unit.seats.length)
+                  DecisionProgress(meetingId: meeting.id)
                 else
                   TextPill(
                     text: days < 0 ? 'Awaiting minutes' : relativeDay(d),
@@ -249,10 +239,19 @@ class MeetingTile extends StatelessWidget {
 
 /// Task row. Tapping the circle moves it Open -> In progress -> Done.
 class ActionTile extends StatelessWidget {
-  const ActionTile({super.key, required this.action, this.showCommittee = false, this.onTap});
+  const ActionTile({
+    super.key,
+    required this.action,
+    this.showCommittee = false,
+    this.showOrigin = true,
+    this.onTap,
+  });
 
   final ActionItem action;
   final bool showCommittee;
+
+  /// Shows "Decided at the ... meeting" for tasks that came from a meeting.
+  final bool showOrigin;
   final VoidCallback? onTap;
 
   @override
@@ -261,6 +260,8 @@ class ActionTile extends StatelessWidget {
     final unit = repo.unit(action.unitId);
     final assignee = repo.member(action.assigneeId);
     final overdue = action.isOverdue;
+    final meetingId = showOrigin ? action.meetingId : null;
+    final origin = meetingId == null ? null : repo.meeting(meetingId);
     return OrgCard(
       onTap: onTap,
       padding: const EdgeInsets.fromLTRB(4, 8, 12, 10),
@@ -313,6 +314,15 @@ class ActionTile extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (origin != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: MetaText(
+                        icon: Icons.gavel_rounded,
+                        text: 'Decided at the ${formatDayMonth(origin.startsAt)} meeting',
+                        color: OrgColors.deepRed,
+                      ),
+                    ),
                 ],
               ),
             ),

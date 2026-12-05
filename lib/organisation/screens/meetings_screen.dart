@@ -5,6 +5,7 @@ import '../data/org_models.dart';
 import '../data/org_repository.dart';
 import '../data/org_session.dart';
 import '../org_forms.dart';
+import '../org_routes.dart';
 import '../org_tiles.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
@@ -38,6 +39,7 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
     final meeting = await showScheduleMeetingSheet(context, OrgSession.instance.unit);
     if (meeting != null && mounted) {
       showOrgSnack(context, 'Meeting scheduled for ${formatDate(meeting.startsAt)}.');
+      openMeeting(context, meeting.id);
     }
   }
 
@@ -56,6 +58,8 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
               .where((m) => session.canSee(m.unitId) && daysFromToday(m.startsAt) >= 0)
               .toList();
           final held = repo.heldMeetingsWithin(unit.id);
+          // Meetings that have taken place but have no minutes yet come first.
+          final awaiting = repo.awaitingMinutesWithin(unit.id);
           final today = dateOnly(DateTime.now());
           final days = [
             for (var i = 0; i < 14; i++) DateTime(today.year, today.month, today.day + i),
@@ -64,7 +68,7 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
           final shown = _held
               ? held
               : selected == null
-                  ? upcoming
+                  ? [...awaiting, ...upcoming]
                   : upcoming.where((m) => _sameDay(m.startsAt, selected)).toList();
 
           final list = <Widget>[];
@@ -73,7 +77,9 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
           for (final m in shown) {
             final group = _held
                 ? '${monthShort(m.startsAt)} ${m.startsAt.year}'
-                : _upcomingGroup(m.startsAt);
+                : daysFromToday(m.startsAt) < 0
+                    ? 'Awaiting minutes'
+                    : _upcomingGroup(m.startsAt);
             if (group != lastGroup) {
               list.add(Padding(
                 padding: const EdgeInsets.only(top: 10, bottom: 8),
@@ -122,7 +128,10 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     PillToggle(
-                      labels: ['Upcoming ${upcoming.length}', 'Held ${held.length}'],
+                      labels: [
+                        'Upcoming ${upcoming.length + awaiting.length}',
+                        'Held ${held.length}',
+                      ],
                       index: _held ? 1 : 0,
                       onChanged: (i) => setState(() {
                         _held = i == 1;

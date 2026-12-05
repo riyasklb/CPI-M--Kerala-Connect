@@ -185,6 +185,18 @@ class _SampleBuilder {
       },
       minutes: _minutes,
     ));
+    // The committees in the "Viewing as" switcher met yesterday and still
+    // have to record minutes, so the demo can start from there.
+    if (_demoUnits.contains(u.id)) {
+      _meetings.add(Meeting(
+        id: 'mt-${u.id}-y',
+        unitId: u.id,
+        title: title,
+        startsAt: _day(-1, u.level),
+        venue: defaultVenueFor(u),
+        agenda: _agenda(u.level, k + 3),
+      ));
+    }
     _meetings.add(Meeting(
       id: 'mt-${u.id}-2',
       unitId: u.id,
@@ -367,6 +379,14 @@ class _SampleBuilder {
       s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
 }
 
+const Set<String> _demoUnits = {
+  'state',
+  'd-ernakulam',
+  'd-ernakulam-kochi',
+  'd-ernakulam-kochi-fort-kochi',
+  'd-ernakulam-kochi-fort-kochi-amaravathi',
+};
+
 const String _minutes =
     'The secretary presented the report. Members discussed each agenda item '
     'and the committee agreed on the follow-up tasks listed below.';
@@ -448,7 +468,7 @@ const Map<OrgLevel, List<String>> _agendaPool = {
   ],
   OrgLevel.local: [
     'Report from the Area Committee',
-    'Branch meeting attendance',
+    'Branch meeting reports',
     'Ward-level public issues',
     'Membership fee collection',
     'Upcoming programmes',

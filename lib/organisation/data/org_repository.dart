@@ -1,12 +1,13 @@
 import 'package:flutter/foundation.dart';
 
+import '../utils/org_format.dart' show daysFromToday;
 import 'org_models.dart';
 import 'org_sample_data.dart';
 
 typedef SeatInfo = ({OrgUnit unit, CommitteeRole role});
 
 /// In-memory store for the organisation module. Screens listen to it and
-/// rebuild when meetings, attendance or tasks change. Replace the sample
+/// rebuild when meetings, minutes or tasks change. Replace the sample
 /// data with an API or database later; the screens only use these methods.
 class OrgRepository extends ChangeNotifier {
   OrgRepository({
@@ -147,7 +148,7 @@ class OrgRepository extends ChangeNotifier {
     final received = circularsTo(unitId);
     final tasks = actionsOf(unitId);
     return UnitHealth(
-      attendance: attendanceRate(unitId),
+      decisions: decisionRate(unitId),
       replies: received.isEmpty
           ? null
           : received
@@ -169,7 +170,7 @@ class OrgRepository extends ChangeNotifier {
     }
 
     return UnitHealth(
-      attendance: average(all.map((h) => h.attendance)),
+      decisions: average(all.map((h) => h.decisions)),
       replies: average(all.map((h) => h.replies)),
       tasksOnTrack: average(all.map((h) => h.tasksOnTrack)),
     );
@@ -190,13 +191,63 @@ class OrgRepository extends ChangeNotifier {
       _meetings.where((m) => m.isHeld && m.unitId == unitId).toList()
         ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
 
-  /// Average share of the committee present at held meetings.
-  double? attendanceRate(String unitId) {
-    final held = heldMeetings(unitId);
-    final size = unit(unitId).seats.length;
-    if (held.isEmpty || size == 0) return null;
-    final present = held.fold<int>(0, (sum, m) => sum + m.present.length);
-    return present / (held.length * size);
+  /// Meetings whose date has passed but whose minutes are not recorded yet,
+  /// in [scopeId] and the units below it, oldest first.
+  List<Meeting> awaitingMinutesWithin(String scopeId) => _meetings
+      .where((m) =>
+          !m.isHeld && daysFromToday(m.startsAt) < 0 && isWithin(m.unitId, scopeId))
+      .toList()
+    ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+
+  /// The next meeting from today on: the committee's own first, otherwise
+  /// the soonest one in the units below it.
+  Meeting? nextMeetingFor(String scopeId) {
+    final coming = upcomingMeetings()
+        .where((m) => daysFromToday(m.startsAt) >= 0 && isWithin(m.unitId, scopeId))
+        .toList();
+    return coming.where((m) => m.unitId == scopeId).firstOrNull ?? coming.firstOrNull;
+  }
+
+  /// Decisions from this meeting: how many are done out of how many.
+  ({int done, int total}) decisionProgress(String meetingId) {
+    final list = _actions.where((a) => a.meetingId == meetingId);
+    return (done: list.where((a) => a.isDone).length, total: list.length);
+  }
+
+  /// Share of a committee's meeting decisions that are done.
+  double? decisionRate(String unitId) {
+    final list = _actions.where((a) => a.unitId == unitId && a.meetingId != null).toList();
+    if (list.isEmpty) return null;
+    return list.where((a) => a.isDone).length / list.length;
+  }
+
+  /// Saves the minutes of a meeting and turns each decision into a task for
+  /// the person responsible, so it shows in their Tasks tab.
+  List<ActionItem> recordMinutes(
+    String meetingId, {
+    required String summary,
+    required List<String> agendaNotes,
+    required List<NewDecision> decisions,
+  }) {
+    final m = meeting(meetingId)
+      ..status = MeetingStatus.held
+      ..minutes = summary
+      ..agendaNotes = agendaNotes;
+    final created = <ActionItem>[
+      for (final d in decisions)
+        ActionItem(
+          id: 'new-task-${_nextId++}',
+          unitId: m.unitId,
+          title: d.title,
+          assigneeId: d.assigneeId,
+          due: d.due,
+          meetingId: m.id,
+          agendaIndex: d.agendaIndex,
+        ),
+    ];
+    _actions.addAll(created);
+    notifyListeners();
+    return created;
   }
 
   Meeting scheduleMeeting({
@@ -217,23 +268,6 @@ class OrgRepository extends ChangeNotifier {
     _meetings.add(meeting);
     notifyListeners();
     return meeting;
-  }
-
-  void setPresent(String meetingId, String memberId, bool present) {
-    final m = meeting(meetingId);
-    if (present) {
-      m.present.add(memberId);
-    } else {
-      m.present.remove(memberId);
-    }
-    notifyListeners();
-  }
-
-  void markHeld(String meetingId, String minutes) {
-    meeting(meetingId)
-      ..status = MeetingStatus.held
-      ..minutes = minutes;
-    notifyListeners();
   }
 
   // -------------------------------------------------------------------- tasks
@@ -257,6 +291,7 @@ class OrgRepository extends ChangeNotifier {
     required String assigneeId,
     required DateTime due,
     String? meetingId,
+    int? agendaIndex,
   }) {
     final action = ActionItem(
       id: 'new-task-${_nextId++}',
@@ -265,6 +300,7 @@ class OrgRepository extends ChangeNotifier {
       assigneeId: assigneeId,
       due: due,
       meetingId: meetingId,
+      agendaIndex: agendaIndex,
     );
     _actions.add(action);
     notifyListeners();

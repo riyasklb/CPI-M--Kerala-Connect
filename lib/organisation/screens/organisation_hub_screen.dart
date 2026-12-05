@@ -150,8 +150,8 @@ class OrganisationHubScreen extends StatelessWidget {
                       )),
                       const SizedBox(height: 4),
                       reveal(const Text(
-                        'Health combines meeting attendance, replies to circulars '
-                        'and tasks done on time.',
+                        'Health combines meeting decisions carried out, replies to '
+                        'circulars and tasks done on time.',
                         style: TextStyle(color: OrgColors.muted, fontSize: 12.5),
                       )),
                       const SizedBox(height: 12),
@@ -467,7 +467,7 @@ class _PulseCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
-                MetricBar(label: 'Attendance', value: health.attendance),
+                MetricBar(label: 'Decisions', value: health.decisions),
                 const SizedBox(height: 6),
                 MetricBar(label: 'Replies', value: health.replies),
                 const SizedBox(height: 6),
@@ -720,8 +720,8 @@ class _UnitHealthRow extends StatelessWidget {
                   runSpacing: 2,
                   children: [
                     MetaText(
-                      icon: Icons.how_to_reg_rounded,
-                      text: 'Attendance ${percent(health.attendance)}',
+                      icon: Icons.gavel_rounded,
+                      text: 'Decisions ${percent(health.decisions)}',
                     ),
                     MetaText(
                       icon: Icons.mark_email_read_rounded,
