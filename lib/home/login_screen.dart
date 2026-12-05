@@ -1,0 +1,558 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../organisation/data/org_repository.dart';
+import '../organisation/data/org_session.dart';
+import '../organisation/org_ui.dart';
+import '../organisation/screens/membership_screen.dart';
+
+/// Login with mobile number and a one-time code (no passwords), styled on
+/// the reference design. "Skip for now" continues as a public visitor.
+///
+/// Until SMS is connected, the code is always [demoCode] and these numbers
+/// sign in as the demo accounts:
+///   9000000001 State secretary ... 9000000005 Amaravathi branch secretary,
+///   9000000006 Amaravathi branch member.
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key, this.onSkip});
+
+  /// Called by "Skip for now". When null (screen opened from inside the
+  /// app), skipping just closes the screen.
+  final VoidCallback? onSkip;
+
+  static const String demoCode = '123456';
+
+  /// Demo mobile numbers and who they sign in as.
+  static String? demoAccountFor(String digits) {
+    const secretaries = OrgSession.demoUnitIds;
+    final n = int.tryParse(digits);
+    if (n == null) return null;
+    final i = n - 9000000001;
+    if (i >= 0 && i < secretaries.length) return 'sec:${secretaries[i]}';
+    if (i == secretaries.length) return 'member';
+    return null;
+  }
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  static const Color _red = Color(0xFFC0100F);
+  static const Color _sheet = Color(0xFFF9EDEA);
+  static const Color _ink = Color(0xFF1B1416);
+
+  final _phone = TextEditingController();
+  final _otp = TextEditingController();
+  bool _codeSent = false;
+  bool _showCode = false;
+  int _resendIn = 0;
+  Timer? _timer;
+  String? _phoneError;
+  String? _otpError;
+
+  String get _digits => _phone.text.replaceAll(RegExp(r'[^0-9]'), '');
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _phone.dispose();
+    _otp.dispose();
+    super.dispose();
+  }
+
+  void _sendCode() {
+    if (_digits.length != 10) {
+      setState(() => _phoneError = 'Enter your 10-digit mobile number');
+      return;
+    }
+    _timer?.cancel();
+    setState(() {
+      _phoneError = null;
+      _codeSent = true;
+      _resendIn = 30;
+    });
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted || _resendIn <= 1) {
+        t.cancel();
+        if (mounted) setState(() => _resendIn = 0);
+        return;
+      }
+      setState(() => _resendIn--);
+    });
+    showOrgSnack(
+      context,
+      'Demo: no SMS is sent yet. Enter code ${LoginScreen.demoCode}.',
+    );
+  }
+
+  void _login() {
+    if (!_codeSent) {
+      _sendCode();
+      return;
+    }
+    if (_otp.text.trim() != LoginScreen.demoCode) {
+      setState(() => _otpError = 'That code is not right. Try again.');
+      return;
+    }
+    setState(() => _otpError = null);
+    final account = LoginScreen.demoAccountFor(_digits);
+    if (account == null) {
+      _notRegistered();
+      return;
+    }
+    final session = OrgSession.instance;
+    final repo = OrgRepository.instance;
+    String name;
+    if (account == 'member') {
+      final m = OrgSession.demoMember();
+      session.signInAsMember(m.id, OrgSession.demoMemberBranchId);
+      name = m.name;
+    } else {
+      final unitId = account.substring(4);
+      session.signInAs(unitId);
+      name = repo.secretaryOf(unitId)!.name;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    if (widget.onSkip == null) Navigator.of(context).pop(true);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text('Welcome, $name.'),
+      ));
+  }
+
+  void _notRegistered() {
+    showOrgSheet<void>(
+      context,
+      OrgSheet(
+        title: 'Number not registered',
+        children: [
+          const Text(
+            'Only party members registered with a branch can log in. You can '
+            'apply for membership, or skip and use the app as a visitor.\n\n'
+            'Demo numbers: 9000000001 to 9000000005 (secretaries, State down '
+            'to branch) and 9000000006 (branch member).',
+            style: TextStyle(color: OrgColors.text, fontSize: 14, height: 1.45),
+          ),
+          const SizedBox(height: 18),
+          FilledButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              _apply();
+            },
+            style: orgFilledButton,
+            child: const Text('Apply for membership'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: () => Navigator.of(context).pop(),
+            style: orgOutlinedButton,
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _skip() {
+    final onSkip = widget.onSkip;
+    if (onSkip != null) {
+      onSkip();
+    } else {
+      Navigator.of(context).maybePop();
+    }
+  }
+
+  void _apply() => Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => const MembershipScreen()));
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final top = MediaQuery.paddingOf(context).top;
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    final w = size.width;
+    // The hero photo is 941 x 1672; its cream sheet starts about halfway.
+    final heroHeight = w * 1672 / 941;
+    final formTop = heroHeight * 0.52;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: _sheet,
+        resizeToAvoidBottomInset: true,
+        body: Stack(
+          children: [
+            // Flag, rally and the curved sheet, fading into the background.
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: heroHeight,
+              child: ShaderMask(
+                shaderCallback: (rect) => const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: [0.0, 0.62, 0.8],
+                  colors: [Colors.white, Colors.white, Colors.transparent],
+                ).createShader(rect),
+                blendMode: BlendMode.dstIn,
+                child: Image.asset('assets/images/login_hero.jpg', fit: BoxFit.cover),
+              ),
+            ),
+            // Party name block on the red sky.
+            Positioned(
+              top: top + 56,
+              right: 14,
+              width: w * 0.46,
+              child: Column(
+                children: [
+                  const Text(
+                    'CPI(M)',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 40,
+                      fontWeight: FontWeight.w700,
+                      height: 1.0,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'COMMUNIST PARTY\nOF INDIA (MARXIST)',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      height: 1.3,
+                      letterSpacing: 1.8,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Container(width: 76, height: 2, color: const Color(0xFFE8231F)),
+                  const SizedBox(height: 14),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'People • Progress • Equality',
+                      style: GoogleFonts.libreBaskerville(
+                        color: Colors.white,
+                        fontSize: 12.5,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // The form, scrolling when the keyboard is open.
+            Positioned.fill(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(28, formTop, 28, bottom + 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _starDivider(),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Welcome Back',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.libreBaskerville(
+                        color: _ink,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w700,
+                        height: 1.1,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Login to continue your journey\nwith CPI(M)',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Color(0xFF5B4F50),
+                        fontSize: 14.5,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    _field(
+                      controller: _phone,
+                      icon: Icons.person_rounded,
+                      hint: 'Mobile Number',
+                      keyboard: TextInputType.phone,
+                      maxLength: 10,
+                      error: _phoneError,
+                      onChanged: (_) {
+                        if (_phoneError != null) setState(() => _phoneError = null);
+                      },
+                      trailing: TextButton(
+                        onPressed: _resendIn > 0 ? null : _sendCode,
+                        style: TextButton.styleFrom(
+                          foregroundColor: _red,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          textStyle: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        child: Text(_codeSent ? 'Sent' : 'Get OTP'),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    _field(
+                      controller: _otp,
+                      icon: Icons.lock_rounded,
+                      hint: 'Enter OTP',
+                      keyboard: TextInputType.number,
+                      maxLength: 6,
+                      obscure: !_showCode,
+                      error: _otpError,
+                      onChanged: (_) {
+                        if (_otpError != null) setState(() => _otpError = null);
+                      },
+                      trailing: IconButton(
+                        tooltip: _showCode ? 'Hide code' : 'Show code',
+                        onPressed: () => setState(() => _showCode = !_showCode),
+                        icon: Icon(
+                          _showCode
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          color: const Color(0xFF4A4244),
+                        ),
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _codeSent && _resendIn == 0 ? _sendCode : null,
+                        style: TextButton.styleFrom(
+                          foregroundColor: _red,
+                          disabledForegroundColor: _red.withValues(alpha: 0.45),
+                          minimumSize: const Size(0, 32),
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          textStyle: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        child: Text(
+                          !_codeSent
+                              ? 'We will send a 6-digit code'
+                              : _resendIn > 0
+                                  ? 'Resend OTP in ${_resendIn}s'
+                                  : 'Resend OTP',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    _loginButton(),
+                    const SizedBox(height: 10),
+                    _orDivider(),
+                    const SizedBox(height: 10),
+                    Center(
+                      child: SizedBox(
+                        width: w * 0.69,
+                        height: 44,
+                        child: OutlinedButton.icon(
+                          onPressed: _skip,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _red,
+                            backgroundColor: Colors.white.withValues(alpha: 0.35),
+                            side: const BorderSide(color: _red, width: 1.3),
+                            shape: const StadiumBorder(),
+                            textStyle: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          icon: const Icon(Icons.explore_outlined, size: 21),
+                          label: const Text('Skip for now'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text(
+                          'Not a member yet?',
+                          style: TextStyle(color: Color(0xFF4A4244), fontSize: 13.5),
+                        ),
+                        TextButton(
+                          onPressed: _apply,
+                          style: TextButton.styleFrom(
+                            foregroundColor: _red,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            textStyle: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('Apply Now'),
+                              SizedBox(width: 6),
+                              Icon(Icons.arrow_forward_rounded, size: 18),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _starDivider() {
+    Widget line(bool left) => Container(
+          width: 62,
+          height: 1.4,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: left
+                  ? [_red.withValues(alpha: 0), _red]
+                  : [_red, _red.withValues(alpha: 0)],
+            ),
+          ),
+        );
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        line(true),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 8),
+          child: Icon(Icons.star_rounded, color: _red, size: 20),
+        ),
+        line(false),
+      ],
+    );
+  }
+
+  Widget _field({
+    required TextEditingController controller,
+    required IconData icon,
+    required String hint,
+    required TextInputType keyboard,
+    required int maxLength,
+    required ValueChanged<String> onChanged,
+    Widget? trailing,
+    bool obscure = false,
+    String? error,
+  }) {
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(30),
+      borderSide: const BorderSide(color: Color(0xFFE2D3D1), width: 1.2),
+    );
+    return TextField(
+      controller: controller,
+      keyboardType: keyboard,
+      obscureText: obscure,
+      maxLength: maxLength,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      onChanged: onChanged,
+      style: const TextStyle(fontSize: 15.5, color: _ink, letterSpacing: 0.5),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(color: Color(0xFF6E6466), fontSize: 15.5),
+        counterText: '',
+        errorText: error,
+        filled: true,
+        fillColor: Colors.white.withValues(alpha: 0.55),
+        contentPadding: const EdgeInsets.symmetric(vertical: 15),
+        prefixIcon: Padding(
+          padding: const EdgeInsets.only(left: 22, right: 14),
+          child: Icon(icon, color: const Color(0xFF4A4244), size: 24),
+        ),
+        prefixIconConstraints: const BoxConstraints(minWidth: 60),
+        suffixIcon: trailing == null
+            ? null
+            : Padding(padding: const EdgeInsets.only(right: 8), child: trailing),
+        border: border,
+        enabledBorder: border,
+        focusedBorder: border.copyWith(
+          borderSide: const BorderSide(color: _red, width: 1.4),
+        ),
+        errorBorder: border.copyWith(
+          borderSide: const BorderSide(color: _red, width: 1.2),
+        ),
+        focusedErrorBorder: border.copyWith(
+          borderSide: const BorderSide(color: _red, width: 1.4),
+        ),
+      ),
+    );
+  }
+
+  Widget _loginButton() {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(30),
+        boxShadow: [
+          BoxShadow(
+            color: _red.withValues(alpha: 0.35),
+            blurRadius: 16,
+            offset: const Offset(0, 7),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: _login,
+          borderRadius: BorderRadius.circular(30),
+          child: Ink(
+            height: 48,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(30),
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFFD41616), Color(0xFFA80A0A)],
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  _codeSent ? 'Login' : 'Get OTP',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 22),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _orDivider() {
+    return const Row(
+      children: [
+        Expanded(child: Divider(color: Color(0xFFD9CBC9), indent: 20)),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12),
+          child: Text('or', style: TextStyle(color: Color(0xFF5B4F50), fontSize: 14)),
+        ),
+        Expanded(child: Divider(color: Color(0xFFD9CBC9), endIndent: 20)),
+      ],
+    );
+  }
+}

@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'home/donate_screen.dart';
 import 'home/home_pages.dart';
+import 'home/login_screen.dart';
 import 'home/public_pages.dart';
 import 'home/sign_in_screen.dart';
 import 'organisation/data/org_models.dart';
@@ -46,7 +47,32 @@ class CpimApp extends StatelessWidget {
         fontFamily: 'Inter',
         scaffoldBackgroundColor: const Color(0xFFF6EDED),
       ),
-      home: const CpimHomeScreen(),
+      home: const AppGate(),
+    );
+  }
+}
+
+/// Opens on the login screen until the user logs in or taps "Skip for now".
+class AppGate extends StatefulWidget {
+  const AppGate({super.key});
+
+  @override
+  State<AppGate> createState() => _AppGateState();
+}
+
+class _AppGateState extends State<AppGate> {
+  bool _skipped = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: OrgSession.instance,
+      builder: (context, _) {
+        if (OrgSession.instance.isGuest && !_skipped) {
+          return LoginScreen(onSkip: () => setState(() => _skipped = true));
+        }
+        return const CpimHomeScreen();
+      },
     );
   }
 }
@@ -103,7 +129,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
 
   void _openEvents() => _push(PublicEventsScreen(events: _publicEvents));
 
-  void _openSignIn() => _push(const SignInScreen());
+  void _openSignIn() => _push(const LoginScreen());
 
   PublicEvent? get _nextPublicEvent {
     final coming = _publicEvents
