@@ -7,11 +7,11 @@ import '../data/org_session.dart';
 import '../org_routes.dart';
 import '../org_ui.dart';
 import '../widgets/org_visuals.dart';
-import '../widgets/role_switcher.dart';
+import '../widgets/account_actions.dart';
 import '../../l10n/language_picker.dart';
 import '../../l10n/l10n.dart';
 
-/// Profile tab for the signed-in secretary.
+/// Profile of the logged-in member, with language and sign out.
 class OrgProfileScreen extends StatelessWidget {
   const OrgProfileScreen({super.key});
 
@@ -135,47 +135,6 @@ class OrgProfileScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    FadeSlideIn(
-                      index: 1,
-                      child: OrgCard(
-                        onTap: () => showRoleSwitcher(context),
-                        borderColor: OrgColors.brandRed.withValues(alpha: 0.35),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 42,
-                              height: 42,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: OrgColors.brandRed.withValues(alpha: 0.1),
-                              ),
-                              child: const Icon(Icons.swap_horiz_rounded, color: OrgColors.brandRed),
-                            ),
-                            const SizedBox(width: 12),
-                            const Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Switch role',
-                                    style: TextStyle(
-                                      color: OrgColors.text,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  Text(
-                                    'See the app as a secretary at another level (demo)',
-                                    style: TextStyle(color: OrgColors.muted, fontSize: 12.5),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
-                          ],
-                        ),
-                      ),
-                    ),
                     const SizedBox(height: 22),
                     const FadeSlideIn(index: 2, child: OrgSectionTitle('Positions held')),
                     const SizedBox(height: 10),
@@ -217,7 +176,7 @@ class OrgProfileScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
-                      onPressed: () => showOrgSnack(context, 'Signing out is turned off in the demo.'),
+                      onPressed: () => confirmSignOut(context),
                       style: orgOutlinedButton,
                       icon: const Icon(Icons.logout_rounded),
                       label: const Text('Sign out'),

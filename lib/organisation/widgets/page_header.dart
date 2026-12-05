@@ -3,7 +3,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../data/org_models.dart';
 import '../data/org_session.dart';
 import '../org_ui.dart';
-import 'role_switcher.dart';
+import 'account_actions.dart';
 import '../../l10n/l10n.dart';
 
 /// "Ernakulam", "Kerala" etc. for the signed-in committee.
@@ -84,15 +84,15 @@ class OrgPageHeader extends StatelessWidget {
                 ),
                 child: InkWell(
                   customBorder: const StadiumBorder(),
-                  onTap: () => showRoleSwitcher(context),
+                  onTap: () => openProfile(context),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         InitialsAvatar(member: me, size: 30, onDark: true),
-                        const SizedBox(width: 6),
-                        const Icon(Icons.swap_horiz_rounded, color: Colors.white, size: 17),
+                        const SizedBox(width: 2),
+                        const Icon(Icons.chevron_right_rounded, color: Colors.white, size: 18),
                       ],
                     ),
                   ),

@@ -1,0 +1,637 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/material.dart' hide Text;
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
+
+import '../l10n/l10n.dart';
+import '../organisation/data/org_models.dart';
+import '../organisation/data/org_repository.dart';
+import '../organisation/data/org_session.dart';
+import 'logging_client.dart';
+
+/// What happened when someone tried to log in.
+enum SignInResult { ok, notRegistered }
+
+/// The app's connection to the party's Supabase project.
+///
+/// Reading: everything the signed-in person may see is loaded into
+/// [OrgRepository] after login (Row Level Security in the database decides
+/// what that is). Visitors only get the list of committees and branches.
+///
+/// Writing: the repository updates the screen at once and hands the change
+/// to [write], which saves it in the background. If the server refuses or
+/// cannot be reached, the person sees a message and the app reloads what
+/// is really saved.
+class Backend {
+  Backend._();
+
+  static const String url = 'https://wahhcokdvvqsshifqail.supabase.co';
+
+  /// Publishable key: meant to be in the app. It gives no rights by itself;
+  /// the database policies decide what each user can read and change.
+  /// Never put the secret or service_role key in the app.
+  static const String publishableKey = 'sb_publishable_BFAxF8uwPvAcM_TbqGwwsQ_1t5uEXvL';
+
+  /// Lets background saves show a message on whatever screen is open.
+  static final GlobalKey<ScaffoldMessengerState> messengerKey =
+      GlobalKey<ScaffoldMessengerState>();
+
+  static SupabaseClient get db => Supabase.instance.client;
+
+  static const Uuid _uuid = Uuid();
+
+  /// A new id for a row, made on the phone so the screen can use it at once.
+  static String newId() => _uuid.v4();
+
+  static Future<void> init() async {
+    await Supabase.initialize(
+      url: url,
+      publishableKey: publishableKey,
+      // Debug builds log every request and response (secrets redacted);
+      // release builds use the normal client and log nothing.
+      httpClient: kDebugMode ? LoggingClient() : null,
+    );
+    db.auth.onAuthStateChange.listen((state) {
+      // The session ended on its own (expired or revoked): back to visitor.
+      if (state.event == AuthChangeEvent.signedOut && !OrgSession.instance.isGuest) {
+        OrgRepository.instance.clearPrivateData();
+        OrgSession.instance.signOut();
+      }
+    });
+  }
+
+  static bool get hasSession => db.auth.currentSession != null;
+
+  // ------------------------------------------------------------------ login
+
+  static String _e164(String tenDigits) => '+91$tenDigits';
+
+  /// Sends the login code by SMS. Test numbers set in Supabase get no SMS;
+  /// their code is fixed there (123456 for now).
+  static Future<void> sendCode(String tenDigits) =>
+      db.auth.signInWithOtp(phone: _e164(tenDigits));
+
+  /// Checks the code, then loads the person's party record and data.
+  static Future<SignInResult> verifyCode(String tenDigits, String code) async {
+    await db.auth.verifyOTP(type: OtpType.sms, phone: _e164(tenDigits), token: code);
+    final result = await restoreSession();
+    if (result == SignInResult.notRegistered) await signOut();
+    return result;
+  }
+
+  /// Turns a login error into a sentence for the person. Supabase error
+  /// codes: https://supabase.com/docs/guides/auth/debugging/error-codes
+  static String loginErrorText(Object error) {
+    if (error is AuthRetryableFetchException) {
+      return 'No internet connection. Check your connection and try again.';
+    }
+    if (error is! AuthException) {
+      return 'No internet connection. Check your connection and try again.';
+    }
+    switch (error.code) {
+      case 'otp_expired':
+      case 'invalid_credentials':
+        return 'That code is not right. Try again.';
+      case 'phone_provider_disabled':
+      case 'sms_provider_disabled':
+        return 'Phone login is not switched on yet. Please try again later.';
+      case 'over_sms_send_rate_limit':
+      case 'over_request_rate_limit':
+        return 'Too many tries. Wait a minute and try again.';
+      case 'sms_send_failed':
+        return 'Could not send a code to this number. Check the number and try again.';
+    }
+    final text = error.message.toLowerCase();
+    if (text.contains('expired') || text.contains('invalid')) {
+      return 'That code is not right. Try again.';
+    }
+    if (text.contains('rate') || text.contains('too many') || text.contains('seconds')) {
+      return 'Too many tries. Wait a minute and try again.';
+    }
+    return 'Could not send a code to this number. Check the number and try again.';
+  }
+
+  /// With a saved login: loads the person's data and sets who they are.
+  static Future<SignInResult> restoreSession() async {
+    final uid = db.auth.currentUser?.id;
+    if (uid == null) return SignInResult.notRegistered;
+    final me = await db
+        .from('members')
+        .select('id, home_branch_id')
+        .eq('user_id', uid)
+        .maybeSingle();
+    if (me == null) return SignInResult.notRegistered;
+    await _loadEverything();
+    return _startSession(me['id'] as String, me['home_branch_id'] as String?);
+  }
+
+  /// Picks how the app opens for this person from the positions they hold:
+  /// a secretary runs their highest committee; someone on a committee above
+  /// branch level sees that committee; everyone else sees their branch.
+  static SignInResult _startSession(String memberId, String? homeBranchId) {
+    final repo = OrgRepository.instance;
+    final session = OrgSession.instance;
+    final seats = repo.seatsOf(memberId); // highest level first
+    final secretary = seats.where((s) => s.role == CommitteeRole.secretary).firstOrNull;
+    if (secretary != null) {
+      session.signIn(SessionRole.secretary, secretary.unit.id, memberId);
+      return SignInResult.ok;
+    }
+    final committee = seats.where((s) => s.unit.level != OrgLevel.branch).firstOrNull;
+    if (committee != null) {
+      session.signIn(SessionRole.committeeMember, committee.unit.id, memberId);
+      return SignInResult.ok;
+    }
+    final branch =
+        seats.where((s) => s.unit.level == OrgLevel.branch).firstOrNull?.unit.id ?? homeBranchId;
+    if (branch == null || !repo.hasUnit(branch)) return SignInResult.notRegistered;
+    session.signIn(SessionRole.branchMember, branch, memberId);
+    return SignInResult.ok;
+  }
+
+  static Future<void> signOut() async {
+    try {
+      await db.auth.signOut();
+    } catch (_) {
+      // Offline: the saved login is still cleared on this phone.
+    }
+    OrgRepository.instance.clearPrivateData();
+    OrgSession.instance.signOut();
+  }
+
+  // ---------------------------------------------------------------- reading
+
+  /// Visitors: just the committees and branches (for the branch pickers).
+  static Future<void> loadPublic() async {
+    final units = await _all('units', 'id, parent_id, level, name, place, reported_membership');
+    OrgRepository.instance.replaceAll(units: _units(units, const []));
+  }
+
+  /// Loads again from the server, keeping who is signed in.
+  static Future<void> refresh() async {
+    if (OrgSession.instance.isGuest) {
+      await loadPublic();
+    } else {
+      await _loadEverything();
+    }
+  }
+
+  static Future<void> _loadEverything() async {
+    final results = await Future.wait([
+      _all('units', 'id, parent_id, level, name, place, reported_membership'),
+      _all('seats', 'id, unit_id, member_id, role'),
+      _all('members', 'id, full_name, phone, occupation, member_since'),
+      _all('meetings',
+          'id, unit_id, title, starts_at, venue, agenda, agenda_notes, summary, status'),
+      _all('action_items', 'id, unit_id, meeting_id, agenda_index, title, assignee_id, due, status'),
+      _all('circulars', 'id, from_unit_id, parent_id, subject, body, urgent, issued_at, due_by'),
+      _all('circular_targets', 'circular_id, unit_id, status, note, responded_at',
+          order: const ['circular_id', 'unit_id']),
+      _all('membership_applications',
+          'id, kind, full_name, age, phone, occupation, locality, branch_id, recommended_by, '
+              'membership_number, status, decision_note, submitted_at'),
+      _all('volunteer_signups',
+          'id, full_name, phone, age, branch_id, skills, availability, note, contacted, submitted_at'),
+      _all('public_issues', 'id, full_name, phone, branch_id, description, status, submitted_at'),
+    ]);
+    final [
+      units,
+      seats,
+      members,
+      meetings,
+      actions,
+      circulars,
+      targets,
+      applications,
+      volunteers,
+      issues,
+    ] = results;
+    OrgRepository.instance.replaceAll(
+      units: _units(units, seats),
+      members: {for (final r in members) r['id'] as String: _member(r)},
+      meetings: [for (final r in meetings) _meeting(r)],
+      actions: [for (final r in actions) _action(r)],
+      circulars: _circulars(circulars, targets),
+      applications: [for (final r in applications) _application(r)],
+      volunteers: [for (final r in volunteers) _volunteer(r)],
+      issues: [for (final r in issues) _issue(r)],
+    );
+  }
+
+  /// Every row of a table the user may see, 1000 at a time (the API's
+  /// page size).
+  static Future<List<Map<String, dynamic>>> _all(
+    String table,
+    String columns, {
+    List<String> order = const ['id'],
+  }) async {
+    const page = 1000;
+    final rows = <Map<String, dynamic>>[];
+    for (var from = 0;; from += page) {
+      var query = db.from(table).select(columns).order(order.first, ascending: true);
+      for (final column in order.skip(1)) {
+        query = query.order(column, ascending: true);
+      }
+      final batch = await query.range(from, from + page - 1);
+      rows.addAll(batch);
+      if (batch.length < page) return rows;
+    }
+  }
+
+  // ------------------------------------------------------- rows -> models
+
+  static DateTime _time(Object? value) => DateTime.parse(value as String).toLocal();
+
+  /// '2026-12-05' -> midnight on that day, phone time.
+  static DateTime _date(Object? value) {
+    final p = (value as String).split('-').map(int.parse).toList();
+    return DateTime(p[0], p[1], p[2]);
+  }
+
+  static String _dateText(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
+  static List<String> _texts(Object? value) =>
+      [for (final v in (value as List? ?? const [])) v as String];
+
+  static List<OrgUnit> _units(
+    List<Map<String, dynamic>> rows,
+    List<Map<String, dynamic>> seatRows,
+  ) {
+    final seats = <String, List<Seat>>{};
+    for (final s in seatRows) {
+      seats.putIfAbsent(s['unit_id'] as String, () => []).add(
+            Seat(s['member_id'] as String, CommitteeRole.values.byName(s['role'] as String)),
+          );
+    }
+    for (final list in seats.values) {
+      list.sort((a, b) => a.role.index.compareTo(b.role.index));
+    }
+    return [
+      for (final r in rows)
+        OrgUnit(
+          id: r['id'] as String,
+          name: r['name'] as String,
+          level: OrgLevel.values.byName(r['level'] as String),
+          place: r['place'] as String,
+          parentId: r['parent_id'] as String?,
+          seats: seats[r['id']] ?? <Seat>[],
+          reportedMembership: (r['reported_membership'] as num?)?.toInt() ?? 0,
+        ),
+    ];
+  }
+
+  static Member _member(Map<String, dynamic> r) {
+    final phone = r['phone'] as String? ?? '';
+    return Member(
+      id: r['id'] as String,
+      name: r['full_name'] as String,
+      occupation: r['occupation'] as String? ?? '',
+      memberSince: (r['member_since'] as num?)?.toInt() ?? 0,
+      phoneSuffix: phone.length >= 2 ? phone.substring(phone.length - 2) : '••',
+    );
+  }
+
+  static Meeting _meeting(Map<String, dynamic> r) => Meeting(
+        id: r['id'] as String,
+        unitId: r['unit_id'] as String,
+        title: r['title'] as String,
+        startsAt: _time(r['starts_at']),
+        venue: r['venue'] as String? ?? '',
+        agenda: _texts(r['agenda']),
+        status: MeetingStatus.values.byName(r['status'] as String),
+        minutes: r['summary'] as String? ?? '',
+        agendaNotes: _texts(r['agenda_notes']),
+      );
+
+  static ActionStatus _actionStatus(String s) => switch (s) {
+        'in_progress' => ActionStatus.inProgress,
+        'done' => ActionStatus.done,
+        _ => ActionStatus.open,
+      };
+
+  static String _actionStatusText(ActionStatus s) => switch (s) {
+        ActionStatus.open => 'open',
+        ActionStatus.inProgress => 'in_progress',
+        ActionStatus.done => 'done',
+      };
+
+  static ActionItem _action(Map<String, dynamic> r) => ActionItem(
+        id: r['id'] as String,
+        unitId: r['unit_id'] as String,
+        title: r['title'] as String,
+        assigneeId: r['assignee_id'] as String? ?? '',
+        due: _date(r['due']),
+        status: _actionStatus(r['status'] as String),
+        meetingId: r['meeting_id'] as String?,
+        agendaIndex: (r['agenda_index'] as num?)?.toInt(),
+      );
+
+  static ResponseStatus _replyStatus(String s) => switch (s) {
+        'acknowledged' => ResponseStatus.acknowledged,
+        'acted_on' => ResponseStatus.actedOn,
+        _ => ResponseStatus.pending,
+      };
+
+  static String _replyStatusText(ResponseStatus s) => switch (s) {
+        ResponseStatus.pending => 'pending',
+        ResponseStatus.acknowledged => 'acknowledged',
+        ResponseStatus.actedOn => 'acted_on',
+      };
+
+  static List<Circular> _circulars(
+    List<Map<String, dynamic>> rows,
+    List<Map<String, dynamic>> targetRows,
+  ) {
+    final targets = <String, List<Map<String, dynamic>>>{};
+    for (final t in targetRows) {
+      targets.putIfAbsent(t['circular_id'] as String, () => []).add(t);
+    }
+    return [
+      for (final r in rows)
+        () {
+          final issued = _time(r['issued_at']);
+          final own = targets[r['id']] ?? const <Map<String, dynamic>>[];
+          return Circular(
+            id: r['id'] as String,
+            fromUnitId: r['from_unit_id'] as String,
+            title: r['subject'] as String,
+            body: r['body'] as String,
+            issuedAt: issued,
+            dueBy: r['due_by'] == null
+                ? issued.add(const Duration(days: 7))
+                : _date(r['due_by']),
+            targetIds: [for (final t in own) t['unit_id'] as String],
+            priority: r['urgent'] == true ? CircularPriority.urgent : CircularPriority.normal,
+            forwardedFromId: r['parent_id'] as String?,
+            responses: {
+              for (final t in own)
+                t['unit_id'] as String: CircularResponse(
+                  status: _replyStatus(t['status'] as String),
+                  at: t['responded_at'] == null ? null : _time(t['responded_at']),
+                  note: t['note'] as String? ?? '',
+                ),
+            },
+          );
+        }(),
+    ];
+  }
+
+  static MembershipApplication _application(Map<String, dynamic> r) => MembershipApplication(
+        id: r['id'] as String,
+        kind: ApplicationKind.values.byName(r['kind'] as String),
+        name: r['full_name'] as String,
+        age: (r['age'] as num).toInt(),
+        phone: r['phone'] as String,
+        occupation: r['occupation'] as String? ?? '',
+        locality: r['locality'] as String? ?? '',
+        branchId: r['branch_id'] as String,
+        submittedAt: _time(r['submitted_at']),
+        recommendedBy: r['recommended_by'] as String? ?? '',
+        membershipNumber: r['membership_number'] as String? ?? '',
+        status: ApplicationStatus.values.byName(r['status'] as String),
+        decisionNote: r['decision_note'] as String? ?? '',
+      );
+
+  static VolunteerSignup _volunteer(Map<String, dynamic> r) => VolunteerSignup(
+        id: r['id'] as String,
+        name: r['full_name'] as String,
+        phone: r['phone'] as String,
+        age: (r['age'] as num).toInt(),
+        branchId: r['branch_id'] as String,
+        skills: List.unmodifiable(_texts(r['skills'])),
+        availability: r['availability'] as String? ?? '',
+        submittedAt: _time(r['submitted_at']),
+        note: r['note'] as String? ?? '',
+      )..contacted = r['contacted'] == true;
+
+  static IssueStatus _issueStatus(String s) => switch (s) {
+        'in_progress' => IssueStatus.inProgress,
+        'resolved' => IssueStatus.resolved,
+        _ => IssueStatus.received,
+      };
+
+  static String _issueStatusText(IssueStatus s) => switch (s) {
+        IssueStatus.received => 'new',
+        IssueStatus.inProgress => 'in_progress',
+        IssueStatus.resolved => 'resolved',
+      };
+
+  static PublicIssue _issue(Map<String, dynamic> r) => PublicIssue(
+        id: r['id'] as String,
+        name: r['full_name'] as String,
+        phone: r['phone'] as String,
+        branchId: r['branch_id'] as String,
+        description: r['description'] as String,
+        submittedAt: _time(r['submitted_at']),
+        status: _issueStatus(r['status'] as String),
+      );
+
+  // ---------------------------------------------------------------- writing
+
+  static Future<void> _queue = Future<void>.value();
+
+  /// Saves a change in the background, in the order changes were made.
+  static void write(String what, Future<void> Function() save) {
+    _queue = _queue.then((_) async {
+      try {
+        await save();
+      } catch (error) {
+        debugPrint('Supabase: could not $what: $error');
+        _tell(
+          error is _NotAllowed
+              ? 'You cannot make this change. Showing the saved version.'
+              : 'Could not save. Check your connection; showing the saved version.',
+        );
+        try {
+          await refresh();
+        } catch (_) {
+          // Still offline: keep what is on screen.
+        }
+      }
+    });
+  }
+
+  static void _tell(String message) {
+    final messenger = messengerKey.currentState;
+    if (messenger == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFF7A0404),
+        content: Text(message),
+      ));
+  }
+
+  static String? get _me => OrgSession.instance.memberId;
+
+  /// An update the policies did not allow changes no rows (and gives no
+  /// error), so check that a row came back.
+  static Future<void> _update(
+    String table,
+    Map<String, dynamic> values,
+    Map<String, Object> match,
+  ) async {
+    var query = db.from(table).update(values);
+    match.forEach((column, value) => query = query.eq(column, value));
+    final rows = await query.select();
+    if (rows.isEmpty) throw const _NotAllowed();
+  }
+
+  static Map<String, dynamic> _actionRow(ActionItem a) => {
+        'id': a.id,
+        'unit_id': a.unitId,
+        'meeting_id': a.meetingId,
+        'agenda_index': a.agendaIndex,
+        'title': a.title,
+        'assignee_id': a.assigneeId.isEmpty ? null : a.assigneeId,
+        'due': _dateText(a.due),
+        'status': _actionStatusText(a.status),
+        'created_by': _me,
+      };
+
+  static void saveNewMeeting(Meeting m) => write('schedule the meeting', () async {
+        await db.from('meetings').insert({
+          'id': m.id,
+          'unit_id': m.unitId,
+          'title': m.title,
+          'starts_at': m.startsAt.toUtc().toIso8601String(),
+          'venue': m.venue,
+          'agenda': m.agenda,
+          'created_by': _me,
+        });
+      });
+
+  static void saveMinutes(Meeting m, List<ActionItem> decisions) =>
+      write('save the minutes', () async {
+        await _update(
+          'meetings',
+          {
+            'status': 'held',
+            'summary': m.minutes,
+            'agenda_notes': m.agendaNotes,
+            'minutes_recorded_at': DateTime.now().toUtc().toIso8601String(),
+          },
+          {'id': m.id},
+        );
+        if (decisions.isNotEmpty) {
+          await db.from('action_items').insert([for (final a in decisions) _actionRow(a)]);
+        }
+      });
+
+  static void saveNewAction(ActionItem a) =>
+      write('add the task', () => db.from('action_items').insert(_actionRow(a)));
+
+  static void saveActionStatus(ActionItem a) => write('update the task', () async {
+        await _update(
+          'action_items',
+          {
+            'status': _actionStatusText(a.status),
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          },
+          {'id': a.id},
+        );
+      });
+
+  static void saveNewCircular(Circular c) => write('send the circular', () async {
+        await db.from('circulars').insert({
+          'id': c.id,
+          'from_unit_id': c.fromUnitId,
+          'parent_id': c.forwardedFromId,
+          'subject': c.title,
+          'body': c.body,
+          'urgent': c.isUrgent,
+          'issued_at': c.issuedAt.toUtc().toIso8601String(),
+          'due_by': _dateText(c.dueBy),
+          'created_by': _me,
+        });
+        if (c.targetIds.isNotEmpty) {
+          await db.from('circular_targets').insert([
+            for (final t in c.targetIds) {'circular_id': c.id, 'unit_id': t},
+          ]);
+        }
+      });
+
+  static void saveReply(String circularId, String unitId, CircularResponse r) =>
+      write('send the reply', () async {
+        await _update(
+          'circular_targets',
+          {
+            'status': _replyStatusText(r.status),
+            'note': r.note,
+            'responded_at': (r.at ?? DateTime.now()).toUtc().toIso8601String(),
+          },
+          {'circular_id': circularId, 'unit_id': unitId},
+        );
+      });
+
+  /// Only digits, as the database expects ("+91 98470 12345" -> "919847012345").
+  static String _phone(String raw) {
+    final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    return digits.length > 15 ? digits.substring(digits.length - 15) : digits;
+  }
+
+  // Forms anyone can send. No row comes back: visitors may add but not read.
+
+  static void saveApplication(MembershipApplication a) => write('send the application', () async {
+        await db.from('membership_applications').insert({
+          'id': a.id,
+          'kind': a.kind.name,
+          'full_name': a.name,
+          'age': a.age,
+          'phone': _phone(a.phone),
+          'occupation': a.occupation,
+          'locality': a.locality,
+          'branch_id': a.branchId,
+          'recommended_by': a.recommendedBy,
+          'membership_number': a.membershipNumber,
+        });
+      });
+
+  static void saveDecision(MembershipApplication a) => write('save the decision', () async {
+        await _update(
+          'membership_applications',
+          {'status': a.status.name, 'decision_note': a.decisionNote, 'decided_by': _me},
+          {'id': a.id},
+        );
+      });
+
+  static void saveVolunteer(VolunteerSignup v) => write('send the volunteer form', () async {
+        await db.from('volunteer_signups').insert({
+          'id': v.id,
+          'full_name': v.name,
+          'phone': _phone(v.phone),
+          'age': v.age,
+          'branch_id': v.branchId,
+          'skills': v.skills,
+          'availability': v.availability,
+          'note': v.note,
+        });
+      });
+
+  static void saveVolunteerContacted(VolunteerSignup v) => write('update the volunteer', () async {
+        await _update('volunteer_signups', {'contacted': v.contacted}, {'id': v.id});
+      });
+
+  static void saveIssue(PublicIssue i) => write('send the issue', () async {
+        await db.from('public_issues').insert({
+          'id': i.id,
+          'full_name': i.name,
+          'phone': _phone(i.phone),
+          'branch_id': i.branchId,
+          'description': i.description,
+        });
+      });
+
+  static void saveIssueStatus(PublicIssue i) => write('update the issue', () async {
+        await _update('public_issues', {'status': _issueStatusText(i.status)}, {'id': i.id});
+      });
+}
+
+class _NotAllowed implements Exception {
+  const _NotAllowed();
+}

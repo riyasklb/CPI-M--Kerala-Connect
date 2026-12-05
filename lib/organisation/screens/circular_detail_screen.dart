@@ -374,11 +374,15 @@ class _ReplyPanel extends StatelessWidget {
                 style: const TextStyle(color: OrgColors.muted, fontSize: 12),
               ),
             ),
-          if (!OrgSession.instance.isSecretary)
-            const Padding(
-              padding: EdgeInsets.only(top: 10),
+          if (!OrgSession.instance.runs(unitId))
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
               child: Text(
-                'Your branch secretary replies to circulars on behalf of the branch.',
+                OrgSession.instance.isSecretary
+                    ? 'Only the secretary of {0} can reply for it.'.replaceFirst('{0}', unit.name)
+                    : OrgSession.instance.isCommitteeMember
+                        ? 'The committee secretary replies to circulars on behalf of the committee.'
+                        : 'Your branch secretary replies to circulars on behalf of the branch.',
                 style: TextStyle(color: OrgColors.muted, fontSize: 12.5),
               ),
             )

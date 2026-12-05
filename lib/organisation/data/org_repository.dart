@@ -2,13 +2,13 @@ import 'package:flutter/foundation.dart';
 
 import '../utils/org_format.dart' show daysFromToday;
 import 'org_models.dart';
-import 'org_sample_data.dart';
+import '../../backend/backend.dart';
 
 typedef SeatInfo = ({OrgUnit unit, CommitteeRole role});
 
-/// In-memory store for the organisation module. Screens listen to it and
-/// rebuild when meetings, minutes or tasks change. Replace the sample
-/// data with an API or database later; the screens only use these methods.
+/// The organisation data on this phone. Screens listen to it and rebuild
+/// when anything changes. [Backend] fills it from Supabase after login, and
+/// every change made here is also saved to Supabase in the background.
 class OrgRepository extends ChangeNotifier {
   OrgRepository({
     required Map<String, OrgUnit> units,
@@ -23,6 +23,26 @@ class OrgRepository extends ChangeNotifier {
         _meetings = meetings,
         _actions = actions,
         _circulars = circulars ?? [] {
+    _indexUnits();
+  }
+
+  OrgRepository.empty() : this(units: {}, members: {}, meetings: [], actions: []);
+
+  /// Shared instance used by the screens. Empty until [Backend] loads it.
+  static final OrgRepository instance = OrgRepository.empty();
+
+  Map<String, OrgUnit> _units;
+  Map<String, Member> _members;
+  List<Meeting> _meetings;
+  List<ActionItem> _actions;
+  List<Circular> _circulars;
+  List<MembershipApplication> _applications;
+  List<VolunteerSignup> _volunteers = [];
+  List<PublicIssue> _issues = [];
+  final Map<String, List<String>> _children = {};
+
+  void _indexUnits() {
+    _children.clear();
     for (final u in _units.values) {
       final parent = u.parentId;
       if (parent != null) _children.putIfAbsent(parent, () => []).add(u.id);
@@ -32,25 +52,61 @@ class OrgRepository extends ChangeNotifier {
     }
   }
 
-  /// Shared instance used by the screens (sample data for the demo).
-  static final OrgRepository instance = buildSampleOrganisation();
+  /// True once the committees and branches have been loaded.
+  bool get isLoaded => _units.isNotEmpty;
 
-  final Map<String, OrgUnit> _units;
-  final Map<String, Member> _members;
-  final List<Meeting> _meetings;
-  final List<ActionItem> _actions;
-  final List<Circular> _circulars;
-  final List<MembershipApplication> _applications;
-  final List<VolunteerSignup> _volunteers = [];
-  final Map<String, List<String>> _children = {};
-  int _nextId = 0;
+  bool hasUnit(String id) => _units.containsKey(id);
+
+  /// Puts in everything loaded from the server, replacing what was here.
+  void replaceAll({
+    required List<OrgUnit> units,
+    Map<String, Member> members = const {},
+    List<Meeting> meetings = const [],
+    List<ActionItem> actions = const [],
+    List<Circular> circulars = const [],
+    List<MembershipApplication> applications = const [],
+    List<VolunteerSignup> volunteers = const [],
+    List<PublicIssue> issues = const [],
+  }) {
+    _units = {for (final u in units) u.id: u};
+    _members = Map.of(members);
+    _meetings = List.of(meetings);
+    _actions = List.of(actions);
+    _circulars = List.of(circulars);
+    _applications = List.of(applications);
+    _volunteers = List.of(volunteers);
+    _issues = List.of(issues);
+    _indexUnits();
+    notifyListeners();
+  }
+
+  /// After signing out: keeps the committees and branches (visitors need
+  /// them for the forms) and drops everything else.
+  void clearPrivateData() {
+    replaceAll(units: [
+      for (final u in _units.values)
+        OrgUnit(
+          id: u.id,
+          name: u.name,
+          level: u.level,
+          place: u.place,
+          parentId: u.parentId,
+          seats: <Seat>[],
+          reportedMembership: u.reportedMembership,
+        ),
+    ]);
+  }
 
   // ---------------------------------------------------------------- structure
 
   OrgUnit get root => _units.values.firstWhere((u) => u.parentId == null);
   int get unitCount => _units.length;
   OrgUnit unit(String id) => _units[id]!;
-  Member member(String id) => _members[id]!;
+  /// A person by id. Someone outside what this user may see shows as
+  /// "Party member".
+  Member member(String id) =>
+      _members[id] ??
+      Member(id: id, name: 'Party member', occupation: '', memberSince: 0, phoneSuffix: '••');
 
   List<OrgUnit> childrenOf(String unitId) =>
       [for (final id in _children[unitId] ?? const <String>[]) _units[id]!];
@@ -240,7 +296,7 @@ class OrgRepository extends ChangeNotifier {
     final created = <ActionItem>[
       for (final d in decisions)
         ActionItem(
-          id: 'new-task-${_nextId++}',
+          id: Backend.newId(),
           unitId: m.unitId,
           title: d.title,
           assigneeId: d.assigneeId,
@@ -251,6 +307,7 @@ class OrgRepository extends ChangeNotifier {
     ];
     _actions.addAll(created);
     notifyListeners();
+    Backend.saveMinutes(m, created);
     return created;
   }
 
@@ -262,7 +319,7 @@ class OrgRepository extends ChangeNotifier {
     required List<String> agenda,
   }) {
     final meeting = Meeting(
-      id: 'new-meeting-${_nextId++}',
+      id: Backend.newId(),
       unitId: unitId,
       title: title,
       startsAt: startsAt,
@@ -271,6 +328,7 @@ class OrgRepository extends ChangeNotifier {
     );
     _meetings.add(meeting);
     notifyListeners();
+    Backend.saveNewMeeting(meeting);
     return meeting;
   }
 
@@ -298,7 +356,7 @@ class OrgRepository extends ChangeNotifier {
     int? agendaIndex,
   }) {
     final action = ActionItem(
-      id: 'new-task-${_nextId++}',
+      id: Backend.newId(),
       unitId: unitId,
       title: title,
       assigneeId: assigneeId,
@@ -308,6 +366,7 @@ class OrgRepository extends ChangeNotifier {
     );
     _actions.add(action);
     notifyListeners();
+    Backend.saveNewAction(action);
     return action;
   }
 
@@ -316,6 +375,7 @@ class OrgRepository extends ChangeNotifier {
     final a = _actions.firstWhere((a) => a.id == actionId);
     a.status = a.status.next;
     notifyListeners();
+    Backend.saveActionStatus(a);
   }
 
   // ---------------------------------------------------------------- circulars
@@ -360,7 +420,7 @@ class OrgRepository extends ChangeNotifier {
     String? forwardedFromId,
   }) {
     final circular = Circular(
-      id: 'new-circular-${_nextId++}',
+      id: Backend.newId(),
       fromUnitId: fromUnitId,
       title: title,
       body: body,
@@ -372,6 +432,7 @@ class OrgRepository extends ChangeNotifier {
     );
     _circulars.add(circular);
     notifyListeners();
+    Backend.saveNewCircular(circular);
     return circular;
   }
 
@@ -381,9 +442,10 @@ class OrgRepository extends ChangeNotifier {
     ResponseStatus status, {
     String note = '',
   }) {
-    circular(circularId).responses[unitId] =
-        CircularResponse(status: status, at: DateTime.now(), note: note);
+    final response = CircularResponse(status: status, at: DateTime.now(), note: note);
+    circular(circularId).responses[unitId] = response;
     notifyListeners();
+    Backend.saveReply(circularId, unitId, response);
   }
 
   /// Passes a received circular on to every unit below [unitId].
@@ -392,11 +454,13 @@ class OrgRepository extends ChangeNotifier {
     if (existing != null) return existing;
     final original = circular(circularId);
     if (original.responseOf(unitId).status == ResponseStatus.pending) {
-      original.responses[unitId] = CircularResponse(
+      final response = CircularResponse(
         status: ResponseStatus.acknowledged,
         at: DateTime.now(),
         note: 'Passed on to the units below.',
       );
+      original.responses[unitId] = response;
+      Backend.saveReply(circularId, unitId, response);
     }
     return issueCircular(
       fromUnitId: unitId,
@@ -461,7 +525,7 @@ class OrgRepository extends ChangeNotifier {
     String membershipNumber = '',
   }) {
     final application = MembershipApplication(
-      id: 'new-application-${_nextId++}',
+      id: Backend.newId(),
       kind: kind,
       name: name,
       age: age,
@@ -475,14 +539,16 @@ class OrgRepository extends ChangeNotifier {
     );
     _applications.add(application);
     notifyListeners();
+    Backend.saveApplication(application);
     return application;
   }
 
   void decideApplication(String id, ApplicationStatus status, {String note = ''}) {
-    _applications.firstWhere((a) => a.id == id)
+    final application = _applications.firstWhere((a) => a.id == id)
       ..status = status
       ..decisionNote = note;
     notifyListeners();
+    Backend.saveDecision(application);
   }
 
   /// Volunteer offers sent to branches in [scopeId] or below it, newest first.
@@ -500,7 +566,7 @@ class OrgRepository extends ChangeNotifier {
     String note = '',
   }) {
     final signup = VolunteerSignup(
-      id: 'volunteer-${_nextId++}',
+      id: Backend.newId(),
       name: name,
       phone: phone,
       age: age,
@@ -512,12 +578,57 @@ class OrgRepository extends ChangeNotifier {
     );
     _volunteers.add(signup);
     notifyListeners();
+    Backend.saveVolunteer(signup);
     return signup;
   }
 
   void markVolunteerContacted(String id, {bool contacted = true}) {
-    _volunteers.firstWhere((v) => v.id == id).contacted = contacted;
+    final signup = _volunteers.firstWhere((v) => v.id == id)..contacted = contacted;
     notifyListeners();
+    Backend.saveVolunteerContacted(signup);
+  }
+
+  // ------------------------------------------------------------ public issues
+
+  /// Issues reported to branches in [scopeId] or below it: unresolved
+  /// first, then newest first.
+  List<PublicIssue> issuesWithin(String scopeId) =>
+      _issues.where((i) => isWithin(i.branchId, scopeId)).toList()
+        ..sort((a, b) {
+          final ar = a.status == IssueStatus.resolved, br = b.status == IssueStatus.resolved;
+          if (ar != br) return ar ? 1 : -1;
+          return b.submittedAt.compareTo(a.submittedAt);
+        });
+
+  int openIssuesWithin(String scopeId) =>
+      issuesWithin(scopeId).where((i) => i.status != IssueStatus.resolved).length;
+
+  PublicIssue submitIssue({
+    required String name,
+    required String phone,
+    required String branchId,
+    required String description,
+  }) {
+    final issue = PublicIssue(
+      id: Backend.newId(),
+      name: name,
+      phone: phone,
+      branchId: branchId,
+      description: description,
+      submittedAt: DateTime.now(),
+    );
+    _issues.add(issue);
+    notifyListeners();
+    Backend.saveIssue(issue);
+    return issue;
+  }
+
+  /// New -> In progress -> Resolved -> New.
+  void advanceIssue(String id) {
+    final issue = _issues.firstWhere((i) => i.id == id);
+    issue.status = issue.status.next;
+    notifyListeners();
+    Backend.saveIssueStatus(issue);
   }
 
   static int _newestFirst(Circular a, Circular b) => b.issuedAt.compareTo(a.issuedAt);

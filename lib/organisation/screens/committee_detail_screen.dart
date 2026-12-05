@@ -545,7 +545,7 @@ class _MeetingsTab extends StatelessWidget {
     return ListView(
       padding: _tabPadding(context),
       children: [
-        if (OrgSession.instance.isSecretary) ...[
+        if (OrgSession.instance.runs(unit.id)) ...[
           FilledButton.icon(
             onPressed: () => _schedule(context),
             style: orgFilledButton,
@@ -653,8 +653,8 @@ class _TasksTabState extends State<_TasksTab> {
                 ),
               ),
             ),
-            if (OrgSession.instance.isSecretary) const SizedBox(width: 6),
-            if (OrgSession.instance.isSecretary)
+            if (OrgSession.instance.runs(widget.unit.id)) const SizedBox(width: 6),
+            if (OrgSession.instance.runs(widget.unit.id))
             IconButton.filled(
               tooltip: tr('Add task'),
               onPressed: _add,
@@ -707,7 +707,7 @@ class _CircularsTab extends StatelessWidget {
     final received = repo.circularsTo(unit.id);
     final sent = repo.circularsFrom(unit.id);
     final canIssue = repo.childrenOf(unit.id).isNotEmpty;
-    final isMine = unit.id == OrgSession.instance.unitId;
+    final isMine = OrgSession.instance.runs(unit.id);
     final pending = repo.pendingCircularsFor(unit.id);
     return ListView(
       padding: _tabPadding(context),

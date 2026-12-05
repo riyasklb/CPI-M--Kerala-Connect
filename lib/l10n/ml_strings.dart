@@ -201,6 +201,10 @@ const Map<String, String> _patterns = {
   'No new volunteers in {0}.': '{0}-ൽ പുതിയ സന്നദ്ധ പ്രവർത്തകരില്ല.',
   '{#0} new volunteer to call back.': '{#0} പുതിയ സന്നദ്ധ പ്രവർത്തകനെ തിരികെ വിളിക്കാനുണ്ട്.',
   '{#0} new volunteers to call back.': '{#0} പുതിയ സന്നദ്ധ പ്രവർത്തകരെ തിരികെ വിളിക്കാനുണ്ട്.',
+  'No open issues in {0}.': '{0}-ൽ തീർപ്പാകാത്ത പരാതികളില്ല.',
+  'Only the secretary of {0} can reply for it.': '{0}-ന്റെ സെക്രട്ടറിക്ക് മാത്രമേ ഇതിന് മറുപടി നൽകാനാകൂ.',
+  '{#0} open issue to follow up.': '{#0} പരാതിയിൽ തുടർനടപടി വേണം.',
+  '{#0} open issues to follow up.': '{#0} പരാതികളിൽ തുടർനടപടി വേണം.',
   'It has gone to {0}. The branch secretary will contact you on {1}.':
       'അപേക്ഷ {0}-ലേക്ക് അയച്ചു. ബ്രാഞ്ച് സെക്രട്ടറി {1} എന്ന നമ്പറിൽ ബന്ധപ്പെടും.',
   'Approve {0}?': '{0}-നെ അംഗീകരിക്കണോ?',
@@ -264,6 +268,8 @@ const Map<String, String> _patterns = {
   'Search within {0}': '{0}-ൽ തിരയുക',
   'Across {#0} units in {0}': '{0}-ലെ {#0} ഘടകങ്ങളിലായി',
   'Now viewing as {0}, member of {1}': '{1} അംഗം {0} ആയി കാണുന്നു',
+  'You can follow everything in {0}. The secretary schedules meetings, records minutes and replies to circulars; you update the tasks given to you.':
+      '{0}-ലെ എല്ലാ കാര്യങ്ങളും നിങ്ങൾക്ക് കാണാം. യോഗം നിശ്ചയിക്കുന്നതും മിനിട്സ് രേഖപ്പെടുത്തുന്നതും സർക്കുലറുകൾക്ക് മറുപടി നൽകുന്നതും സെക്രട്ടറിയാണ്; നിങ്ങൾക്ക് നൽകിയ ചുമതലകൾ നിങ്ങൾ പുതുക്കുക.',
   'Now viewing as {0}, {1}': '{0} ({1}) ആയി കാണുന്നു',
   'Call {0}': '{0}-നെ വിളിക്കുക',
   'WhatsApp {0}': '{0}-ന് WhatsApp',
@@ -312,6 +318,13 @@ const Map<String, String> _patterns = {
 
 const Map<String, String> _exact = {
   // ---- Brand
+  'Visit Fort Kochi branches about the house-visit campaign': 'ഗൃഹസന്ദർശന പ്രചാരണത്തെക്കുറിച്ച് ഫോർട്ട് കൊച്ചി ബ്രാഞ്ചുകൾ സന്ദർശിക്കുക',
+  'Collect membership renewal figures from Palluruthy': 'പള്ളുരുത്തിയിൽ നിന്ന് അംഗത്വം പുതുക്കൽ കണക്കുകൾ ശേഖരിക്കുക',
+  'Committee member': 'കമ്മിറ്റി അംഗം',
+  'View only': 'കാണാൻ മാത്രം',
+  'The committee secretary replies to circulars on behalf of the committee.': 'കമ്മിറ്റിക്കു വേണ്ടി സർക്കുലറുകൾക്ക് കമ്മിറ്റി സെക്രട്ടറി മറുപടി നൽകും.',
+  'Each secretary sees their own committee and every unit below it, and nothing above. A committee member sees the same but only follows it. A branch member sees only their own branch.': 'ഓരോ സെക്രട്ടറിക്കും സ്വന്തം കമ്മിറ്റിയും താഴെയുള്ള എല്ലാ ഘടകങ്ങളും കാണാം; മുകളിലുള്ളവ കാണാനാവില്ല. കമ്മിറ്റി അംഗത്തിന് ഇവയെല്ലാം കാണാം, മാറ്റം വരുത്താനാവില്ല. ബ്രാഞ്ച് അംഗത്തിന് സ്വന്തം ബ്രാഞ്ച് മാത്രം.',
+  'Demo numbers: 9000000001 to 9000000005 (secretaries, State down to branch), 9000000006 (branch member) and 9000000007 (Kochi Area Committee member).': 'ഡെമോ നമ്പറുകൾ: 9000000001 മുതൽ 9000000005 വരെ (സംസ്ഥാനം മുതൽ ബ്രാഞ്ച് വരെയുള്ള സെക്രട്ടറിമാർ), 9000000006 (ബ്രാഞ്ച് അംഗം), 9000000007 (കൊച്ചി ഏരിയ കമ്മിറ്റി അംഗം).',
   'Today': 'ഇന്ന്',
   'Tomorrow': 'നാളെ',
   'Yesterday': 'ഇന്നലെ',
@@ -1009,6 +1022,41 @@ const Map<String, String> _exact = {
   'Fish worker': 'മത്സ്യത്തൊഴിലാളി',
   'Teacher': 'അധ്യാപിക',
   'Student': 'വിദ്യാർത്ഥി',
+  // Server connection, login and sign out
+  'Connecting…': 'ബന്ധിപ്പിക്കുന്നു…',
+  'Communist Party of India (Marxist)': 'കമ്മ്യൂണിസ്റ്റ് പാർട്ടി ഓഫ് ഇന്ത്യ (മാർക്സിസ്റ്റ്)',
+  'Could not connect. Check your internet connection and try again.':
+      'ബന്ധിപ്പിക്കാനായില്ല. ഇന്റർനെറ്റ് കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  'Try again': 'വീണ്ടും ശ്രമിക്കുക',
+  'Profile': 'പ്രൊഫൈൽ',
+  'Sign out?': 'സൈൻ ഔട്ട് ചെയ്യണോ?',
+  'You will need your mobile number and a new code to log in again.':
+      'വീണ്ടും ലോഗിൻ ചെയ്യാൻ മൊബൈൽ നമ്പറും പുതിയ കോഡും വേണം.',
+  'Signed out.': 'സൈൻ ഔട്ട് ചെയ്തു.',
+  'Code sent by SMS. Test numbers use 123456.':
+      'കോഡ് SMS ആയി അയച്ചു. ടെസ്റ്റ് നമ്പറുകൾക്ക് 123456.',
+  'Enter the 6-digit code': '6 അക്ക കോഡ് നൽകുക',
+  'Phone login is not switched on yet. Please try again later.':
+      'ഫോൺ ലോഗിൻ ഇതുവരെ ഓണാക്കിയിട്ടില്ല. പിന്നീട് ശ്രമിക്കുക.',
+  'Too many tries. Wait a minute and try again.':
+      'ഒരുപാട് ശ്രമങ്ങൾ. ഒരു മിനിറ്റ് കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക.',
+  'Could not send a code to this number. Check the number and try again.':
+      'ഈ നമ്പറിലേക്ക് കോഡ് അയക്കാനായില്ല. നമ്പർ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  'No internet connection. Check your connection and try again.':
+      'ഇന്റർനെറ്റ് കണക്ഷനില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  'You cannot make this change. Showing the saved version.':
+      'ഈ മാറ്റം വരുത്താൻ നിങ്ങൾക്ക് അനുവാദമില്ല. സേവ് ചെയ്ത പതിപ്പ് കാണിക്കുന്നു.',
+  'Could not save. Check your connection; showing the saved version.':
+      'സേവ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിക്കുക; സേവ് ചെയ്ത പതിപ്പ് കാണിക്കുന്നു.',
+  // Issues from the public
+  'Issues from the public': 'പൊതുജന പരാതികൾ',
+  'No issues reported yet. They appear here when someone uses "Report an issue" in the app.':
+      'ഇതുവരെ പരാതികളില്ല. ആപ്പിലെ "പരാതി അറിയിക്കുക" വഴി ആരെങ്കിലും അയക്കുമ്പോൾ ഇവിടെ കാണാം.',
+  'New': 'പുതിയത്',
+  'Resolved': 'പരിഹരിച്ചു',
+  'Start work': 'നടപടി തുടങ്ങുക',
+  'Mark resolved': 'പരിഹരിച്ചതായി അടയാളപ്പെടുത്തുക',
+  'Reopen': 'വീണ്ടും തുറക്കുക',
 };
 
 // ------------------------------------------------- names and places (by word)

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../organisation/data/org_repository.dart';
+import '../backend/backend.dart';
 import '../organisation/data/org_session.dart';
 import '../organisation/org_ui.dart';
 import '../organisation/screens/membership_screen.dart';
@@ -14,29 +14,15 @@ import '../l10n/l10n.dart';
 /// Login with mobile number and a one-time code (no passwords), styled on
 /// the reference design. "Skip for now" continues as a public visitor.
 ///
-/// Until SMS is connected, the code is always [demoCode] and these numbers
-/// sign in as the demo accounts:
-///   9000000001 State secretary ... 9000000005 Amaravathi branch secretary,
-///   9000000006 Amaravathi branch member.
+/// Codes are sent and checked by Supabase Auth. Only numbers that belong
+/// to a party member in the database can log in. For testing, the numbers
+/// 9000000001 to 9000000007 are set up in Supabase with the code 123456.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, this.onSkip});
 
   /// Called by "Skip for now". When null (screen opened from inside the
   /// app), skipping just closes the screen.
   final VoidCallback? onSkip;
-
-  static const String demoCode = '123456';
-
-  /// Demo mobile numbers and who they sign in as.
-  static String? demoAccountFor(String digits) {
-    const secretaries = OrgSession.demoUnitIds;
-    final n = int.tryParse(digits);
-    if (n == null) return null;
-    final i = n - 9000000001;
-    if (i >= 0 && i < secretaries.length) return 'sec:${secretaries[i]}';
-    if (i == secretaries.length) return 'member';
-    return null;
-  }
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -54,6 +40,7 @@ class _LoginScreenState extends State<LoginScreen> {
   int _resendIn = 0;
   Timer? _timer;
   String? _phoneError;
+  bool _busy = false;
   String? _otpError;
 
   String get _digits => _phone.text.replaceAll(RegExp(r'[^0-9]'), '');
@@ -66,14 +53,30 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _sendCode() {
+  Future<void> _sendCode() async {
+    if (_busy) return;
     if (_digits.length != 10) {
       setState(() => _phoneError = 'Enter your 10-digit mobile number');
       return;
     }
-    _timer?.cancel();
     setState(() {
       _phoneError = null;
+      _busy = true;
+    });
+    try {
+      await Backend.sendCode(_digits);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _phoneError = Backend.loginErrorText(error);
+      });
+      return;
+    }
+    if (!mounted) return;
+    _timer?.cancel();
+    setState(() {
+      _busy = false;
       _codeSent = true;
       _resendIn = 30;
     });
@@ -85,39 +88,42 @@ class _LoginScreenState extends State<LoginScreen> {
       }
       setState(() => _resendIn--);
     });
-    showOrgSnack(
-      context,
-      'Demo: no SMS is sent yet. Enter code ${LoginScreen.demoCode}.',
-    );
+    showOrgSnack(context, 'Code sent by SMS. Test numbers use 123456.');
   }
 
-  void _login() {
+  Future<void> _login() async {
+    if (_busy) return;
     if (!_codeSent) {
-      _sendCode();
+      await _sendCode();
       return;
     }
-    if (_otp.text.trim() != LoginScreen.demoCode) {
-      setState(() => _otpError = 'That code is not right. Try again.');
+    final code = _otp.text.trim();
+    if (code.length != 6) {
+      setState(() => _otpError = 'Enter the 6-digit code');
       return;
     }
-    setState(() => _otpError = null);
-    final account = LoginScreen.demoAccountFor(_digits);
-    if (account == null) {
+    setState(() {
+      _otpError = null;
+      _busy = true;
+    });
+    SignInResult result;
+    try {
+      result = await Backend.verifyCode(_digits, code);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _otpError = Backend.loginErrorText(error);
+      });
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (result == SignInResult.notRegistered) {
       _notRegistered();
       return;
     }
-    final session = OrgSession.instance;
-    final repo = OrgRepository.instance;
-    String name;
-    if (account == 'member') {
-      final m = OrgSession.demoMember();
-      session.signInAsMember(m.id, OrgSession.demoMemberBranchId);
-      name = m.name;
-    } else {
-      final unitId = account.substring(4);
-      session.signInAs(unitId);
-      name = repo.secretaryOf(unitId)!.name;
-    }
+    final name = OrgSession.instance.me.name;
     final messenger = ScaffoldMessenger.of(context);
     if (widget.onSkip == null) Navigator.of(context).pop(true);
     messenger
@@ -138,7 +144,8 @@ class _LoginScreenState extends State<LoginScreen> {
             'Only party members registered with a branch can log in. You can '
             'apply for membership, or skip and use the app as a visitor.\n\n'
             'Demo numbers: 9000000001 to 9000000005 (secretaries, State down '
-            'to branch) and 9000000006 (branch member).',
+            'to branch), 9000000006 (branch member) and 9000000007 (Kochi Area '
+            'Committee member).',
             style: TextStyle(color: OrgColors.text, fontSize: 14, height: 1.45),
           ),
           const SizedBox(height: 18),
@@ -292,6 +299,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       hint: 'Mobile Number',
                       keyboard: TextInputType.phone,
                       maxLength: 10,
+                      indiaPrefix: true,
                       error: _phoneError,
                       onChanged: (_) {
                         if (_phoneError != null) setState(() => _phoneError = null);
@@ -462,6 +470,7 @@ class _LoginScreenState extends State<LoginScreen> {
     Widget? trailing,
     bool obscure = false,
     String? error,
+    bool indiaPrefix = false,
   }) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(30),
@@ -472,7 +481,9 @@ class _LoginScreenState extends State<LoginScreen> {
       keyboardType: keyboard,
       obscureText: obscure,
       maxLength: maxLength,
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      inputFormatters: [
+        if (indiaPrefix) const _IndianMobileFormatter() else FilteringTextInputFormatter.digitsOnly,
+      ],
       onChanged: onChanged,
       style: const TextStyle(fontSize: 15.5, color: _ink, letterSpacing: 0.5),
       decoration: InputDecoration(
@@ -483,10 +494,30 @@ class _LoginScreenState extends State<LoginScreen> {
         filled: true,
         fillColor: Colors.white.withValues(alpha: 0.55),
         contentPadding: const EdgeInsets.symmetric(vertical: 15),
-        prefixIcon: Padding(
-          padding: const EdgeInsets.only(left: 22, right: 14),
-          child: Icon(icon, color: const Color(0xFF4A4244), size: 24),
-        ),
+        prefixIcon: indiaPrefix
+            // Fixed country code: people type only their 10-digit number.
+            ? Padding(
+                padding: const EdgeInsets.only(left: 22, right: 10),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      '+91',
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w600,
+                        color: _ink,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(width: 1.2, height: 22, color: const Color(0xFFE2D3D1)),
+                  ],
+                ),
+              )
+            : Padding(
+                padding: const EdgeInsets.only(left: 22, right: 14),
+                child: Icon(icon, color: const Color(0xFF4A4244), size: 24),
+              ),
         prefixIconConstraints: const BoxConstraints(minWidth: 60),
         suffixIcon: trailing == null
             ? null
@@ -521,7 +552,7 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: _login,
+          onTap: _busy ? null : _login,
           borderRadius: BorderRadius.circular(30),
           child: Ink(
             height: 48,
@@ -533,7 +564,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 colors: [Color(0xFFD41616), Color(0xFFA80A0A)],
               ),
             ),
-            child: Row(
+            child: _busy
+                ? const Center(
+                    child: SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                    ),
+                  )
+                : Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
@@ -564,6 +603,27 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         Expanded(child: Divider(color: Color(0xFFD9CBC9), endIndent: 20)),
       ],
+    );
+  }
+}
+
+
+/// Keeps only the 10-digit mobile number. A pasted or autofilled number
+/// that includes the country code ("+91 98470 12345", "919847012345") or a
+/// leading 0 ("09847012345") is cut down to the last 10 digits.
+class _IndianMobileFormatter extends TextInputFormatter {
+  const _IndianMobileFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    var digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length > 10 && (digits.startsWith('91') || digits.startsWith('0'))) {
+      digits = digits.substring(digits.length - 10);
+    }
+    if (digits == newValue.text) return newValue;
+    return TextEditingValue(
+      text: digits,
+      selection: TextSelection.collapsed(offset: digits.length),
     );
   }
 }

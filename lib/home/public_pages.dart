@@ -367,8 +367,8 @@ class PublicEventDetailScreen extends StatelessWidget {
   }
 }
 
-/// "Report an issue" for anyone: goes to the chosen branch as a task for
-/// its secretary.
+/// "Report an issue" for anyone: goes to the chosen branch, where the
+/// secretaries above it see it under Membership -> Issues from the public.
 class PublicIssueScreen extends StatefulWidget {
   const PublicIssueScreen({super.key});
 
@@ -421,12 +421,11 @@ class _PublicIssueScreenState extends State<PublicIssueScreen> {
     }
     final repo = OrgRepository.instance;
     final branch = repo.unit(_branchId!);
-    final short = issue.length > 70 ? '${issue.substring(0, 70)}…' : issue;
-    repo.addAction(
-      unitId: branch.id,
-      title: 'Public issue from ${_name.text.trim()}: $short',
-      assigneeId: repo.secretaryOf(branch.id)?.id ?? branch.seats.first.memberId,
-      due: dateOnly(DateTime.now()).add(const Duration(days: 7)),
+    repo.submitIssue(
+      name: _name.text.trim(),
+      phone: _phone.text.trim(),
+      branchId: branch.id,
+      description: issue,
     );
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();

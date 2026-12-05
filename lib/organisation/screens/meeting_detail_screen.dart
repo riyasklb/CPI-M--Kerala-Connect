@@ -49,7 +49,8 @@ class MeetingDetailScreen extends StatelessWidget {
               final progress = repo.decisionProgress(meeting.id);
               final general = decisions.where((a) => a.agendaIndex == null).toList();
               final hasPassed = daysFromToday(meeting.startsAt) <= 0;
-              final isSecretary = OrgSession.instance.isSecretary;
+              // Only the secretary of this meeting's own committee.
+              final isSecretary = OrgSession.instance.runs(meeting.unitId);
               return ListView(
                 padding:
                     EdgeInsets.only(bottom: 32 + MediaQuery.paddingOf(context).bottom),

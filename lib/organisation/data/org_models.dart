@@ -363,3 +363,37 @@ class VolunteerSignup {
   /// Set when the branch secretary has called the volunteer back.
   bool contacted = false;
 }
+
+enum IssueStatus {
+  received('New'),
+  inProgress('In progress'),
+  resolved('Resolved');
+
+  const IssueStatus(this.label);
+
+  final String label;
+
+  IssueStatus get next => IssueStatus.values[(index + 1) % IssueStatus.values.length];
+}
+
+/// A problem reported by anyone from the "Report an issue" form, sent to
+/// the branch for that area.
+class PublicIssue {
+  PublicIssue({
+    required this.id,
+    required this.name,
+    required this.phone,
+    required this.branchId,
+    required this.description,
+    required this.submittedAt,
+    this.status = IssueStatus.received,
+  });
+
+  final String id;
+  final String name;
+  final String phone;
+  final String branchId;
+  final String description;
+  final DateTime submittedAt;
+  IssueStatus status;
+}

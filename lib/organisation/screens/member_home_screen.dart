@@ -8,7 +8,7 @@ import '../org_tiles.dart';
 import '../org_ui.dart';
 import '../widgets/member_sheet.dart';
 import '../widgets/org_visuals.dart';
-import '../widgets/role_switcher.dart';
+import '../widgets/account_actions.dart';
 import 'membership_screen.dart';
 import '../../l10n/l10n.dart';
 
@@ -260,16 +260,16 @@ class _Header extends StatelessWidget {
             shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.4))),
             child: InkWell(
               customBorder: const StadiumBorder(),
-              onTap: () => showRoleSwitcher(context),
+              onTap: () => openProfile(context),
               child: const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.swap_horiz_rounded, color: Colors.white, size: 17),
+                    Icon(Icons.person_outline_rounded, color: Colors.white, size: 17),
                     SizedBox(width: 4),
                     Text(
-                      'Switch',
+                      'Profile',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 13,

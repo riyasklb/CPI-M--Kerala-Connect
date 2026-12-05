@@ -3,92 +3,89 @@ import 'package:flutter/foundation.dart';
 import 'org_models.dart';
 import 'org_repository.dart';
 
-/// Who is using the app in the demo: a public visitor who has not signed in
-/// (news, programmes, donate, apply), the secretary of a committee (sees that
-/// committee and everything below it) or an ordinary branch member (sees
-/// only their own branch, and cannot run it).
+/// The kinds of people who use the app.
+enum SessionRole {
+  /// Not signed in: news, programmes, donate, apply, voter help.
+  guest,
+
+  /// Runs a committee; sees it and everything below it.
+  secretary,
+
+  /// Sits on a committee above branch level (not the secretary): sees the
+  /// committee and everything below it, and updates only their own tasks.
+  committeeMember,
+
+  /// Ordinary member: sees only their own branch.
+  branchMember,
+}
+
+/// Who is using the app: a visitor who has not logged in, or a party member
+/// who logged in with their phone number. [Backend] sets the role from the
+/// positions the member holds in the database.
 class OrgSession extends ChangeNotifier {
   OrgSession._();
 
   static final OrgSession instance = OrgSession._();
 
-  /// Committees offered in the "Viewing as" switcher, top level first.
-  static const List<String> demoUnitIds = [
-    'state',
-    'd-ernakulam',
-    'd-ernakulam-kochi',
-    'd-ernakulam-kochi-fort-kochi',
-    'd-ernakulam-kochi-fort-kochi-amaravathi',
-  ];
-
-  /// Branch of the ordinary member offered in the switcher.
-  static const String demoMemberBranchId = 'd-ernakulam-kochi-fort-kochi-amaravathi';
-
   String _unitId = 'state';
 
-  /// True until someone signs in: the app opens as a public visitor.
-  bool _guest = true;
+  /// Opens as a public visitor until someone logs in.
+  SessionRole _role = SessionRole.guest;
 
-  /// Set when signed in as an ordinary member rather than a secretary.
+  /// The logged-in member.
   String? _memberId;
 
-  /// The signed-in committee, or the member's own branch.
+  SessionRole get role => _role;
+
+  /// The logged-in member's id, or null for a visitor.
+  String? get memberId => _memberId;
+
+  /// The committee the member runs or sits on, or their own branch.
   String get unitId => _unitId;
   OrgUnit get unit => OrgRepository.instance.unit(_unitId);
 
   /// Secretaries run their committee; members can only view and update
   /// their own tasks.
-  bool get isSecretary => !_guest && _memberId == null;
+  bool get isSecretary => _role == SessionRole.secretary;
 
-  /// Not signed in: only the public parts of the app.
-  bool get isGuest => _guest;
+  /// Member of a committee above branch level (not its secretary).
+  bool get isCommitteeMember => _role == SessionRole.committeeMember;
 
-  Member get me {
-    final id = _memberId;
-    final repo = OrgRepository.instance;
-    return id != null ? repo.member(id) : repo.secretaryOf(_unitId)!;
-  }
+  /// Ordinary member of a branch.
+  bool get isBranchMember => _role == SessionRole.branchMember;
 
-  /// A secretary sees their committee and every unit below it; a member
-  /// sees only their own branch.
-  bool canSee(String unitId) {
-    if (_guest) return false;
-    return isSecretary
-        ? OrgRepository.instance.isWithin(unitId, _unitId)
-        : unitId == _unitId;
-  }
+  /// Not logged in: only the public parts of the app.
+  bool get isGuest => _role == SessionRole.guest;
 
-  /// The ordinary member used in the demo: the first non-secretary seat
-  /// in [demoMemberBranchId].
-  static Member demoMember() {
-    final repo = OrgRepository.instance;
-    final seat = repo
-        .unit(demoMemberBranchId)
-        .seats
-        .firstWhere((s) => s.role == CommitteeRole.member);
-    return repo.member(seat.memberId);
-  }
+  Member get me => OrgRepository.instance.member(_memberId ?? '');
 
-  void signInAs(String unitId) {
-    if (!_guest && unitId == _unitId && _memberId == null) return;
-    _guest = false;
+  /// True when the logged-in person is the secretary of [unitId] itself.
+  /// Only then may they schedule its meetings, record minutes, add tasks,
+  /// send circulars and reply to circulars for it (the database allows a
+  /// secretary to change only their own committee, not the ones below).
+  bool runs(String unitId) => isSecretary && unitId == _unitId;
+
+  /// Secretaries and committee members see their committee and every unit
+  /// below it; a branch member sees only their own branch.
+  bool canSee(String unitId) => switch (_role) {
+        SessionRole.guest => false,
+        SessionRole.branchMember => unitId == _unitId,
+        _ => OrgRepository.instance.isWithin(unitId, _unitId),
+      };
+
+  void signIn(SessionRole role, String unitId, String memberId) {
+    if (_role == role && _unitId == unitId && _memberId == memberId) return;
+    _role = role;
     _unitId = unitId;
-    _memberId = null;
-    notifyListeners();
-  }
-
-  void signInAsMember(String memberId, String branchId) {
-    if (!_guest && memberId == _memberId && branchId == _unitId) return;
-    _guest = false;
-    _unitId = branchId;
     _memberId = memberId;
     notifyListeners();
   }
 
-  /// Back to the public visitor view.
+  /// Back to the public visitor view. Use Backend.signOut to also end the
+  /// login on the server.
   void signOut() {
-    if (_guest) return;
-    _guest = true;
+    if (_role == SessionRole.guest) return;
+    _role = SessionRole.guest;
     _unitId = 'state';
     _memberId = null;
     notifyListeners();

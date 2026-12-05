@@ -263,9 +263,10 @@ class ActionTile extends StatelessWidget {
     final assignee = repo.member(action.assigneeId);
     final overdue = action.isOverdue;
     final meetingId = showOrigin ? action.meetingId : null;
-    // Secretaries update any task; members only their own.
+    // The committee's own secretary updates any of its tasks; everyone
+    // else only the tasks assigned to them.
     final session = OrgSession.instance;
-    final canUpdate = session.isSecretary || action.assigneeId == session.me.id;
+    final canUpdate = session.runs(action.unitId) || action.assigneeId == session.me.id;
     final origin = meetingId == null ? null : repo.meeting(meetingId);
     return OrgCard(
       onTap: onTap,

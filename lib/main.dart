@@ -3,10 +3,12 @@ import 'dart:ui';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
+import 'backend/backend.dart';
 import 'home/donate_screen.dart';
 import 'home/home_pages.dart';
 import 'home/login_screen.dart';
 import 'home/public_pages.dart';
+import 'home/splash_screen.dart';
 import 'home/visitor/commitments_carousel.dart';
 import 'home/visitor/get_involved_screen.dart';
 import 'home/visitor/news_feed_screen.dart';
@@ -32,6 +34,7 @@ import 'l10n/l10n.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppLanguage.instance.load();
+  await Backend.init();
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -49,6 +52,7 @@ class CpimApp extends StatelessWidget {
     final language = AppLanguage.instance;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: Backend.messengerKey,
       title: 'CPI(M) Kerala',
       // Malayalam calendar, buttons and screen-reader text when Malayalam is on.
       locale: language.locale,
@@ -67,7 +71,9 @@ class CpimApp extends StatelessWidget {
   }
 }
 
-/// Opens on the login screen until the user logs in or taps "Skip for now".
+/// Shows the splash while connecting to the server (restoring a saved
+/// login), then the login screen until the user logs in or taps "Skip for
+/// now".
 class AppGate extends StatefulWidget {
   const AppGate({super.key});
 
@@ -77,17 +83,63 @@ class AppGate extends StatefulWidget {
 
 class _AppGateState extends State<AppGate> {
   bool _skipped = false;
+  bool _ready = false;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _connect();
+  }
+
+  Future<void> _connect() async {
+    if (_failed) setState(() => _failed = false);
+    // Let the splash animation finish even when the connection is quick.
+    final minimum = Future<void>.delayed(
+      _ready ? Duration.zero : SplashScreen.introLength + const Duration(milliseconds: 500),
+    );
+    try {
+      if (Backend.hasSession &&
+          await Backend.restoreSession() == SignInResult.ok) {
+        // Logged in from last time.
+      } else {
+        if (Backend.hasSession) await Backend.signOut();
+        await Backend.loadPublic();
+      }
+      await minimum;
+      if (mounted) setState(() => _ready = true);
+    } catch (error) {
+      debugPrint('Could not connect: $error');
+      await minimum;
+      if (mounted) setState(() => _failed = true);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: OrgSession.instance,
-      builder: (context, _) {
-        if (OrgSession.instance.isGuest && !_skipped) {
-          return LoginScreen(onSkip: () => setState(() => _skipped = true));
-        }
-        return const CpimHomeScreen();
-      },
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 650),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 1.04, end: 1).animate(animation),
+          child: child,
+        ),
+      ),
+      child: !_ready
+          ? SplashScreen(key: const ValueKey('splash'), failed: _failed, onRetry: _connect)
+          : ListenableBuilder(
+              key: const ValueKey('app'),
+              listenable: OrgSession.instance,
+              builder: (context, _) {
+                if (OrgSession.instance.isGuest && !_skipped) {
+                  return LoginScreen(onSkip: () => setState(() => _skipped = true));
+                }
+                return const CpimHomeScreen();
+              },
+            ),
     );
   }
 }
@@ -512,7 +564,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                   icon: Icons.handshake_rounded,
                   title: 'Public\nServices',
                   subtitle: 'Report an Issue',
-                  onTap: _isGuest ? () => _push(const PublicIssueScreen()) : _reportIssue,
+                  onTap: _session.isSecretary ? _reportIssue : () => _push(const PublicIssueScreen()),
                 ),
               ),
               const SizedBox(width: 8.5),

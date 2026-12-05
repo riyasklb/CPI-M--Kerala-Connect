@@ -9,7 +9,7 @@ import '../org_tiles.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
 import '../widgets/org_visuals.dart';
-import '../widgets/role_switcher.dart';
+import '../widgets/account_actions.dart';
 import 'circulars_screen.dart';
 import 'committee_detail_screen.dart';
 import 'level_list_screen.dart';
@@ -34,8 +34,15 @@ class OrganisationHubScreen extends StatelessWidget {
       child: ListenableBuilder(
         listenable: Listenable.merge([repo, session]),
         builder: (context, _) {
-          // Ordinary members get their own, simpler Party tab.
-          if (!session.isSecretary) return const MemberHomeScreen();
+          // Branch members get their own, simpler Party tab. Secretaries
+          // and committee members get the dashboard; committee members
+          // without the buttons that change things.
+          if (session.isBranchMember) return const MemberHomeScreen();
+          final runsIt = session.isSecretary;
+          final myTasks = runsIt
+              ? const <ActionItem>[]
+              : (repo.actionsAssignedTo(session.me.id).where((a) => !a.isDone).toList()
+                ..sort((a, b) => a.due.compareTo(b.due)));
           final unit = session.unit;
           final subtree = repo.subtreeOf(unit.id);
           final inScope = {for (final u in subtree) u.id};
@@ -157,11 +164,11 @@ class OrganisationHubScreen extends StatelessWidget {
                           child: _QuickLink(
                             icon: Icons.how_to_reg_rounded,
                             title: 'Membership',
-                            subtitle: switch (repo.pendingApplicationsWithin(unit.id)) {
+                            subtitle: switch (runsIt ? repo.pendingApplicationsWithin(unit.id) : 0) {
                               0 => 'Apply · renew',
                               final n => '$n to review',
                             },
-                            highlight: repo.pendingApplicationsWithin(unit.id) > 0,
+                            highlight: runsIt && repo.pendingApplicationsWithin(unit.id) > 0,
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(builder: (_) => const MembershipScreen()),
                             ),
@@ -169,6 +176,30 @@ class OrganisationHubScreen extends StatelessWidget {
                         ),
                       ],
                     )),
+                    if (!runsIt) ...[
+                      const SizedBox(height: 12),
+                      reveal(_FollowNote(unitName: unit.name)),
+                      const SizedBox(height: 20),
+                      reveal(OrgSectionTitle(
+                        'My tasks',
+                        trailing: TextPill(
+                          text: '${myTasks.length} open',
+                          color: OrgColors.info,
+                        ),
+                      )),
+                      const SizedBox(height: 10),
+                      if (myTasks.isEmpty)
+                        reveal(const EmptyHint(
+                          icon: Icons.task_alt_rounded,
+                          message: 'Nothing assigned to you right now.',
+                        ))
+                      else
+                        for (final a in myTasks.take(4))
+                          reveal(Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: ActionTile(action: a, showCommittee: true),
+                          )),
+                    ],
                     if (next != null) ...[
                       const SizedBox(height: 16),
                       reveal(_NextMeetingCard(meeting: next)),
@@ -257,6 +288,40 @@ class OrganisationHubScreen extends StatelessWidget {
   }
 }
 
+/// Tells a committee member what they can and cannot do here.
+class _FollowNote extends StatelessWidget {
+  const _FollowNote({required this.unitName});
+
+  final String unitName;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: OrgColors.info.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: OrgColors.info.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.visibility_rounded, color: OrgColors.info, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'You can follow everything in $unitName. The secretary schedules '
+              'meetings, records minutes and replies to circulars; you update '
+              'the tasks given to you.',
+              style: const TextStyle(color: OrgColors.text, fontSize: 12.5, height: 1.4),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _DashboardHeader extends StatelessWidget {
   const _DashboardHeader({required this.unit, required this.health, required this.unitCount});
 
@@ -301,7 +366,7 @@ class _DashboardHeader extends StatelessWidget {
                   Row(
                     children: [
                       GestureDetector(
-                        onTap: () => showRoleSwitcher(context),
+                        onTap: () => openProfile(context),
                         child: Container(
                           padding: const EdgeInsets.all(2),
                           decoration: BoxDecoration(
@@ -339,7 +404,7 @@ class _DashboardHeader extends StatelessWidget {
                           ],
                         ),
                       ),
-                      _SwitchButton(onTap: () => showRoleSwitcher(context)),
+                      _SwitchButton(onTap: () => openProfile(context)),
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -349,7 +414,7 @@ class _DashboardHeader extends StatelessWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          '${CommitteeRole.secretary.labelAt(unit.level)} · $place',
+                          '${(OrgSession.instance.isSecretary ? CommitteeRole.secretary : CommitteeRole.member).labelAt(unit.level)} · $place',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -493,10 +558,10 @@ class _SwitchButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.swap_horiz_rounded, color: Colors.white, size: 18),
+              Icon(Icons.person_outline_rounded, color: Colors.white, size: 18),
               SizedBox(width: 4),
               Text(
-                'Switch',
+                'Profile',
                 style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700),
               ),
             ],
