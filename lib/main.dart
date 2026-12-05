@@ -174,13 +174,21 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
     // Top of the logo row; everything in the hero is laid out from here,
     // using the proportions of the reference mockup.
     final heroTop = topPadding - 4;
+    // The rally photo already ends in the red ribbon + blush curve, so the
+    // hero simply stops where the photo ends (no painted wave needed).
+    const heroImageAspect = 1672 / 941;
+    // Sized so the flag fills the right side (as in the reference) and the
+    // photo's ribbon + crowd run down to the quick-action cards.
+    final heroImageWidth = 1.269 * screenWidth;
+    final heroImageTop = heroTop - 18;
+    final heroHeight = heroImageTop + heroImageWidth / heroImageAspect;
 
     return Stack(
       clipBehavior: Clip.none,
       children: [
         // Hero background container
         SizedBox(
-          height: heroTop + 296,
+          height: heroHeight,
           width: double.infinity,
           child: Stack(
             fit: StackFit.expand,
@@ -200,14 +208,14 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
               // right, below the header, with the crowd under it (as in the
               // reference).
               Positioned(
-                left: -0.109 * screenWidth,
-                top: heroTop - 11,
-                width: 1.154 * screenWidth,
+                left: -0.209 * screenWidth,
+                top: heroImageTop,
+                width: heroImageWidth,
                 child: ShaderMask(
                   shaderCallback: (rect) => const LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    stops: [0.0, 0.16],
+                    stops: [0.0, 0.14],
                     colors: [Colors.transparent, Colors.white],
                   ).createShader(rect),
                   blendMode: BlendMode.dstIn,
@@ -232,45 +240,50 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                 ),
               ),
 
-              // Deep crimson vignette overlay for legibility on the left & top
-              Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    stops: const [0.0, 0.42, 0.66, 1.0],
-                    colors: [
-                      const Color(0xFF6B0000).withOpacity(0.62),
-                      const Color(0xFF7D0303).withOpacity(0.40),
-                      const Color(0xFF8C0808).withOpacity(0.08),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
+              // Legibility overlays; faded out before the photo's bottom curve so
+              // the blush part of the curve keeps the page colour.
+              ShaderMask(
+                shaderCallback: (rect) => const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: [0.84, 0.93],
+                  colors: [Colors.white, Colors.transparent],
+                ).createShader(rect),
+                blendMode: BlendMode.dstIn,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                      // Deep crimson vignette overlay for legibility on the left & top
+                      Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                            stops: const [0.0, 0.42, 0.66, 1.0],
+                            colors: [
+                              const Color(0xFF6B0000).withOpacity(0.62),
+                              const Color(0xFF7D0303).withOpacity(0.40),
+                              const Color(0xFF8C0808).withOpacity(0.08),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
 
-              // Top darkening gradient for status bar & header clarity
-              Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.center,
-                    colors: [
-                      const Color(0xFF520000).withOpacity(0.55),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-
-              // Sweeping layered wave at bottom of Hero
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: -1,
-                height: 100,
-                child: CustomPaint(
-                  painter: _HeroWavePainter(bottomFillColor: _bgBlush),
+                      // Top darkening gradient for status bar & header clarity
+                      Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.center,
+                            colors: [
+                              const Color(0xFF520000).withOpacity(0.55),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
 
@@ -1251,67 +1264,6 @@ class _QuickActionCard extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Layered red ribbon + blush bottom curve separating Hero and Content
-class _HeroWavePainter extends CustomPainter {
-  final Color bottomFillColor;
-
-  const _HeroWavePainter({required this.bottomFillColor});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // 1. Bright crimson accent ribbon wave behind the main curve
-    final ribbonPaint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.centerLeft,
-        end: Alignment.centerRight,
-        colors: [
-          Color(0xFFB30808),
-          Color(0xFFDC1414),
-          Color(0xFF990404),
-        ],
-      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
-
-    final ribbonPath = Path()
-      ..moveTo(0, size.height * 0.40)
-      ..cubicTo(
-        size.width * 0.30,
-        size.height * 0.28,
-        size.width * 0.62,
-        size.height * 0.62,
-        size.width,
-        size.height * 0.04,
-      )
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-
-    canvas.drawPath(ribbonPath, ribbonPaint);
-
-    // 2. Main foreground blush-white sweep cutting up on the right
-    final bgPaint = Paint()..color = bottomFillColor;
-
-    final bgPath = Path()
-      ..moveTo(0, size.height * 0.88)
-      ..cubicTo(
-        size.width * 0.34,
-        size.height * 0.56,
-        size.width * 0.70,
-        size.height * 0.42,
-        size.width,
-        size.height * 0.16,
-      )
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-
-    canvas.drawPath(bgPath, bgPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _HeroWavePainter oldDelegate) =>
-      oldDelegate.bottomFillColor != bottomFillColor;
 }
 
 class _NewsItem {
