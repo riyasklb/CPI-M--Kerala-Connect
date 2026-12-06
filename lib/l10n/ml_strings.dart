@@ -317,6 +317,18 @@ const Map<String, String> _patterns = {
   'Sent {0}': '{0} അയച്ചു',
   '{0} {#0}': '{0} {#0}',
   '{#0} {0}': '{#0} {0}',
+  // ---- Explore the party (visitors)
+  '{#0} districts':
+      '{#0} ജില്ലകൾ',
+  '{#0} area committees':
+      '{#0} ഏരിയ കമ്മിറ്റികൾ',
+  '{0} ({#0})':
+      '{0} ({#0})',
+  '{#0} lakh':
+      '{#0} ലക്ഷം',
+  // ---- Branch picker
+  '{#0} branches':
+      '{#0} ബ്രാഞ്ചുകൾ',
 };
 
 // ------------------------------------------------------------- exact strings
@@ -1188,6 +1200,307 @@ const Map<String, String> _exact = {
   'Apply to join through your local branch': 'നിങ്ങളുടെ ബ്രാഞ്ച് വഴി അംഗത്വത്തിന് അപേക്ഷിക്കാം',
   'Explore': 'കണ്ടുനോക്കാം',
   'Latest news and public programmes, no login': 'പുതിയ വാർത്തകളും പൊതുപരിപാടികളും, ലോഗിൻ വേണ്ട',
+  // ---- Explore the party (visitors)
+  'Our organisation':
+      'ഞങ്ങളുടെ സംഘടന',
+  'Explore the party':
+      'പാർട്ടിയെ അറിയാം',
+  'How the CPI(M) is organised, from the Party Congress to your local branch.':
+      'പാർട്ടി കോൺഗ്രസ് മുതൽ നിങ്ങളുടെ ബ്രാഞ്ച് വരെ സി.പി.ഐ(എം) എങ്ങനെ സംഘടിപ്പിച്ചിരിക്കുന്നു.',
+  'Founded':
+      'രൂപീകരണം',
+  'Members in India':
+      'ഇന്ത്യയിലെ അംഗങ്ങൾ',
+  'District committees in Kerala':
+      'കേരളത്തിലെ ജില്ലാ കമ്മിറ്റികൾ',
+  'Find your committee or branch':
+      'നിങ്ങളുടെ കമ്മിറ്റിയോ ബ്രാഞ്ചോ കണ്ടെത്തുക',
+  'Place, committee or branch':
+      'സ്ഥലം, കമ്മിറ്റി അല്ലെങ്കിൽ ബ്രാഞ്ച്',
+  'Type a place, such as Kochi or Kannur, to find its committee.':
+      'കമ്മിറ്റി കണ്ടെത്താൻ കൊച്ചി, കണ്ണൂർ പോലെ ഒരു സ്ഥലപ്പേര് ടൈപ്പ് ചെയ്യുക.',
+  'Nothing found.':
+      'ഒന്നും കണ്ടെത്തിയില്ല.',
+  'Committees in Kerala':
+      'കേരളത്തിലെ കമ്മിറ്റികൾ',
+  'How the party is organised':
+      'പാർട്ടിയുടെ സംഘടനാ ഘടന',
+  'Leadership':
+      'നേതൃത്വം',
+  'Full list':
+      'പൂർണ്ണ പട്ടിക',
+  'Party offices':
+      'പാർട്ടി ഓഫീസുകൾ',
+  'Central Committee, New Delhi':
+      'കേന്ദ്ര കമ്മിറ്റി, ന്യൂഡൽഹി',
+  'A. K. Gopalan Bhawan':
+      'എ.കെ. ഗോപാലൻ ഭവൻ',
+  'AKG Centre':
+      'എ.കെ.ജി സെന്റർ',
+  'Our journey':
+      'ഞങ്ങളുടെ യാത്ര',
+  'Read more':
+      'കൂടുതൽ വായിക്കാം',
+  '1 area committee':
+      '1 ഏരിയ കമ്മിറ്റി',
+  'Office':
+      'ഓഫീസ്',
+  'Office details will appear here once the committee adds them.':
+      'കമ്മിറ്റി ചേർത്തുകഴിഞ്ഞാൽ ഓഫീസ് വിവരങ്ങൾ ഇവിടെ കാണാം.',
+  'Under this committee':
+      'ഈ കമ്മിറ്റിക്ക് കീഴിൽ',
+  'Get involved here':
+      'ഇവിടെ പങ്കാളിയാകൂ',
+  'Every level is elected from below; decisions flow from above.':
+      'എല്ലാ തലവും താഴെനിന്ന് തിരഞ്ഞെടുക്കപ്പെടുന്നു; തീരുമാനങ്ങൾ മുകളിൽനിന്ന് താഴേക്ക്.',
+  'Democratic centralism':
+      'ജനാധിപത്യ കേന്ദ്രീകരണം',
+  'Committees are elected from below and decide together. The minority carries out the majority decision.':
+      'കമ്മിറ്റികൾ താഴെനിന്ന് തിരഞ്ഞെടുക്കപ്പെടുകയും കൂട്ടായി തീരുമാനിക്കുകയും ചെയ്യുന്നു. ഭൂരിപക്ഷ തീരുമാനം ന്യൂനപക്ഷവും നടപ്പാക്കുന്നു.',
+  'Who can join':
+      'ആർക്കൊക്കെ ചേരാം',
+  'Anyone in India aged 18 or over who accepts the Programme, recommended by two members. New members serve a year as candidates.':
+      'പരിപാടി അംഗീകരിക്കുന്ന, 18 വയസ്സ് തികഞ്ഞ ഇന്ത്യയിലെ ആർക്കും രണ്ട് അംഗങ്ങളുടെ ശുപാർശയോടെ ചേരാം. പുതിയ അംഗങ്ങൾ ഒരു വർഷം കാൻഡിഡേറ്റ് അംഗങ്ങളായിരിക്കും.',
+  'Party Congress':
+      'പാർട്ടി കോൺഗ്രസ്',
+  'Supreme body · every 3 years':
+      'പരമോന്നത ഘടകം · മൂന്ന് വർഷത്തിലൊരിക്കൽ',
+  'Delegates from every state meet, ordinarily every three years. The Congress reviews the work done, sets the party’s political line, can revise the Programme and Constitution, and elects the Central Committee by secret ballot.':
+      'എല്ലാ സംസ്ഥാനങ്ങളിൽനിന്നുമുള്ള പ്രതിനിധികൾ സാധാരണ മൂന്ന് വർഷത്തിലൊരിക്കൽ ചേരുന്നു. പ്രവർത്തനം അവലോകനം ചെയ്യുന്നു, രാഷ്ട്രീയ നിലപാട് തീരുമാനിക്കുന്നു, പരിപാടിയും ഭരണഘടനയും ഭേദഗതി ചെയ്യാം, രഹസ്യ ബാലറ്റിലൂടെ കേന്ദ്ര കമ്മിറ്റിയെ തിരഞ്ഞെടുക്കുന്നു.',
+  'Highest body between Congresses':
+      'കോൺഗ്രസുകൾക്കിടയിലെ ഉന്നത ഘടകം',
+  'Elected by the Party Congress, it leads the party between Congresses and normally meets at least once every three months.':
+      'പാർട്ടി കോൺഗ്രസ് തിരഞ്ഞെടുക്കുന്ന കേന്ദ്ര കമ്മിറ്റി രണ്ട് കോൺഗ്രസുകൾക്കിടയിൽ പാർട്ടിയെ നയിക്കുന്നു; സാധാരണ മൂന്ന് മാസത്തിലൊരിക്കലെങ്കിലും ചേരുന്നു.',
+  'Polit Bureau & General Secretary':
+      'പോളിറ്റ് ബ്യൂറോയും ജനറൽ സെക്രട്ടറിയും',
+  'Leads day to day nationally':
+      'ദേശീയതലത്തിൽ ദൈനംദിന നേതൃത്വം',
+  'The Central Committee elects the Polit Bureau, headed by the General Secretary, from among its members. It carries on the party’s work between Central Committee meetings, with a Secretariat for daily work.':
+      'ജനറൽ സെക്രട്ടറി നയിക്കുന്ന പോളിറ്റ് ബ്യൂറോയെ കേന്ദ്ര കമ്മിറ്റി അതിലെ അംഗങ്ങളിൽനിന്ന് തിരഞ്ഞെടുക്കുന്നു. കേന്ദ്ര കമ്മിറ്റി യോഗങ്ങൾക്കിടയിൽ പാർട്ടി പ്രവർത്തനം നടത്തുന്നു; ദൈനംദിന കാര്യങ്ങൾക്ക് സെക്രട്ടേറിയറ്റുണ്ട്.',
+  'Kerala · AKG Centre':
+      'കേരളം · എ.കെ.ജി സെന്റർ',
+  'Elected by the State Conference, which also sends delegates to the Party Congress. The State Committee and its Secretariat lead the party across Kerala.':
+      'സംസ്ഥാന സമ്മേളനം തിരഞ്ഞെടുക്കുന്നു; പാർട്ടി കോൺഗ്രസിലേക്കുള്ള പ്രതിനിധികളെയും സമ്മേളനം തിരഞ്ഞെടുക്കുന്നു. സംസ്ഥാന കമ്മിറ്റിയും സെക്രട്ടേറിയറ്റും കേരളമാകെ പാർട്ടിയെ നയിക്കുന്നു.',
+  '14 in Kerala':
+      'കേരളത്തിൽ 14',
+  'Each district elects its committee at a District Conference, the highest body at district level.':
+      'ജില്ലാതലത്തിലെ ഉന്നത ഘടകമായ ജില്ലാ സമ്മേളനത്തിൽ ഓരോ ജില്ലയും കമ്മിറ്റിയെ തിരഞ്ഞെടുക്കുന്നു.',
+  'Area & Local Committees':
+      'ഏരിയ, ലോക്കൽ കമ്മിറ്റികൾ',
+  'Elected by delegate conferences':
+      'പ്രതിനിധി സമ്മേളനങ്ങൾ തിരഞ്ഞെടുക്കുന്നു',
+  'Set up by the State Committee where needed, these committees connect the districts with the branches and are elected by conferences of delegates.':
+      'ആവശ്യമുള്ളിടത്ത് സംസ്ഥാന കമ്മിറ്റി രൂപീകരിക്കുന്ന ഈ കമ്മിറ്റികൾ ജില്ലകളെ ബ്രാഞ്ചുകളുമായി ബന്ധിപ്പിക്കുന്നു; പ്രതിനിധി സമ്മേളനങ്ങൾ ഇവയെ തിരഞ്ഞെടുക്കുന്നു.',
+  'Primary unit · up to 15 members':
+      'പ്രാഥമിക ഘടകം · പരമാവധി 15 അംഗങ്ങൾ',
+  'The base of the party, organised by locality or workplace. A branch has no more than 15 members and elects its own secretary.':
+      'പ്രദേശം അല്ലെങ്കിൽ തൊഴിലിടം അടിസ്ഥാനമാക്കി സംഘടിപ്പിക്കുന്ന പാർട്ടിയുടെ അടിത്തറ. ഒരു ബ്രാഞ്ചിൽ 15-ൽ കൂടുതൽ അംഗങ്ങളില്ല; സ്വന്തം സെക്രട്ടറിയെ തിരഞ്ഞെടുക്കുന്നു.',
+  'The State Committee leads the party in Kerala between State Conferences. It is elected by the State Conference, which also chooses delegates to the Party Congress.':
+      'സംസ്ഥാന സമ്മേളനങ്ങൾക്കിടയിൽ കേരളത്തിൽ പാർട്ടിയെ നയിക്കുന്നത് സംസ്ഥാന കമ്മിറ്റിയാണ്. സംസ്ഥാന സമ്മേളനം ഇതിനെ തിരഞ്ഞെടുക്കുന്നു; പാർട്ടി കോൺഗ്രസ് പ്രതിനിധികളെയും.',
+  'A District Committee leads the party across its district. It is elected by the District Conference, the highest body at that level.':
+      'ജില്ലയിലാകെ പാർട്ടിയെ നയിക്കുന്നത് ജില്ലാ കമ്മിറ്റിയാണ്. ആ തലത്തിലെ ഉന്നത ഘടകമായ ജില്ലാ സമ്മേളനം ഇതിനെ തിരഞ്ഞെടുക്കുന്നു.',
+  'An Area Committee links the District Committee with the local committees and branches in its area. It is elected by a conference of delegates.':
+      'ജില്ലാ കമ്മിറ്റിയെ പ്രദേശത്തെ ലോക്കൽ കമ്മിറ്റികളും ബ്രാഞ്ചുകളുമായി ബന്ധിപ്പിക്കുന്നത് ഏരിയ കമ്മിറ്റിയാണ്. പ്രതിനിധി സമ്മേളനം ഇതിനെ തിരഞ്ഞെടുക്കുന്നു.',
+  'A Local Committee guides the branches in its locality and is elected by a conference of their delegates.':
+      'പ്രദേശത്തെ ബ്രാഞ്ചുകളെ നയിക്കുന്നത് ലോക്കൽ കമ്മിറ്റിയാണ്; അവയുടെ പ്രതിനിധി സമ്മേളനം ഇതിനെ തിരഞ്ഞെടുക്കുന്നു.',
+  'The branch is the party’s primary unit, organised in a locality or workplace. Members meet here, take up local issues and elect their branch secretary.':
+      'പ്രദേശത്തോ തൊഴിലിടത്തോ സംഘടിപ്പിക്കുന്ന പാർട്ടിയുടെ പ്രാഥമിക ഘടകമാണ് ബ്രാഞ്ച്. അംഗങ്ങൾ ഇവിടെ ചേരുന്നു, പ്രാദേശിക പ്രശ്നങ്ങൾ ഏറ്റെടുക്കുന്നു, ബ്രാഞ്ച് സെക്രട്ടറിയെ തിരഞ്ഞെടുക്കുന്നു.',
+  'The communist movement in India begins':
+      'ഇന്ത്യയിൽ കമ്മ്യൂണിസ്റ്റ് പ്രസ്ഥാനത്തിന്റെ തുടക്കം',
+  'The undivided Communist Party of India is founded. The CPI(M) traces its heritage to it.':
+      'അവിഭക്ത കമ്മ്യൂണിസ്റ്റ് പാർട്ടി ഓഫ് ഇന്ത്യ രൂപീകൃതമായി. സി.പി.ഐ(എം)-ന്റെ പാരമ്പര്യം ഇവിടെനിന്നാണ്.',
+  'Kerala’s first elected government':
+      'കേരളത്തിലെ ആദ്യ തിരഞ്ഞെടുക്കപ്പെട്ട സർക്കാർ',
+  'Kerala elects a communist-led government under E. M. S. Namboodiripad, among the first anywhere to come to power through the ballot.':
+      'ഇ.എം.എസ്. നമ്പൂതിരിപ്പാടിന്റെ നേതൃത്വത്തിൽ കേരളം കമ്മ്യൂണിസ്റ്റ് സർക്കാരിനെ തിരഞ്ഞെടുത്തു; ബാലറ്റിലൂടെ അധികാരത്തിലെത്തിയ ലോകത്തിലെ ആദ്യ കമ്മ്യൂണിസ്റ്റ് സർക്കാരുകളിലൊന്ന്.',
+  'The CPI(M) is formed':
+      'സി.പി.ഐ(എം) രൂപീകരണം',
+  'Founded at the Seventh Congress of the Communist Party of India in Calcutta, with about 1.19 lakh members.':
+      'കൽക്കട്ടയിൽ നടന്ന കമ്മ്യൂണിസ്റ്റ് പാർട്ടി ഓഫ് ഇന്ത്യയുടെ ഏഴാം കോൺഗ്രസിൽ ഏകദേശം 1.19 ലക്ഷം അംഗങ്ങളുമായി രൂപീകൃതമായി.',
+  'Left Front in West Bengal':
+      'പശ്ചിമ ബംഗാളിൽ ഇടതുമുന്നണി',
+  'The Left Front begins 34 years of government in West Bengal.':
+      'പശ്ചിമ ബംഗാളിൽ ഇടതുമുന്നണിയുടെ 34 വർഷത്തെ ഭരണം ആരംഭിച്ചു.',
+  'Kerala re-elects the LDF':
+      'കേരളം എൽ.ഡി.എഫിനെ വീണ്ടും തിരഞ്ഞെടുത്തു',
+  'The Left Democratic Front wins a second term in a row, the first time in decades a Kerala government is re-elected.':
+      'പതിറ്റാണ്ടുകൾക്കുശേഷം ആദ്യമായി ഒരു സർക്കാരിന് തുടർഭരണം; ഇടതുപക്ഷ ജനാധിപത്യ മുന്നണിക്ക് തുടർച്ചയായ രണ്ടാം വിജയം.',
+  '24th Party Congress, Madurai':
+      '24-ാം പാർട്ടി കോൺഗ്രസ്, മധുര',
+  'The Congress elects a new Central Committee, with M. A. Baby as General Secretary.':
+      'പുതിയ കേന്ദ്ര കമ്മിറ്റിയെ തിരഞ്ഞെടുത്തു; എം.എ. ബേബി ജനറൽ സെക്രട്ടറി.',
+  'About the CPI(M)':
+      'സി.പി.ഐ(എം)-നെക്കുറിച്ച്',
+  'Party Programme':
+      'പാർട്ടി പരിപാടി',
+  'Party Constitution':
+      'പാർട്ടി ഭരണഘടന',
+  'CPI(M) Kerala website':
+      'സി.പി.ഐ(എം) കേരളം വെബ്സൈറ്റ്',
+  'Website':
+      'വെബ്സൈറ്റ്',
+  'Email':
+      'ഇമെയിൽ',
+  'Map':
+      'മാപ്പ്',
+  'Kerala':
+      'കേരളം',
+  // ---- Home: explore banner
+  'Structure, committees, leaders and offices':
+      'ഘടന, കമ്മിറ്റികൾ, നേതൃത്വം, ഓഫീസുകൾ',
+  // ---- Membership form polish
+  'Your application goes to the branch you choose. Someone from the branch will call you.':
+      'നിങ്ങളുടെ അപേക്ഷ തിരഞ്ഞെടുക്കുന്ന ബ്രാഞ്ചിലേക്ക് പോകും. ബ്രാഞ്ചിൽ നിന്ന് ഒരാൾ നിങ്ങളെ വിളിക്കും.',
+  'Your renewal goes to your branch for confirmation.':
+      'നിങ്ങളുടെ പുതുക്കൽ സ്ഥിരീകരണത്തിനായി ബ്രാഞ്ചിലേക്ക് പോകും.',
+  'As you would like the branch to know you':
+      'ബ്രാഞ്ച് നിങ്ങളെ അറിയേണ്ടതുപോലെ',
+  'The branch nearest to where you live or work':
+      'നിങ്ങൾ താമസിക്കുന്നതിനോ ജോലി ചെയ്യുന്നതിനോ അടുത്തുള്ള ബ്രാഞ്ച്',
+  'Confirm':
+      'സ്ഥിരീകരിക്കുക',
+  // ---- Branch picker
+  'The one nearest to where you live or work':
+      'താമസിക്കുന്നതിനോ ജോലി ചെയ്യുന്നതിനോ ഏറ്റവും അടുത്തുള്ളത്',
+  'Branch, place or area':
+      'ബ്രാഞ്ച്, സ്ഥലം അല്ലെങ്കിൽ ഏരിയ',
+  'All districts':
+      'എല്ലാ ജില്ലകളും',
+  '1 branch':
+      '1 ബ്രാഞ്ച്',
+  'No branch found':
+      'ബ്രാഞ്ച് കണ്ടെത്തിയില്ല',
+  'Try the name of your area or local committee.':
+      'നിങ്ങളുടെ ഏരിയയുടെയോ ലോക്കൽ കമ്മിറ്റിയുടെയോ പേര് നൽകി നോക്കൂ.',
+  // ---- News tab and Kerala info
+  'Press releases':
+      'വാർത്താക്കുറിപ്പുകൾ',
+  'Press release':
+      'വാർത്താക്കുറിപ്പ്',
+  'Secretary’s page':
+      'സെക്രട്ടറിയുടെ പേജ്',
+  'Secretary\'s page':
+      'സെക്രട്ടറിയുടെ പേജ്',
+  'From the State Committee, the State Secretary and the party across India.':
+      'സംസ്ഥാന കമ്മിറ്റി, സംസ്ഥാന സെക്രട്ടറി, രാജ്യമാകെയുള്ള പാർട്ടി എന്നിവയിൽ നിന്ന്.',
+  'From the State Secretary':
+      'സംസ്ഥാന സെക്രട്ടറിയിൽ നിന്ന്',
+  'State Secretary':
+      'സംസ്ഥാന സെക്രട്ടറി',
+  'All press releases on cpimkerala.org':
+      'എല്ലാ വാർത്താക്കുറിപ്പുകളും cpimkerala.org-ൽ',
+  'The Secretary’s page on cpimkerala.org':
+      'സെക്രട്ടറിയുടെ പേജ് cpimkerala.org-ൽ',
+  'More on cpimkerala.org':
+      'കൂടുതൽ cpimkerala.org-ൽ',
+  'CPI(M) State Committee':
+      'സി.പി.ഐ(എം) സംസ്ഥാന കമ്മിറ്റി',
+  'Photos & videos':
+      'ചിത്രങ്ങളും വീഡിയോകളും',
+  'Photo gallery':
+      'ഫോട്ടോ ഗാലറി',
+  'Video gallery':
+      'വീഡിയോ ഗാലറി',
+  'Albums on cpimkerala.org':
+      'cpimkerala.org-ലെ ആൽബങ്ങൾ',
+  'Speeches and press meets':
+      'പ്രസംഗങ്ങളും വാർത്താസമ്മേളനങ്ങളും',
+  'Follow CPI(M) Kerala':
+      'സി.പി.ഐ(എം) കേരളത്തെ പിന്തുടരൂ',
+  'Read the party press':
+      'പാർട്ടി പ്രസിദ്ധീകരണങ്ങൾ വായിക്കാം',
+  'Daily newspaper':
+      'ദിനപത്രം',
+  'Weekly':
+      'വാരിക',
+  'Theoretical journal':
+      'സൈദ്ധാന്തിക മാസിക',
+  'English weekly':
+      'ഇംഗ്ലീഷ് വാരിക',
+  'Quarterly':
+      'ത്രൈമാസിക',
+  'Deshabhimani':
+      'ദേശാഭിമാനി',
+  'Chintha':
+      'ചിന്ത',
+  'Marxist Samvadam':
+      'മാർക്സിസ്റ്റ് സംവാദം',
+  'Roots in Kerala':
+      'കേരളത്തിലെ വേരുകൾ',
+  'The communist movement in Kerala grew out of the early 20th-century social reform movements led by figures such as Sree Narayana Guru and Ayyankali, the spread of modern education, and the struggle against colonial rule.':
+      'ശ്രീനാരായണ ഗുരു, അയ്യങ്കാളി തുടങ്ങിയവർ നയിച്ച 20-ാം നൂറ്റാണ്ടിന്റെ തുടക്കത്തിലെ സാമൂഹിക പരിഷ്കരണ പ്രസ്ഥാനങ്ങളിൽ നിന്നും ആധുനിക വിദ്യാഭ്യാസത്തിന്റെ വ്യാപനത്തിൽ നിന്നും കൊളോണിയൽ ഭരണത്തിനെതിരായ പോരാട്ടത്തിൽ നിന്നുമാണ് കേരളത്തിലെ കമ്മ്യൂണിസ്റ്റ് പ്രസ്ഥാനം വളർന്നത്.',
+  'Social reform movements':
+      'സാമൂഹിക പരിഷ്കരണ പ്രസ്ഥാനങ്ങൾ',
+  'Modern education':
+      'ആധുനിക വിദ്യാഭ്യാസം',
+  'Freedom struggle':
+      'സ്വാതന്ത്ര്യസമരം',
+  'Remembering our martyrs':
+      'രക്തസാക്ഷികളെ ഓർക്കുന്നു',
+  'Full list on cpimkerala.org':
+      'പൂർണ്ണ പട്ടിക cpimkerala.org-ൽ',
+  // ---- Leadership, documents and albums
+  'Who leads the party in Kerala, and how to reach your district office.':
+      'കേരളത്തിൽ പാർട്ടിയെ നയിക്കുന്നവർ, നിങ്ങളുടെ ജില്ലാ ഓഫീസുമായി ബന്ധപ്പെടാനുള്ള വഴി.',
+  'District secretaries':
+      'ജില്ലാ സെക്രട്ടറിമാർ',
+  'State Secretariat':
+      'സംസ്ഥാന സെക്രട്ടേറിയറ്റ്',
+  'Polit Bureau':
+      'പൊളിറ്റ് ബ്യൂറോ',
+  'Control Commission':
+      'കൺട്രോൾ കമ്മീഷൻ',
+  'Leadership on cpimkerala.org':
+      'cpimkerala.org-ൽ നേതൃത്വം',
+  'In public office':
+      'പൊതുപദവിയിൽ',
+  'Manifesto':
+      'പ്രകടനപത്രിക',
+  'Progress report':
+      'പുരോഗതി റിപ്പോർട്ട്',
+  'Resolution':
+      'പ്രമേയം',
+  'Vision':
+      'കാഴ്ചപ്പാട്',
+  'Election':
+      'തെരഞ്ഞെടുപ്പ്',
+  'Party documents':
+      'പാർട്ടി രേഖകൾ',
+  'All documents on cpimkerala.org':
+      'എല്ലാ രേഖകളും cpimkerala.org-ൽ',
+  'Find your district office':
+      'നിങ്ങളുടെ ജില്ലാ ഓഫീസ് കണ്ടെത്തുക',
+  '14 district secretaries, office addresses and phone numbers':
+      '14 ജില്ലാ സെക്രട്ടറിമാർ, ഓഫീസ് വിലാസങ്ങൾ, ഫോൺ നമ്പറുകൾ',
+  'Recent albums':
+      'സമീപകാല ആൽബങ്ങൾ',
+  // ---- Leader profiles and photos
+  'State Control Commission':
+      'സംസ്ഥാന കൺട്രോൾ കമ്മീഷൻ',
+  'Polit Bureau member':
+      'പൊളിറ്റ് ബ്യൂറോ അംഗം',
+  'Central Committee member':
+      'കേന്ദ്ര കമ്മിറ്റി അംഗം',
+  'Secretariat member':
+      'സെക്രട്ടേറിയറ്റ് അംഗം',
+  'Commission member':
+      'കമ്മീഷൻ അംഗം',
+  'Member':
+      'അംഗം',
+  'Facebook':
+      'ഫേസ്ബുക്ക്',
+  'X (Twitter)':
+      'എക്സ് (ട്വിറ്റർ)',
+  'Change official photo':
+      'ഔദ്യോഗിക ഫോട്ടോ മാറ്റുക',
+  'Add official photo':
+      'ഔദ്യോഗിക ഫോട്ടോ ചേർക്കുക',
+  'Use a photo the party has the right to publish. It shows everywhere this leader appears.':
+      'പ്രസിദ്ധീകരിക്കാൻ പാർട്ടിക്ക് അവകാശമുള്ള ഫോട്ടോ ഉപയോഗിക്കുക. ഈ നേതാവ് കാണിക്കുന്ന എല്ലായിടത്തും ഇത് വരും.',
+  'Photo updated.':
+      'ഫോട്ടോ മാറ്റി.',
+  'Could not save the photo. Please try again.':
+      'ഫോട്ടോ സേവ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കുക.',
 };
 
 // ------------------------------------------------- names and places (by word)

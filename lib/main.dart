@@ -15,6 +15,7 @@ import 'home/public_pages.dart';
 import 'home/public_updates_screen.dart';
 import 'home/splash_screen.dart';
 import 'home/visitor/commitments_carousel.dart';
+import 'home/visitor/explore_org_screen.dart';
 import 'home/visitor/get_involved_screen.dart';
 import 'home/visitor/news_feed_screen.dart';
 import 'home/visitor/voter_help_screen.dart';
@@ -294,6 +295,10 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                   _buildPublicEventCard(_nextPublicEvent)
                 else
                   _buildUpcomingEventCard(_repo.nextMeetingFor(_session.unitId)),
+                if (_isGuest) ...[
+                  const SizedBox(height: 18),
+                  _buildExplorePartyBanner(),
+                ],
                 const SizedBox(height: 21),
                 _buildSectionHeader(
                   title: 'What We Stand For',
@@ -1292,6 +1297,90 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
     );
   }
 
+  /// Visitors: a way into "Explore the party" (the Party tab).
+  Widget _buildExplorePartyBanner() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.5),
+      child: GestureDetector(
+        onTap: () => _goToTab(2),
+        child: Container(
+          height: 92,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            gradient: const LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [Color(0xFF8E0606), Color(0xFFC81212)],
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: _deepRed.withValues(alpha: 0.22),
+                blurRadius: 16,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                right: -18,
+                top: -14,
+                bottom: -14,
+                child: Opacity(
+                  opacity: 0.16,
+                  child: Image.asset('assets/images/cpim_emblem.png', fit: BoxFit.contain),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.16),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
+                      ),
+                      child: const Icon(Icons.account_tree_rounded, color: Colors.white, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Explore the party',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          SizedBox(height: 3),
+                          Text(
+                            'Structure, committees, leaders and offices',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.3),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.arrow_forward_rounded, color: Colors.white),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildPhotoGallery() {
     final photos = _galleryPhotos;
     if (photos.isEmpty) {
@@ -1356,11 +1445,13 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
   }
 
   /// Organisation, Meetings and Tasks tabs.
-  /// Visitors get News, Join (and Voter help, when switched on) instead.
+  /// Visitors get News, Party (explore the organisation), Join (and Voter
+  /// help, when switched on) instead.
   Widget _organisationTab(int index) => _isGuest
       ? switch (index) {
           1 => const NewsFeedScreen(),
-          3 when AppFeatures.voterHelp => const VoterHelpScreen(),
+          2 => const ExploreOrganisationScreen(),
+          4 when AppFeatures.voterHelp => const VoterHelpScreen(),
           _ => const GetInvolvedScreen(),
         }
       : switch (index) {
@@ -1372,7 +1463,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
 
   Widget _buildFloatingBottomNav() {
     // Signed out while on a members-only tab: back to Home.
-    final visitorTabs = AppFeatures.voterHelp ? 4 : 3;
+    final visitorTabs = AppFeatures.voterHelp ? 5 : 4;
     if (_isGuest && _selectedNavIndex >= visitorTabs) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(() => _selectedNavIndex = 0);
@@ -1384,6 +1475,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
         ? const [
             (icon: Icons.home_rounded, label: 'Home'),
             (icon: Icons.newspaper_rounded, label: 'News'),
+            (icon: Icons.account_tree_rounded, label: 'Party'),
             (icon: Icons.volunteer_activism_rounded, label: 'Join'),
             if (AppFeatures.voterHelp) (icon: Icons.how_to_vote_rounded, label: 'Voter'),
           ]

@@ -174,9 +174,12 @@ class Backend {
 
   // ---------------------------------------------------------------- reading
 
+  static const String _unitColumns = 'id, parent_id, level, name, place, reported_membership, '
+      'office_name, office_address, office_phone, office_email, office_website';
+
   /// Visitors: just the committees and branches (for the branch pickers).
   static Future<void> loadPublic() async {
-    final units = await _all('units', 'id, parent_id, level, name, place, reported_membership');
+    final units = await _all('units', _unitColumns);
     OrgRepository.instance.replaceAll(units: _units(units, const []));
   }
 
@@ -192,7 +195,7 @@ class Backend {
 
   static Future<void> _loadEverything() async {
     final results = await Future.wait([
-      _all('units', 'id, parent_id, level, name, place, reported_membership'),
+      _all('units', _unitColumns),
       _all('seats', 'id, unit_id, member_id, role'),
       _all('members', 'id, full_name, phone, occupation, member_since'),
       _all('meetings',
@@ -292,6 +295,13 @@ class Backend {
           parentId: r['parent_id'] as String?,
           seats: seats[r['id']] ?? <Seat>[],
           reportedMembership: (r['reported_membership'] as num?)?.toInt() ?? 0,
+          office: UnitOffice(
+            name: r['office_name'] as String? ?? '',
+            address: r['office_address'] as String? ?? '',
+            phone: r['office_phone'] as String? ?? '',
+            email: r['office_email'] as String? ?? '',
+            website: r['office_website'] as String? ?? '',
+          ),
         ),
     ];
   }
@@ -649,6 +659,71 @@ class Backend {
 
   static const String publicPhotoBucket = 'public-media';
 
+  /// Party leadership for the public "Explore the party" page.
+  static Future<List<PublicLeader>> loadLeaders() async {
+    final rows = await db
+        .from('public_leaders')
+        .select('id, name, name_ml, role, role_ml, scope, sort_order, grp, unit_id, photo_path, facebook, twitter')
+        .order('grp', ascending: true)
+        .order('sort_order', ascending: true);
+    return [
+      for (final r in rows)
+        PublicLeader(
+          id: _str(r['id']),
+          name: _str(r['name']),
+          nameMl: _str(r['name_ml']),
+          role: _str(r['role']),
+          roleMl: _str(r['role_ml']),
+          national: r['scope'] == 'national',
+          group: _str(r['grp']),
+          unitId: r['unit_id'] as String?,
+          photoPath: r['photo_path'] as String?,
+          facebook: r['facebook'] as String?,
+          twitter: r['twitter'] as String?,
+        ),
+    ];
+  }
+
+  /// Sets the official photo on these leader rows. Throws if the database
+  /// refused (not allowed), so the screen can say so.
+  static Future<void> setLeaderPhoto(List<String> ids, String path) async {
+    final rows = await db
+        .from('public_leaders')
+        .update({'photo_path': path})
+        .inFilter('id', ids)
+        .select('id');
+    if (rows.isEmpty) throw StateError('Not allowed to change this photo.');
+  }
+
+  /// Party documents and photo albums (links to cpimkerala.org).
+  static Future<(List<PublicDocument>, List<PublicAlbum>)> loadLibrary() async {
+    final results = await Future.wait([
+      db.from('public_documents').select('kind, title, title_ml, url, sort_order').order('sort_order'),
+      db.from('public_albums').select('title, title_ml, url, taken_on').order('taken_on', ascending: false).limit(30),
+    ]);
+    final [docs, albums] = results;
+    return (
+      [
+        for (final r in docs)
+          PublicDocument(
+            kind: _str(r['kind']),
+            titleEn: _str(r['title']),
+            titleMl: _str(r['title_ml']),
+            url: _str(r['url']),
+          ),
+      ],
+      [
+        for (final r in albums)
+          PublicAlbum(
+            titleEn: _str(r['title']),
+            titleMl: _str(r['title_ml']),
+            url: _str(r['url']),
+            takenOn: _date(r['taken_on']),
+          ),
+      ],
+    );
+  }
+
   /// Web address of a photo in the public bucket (loads with no login).
   static String publicPhotoUrl(String path) =>
       db.storage.from(publicPhotoBucket).getPublicUrl(path);
@@ -690,7 +765,7 @@ class Backend {
   static NewsPost _newsPost(Map<String, dynamic> r) => NewsPost(
         id: r['id'] as String,
         unitId: r['unit_id'] as String?,
-        category: NewsCategory.values.byName(r['category'] as String),
+        category: NewsCategory.fromDb(r['category'] as String),
         tag: _str(r['tag']),
         titleEn: _str(r['title']),
         titleMl: _str(r['title_ml']),
@@ -760,7 +835,7 @@ class Backend {
         await db.from('news_posts').upsert({
           'id': p.id,
           'unit_id': p.unitId,
-          'category': p.category.name,
+          'category': p.category.db,
           'tag': p.tag,
           'title': p.titleEn,
           'title_ml': p.titleMl,

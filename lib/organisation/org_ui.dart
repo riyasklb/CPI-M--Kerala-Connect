@@ -58,20 +58,46 @@ extension ActionStatusStyle on ActionStatus {
       };
 }
 
+/// The app's text field look: soft off-white fill, rounded, a muted icon
+/// that turns red with the label when the field is in use.
 InputDecoration orgInput(String label, {String? hint, IconData? icon}) {
   OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide(color: color, width: width),
       );
+  Color stateColor(Set<WidgetState> states, Color normal) {
+    if (states.contains(WidgetState.error)) return OrgColors.brandRed;
+    if (states.contains(WidgetState.focused)) return OrgColors.brandRed;
+    return normal;
+  }
+
   return InputDecoration(
     labelText: tr(label),
     hintText: trn(hint),
-    prefixIcon: icon == null ? null : Icon(icon),
+    isDense: true,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+    labelStyle: const TextStyle(color: OrgColors.muted, fontSize: 14.5),
+    floatingLabelStyle: WidgetStateTextStyle.resolveWith(
+      (states) => TextStyle(
+        color: stateColor(states, OrgColors.muted),
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+    hintStyle: const TextStyle(color: Color(0xFFA89A9A), fontSize: 14),
+    errorStyle: const TextStyle(color: OrgColors.brandRed, fontSize: 12),
+    prefixIcon: icon == null ? null : Icon(icon, size: 21),
+    prefixIconColor: WidgetStateColor.resolveWith(
+      (states) => stateColor(states, const Color(0xFF8A7B7C)),
+    ),
+    prefixIconConstraints: const BoxConstraints(minWidth: 46, minHeight: 46),
     filled: true,
-    fillColor: Colors.white,
+    fillColor: const Color(0xFFFCF8F8),
     border: border(OrgColors.line, 1),
     enabledBorder: border(OrgColors.line, 1),
-    focusedBorder: border(OrgColors.brandRed, 1.5),
+    focusedBorder: border(OrgColors.brandRed, 1.6),
+    errorBorder: border(OrgColors.brandRed, 1.2),
+    focusedErrorBorder: border(OrgColors.brandRed, 1.6),
   );
 }
 

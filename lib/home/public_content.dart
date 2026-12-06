@@ -18,14 +18,22 @@ String pickLang(String en, String ml) =>
     AppLanguage.instance.isMalayalam && ml.trim().isNotEmpty ? ml : en;
 
 enum NewsCategory {
-  kerala('Kerala'),
-  national('National'),
-  statement('Statements');
+  kerala('Kerala', 'kerala'),
+  pressRelease('Press releases', 'press_release'),
+  secretary('Secretary’s page', 'secretary'),
+  national('National', 'national'),
+  statement('Statements', 'statement');
 
-  const NewsCategory(this.label);
+  const NewsCategory(this.label, this.db);
 
   /// Filter chip on the News tab.
   final String label;
+
+  /// Value in the database (news_category).
+  final String db;
+
+  static NewsCategory fromDb(String value) =>
+      values.where((c) => c.db == value).firstOrNull ?? kerala;
 }
 
 class NewsPost {
@@ -169,6 +177,106 @@ class GalleryPhoto {
   String get caption => pickLang(captionEn, captionMl);
 }
 
+/// A party leader shown on the public "Explore the party" page.
+class PublicLeader {
+  const PublicLeader({
+    this.id = '',
+    required this.name,
+    this.nameMl = '',
+    required this.role,
+    this.roleMl = '',
+    this.national = false,
+    this.group = 'top',
+    this.unitId,
+    this.photoPath,
+    this.facebook,
+    this.twitter,
+  });
+
+  final String id;
+  final String name;
+  final String nameMl;
+  final String role;
+  final String roleMl;
+
+  /// Central leadership (otherwise Kerala).
+  final bool national;
+
+  /// top (the Explore strip), public_office, pb, secretariat,
+  /// control_commission or district.
+  final String group;
+
+  /// For district secretaries: their district committee.
+  final String? unitId;
+
+  /// Official photo uploaded by the party in the app (public-media bucket).
+  final String? photoPath;
+
+  /// Official pages, as linked on cpimkerala.org.
+  final String? facebook;
+  final String? twitter;
+
+  PublicLeader withPhoto(String? path) => PublicLeader(
+        id: id,
+        name: name,
+        nameMl: nameMl,
+        role: role,
+        roleMl: roleMl,
+        national: national,
+        group: group,
+        unitId: unitId,
+        photoPath: path,
+        facebook: facebook,
+        twitter: twitter,
+      );
+
+  String get displayName => pickLang(name, nameMl);
+  String get displayRole => pickLang(role, roleMl);
+
+  String get initials {
+    // "M. A. Baby" -> "MB"; "Pinarayi Vijayan" -> "PV".
+    final parts = name.replaceAll('.', ' ').split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return (parts.first[0] + parts.last[0]).toUpperCase();
+  }
+}
+
+/// A party document on cpimkerala.org (manifesto, report, resolution).
+class PublicDocument {
+  const PublicDocument({
+    required this.kind,
+    required this.titleEn,
+    this.titleMl = '',
+    required this.url,
+  });
+
+  /// report, manifesto, resolution, vision or election.
+  final String kind;
+  final String titleEn;
+  final String titleMl;
+  final String url;
+
+  String get title => pickLang(titleEn, titleMl);
+}
+
+/// A photo album on cpimkerala.org.
+class PublicAlbum {
+  const PublicAlbum({
+    required this.titleEn,
+    this.titleMl = '',
+    required this.url,
+    required this.takenOn,
+  });
+
+  final String titleEn;
+  final String titleMl;
+  final String url;
+  final DateTime takenOn;
+
+  String get title => pickLang(titleEn, titleMl);
+}
+
 /// A photo picked on the phone, waiting to be uploaded with a post.
 class PickedPhoto {
   const PickedPhoto(this.bytes, this.ext);
@@ -188,6 +296,9 @@ class PublicContent extends ChangeNotifier {
   List<NewsPost> _posts = [];
   List<PublicEvent> _events = [];
   List<GalleryPhoto> _photos = [];
+  List<PublicLeader> _leaders = [];
+  List<PublicDocument> _documents = [];
+  List<PublicAlbum> _albums = [];
   bool _loading = false;
   bool _loaded = false;
   bool _failed = false;
@@ -196,6 +307,52 @@ class PublicContent extends ChangeNotifier {
   /// Newest first. Includes the secretary's own hidden items.
   List<NewsPost> get posts => _posts;
   List<GalleryPhoto> get photos => _photos;
+
+  /// Party leadership for "Explore the party", in display order.
+  List<PublicLeader> get leaders => _leaders.where((l) => l.group == 'top').toList();
+
+  /// Everyone in one body (pb, secretariat, ...), in display order.
+  List<PublicLeader> leadersIn(String group) =>
+      _leaders.where((l) => l.group == group).toList();
+
+  /// The person's photo: one uploaded for any of their rows counts for all.
+  String? photoOf(PublicLeader l) {
+    if (l.photoPath case final p? when p.isNotEmpty) return p;
+    for (final o in _leaders) {
+      if (o.name == l.name && (o.photoPath?.isNotEmpty ?? false)) return o.photoPath;
+    }
+    return null;
+  }
+
+  /// Every body this person belongs to, by group key, in display order.
+  List<PublicLeader> rowsFor(String name) {
+    const order = ['public_office', 'pb', 'central_committee', 'secretariat', 'control_commission', 'district', 'top'];
+    return _leaders.where((l) => l.name == name).toList()
+      ..sort((a, b) => order.indexOf(a.group).compareTo(order.indexOf(b.group)));
+  }
+
+  /// State Committee secretary: any leader. District secretary: their own
+  /// district's row.
+  bool canSetLeaderPhoto(PublicLeader l) =>
+      canPost && (postingUnitId == 'state' || (l.unitId != null && l.unitId == postingUnitId));
+
+  /// Uploads [photo] and sets it for every row of this person.
+  Future<void> setLeaderPhoto(PublicLeader leader, PickedPhoto photo) async {
+    final path = await Backend.uploadPublicPhoto(postingUnitId, photo);
+    final ids = postingUnitId == 'state'
+        ? _leaders.where((l) => l.name == leader.name).map((l) => l.id).toList()
+        : [leader.id];
+    await Backend.setLeaderPhoto(ids, path);
+    _leaders = [for (final l in _leaders) ids.contains(l.id) ? l.withPhoto(path) : l];
+    notifyListeners();
+  }
+
+  /// The district secretary of [unitId], if known.
+  PublicLeader? secretaryOf(String unitId) =>
+      _leaders.where((l) => l.group == 'district' && l.unitId == unitId).firstOrNull;
+
+  List<PublicDocument> get documents => _documents;
+  List<PublicAlbum> get albums => _albums;
 
   /// What the public sees (hidden items left out).
   List<NewsPost> get publishedPosts => _posts.where((p) => p.isPublished).toList();
@@ -253,10 +410,22 @@ class PublicContent extends ChangeNotifier {
     _failed = false;
     notifyListeners();
     try {
+      final leaders = Backend.loadLeaders().catchError((Object error) {
+        debugPrint('Could not load the leadership: $error');
+        return _leaders;
+      });
+      final library = Backend.loadLibrary().catchError((Object error) {
+        debugPrint('Could not load documents and albums: $error');
+        return (_documents, _albums);
+      });
       final (posts, events, photos) = await Backend.loadPublicContent();
       _posts = posts;
       _events = events;
       _photos = photos;
+      _leaders = await leaders;
+      final (docs, albums) = await library;
+      _documents = docs;
+      _albums = albums;
       _loaded = true;
     } catch (error) {
       debugPrint('Could not load public content: $error');

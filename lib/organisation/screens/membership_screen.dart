@@ -6,10 +6,14 @@ import '../data/org_repository.dart';
 import '../data/org_session.dart';
 import '../org_tiles.dart';
 import '../org_ui.dart';
+import '../widgets/branch_picker.dart';
+import '../widgets/form_widgets.dart';
 import '../utils/org_format.dart';
 import '../widgets/org_visuals.dart';
 import '../../home/visitor/visitor_widgets.dart';
 import '../../l10n/l10n.dart';
+
+export '../widgets/branch_picker.dart' show BranchPicker, showBranchPicker;
 
 /// Membership: apply to join, renew, and (for secretaries) review the
 /// applications sent to the branches under them.
@@ -368,7 +372,7 @@ class _MembershipApplicationScreenState extends State<MembershipApplicationScree
   }
 
   Future<void> _pickBranch() async {
-    final picked = await showOrgSheet<String>(context, const BranchPicker());
+    final picked = await showBranchPicker(context, selectedId: _branchId);
     if (picked != null) {
       setState(() {
         _branchId = picked;
@@ -441,248 +445,178 @@ class _MembershipApplicationScreenState extends State<MembershipApplicationScree
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
-          const _FormSection('Your details'),
-          TextField(
-            controller: _name,
-            textCapitalization: TextCapitalization.words,
-            decoration: orgInput('Full name', icon: Icons.person_outline_rounded)
-                .copyWith(errorText: trn(_errors['name'])),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 110,
-                child: TextField(
-                  controller: _age,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: orgInput('Age').copyWith(errorText: trn(_errors['age'])),
-                ),
+          // Welcome band: what happens with the application.
+          Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFC81212), Color(0xFF6E0303)],
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TextField(
-                  controller: _phone,
-                  keyboardType: TextInputType.phone,
-                  decoration: orgInput('Mobile number', icon: Icons.phone_outlined)
-                      .copyWith(errorText: trn(_errors['phone'])),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.15),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
+                  ),
+                  child: Image.asset('assets/images/cpim_emblem.png', fit: BoxFit.contain),
                 ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    _isJoin
+                        ? 'Your application goes to the branch you choose. Someone from the branch will call you.'
+                        : 'Your renewal goes to your branch for confirmation.',
+                    style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.4),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          FormCard(
+            icon: Icons.person_rounded,
+            title: 'Your details',
+            subtitle: 'As you would like the branch to know you',
+            children: [
+              TextField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                decoration: orgInput('Full name', icon: Icons.person_outline_rounded)
+                    .copyWith(errorText: trn(_errors['name'])),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 104,
+                    child: TextField(
+                      controller: _age,
+                      keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.next,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(3),
+                      ],
+                      decoration: orgInput('Age', icon: Icons.cake_outlined)
+                          .copyWith(errorText: trn(_errors['age'])),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: _phone,
+                      keyboardType: TextInputType.phone,
+                      textInputAction: TextInputAction.next,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(10),
+                      ],
+                      decoration: orgInput('Mobile number', icon: Icons.phone_outlined)
+                          .copyWith(errorText: trn(_errors['phone']), prefixText: '+91 '),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _occupation,
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.next,
+                decoration: orgInput('Occupation', icon: Icons.work_outline_rounded),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _locality,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.done,
+                decoration: orgInput('Locality / ward', icon: Icons.place_outlined)
+                    .copyWith(errorText: trn(_errors['locality'])),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _occupation,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: orgInput('Occupation', icon: Icons.work_outline_rounded),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _locality,
-            textCapitalization: TextCapitalization.words,
-            decoration: orgInput('Locality / ward', icon: Icons.place_outlined)
-                .copyWith(errorText: trn(_errors['locality'])),
-          ),
-          const SizedBox(height: 18),
-          const _FormSection('Branch'),
-          InkWell(
-            onTap: _pickBranch,
-            borderRadius: BorderRadius.circular(14),
-            child: InputDecorator(
-              decoration: orgInput('Branch', icon: Icons.home_work_outlined).copyWith(
-                errorText: trn(_errors['branch']),
-                suffixIcon: const Icon(Icons.arrow_drop_down_rounded),
+          FormCard(
+            icon: Icons.home_work_rounded,
+            title: 'Branch',
+            subtitle: 'The branch nearest to where you live or work',
+            children: [
+              ChoiceField(
+                icon: Icons.home_work_outlined,
+                label: 'Your branch',
+                placeholder: 'Choose the branch near you',
+                value: branch?.name,
+                detail: branchPath,
+                error: trn(_errors['branch']),
+                onTap: _pickBranch,
               ),
-              child: Text(
-                branch == null
-                    ? 'Choose the branch near you'
-                    : branchPath == null
-                        ? branch.name
-                        : '${branch.name} · $branchPath',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14.5,
-                  color: branch == null ? OrgColors.muted : OrgColors.text,
+              const SizedBox(height: 12),
+              if (_isJoin)
+                TextField(
+                  controller: _recommended,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: orgInput(
+                    'Recommended by (optional)',
+                    hint: 'Party members who know you',
+                    icon: Icons.group_outlined,
+                  ),
+                )
+              else
+                TextField(
+                  controller: _number,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: orgInput('Membership number', icon: Icons.badge_outlined)
+                      .copyWith(errorText: trn(_errors['number'])),
                 ),
-              ),
-            ),
+            ],
           ),
-          const SizedBox(height: 12),
-          if (_isJoin)
-            TextField(
-              controller: _recommended,
-              textCapitalization: TextCapitalization.words,
-              decoration: orgInput(
-                'Recommended by (optional)',
-                hint: 'Party members who know you',
-                icon: Icons.group_outlined,
+          FormCard(
+            icon: Icons.verified_user_rounded,
+            title: 'Confirm',
+            children: [
+              if (_isJoin)
+                ConsentTile(
+                  value: _acceptsProgramme,
+                  error: trn(_errors['programme']),
+                  text: 'I accept the Party Programme and Constitution and will work '
+                      'in a Party unit.',
+                  onChanged: (v) => setState(() {
+                    _acceptsProgramme = v;
+                    _errors.remove('programme');
+                  }),
+                ),
+              ConsentTile(
+                value: _consentsToShare,
+                error: trn(_errors['consent']),
+                text: 'I agree that my details are shared with the branch and the '
+                    'committees above it, only to process this application.',
+                onChanged: (v) => setState(() {
+                  _consentsToShare = v;
+                  _errors.remove('consent');
+                }),
               ),
-            )
-          else
-            TextField(
-              controller: _number,
-              textCapitalization: TextCapitalization.characters,
-              decoration: orgInput('Membership number', icon: Icons.badge_outlined)
-                  .copyWith(errorText: trn(_errors['number'])),
-            ),
-          const SizedBox(height: 18),
-          if (_isJoin)
-            _CheckRow(
-              value: _acceptsProgramme,
-              error: _errors['programme'],
-              text: 'I accept the Party Programme and Constitution and will work '
-                  'in a Party unit.',
-              onChanged: (v) => setState(() {
-                _acceptsProgramme = v;
-                _errors.remove('programme');
-              }),
-            ),
-          _CheckRow(
-            value: _consentsToShare,
-            error: _errors['consent'],
-            text: 'I agree that my details are shared with the branch and the '
-                'committees above it, only to process this application.',
-            onChanged: (v) => setState(() {
-              _consentsToShare = v;
-              _errors.remove('consent');
-            }),
+            ],
           ),
         ],
       ),
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: FilledButton.icon(
+        child: SendButton(
+          label: _isJoin ? 'Send application' : 'Send renewal',
+          ready: _consentsToShare && (!_isJoin || _acceptsProgramme),
           onPressed: _submit,
-          style: orgFilledButton,
-          icon: const Icon(Icons.send_rounded),
-          label: Text(_isJoin ? 'Send application' : 'Send renewal'),
         ),
       ),
-    );
-  }
-}
-
-class _FormSection extends StatelessWidget {
-  const _FormSection(this.title);
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Text(
-        tr(title).toUpperCase(),
-        style: const TextStyle(
-          color: OrgColors.muted,
-          fontSize: 11.5,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
-        ),
-      ),
-    );
-  }
-}
-
-class _CheckRow extends StatelessWidget {
-  const _CheckRow({
-    required this.value,
-    required this.text,
-    required this.onChanged,
-    this.error,
-  });
-
-  final bool value;
-  final String text;
-  final String? error;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => onChanged(!value),
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Checkbox(
-              value: value,
-              activeColor: OrgColors.brandRed,
-              side: BorderSide(
-                color: error != null ? OrgColors.brandRed : OrgColors.muted,
-                width: 1.5,
-              ),
-              onChanged: (v) => onChanged(v ?? false),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  text,
-                  style: TextStyle(
-                    color: error != null ? OrgColors.brandRed : OrgColors.text,
-                    fontSize: 13,
-                    height: 1.35,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Opens the branch list; returns the chosen branch id.
-Future<String?> showBranchPicker(BuildContext context) =>
-    showOrgSheet<String>(context, const BranchPicker());
-
-/// Searchable list of every branch.
-class BranchPicker extends StatefulWidget {
-  const BranchPicker();
-
-  @override
-  State<BranchPicker> createState() => _BranchPickerState();
-}
-
-class _BranchPickerState extends State<BranchPicker> {
-  String _query = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final branches = OrgRepository.instance.unitsAt(OrgLevel.branch).where((b) {
-      final q = _query.trim().toLowerCase();
-      if (q.isEmpty) return true;
-      final path = unitPathLabel(b) ?? '';
-      return b.name.toLowerCase().contains(q) || path.toLowerCase().contains(q);
-    }).toList();
-    return OrgSheet(
-      title: 'Choose a branch',
-      subtitle: 'Search by branch, local committee or area',
-      children: [
-        TextField(
-          onChanged: (v) => setState(() => _query = v),
-          decoration: orgInput('Search', icon: Icons.search_rounded),
-        ),
-        const SizedBox(height: 10),
-        if (branches.isEmpty)
-          const EmptyHint(icon: Icons.search_off_rounded, message: 'No branch found.')
-        else
-          for (final b in branches)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(b.level.icon, color: b.level.color),
-              title: Text(b.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text(unitPathLabel(b) ?? ''),
-              onTap: () => Navigator.of(context).pop(b.id),
-            ),
-      ],
     );
   }
 }

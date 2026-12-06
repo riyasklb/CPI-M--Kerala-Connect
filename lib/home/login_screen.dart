@@ -787,7 +787,7 @@ class _ChoiceTileState extends State<_ChoiceTile> {
           splashColor: Colors.transparent,
           highlightColor: Colors.transparent,
           child: Ink(
-            padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+            padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(22),
               gradient: const LinearGradient(
@@ -804,8 +804,8 @@ class _ChoiceTileState extends State<_ChoiceTile> {
                 Row(
                   children: [
                     Container(
-                      width: 42,
-                      height: 42,
+                      width: 36,
+                      height: 36,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         gradient: LinearGradient(
@@ -821,7 +821,7 @@ class _ChoiceTileState extends State<_ChoiceTile> {
                           ),
                         ],
                       ),
-                      child: Icon(widget.icon, color: Colors.white, size: 22),
+                      child: Icon(widget.icon, color: Colors.white, size: 19),
                     ),
                     const Spacer(),
                     widget.nudge
@@ -837,7 +837,7 @@ class _ChoiceTileState extends State<_ChoiceTile> {
                           ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 Text(
                   widget.title,
                   style: const TextStyle(

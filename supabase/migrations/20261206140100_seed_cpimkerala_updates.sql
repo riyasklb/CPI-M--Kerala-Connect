@@ -1,0 +1,1 @@
+-- Seeded from the Supabase dashboard migration 'seed_cpimkerala_updates': 7 press releases and 5 Secretary's page posts from cpimkerala.org (Oct-Nov 2026), stored as link items with short headlines in our own words (English and Malayalam).

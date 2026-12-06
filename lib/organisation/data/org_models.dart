@@ -76,6 +76,7 @@ class OrgUnit {
     required this.parentId,
     required this.seats,
     this.reportedMembership = 0,
+    this.office = const UnitOffice(),
   });
 
   final String id;
@@ -87,6 +88,29 @@ class OrgUnit {
 
   /// Party membership reported by this unit. 0 = add up the units below.
   final int reportedMembership;
+
+  /// The committee's office, shown to the public. Empty until filled in.
+  final UnitOffice office;
+}
+
+/// Where to find a committee: shown on its public page.
+class UnitOffice {
+  const UnitOffice({
+    this.name = '',
+    this.address = '',
+    this.phone = '',
+    this.email = '',
+    this.website = '',
+  });
+
+  final String name;
+  final String address;
+  final String phone;
+  final String email;
+  final String website;
+
+  bool get isEmpty =>
+      name.isEmpty && address.isEmpty && phone.isEmpty && email.isEmpty && website.isEmpty;
 }
 
 String defaultVenueFor(OrgUnit u) => switch (u.level) {

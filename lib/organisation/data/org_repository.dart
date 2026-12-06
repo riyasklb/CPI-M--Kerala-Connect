@@ -94,6 +94,7 @@ class OrgRepository extends ChangeNotifier {
           parentId: u.parentId,
           seats: <Seat>[],
           reportedMembership: u.reportedMembership,
+          office: u.office,
         ),
     ]);
   }
