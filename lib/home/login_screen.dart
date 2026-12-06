@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
@@ -10,9 +11,11 @@ import '../organisation/org_ui.dart';
 import '../organisation/screens/membership_screen.dart';
 import '../l10n/language_picker.dart';
 import '../l10n/l10n.dart';
+import 'visitor/visitor_welcome.dart';
 
 /// Login with mobile number and a one-time code (no passwords), styled on
-/// the reference design. "Skip for now" continues as a public visitor.
+/// the reference design. "Explore as a visitor" opens the app without
+/// logging in, through a short welcome.
 ///
 /// Codes are sent and checked by Supabase Auth. Only numbers that belong
 /// to a party member in the database can log in. For testing, the numbers
@@ -20,8 +23,8 @@ import '../l10n/l10n.dart';
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, this.onSkip});
 
-  /// Called by "Skip for now". When null (screen opened from inside the
-  /// app), skipping just closes the screen.
+  /// Called by "Explore as a visitor". When null (screen opened from inside
+  /// the app), it just closes the screen.
   final VoidCallback? onSkip;
 
   @override
@@ -142,7 +145,7 @@ class _LoginScreenState extends State<LoginScreen> {
         children: [
           const Text(
             'Only party members registered with a branch can log in. You can '
-            'apply for membership, or skip and use the app as a visitor.\n\n'
+            'apply for membership, or explore the app as a visitor.\n\n'
             'Demo numbers: 9000000001 to 9000000005 (secretaries, State down '
             'to branch), 9000000006 (branch member) and 9000000007 (Kochi Area '
             'Committee member).',
@@ -168,13 +171,22 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  void _skip() {
+  /// Where the visitor card was tapped: the welcome grows from there.
+  Offset? _visitorTap;
+
+  void _explore() {
     final onSkip = widget.onSkip;
-    if (onSkip != null) {
-      onSkip();
-    } else {
+    if (onSkip == null) {
       Navigator.of(context).maybePop();
+      return;
     }
+    FocusScope.of(context).unfocus();
+    final size = MediaQuery.sizeOf(context);
+    playVisitorWelcome(
+      context,
+      origin: _visitorTap ?? Offset(size.width / 2, size.height * 0.8),
+      onEnter: onSkip,
+    );
   }
 
   void _apply() => Navigator.of(context)
@@ -369,27 +381,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 10),
                     _orDivider(),
                     const SizedBox(height: 10),
-                    Center(
-                      child: SizedBox(
-                        width: w * 0.69,
-                        height: 44,
-                        child: OutlinedButton.icon(
-                          onPressed: _skip,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: _red,
-                            backgroundColor: Colors.white.withValues(alpha: 0.35),
-                            side: const BorderSide(color: _red, width: 1.3),
-                            shape: const StadiumBorder(),
-                            textStyle: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          icon: const Icon(Icons.explore_outlined, size: 21),
-                          label: const Text('Skip for now'),
-                        ),
-                      ),
-                    ),
+                    _visitorCard(),
                     const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -593,6 +585,73 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  /// "Explore as a visitor": the way in without logging in.
+  Widget _visitorCard() {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTapDown: (d) => _visitorTap = d.globalPosition,
+        onTap: _busy ? null : _explore,
+        borderRadius: BorderRadius.circular(22),
+        child: Ink(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.72),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: _red.withValues(alpha: 0.28), width: 1.2),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF7A0404).withValues(alpha: 0.10),
+                blurRadius: 18,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFFE02020), Color(0xFF8E0606)],
+                  ),
+                ),
+                child: const Icon(Icons.travel_explore_rounded, color: Colors.white, size: 25),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Explore as a visitor',
+                      style: TextStyle(
+                        color: _ink,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'News, programmes and voter help. No login needed.',
+                      style: TextStyle(color: Color(0xFF6E6466), fontSize: 12.5, height: 1.3),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const _NudgingArrow(color: _red),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _orDivider() {
     return const Row(
       children: [
@@ -607,6 +666,52 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
+
+/// Arrow in a soft red circle that nudges forward now and then, inviting
+/// a tap.
+class _NudgingArrow extends StatefulWidget {
+  const _NudgingArrow({required this.color});
+
+  final Color color;
+
+  @override
+  State<_NudgingArrow> createState() => _NudgingArrowState();
+}
+
+class _NudgingArrowState extends State<_NudgingArrow> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: widget.color.withValues(alpha: 0.1),
+      ),
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, child) {
+          // Two quick nudges, then a rest.
+          final t = _c.value;
+          final dx = t < 0.35 ? math.sin(t / 0.35 * math.pi * 2).abs() * 4 : 0.0;
+          return Transform.translate(offset: Offset(dx, 0), child: child);
+        },
+        child: Icon(Icons.arrow_forward_rounded, color: widget.color, size: 20),
+      ),
+    );
+  }
+}
 
 /// Keeps only the 10-digit mobile number. A pasted or autofilled number
 /// that includes the country code ("+91 98470 12345", "919847012345") or a

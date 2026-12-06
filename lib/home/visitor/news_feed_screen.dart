@@ -3,83 +3,12 @@ import 'package:flutter/material.dart' hide Text;
 import '../../organisation/org_ui.dart';
 import '../../organisation/utils/org_format.dart';
 import '../home_pages.dart';
-import '../public_pages.dart';
+import '../public_content.dart';
+import '../public_updates_screen.dart';
 import 'visitor_widgets.dart';
 import '../../l10n/l10n.dart';
 
-/// One story in the visitor news feed: either the app's own news (with a
-/// photo and an article page) or an update on cpim.org (opens the site).
-class FeedStory {
-  const FeedStory({
-    required this.tag,
-    required this.title,
-    required this.meta,
-    required this.categories,
-    this.news,
-    this.url,
-  });
-
-  final String tag;
-  final String title;
-  final String meta;
-  final Set<String> categories;
-
-  /// The app's own news item, when this story has one.
-  final NewsItem? news;
-
-  /// Link to the original update on the party website.
-  final String? url;
-
-  String? get imageAsset => news?.imageAsset;
-  bool get isWeb => url != null;
-}
-
 const String cpimUpdatesUrl = 'https://cpim.org/updates/';
-
-/// Headlines from cpim.org/updates. Only the headline and link are used;
-/// the site's photos are not copied into the app.
-const List<FeedStory> cpimOrgUpdates = [
-  FeedStory(
-    tag: 'Central Committee',
-    title: 'Central Committee Meeting 16 – 18 Jan 2026',
-    meta: 'cpim.org',
-    categories: {'National', 'Statements'},
-    url: 'https://cpim.org/central-committee-meeting-16-18-jan-2026/',
-  ),
-  FeedStory(
-    tag: 'National',
-    title: 'CPI(M) begins massive 50,000-strong march from Charoti to Palghar in Maharashtra',
-    meta: 'cpim.org',
-    categories: {'National'},
-    url: 'https://cpim.org/cpim-begins-massive-50000-strong-march-from-charoti-to-palghar-in-maharashtra/',
-  ),
-  FeedStory(
-    tag: 'Solidarity',
-    title: 'Left parties observe June 17 as National Day of Solidarity with Palestine',
-    meta: 'cpim.org',
-    categories: {'National', 'Statements'},
-    url: 'https://cpim.org/left-parties-observe-june-17-as-national-day-of-solidarity-with-palestine/',
-  ),
-  FeedStory(
-    tag: 'Kollam',
-    title: 'Thousands voice opposition to the implementation of the Citizenship Amendment Act in Kollam',
-    meta: 'cpim.org',
-    categories: {'Kerala'},
-    url: 'https://cpim.org/thousands-voice-opposition-to-the-implementation-of-the-draconian-citizenship-amendment-act-in-kollam/',
-  ),
-];
-
-List<FeedStory> buildFeed() => [
-      for (final n in sampleNews)
-        FeedStory(
-          tag: n.tag,
-          title: n.title,
-          meta: n.meta,
-          categories: {'Kerala', if (n.tag == 'Statement') 'Statements'},
-          news: n,
-        ),
-      ...cpimOrgUpdates,
-    ];
 
 /// News tab for visitors: featured story, filters, list and programmes.
 class NewsFeedScreen extends StatefulWidget {
@@ -92,37 +21,37 @@ class NewsFeedScreen extends StatefulWidget {
 class _NewsFeedScreenState extends State<NewsFeedScreen> {
   static const List<String> _filters = ['All', 'Kerala', 'National', 'Statements'];
   String _filter = 'All';
-  final List<FeedStory> _feed = buildFeed();
-  final List<PublicEvent> _events = samplePublicEvents();
 
-  void _open(FeedStory s) {
-    final n = s.news;
-    if (n != null) {
-      Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => NewsDetailScreen(
-          tag: n.tag,
-          title: n.title,
-          meta: n.meta,
-          imageAsset: n.imageAsset,
-        ),
-      ));
-    } else if (s.url != null) {
-      openLink(context, s.url!);
-    }
-  }
+  PublicContent get _content => PublicContent.instance;
+
+  bool _matches(NewsPost p) =>
+      _filter == 'All' || NewsCategory.values.firstWhere((c) => c.label == _filter) == p.category;
 
   @override
-  Widget build(BuildContext context) {
-    final stories = _filter == 'All'
-        ? _feed
-        : _feed.where((s) => s.categories.contains(_filter)).toList();
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: _content,
+        builder: (context, _) => _build(context),
+      );
+
+  Widget _build(BuildContext context) {
+    final stories = _content.publishedPosts.where(_matches).toList();
+    final events = _content.upcomingEvents.where((e) => e.isPublished).toList();
+    final state = publicLoadState(
+      _filter == 'All' ? 'No news yet.' : 'Nothing here yet.',
+      isEmpty: stories.isEmpty,
+      icon: Icons.article_outlined,
+    );
     final featured = stories.firstOrNull;
     final rest = stories.skip(1).toList();
     final bottom = MediaQuery.paddingOf(context).bottom;
 
     return ColoredBox(
       color: OrgColors.background,
-      child: ListView(
+      child: RefreshIndicator(
+        color: OrgColors.brandRed,
+        onRefresh: _content.load,
+        child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.only(bottom: 110 + bottom),
         children: [
           const VisitorHeader(
@@ -177,11 +106,12 @@ class _NewsFeedScreenState extends State<NewsFeedScreen> {
               },
             ),
           ),
+          if (state != null) state,
           if (featured != null) ...[
             const VisitorSectionTitle('Top story'),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _FeaturedCard(story: featured, onTap: () => _open(featured)),
+              child: _FeaturedCard(story: featured, onTap: () => openNewsPost(context, featured)),
             ),
           ],
           if (rest.isNotEmpty) ...[
@@ -189,31 +119,29 @@ class _NewsFeedScreenState extends State<NewsFeedScreen> {
             for (final s in rest)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                child: _StoryRow(story: s, onTap: () => _open(s)),
+                child: _StoryRow(story: s, onTap: () => openNewsPost(context, s)),
               ),
           ],
-          VisitorSectionTitle(
-            'Programmes you can attend',
-            action: 'See all',
-            onAction: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => PublicEventsScreen(events: _events),
-            )),
-          ),
-          SizedBox(
-            height: 150,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: _events.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (context, i) => _EventChipCard(
-                event: _events[i],
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => PublicEventDetailScreen(event: _events[i]),
-                )),
+          if (events.isNotEmpty) ...[
+            VisitorSectionTitle(
+              'Programmes you can attend',
+              action: 'See all',
+              onAction: () => openPublicUpdates(context, UpdatesTab.programmes),
+            ),
+            SizedBox(
+              height: 150,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: events.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (context, i) => _EventChipCard(
+                  event: events[i],
+                  onTap: () => openPublicEvent(context, events[i]),
+                ),
               ),
             ),
-          ),
+          ],
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
             child: OutlinedButton.icon(
@@ -225,6 +153,7 @@ class _NewsFeedScreenState extends State<NewsFeedScreen> {
           ),
         ],
       ),
+      ),
     );
   }
 }
@@ -232,12 +161,12 @@ class _NewsFeedScreenState extends State<NewsFeedScreen> {
 class _FeaturedCard extends StatelessWidget {
   const _FeaturedCard({required this.story, required this.onTap});
 
-  final FeedStory story;
+  final NewsPost story;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final image = story.imageAsset;
+    final image = story.imagePath;
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -257,7 +186,7 @@ class _FeaturedCard extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             if (image != null)
-              Image.asset(image, fit: BoxFit.cover)
+              PublicImage(image, cacheWidth: 1000)
             else
               const EmblemTile(),
             DecoratedBox(
@@ -350,12 +279,12 @@ class _FeaturedCard extends StatelessWidget {
 class _StoryRow extends StatelessWidget {
   const _StoryRow({required this.story, required this.onTap});
 
-  final FeedStory story;
+  final NewsPost story;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final image = story.imageAsset;
+    final image = story.imagePath;
     return OrgCard(
       padding: EdgeInsets.zero,
       onTap: onTap,
@@ -367,8 +296,8 @@ class _StoryRow extends StatelessWidget {
               width: 110,
               height: 98,
               child: image != null
-                  ? Image.asset(image, fit: BoxFit.cover)
-                  : const EmblemTile(label: 'cpim.org'),
+                  ? PublicImage(image, cacheWidth: 330)
+                  : EmblemTile(label: story.isWeb ? story.source : null),
             ),
             Expanded(
               child: Padding(

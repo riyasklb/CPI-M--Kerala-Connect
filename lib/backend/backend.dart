@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 
 import '../app_features.dart';
 import '../chat/chat_service.dart';
+import '../home/public_content.dart';
 import '../l10n/l10n.dart';
 import '../organisation/data/org_models.dart';
 import '../organisation/data/org_repository.dart';
@@ -130,6 +131,8 @@ class Backend {
     final result = _startSession(me['id'] as String, me['home_branch_id'] as String?);
     // Chats load in the background; the app opens without waiting for them.
     if (result == SignInResult.ok && AppFeatures.chat) unawaited(ChatService.instance.start());
+    // A secretary also sees their committee's hidden news and programmes.
+    if (result == SignInResult.ok) unawaited(PublicContent.instance.load());
     return result;
   }
 
@@ -166,6 +169,7 @@ class Backend {
     }
     OrgRepository.instance.clearPrivateData();
     OrgSession.instance.signOut();
+    unawaited(PublicContent.instance.load());
   }
 
   // ---------------------------------------------------------------- reading
@@ -178,6 +182,7 @@ class Backend {
 
   /// Loads again from the server, keeping who is signed in.
   static Future<void> refresh() async {
+    unawaited(PublicContent.instance.load());
     if (OrgSession.instance.isGuest) {
       await loadPublic();
     } else {
@@ -636,6 +641,185 @@ class Backend {
 
   static void saveIssueStatus(PublicIssue i) => write('update the issue', () async {
         await _update('public_issues', {'status': _issueStatusText(i.status)}, {'id': i.id});
+      });
+
+  // ------------------------------------------------- public news & photos
+  // Anyone can read what is published; the secretary of a committee writes
+  // their committee's items (see the public_news_events_gallery migration).
+
+  static const String publicPhotoBucket = 'public-media';
+
+  /// Web address of a photo in the public bucket (loads with no login).
+  static String publicPhotoUrl(String path) =>
+      db.storage.from(publicPhotoBucket).getPublicUrl(path);
+
+  static Future<(List<NewsPost>, List<PublicEvent>, List<GalleryPhoto>)>
+      loadPublicContent() async {
+    final results = await Future.wait([
+      db
+          .from('news_posts')
+          .select('id, unit_id, category, tag, title, title_ml, body, body_ml, image_path, '
+              'link_url, published_at, is_published, is_demo')
+          .order('published_at', ascending: false)
+          .limit(200),
+      db
+          .from('public_events')
+          .select('id, unit_id, title, title_ml, about, about_ml, venue, venue_ml, starts_at, '
+              'image_path, is_published, is_demo')
+          // Last month's programmes and everything coming up.
+          .gte('starts_at',
+              DateTime.now().subtract(const Duration(days: 31)).toUtc().toIso8601String())
+          .order('starts_at', ascending: true)
+          .limit(200),
+      db
+          .from('gallery_photos')
+          .select('id, unit_id, image_path, caption, caption_ml, published_at, is_published, is_demo')
+          .order('published_at', ascending: false)
+          .limit(200),
+    ]);
+    final [posts, events, photos] = results;
+    return (
+      [for (final r in posts) _newsPost(r)],
+      [for (final r in events) _publicEvent(r)],
+      [for (final r in photos) _galleryPhoto(r)],
+    );
+  }
+
+  static String _str(Object? v) => v as String? ?? '';
+
+  static NewsPost _newsPost(Map<String, dynamic> r) => NewsPost(
+        id: r['id'] as String,
+        unitId: r['unit_id'] as String?,
+        category: NewsCategory.values.byName(r['category'] as String),
+        tag: _str(r['tag']),
+        titleEn: _str(r['title']),
+        titleMl: _str(r['title_ml']),
+        bodyEn: _str(r['body']),
+        bodyMl: _str(r['body_ml']),
+        imagePath: r['image_path'] as String?,
+        linkUrl: r['link_url'] as String?,
+        publishedAt: _time(r['published_at']),
+        isPublished: r['is_published'] as bool? ?? true,
+        isDemo: r['is_demo'] as bool? ?? false,
+      );
+
+  static PublicEvent _publicEvent(Map<String, dynamic> r) => PublicEvent(
+        id: r['id'] as String,
+        unitId: r['unit_id'] as String,
+        titleEn: _str(r['title']),
+        titleMl: _str(r['title_ml']),
+        aboutEn: _str(r['about']),
+        aboutMl: _str(r['about_ml']),
+        venueEn: _str(r['venue']),
+        venueMl: _str(r['venue_ml']),
+        startsAt: _time(r['starts_at']),
+        imagePath: r['image_path'] as String?,
+        isPublished: r['is_published'] as bool? ?? true,
+        isDemo: r['is_demo'] as bool? ?? false,
+      );
+
+  static GalleryPhoto _galleryPhoto(Map<String, dynamic> r) => GalleryPhoto(
+        id: r['id'] as String,
+        unitId: r['unit_id'] as String?,
+        imagePath: r['image_path'] as String,
+        captionEn: _str(r['caption']),
+        captionMl: _str(r['caption_ml']),
+        publishedAt: _time(r['published_at']),
+        isPublished: r['is_published'] as bool? ?? true,
+        isDemo: r['is_demo'] as bool? ?? false,
+      );
+
+  /// Uploads a photo under the committee's folder; returns its path.
+  static Future<String> uploadPublicPhoto(String unitId, PickedPhoto photo) async {
+    final path = '$unitId/${newId()}.${photo.ext}';
+    await db.storage.from(publicPhotoBucket).uploadBinary(
+          path,
+          photo.bytes,
+          fileOptions: FileOptions(
+            contentType: photo.ext == 'png' ? 'image/png' : 'image/jpeg',
+            cacheControl: '31536000',
+          ),
+        );
+    return path;
+  }
+
+  /// After a failed public save: show what is really saved.
+  static Future<void> _reloadPublic() => PublicContent.instance.load();
+
+  static void _writePublic(String what, Future<void> Function() save) =>
+      write(what, () async {
+        try {
+          await save();
+        } catch (_) {
+          unawaited(_reloadPublic());
+          rethrow;
+        }
+      });
+
+  static void savePost(NewsPost p) => _writePublic('save the news', () async {
+        await db.from('news_posts').upsert({
+          'id': p.id,
+          'unit_id': p.unitId,
+          'category': p.category.name,
+          'tag': p.tag,
+          'title': p.titleEn,
+          'title_ml': p.titleMl,
+          'body': p.bodyEn,
+          'body_ml': p.bodyMl,
+          'image_path': p.imagePath,
+          'link_url': p.linkUrl,
+          'published_at': p.publishedAt.toUtc().toIso8601String(),
+          'is_published': p.isPublished,
+          'created_by': _me,
+        }).select('id').single();
+      });
+
+  static void saveEvent(PublicEvent e) => _writePublic('save the programme', () async {
+        await db.from('public_events').upsert({
+          'id': e.id,
+          'unit_id': e.unitId,
+          'title': e.titleEn,
+          'title_ml': e.titleMl,
+          'about': e.aboutEn,
+          'about_ml': e.aboutMl,
+          'venue': e.venueEn,
+          'venue_ml': e.venueMl,
+          'starts_at': e.startsAt.toUtc().toIso8601String(),
+          'image_path': e.imagePath,
+          'is_published': e.isPublished,
+          'created_by': _me,
+        }).select('id').single();
+      });
+
+  static void savePhoto(GalleryPhoto p) => _writePublic('add the photo', () async {
+        await db.from('gallery_photos').insert({
+          'id': p.id,
+          'unit_id': p.unitId,
+          'image_path': p.imagePath,
+          'caption': p.captionEn,
+          'caption_ml': p.captionMl,
+          'published_at': p.publishedAt.toUtc().toIso8601String(),
+          'created_by': _me,
+        });
+      });
+
+  static void setPublished(String table, String id, bool published) =>
+      _writePublic(published ? 'show it to the public' : 'hide it', () async {
+        await _update(table, {'is_published': published}, {'id': id});
+      });
+
+  /// Removes the row and, if it was uploaded from the app, its photo.
+  static void removePublic(String table, String id, {String? imagePath}) =>
+      _writePublic('remove it', () async {
+        final rows = await db.from(table).delete().eq('id', id).select('id');
+        if (rows.isEmpty) throw const _NotAllowed();
+        if (imagePath != null && !imagePath.startsWith('assets/')) {
+          try {
+            await db.storage.from(publicPhotoBucket).remove([imagePath]);
+          } catch (_) {
+            // The post is gone; a left-over photo file does no harm.
+          }
+        }
       });
 }
 

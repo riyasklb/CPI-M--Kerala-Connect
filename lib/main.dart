@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart' hide Text;
@@ -9,7 +10,9 @@ import 'chat/chat_service.dart';
 import 'home/donate_screen.dart';
 import 'home/home_pages.dart';
 import 'home/login_screen.dart';
+import 'home/public_content.dart';
 import 'home/public_pages.dart';
+import 'home/public_updates_screen.dart';
 import 'home/splash_screen.dart';
 import 'home/visitor/commitments_carousel.dart';
 import 'home/visitor/get_involved_screen.dart';
@@ -98,6 +101,8 @@ class _AppGateState extends State<AppGate> {
 
   Future<void> _connect() async {
     if (_failed) setState(() => _failed = false);
+    // News, programmes and photos load alongside; the app opens without them.
+    unawaited(PublicContent.instance.load());
     // Let the splash animation finish even when the connection is quick.
     final minimum = Future<void>.delayed(
       _ready ? Duration.zero : SplashScreen.introLength + const Duration(milliseconds: 500),
@@ -165,18 +170,13 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
   static const Color _bgBlush = Color(0xFFF6EDED);
   static const Color _darkText = Color(0xFF141414);
 
-  final List<NewsItem> _newsItems = sampleNews;
+  PublicContent get _content => PublicContent.instance;
 
-  /// Programmes open to the public (shown to visitors instead of meetings).
-  final List<PublicEvent> _publicEvents = samplePublicEvents();
+  /// Latest news for the Home carousel (what the public sees).
+  List<NewsPost> get _newsItems => _content.publishedPosts.take(5).toList();
 
-  final List<String> _galleryAssets = const [
-    'assets/images/Gemini_Generated_Image_vnrhwevnrhwevnrh.png',
-    'assets/images/grassroots_flag.jpg',
-    'assets/images/leaders_rally.jpg',
-    'assets/images/cm_press_meet.jpg',
-    'assets/images/cm_portrait.jpg',
-  ];
+  /// Newest gallery photos for the Home strip.
+  List<GalleryPhoto> get _galleryPhotos => _content.publishedPhotos.take(12).toList();
 
   @override
   void dispose() {
@@ -195,37 +195,23 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
   void _push(Widget page) =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
-  void _openNewsList() => _push(NewsListScreen(items: _newsItems));
+  void _openNewsList() => openPublicUpdates(context);
 
-  void _openEvents() => _push(PublicEventsScreen(events: _publicEvents));
+  void _openEvents() => openPublicUpdates(context, UpdatesTab.programmes);
 
   void _openSignIn() => _push(const LoginScreen());
 
-  PublicEvent? get _nextPublicEvent {
-    final coming = _publicEvents
-        .where((e) => !e.startsAt.isBefore(dateOnly(DateTime.now())))
-        .toList()
-      ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
-    return coming.firstOrNull;
-  }
+  PublicEvent? get _nextPublicEvent => _content.nextEvent;
+
 
   void _openCirculars() => Navigator.of(context)
       .push(MaterialPageRoute<void>(builder: (_) => const CircularsScreen()));
 
-  void _openNews(NewsItem item) => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => NewsDetailScreen(
-            tag: item.tag,
-            title: item.title,
-            meta: item.meta,
-            imageAsset: item.imageAsset,
-          ),
-        ),
-      );
+  void _openNews(NewsPost item) => openNewsPost(context, item);
 
   void _openGallery(int index) => Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => GalleryViewer(assets: _galleryAssets, initialIndex: index),
+          builder: (_) => GalleryViewer(photos: _galleryPhotos, initialIndex: index),
         ),
       );
 
@@ -281,7 +267,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
             )
           else
           ListenableBuilder(
-            listenable: Listenable.merge([_repo, _session]),
+            listenable: Listenable.merge([_repo, _session, _content]),
             builder: (context, _) => SingleChildScrollView(
             padding: const EdgeInsets.only(bottom: 104),
             child: Column(
@@ -322,7 +308,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                 _buildSectionHeader(
                   title: 'Photo Gallery',
                   actionLabel: 'View All',
-                  onTap: () => _openGallery(0),
+                  onTap: () => openPublicUpdates(context, UpdatesTab.photos),
                 ),
                 const SizedBox(height: 10),
                 _buildPhotoGallery(),
@@ -832,16 +818,31 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
   }
 
   Widget _buildLatestNewsCarousel() {
+    final items = _newsItems;
+    if (items.isEmpty) {
+      return SizedBox(
+        height: 91,
+        child: Center(
+          child: _content.isLoading || !_content.hasLoaded
+              ? const CircularProgressIndicator(color: _brandRed, strokeWidth: 2.4)
+              : Text(
+                  _content.failed ? 'Could not load the news.' : 'No news yet.',
+                  style: const TextStyle(color: Color(0xFF6E6565), fontSize: 12.5),
+                ),
+        ),
+      );
+    }
+    final current = _currentNewsPage.clamp(0, items.length - 1);
     return Column(
       children: [
         SizedBox(
           height: 91,
           child: PageView.builder(
             controller: _newsController,
-            itemCount: _newsItems.length,
+            itemCount: items.length,
             onPageChanged: (index) => setState(() => _currentNewsPage = index),
             itemBuilder: (context, index) {
-              final item = _newsItems[index];
+              final item = items[index];
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 17),
                 child: GestureDetector(
@@ -870,11 +871,11 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                         child: SizedBox(
                           width: 141,
                           height: double.infinity,
-                          child: Image.asset(
-                            item.imageAsset,
-                            fit: BoxFit.cover,
+                          child: PublicImage(
+                            item.imagePath,
                             alignment: Alignment.topCenter,
-                            errorBuilder: (_, __, ___) => Container(
+                            cacheWidth: 420,
+                            fallback: Container(
                               color: _brandRed.withOpacity(0.85),
                               child: const Icon(
                                 Icons.article_outlined,
@@ -986,8 +987,8 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
         // Pagination Dots
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(_newsItems.length, (i) {
-            final isActive = i == _currentNewsPage;
+          children: List.generate(items.length, (i) {
+            final isActive = i == current;
             return AnimatedContainer(
               duration: const Duration(milliseconds: 220),
               margin: const EdgeInsets.symmetric(horizontal: 2.5),
@@ -1023,7 +1024,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
       d: event.startsAt,
       title: event.title,
       venue: event.venue,
-      onOpen: () => _push(PublicEventDetailScreen(event: event)),
+      onOpen: () => openPublicEvent(context, event),
     );
   }
 
@@ -1292,12 +1293,24 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
   }
 
   Widget _buildPhotoGallery() {
+    final photos = _galleryPhotos;
+    if (photos.isEmpty) {
+      return SizedBox(
+        height: 64,
+        child: Center(
+          child: Text(
+            _content.hasLoaded ? 'No photos yet.' : '',
+            style: const TextStyle(color: Color(0xFF6E6565), fontSize: 12.5),
+          ),
+        ),
+      );
+    }
     return SizedBox(
       height: 64,
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: 16.5),
         scrollDirection: Axis.horizontal,
-        itemCount: _galleryAssets.length,
+        itemCount: photos.length,
         separatorBuilder: (_, __) => const SizedBox(width: 4),
         itemBuilder: (context, index) {
           return GestureDetector(
@@ -1316,11 +1329,10 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(7),
-              child: Image.asset(
-                _galleryAssets[index],
-                fit: BoxFit.cover,
+              child: PublicImage(
+                photos[index].imagePath,
                 cacheWidth: 360,
-                errorBuilder: (_, __, ___) => Container(
+                fallback: Container(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [
