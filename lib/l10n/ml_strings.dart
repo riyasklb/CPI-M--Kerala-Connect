@@ -335,6 +335,11 @@ const Map<String, String> _patterns = {
   // ---- Kerala map
   'District Secretary · {0}':
       'ജില്ലാ സെക്രട്ടറി · {0}',
+  // ---- Public forms: issue, volunteer, donate
+  'Your report has gone to {0}. A party worker will call you on +91 {#0}.':
+      'നിങ്ങളുടെ റിപ്പോർട്ട് {0}-ലേക്ക് അയച്ചു. ഒരു പാർട്ടി പ്രവർത്തകൻ +91 {#0} എന്ന നമ്പറിൽ നിങ്ങളെ വിളിക്കും.',
+  'Your offer has gone to {0}. Someone from the branch will call you on +91 {#0}.':
+      'നിങ്ങളുടെ താൽപ്പര്യം {0}-ലേക്ക് അയച്ചു. ബ്രാഞ്ചിൽ നിന്ന് ഒരാൾ +91 {#0} എന്ന നമ്പറിൽ വിളിക്കും.',
 };
 
 // ------------------------------------------------------------- exact strings
@@ -1554,6 +1559,124 @@ const Map<String, String> _exact = {
       'മാപ്പ്: DataMeet (CC BY 2.5)',
   'District Secretary':
       'ജില്ലാ സെക്രട്ടറി',
+  // ---- Public forms: issue, volunteer, donate
+  'Roads':
+      'റോഡുകൾ',
+  'Drinking water':
+      'കുടിവെള്ളം',
+  'Electricity':
+      'വൈദ്യുതി',
+  'Ration':
+      'റേഷൻ',
+  'Pension':
+      'പെൻഷൻ',
+  'Health':
+      'ആരോഗ്യം',
+  'Waste':
+      'മാലിന്യം',
+  'Tell us what needs fixing':
+      'പരിഹരിക്കേണ്ടത് ഞങ്ങളോട് പറയൂ',
+  'Roads, water, ration, pensions or anything else in your area. Your local branch will follow up.':
+      'റോഡ്, വെള്ളം, റേഷൻ, പെൻഷൻ അല്ലെങ്കിൽ നിങ്ങളുടെ പ്രദേശത്തെ മറ്റെന്തും. നിങ്ങളുടെ ബ്രാഞ്ച് തുടർനടപടി എടുക്കും.',
+  'What is it about?':
+      'എന്തിനെക്കുറിച്ചാണ്?',
+  'Pick the closest one':
+      'ഏറ്റവും അടുത്തത് തിരഞ്ഞെടുക്കുക',
+  'Pick what the issue is about':
+      'പ്രശ്നം എന്തിനെക്കുറിച്ചാണെന്ന് തിരഞ്ഞെടുക്കുക',
+  'Describe the problem':
+      'പ്രശ്നം വിവരിക്കുക',
+  'What is wrong, since when, and who it affects':
+      'എന്താണ് പ്രശ്നം, എന്നുമുതൽ, ആരെയൊക്കെ ബാധിക്കുന്നു',
+  'e.g. No piped water in ward 7 for two weeks':
+      'ഉദാ: വാർഡ് 7-ൽ രണ്ടാഴ്ചയായി പൈപ്പ് വെള്ളമില്ല',
+  'Where exactly? (optional)':
+      'കൃത്യമായി എവിടെ? (നിർബന്ധമല്ല)',
+  'Landmark, ward or house name':
+      'അടയാളം, വാർഡ് അല്ലെങ്കിൽ വീട്ടുപേര്',
+  'Your area':
+      'നിങ്ങളുടെ പ്രദേശം',
+  'The report goes to this branch':
+      'റിപ്പോർട്ട് ഈ ബ്രാഞ്ചിലേക്ക് പോകും',
+  'Your contact':
+      'നിങ്ങളുടെ ബന്ധപ്പെടൽ വിവരം',
+  'So a party worker can call you back':
+      'പാർട്ടി പ്രവർത്തകന് തിരികെ വിളിക്കാൻ',
+  'I agree that my name and number are shared with the branch, only to follow up on this issue.':
+      'ഈ പ്രശ്നത്തിന്റെ തുടർനടപടിക്കു മാത്രമായി എന്റെ പേരും നമ്പറും ബ്രാഞ്ചുമായി പങ്കിടുന്നതിന് ഞാൻ സമ്മതിക്കുന്നു.',
+  'Issue sent':
+      'പ്രശ്നം അയച്ചു',
+  'What happens next':
+      'ഇനി എന്ത് സംഭവിക്കും',
+  'The branch secretary reads your report.':
+      'ബ്രാഞ്ച് സെക്രട്ടറി നിങ്ങളുടെ റിപ്പോർട്ട് വായിക്കും.',
+  'A party worker calls you to understand the problem.':
+      'പ്രശ്നം മനസ്സിലാക്കാൻ ഒരു പാർട്ടി പ്രവർത്തകൻ നിങ്ങളെ വിളിക്കും.',
+  'The branch takes it up with the panchayat, municipality or the office concerned.':
+      'ബ്രാഞ്ച് ഇത് പഞ്ചായത്ത്, മുനിസിപ്പാലിറ്റി അല്ലെങ്കിൽ ബന്ധപ്പെട്ട ഓഫീസിൽ ഉന്നയിക്കും.',
+  'Give your time to your community':
+      'നിങ്ങളുടെ സമയം സമൂഹത്തിനായി നൽകൂ',
+  'You don’t need to be a party member to volunteer. Your offer goes to the branch you choose.':
+      'സന്നദ്ധസേവനത്തിന് പാർട്ടി അംഗമാകേണ്ടതില്ല. നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന ബ്രാഞ്ചിലേക്ക് നിങ്ങളുടെ താൽപ്പര്യം പോകും.',
+  'Pick all that apply':
+      'ബാധകമായവയെല്ലാം തിരഞ്ഞെടുക്കുക',
+  'The branch secretary sees your offer.':
+      'ബ്രാഞ്ച് സെക്രട്ടറി നിങ്ങളുടെ താൽപ്പര്യം കാണും.',
+  'They call you to talk about what you would like to do.':
+      'നിങ്ങൾ എന്തു ചെയ്യാൻ ആഗ്രഹിക്കുന്നു എന്ന് സംസാരിക്കാൻ അവർ വിളിക്കും.',
+  'You are added to the next programme or relief work that needs you.':
+      'നിങ്ങളെ ആവശ്യമുള്ള അടുത്ത പരിപാടിയിലോ ദുരിതാശ്വാസ പ്രവർത്തനത്തിലോ ഉൾപ്പെടുത്തും.',
+  'Day-to-day work':
+      'ദൈനംദിന പ്രവർത്തനം',
+  'Floods & disasters':
+      'പ്രളയവും ദുരന്തങ്ങളും',
+  'GPay, PhonePe, Paytm':
+      'GPay, PhonePe, Paytm',
+  'Debit or credit':
+      'ഡെബിറ്റ് അല്ലെങ്കിൽ ക്രെഡിറ്റ്',
+  'All major banks':
+      'എല്ലാ പ്രധാന ബാങ്കുകളും',
+  'For your receipt':
+      'നിങ്ങളുടെ രസീതിനായി',
+  'PAN':
+      'പാൻ',
+  'Address':
+      'വിലാസം',
+  'to the party fund':
+      'പാർട്ടി ഫണ്ടിലേക്ക്',
+  'to the relief fund':
+      'ദുരിതാശ്വാസ ഫണ്ടിലേക്ക്',
+  'to the election fund':
+      'തെരഞ്ഞെടുപ്പ് ഫണ്ടിലേക്ക്',
+  'PAN is needed for contributions above ₹20,000':
+      '₹20,000-ന് മുകളിലുള്ള സംഭാവനകൾക്ക് പാൻ ആവശ്യമാണ്',
+  'Address is needed for contributions above ₹20,000':
+      '₹20,000-ന് മുകളിലുള്ള സംഭാവനകൾക്ക് വിലാസം ആവശ്യമാണ്',
+  'Check the email address':
+      'ഇമെയിൽ വിലാസം പരിശോധിക്കുക',
+  'Contributions above ₹20,000 are reported to the Election Commission with your name and address, so we need your PAN and address below.':
+      '₹20,000-ന് മുകളിലുള്ള സംഭാവനകൾ നിങ്ങളുടെ പേരും വിലാസവും സഹിതം തെരഞ്ഞെടുപ്പ് കമ്മീഷനെ അറിയിക്കണം, അതിനാൽ താഴെ പാനും വിലാസവും വേണം.',
+  'With your PAN on the receipt you can claim a tax deduction under Section 80GGC (old tax regime only).':
+      'രസീതിൽ പാൻ ഉണ്ടെങ്കിൽ സെക്ഷൻ 80GGC പ്രകാരം നികുതിയിളവ് അവകാശപ്പെടാം (പഴയ നികുതി സമ്പ്രദായത്തിൽ മാത്രം).',
+  'No cash: every contribution goes through a bank':
+      'പണമായി സ്വീകരിക്കില്ല: എല്ലാ സംഭാവനയും ബാങ്ക് വഴി',
+  'Review your contribution':
+      'നിങ്ങളുടെ സംഭാവന പരിശോധിക്കുക',
+  'Receipt to':
+      'രസീത് അയയ്ക്കുന്നത്',
+  'Name':
+      'പേര്',
+  'Online payment is not connected yet, so no money is taken. Once the party’s payment gateway is set up, this step opens your payment app and then shows your receipt.':
+      'ഓൺലൈൻ പേയ്മെന്റ് ഇതുവരെ ബന്ധിപ്പിച്ചിട്ടില്ല, അതിനാൽ പണം എടുക്കുന്നില്ല. പാർട്ടിയുടെ പേയ്മെന്റ് സംവിധാനം സജ്ജമായാൽ ഈ ഘട്ടം നിങ്ങളുടെ പേയ്മെന്റ് ആപ്പ് തുറക്കുകയും തുടർന്ന് രസീത് കാണിക്കുകയും ചെയ്യും.',
+  'Bank & UPI only':
+      'ബാങ്കും UPI-യും മാത്രം',
+  'Indian citizens':
+      'ഇന്ത്യൻ പൗരന്മാർ',
+  'Tax benefit (80GGC)':
+      'നികുതിയിളവ് (80GGC)',
+  // ---- Issue category
+  'Water':
+      'വെള്ളം',
 };
 
 // ------------------------------------------------- names and places (by word)

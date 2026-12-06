@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
-import '../../organisation/data/org_models.dart';
 import '../../organisation/data/org_repository.dart';
 import '../../organisation/org_tiles.dart';
 import '../../organisation/org_ui.dart';
 import '../../organisation/screens/membership_screen.dart';
+import '../../organisation/widgets/form_widgets.dart';
 import '../../l10n/l10n.dart';
 
 const List<(IconData, String)> volunteerSkills = [
@@ -46,6 +46,14 @@ class _VolunteerScreenState extends State<VolunteerScreen> {
   final Map<String, String> _errors = {};
 
   @override
+  void initState() {
+    super.initState();
+    for (final c in [_name, _phone, _age]) {
+      c.addListener(() => setState(() {}));
+    }
+  }
+
+  @override
   void dispose() {
     for (final c in [_name, _phone, _age, _note]) {
       c.dispose();
@@ -53,8 +61,18 @@ class _VolunteerScreenState extends State<VolunteerScreen> {
     super.dispose();
   }
 
+  String get _digits => _phone.text.replaceAll(RegExp(r'[^0-9]'), '');
+
+  bool get _ready =>
+      _name.text.trim().isNotEmpty &&
+      _digits.length == 10 &&
+      (int.tryParse(_age.text.trim()) ?? 0) >= 16 &&
+      _branchId != null &&
+      _skills.isNotEmpty &&
+      _consent;
+
   Future<void> _pickBranch() async {
-    final picked = await showBranchPicker(context);
+    final picked = await showBranchPicker(context, selectedId: _branchId);
     if (picked != null) {
       setState(() {
         _branchId = picked;
@@ -66,9 +84,8 @@ class _VolunteerScreenState extends State<VolunteerScreen> {
   void _submit() {
     final errors = <String, String>{};
     final age = int.tryParse(_age.text.trim());
-    final digits = _phone.text.replaceAll(RegExp(r'[^0-9]'), '');
     if (_name.text.trim().isEmpty) errors['name'] = 'Enter your name';
-    if (digits.length != 10) errors['phone'] = 'Enter a 10-digit mobile number';
+    if (_digits.length != 10) errors['phone'] = 'Enter a 10-digit mobile number';
     if (age == null) {
       errors['age'] = 'Enter your age';
     } else if (age < 16) {
@@ -88,16 +105,28 @@ class _VolunteerScreenState extends State<VolunteerScreen> {
     }
     final signup = OrgRepository.instance.submitVolunteer(
       name: _name.text.trim(),
-      phone: digits,
+      phone: _digits,
       age: age!,
       branchId: _branchId!,
       skills: _skills.toList(),
       availability: _availability,
       note: _note.text.trim(),
     );
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => _ThanksScreen(signup: signup)),
-    );
+    final branch = OrgRepository.instance.unit(signup.branchId);
+    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+      builder: (_) => FormSuccessScreen(
+        icon: Icons.volunteer_activism_rounded,
+        title: 'Thank you, ${signup.name.split(' ').first}!',
+        message: 'Your offer has gone to ${branch.name}. Someone from the branch '
+            'will call you on +91 ${signup.phone}.',
+        tags: [...signup.skills, signup.availability],
+        steps: const [
+          'The branch secretary sees your offer.',
+          'They call you to talk about what you would like to do.',
+          'You are added to the next programme or relief work that needs you.',
+        ],
+      ),
+    ));
   }
 
   @override
@@ -112,326 +141,144 @@ class _VolunteerScreenState extends State<VolunteerScreen> {
         title: const Text('Volunteer', style: TextStyle(fontWeight: FontWeight.w700)),
       ),
       body: ListView(
-        padding: EdgeInsets.fromLTRB(16, 4, 16, 24 + MediaQuery.paddingOf(context).bottom),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: OrgColors.header,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.volunteer_activism_rounded, color: Colors.white, size: 34),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Give your time to your community. You don’t need to be a '
-                    'party member to volunteer.',
-                    style: TextStyle(color: Colors.white, fontSize: 13.5, height: 1.4),
-                  ),
-                ),
-              ],
-            ),
+          const FormIntroBand(
+            icon: Icons.volunteer_activism_rounded,
+            title: 'Give your time to your community',
+            text: 'You don’t need to be a party member to volunteer. Your offer goes '
+                'to the branch you choose.',
           ),
-          const _Heading('About you'),
-          TextField(
-            controller: _name,
-            textCapitalization: TextCapitalization.words,
-            decoration: orgInput('Full name', icon: Icons.person_outline_rounded)
-                .copyWith(errorText: trn(_errors['name'])),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          FormCard(
+            icon: Icons.person_rounded,
+            title: 'About you',
             children: [
-              Expanded(
-                child: TextField(
-                  controller: _phone,
-                  keyboardType: TextInputType.phone,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(10),
-                  ],
-                  decoration: orgInput('Mobile', icon: Icons.phone_outlined)
-                      .copyWith(errorText: trn(_errors['phone'])),
-                ),
+              TextField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                decoration: orgInput('Full name', icon: Icons.person_outline_rounded)
+                    .copyWith(errorText: trn(_errors['name'])),
               ),
-              const SizedBox(width: 10),
-              SizedBox(
-                width: 96,
-                child: TextField(
-                  controller: _age,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(3),
-                  ],
-                  decoration: orgInput('Age').copyWith(errorText: trn(_errors['age'])),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          PickerField(
-            label: 'Nearest branch',
-            value: branch?.name ?? 'Choose your branch',
-            icon: Icons.place_outlined,
-            onTap: _pickBranch,
-          ),
-          if (branch != null)
-            Padding(
-              padding: const EdgeInsets.only(left: 4, top: 4),
-              child: Text(
-                unitPathLabel(branch) ?? '',
-                style: const TextStyle(color: OrgColors.muted, fontSize: 12),
-              ),
-            ),
-          if (_errors['branch'] != null) _ErrorText(_errors['branch']!),
-          const _Heading('How would you like to help?'),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final (icon, label) in volunteerSkills)
-                _SkillChip(
-                  icon: icon,
-                  label: label,
-                  selected: _skills.contains(label),
-                  onTap: () => setState(() {
-                    _skills.contains(label) ? _skills.remove(label) : _skills.add(label);
-                    _errors.remove('skills');
-                  }),
-                ),
-            ],
-          ),
-          if (_errors['skills'] != null) _ErrorText(_errors['skills']!),
-          const _Heading('When are you free?'),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final a in volunteerAvailability)
-                ChoiceChip(
-                  label: Text(a),
-                  selected: _availability == a,
-                  onSelected: (_) => setState(() => _availability = a),
-                  selectedColor: OrgColors.brandRed,
-                  backgroundColor: Colors.white,
-                  side: BorderSide(
-                    color: _availability == a ? OrgColors.brandRed : OrgColors.line,
-                  ),
-                  showCheckmark: false,
-                  labelStyle: TextStyle(
-                    color: _availability == a ? Colors.white : OrgColors.text,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _note,
-            maxLines: 3,
-            decoration: orgInput('Anything else? (optional)',
-                hint: 'Languages, a vehicle, first-aid training…'),
-          ),
-          const SizedBox(height: 10),
-          InkWell(
-            onTap: () => setState(() {
-              _consent = !_consent;
-              _errors.remove('consent');
-            }),
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
+              const SizedBox(height: 12),
+              Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Checkbox(
-                    value: _consent,
-                    activeColor: OrgColors.brandRed,
-                    onChanged: (v) => setState(() {
-                      _consent = v ?? false;
-                      _errors.remove('consent');
-                    }),
+                  Expanded(
+                    child: TextField(
+                      controller: _phone,
+                      keyboardType: TextInputType.phone,
+                      textInputAction: TextInputAction.next,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(10),
+                      ],
+                      decoration: orgInput('Mobile', icon: Icons.phone_outlined)
+                          .copyWith(errorText: trn(_errors['phone']), prefixText: '+91 '),
+                    ),
                   ),
-                  const Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(top: 12),
-                      child: Text(
-                        'I agree that the branch may call or message me about '
-                        'volunteering. My details are used only for this.',
-                        style: TextStyle(fontSize: 13, height: 1.35),
-                      ),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 104,
+                    child: TextField(
+                      controller: _age,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(3),
+                      ],
+                      decoration: orgInput('Age', icon: Icons.cake_outlined)
+                          .copyWith(errorText: trn(_errors['age'])),
                     ),
                   ),
                 ],
               ),
-            ),
-          ),
-          if (_errors['consent'] != null) _ErrorText(_errors['consent']!),
-          const SizedBox(height: 14),
-          FilledButton.icon(
-            onPressed: _submit,
-            style: orgFilledButton,
-            icon: const Icon(Icons.send_rounded),
-            label: const Text('Send to my branch'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Heading extends StatelessWidget {
-  const _Heading(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(2, 20, 2, 10),
-        child: Text(
-          text,
-          style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
-        ),
-      );
-}
-
-class _ErrorText extends StatelessWidget {
-  const _ErrorText(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(left: 12, top: 6),
-        child: Text(text, style: const TextStyle(color: Color(0xFFB3261E), fontSize: 12)),
-      );
-}
-
-class _SkillChip extends StatelessWidget {
-  const _SkillChip({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? OrgColors.brandRed.withValues(alpha: 0.1) : Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: selected ? OrgColors.brandRed : OrgColors.line,
-            width: selected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(selected ? Icons.check_circle_rounded : icon,
-                size: 18, color: selected ? OrgColors.brandRed : OrgColors.muted),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 13,
-                color: selected ? OrgColors.brandRed : OrgColors.text,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ThanksScreen extends StatelessWidget {
-  const _ThanksScreen({required this.signup});
-
-  final VolunteerSignup signup;
-
-  @override
-  Widget build(BuildContext context) {
-    final branch = OrgRepository.instance.unit(signup.branchId);
-    return Scaffold(
-      backgroundColor: OrgColors.background,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-          child: Column(
-            children: [
-              const Spacer(),
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0.4, end: 1),
-                duration: const Duration(milliseconds: 600),
-                curve: Curves.elasticOut,
-                builder: (context, v, child) => Transform.scale(scale: v, child: child),
-                child: Container(
-                  width: 96,
-                  height: 96,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: OrgColors.header,
-                    boxShadow: [
-                      BoxShadow(
-                        color: OrgColors.brandRed.withValues(alpha: 0.35),
-                        blurRadius: 24,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(Icons.volunteer_activism_rounded,
-                      color: Colors.white, size: 46),
-                ),
-              ),
-              const SizedBox(height: 22),
-              Text(
-                'Thank you, ${signup.name.split(' ').first}!',
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Your offer has gone to ${branch.name}. Someone from the branch '
-                'will call you on ${signup.phone}.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: OrgColors.muted, fontSize: 14, height: 1.45),
-              ),
-              const SizedBox(height: 18),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final s in signup.skills)
-                    TextPill(text: s, color: OrgColors.brandRed),
-                  TextPill(text: signup.availability, color: OrgColors.info),
-                ],
-              ),
-              const Spacer(),
-              FilledButton(
-                onPressed: () => Navigator.of(context).pop(),
-                style: orgFilledButton,
-                child: const Text('OK'),
+              const SizedBox(height: 12),
+              ChoiceField(
+                icon: Icons.place_outlined,
+                label: 'Nearest branch',
+                placeholder: 'Choose your branch',
+                value: branch?.name,
+                detail: branch == null ? null : unitPathLabel(branch),
+                error: trn(_errors['branch']),
+                onTap: _pickBranch,
               ),
             ],
           ),
-        ),
+          FormCard(
+            icon: Icons.handshake_rounded,
+            title: 'How would you like to help?',
+            subtitle: 'Pick all that apply',
+            children: [
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 2.9,
+                children: [
+                  for (final (icon, label) in volunteerSkills)
+                    SelectTile(
+                      compact: true,
+                      icon: icon,
+                      label: label,
+                      selected: _skills.contains(label),
+                      onTap: () => setState(() {
+                        _skills.contains(label) ? _skills.remove(label) : _skills.add(label);
+                        _errors.remove('skills');
+                      }),
+                    ),
+                ],
+              ),
+              if (_errors['skills'] != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, left: 4),
+                  child: Text(
+                    _errors['skills']!,
+                    style: const TextStyle(color: OrgColors.brandRed, fontSize: 12),
+                  ),
+                ),
+            ],
+          ),
+          FormCard(
+            icon: Icons.schedule_rounded,
+            title: 'When are you free?',
+            children: [
+              PillChoice(
+                options: volunteerAvailability,
+                value: _availability,
+                onChanged: (v) => setState(() => _availability = v),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _note,
+                minLines: 2,
+                maxLines: 4,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: orgInput(
+                  'Anything else? (optional)',
+                  hint: 'Languages, a vehicle, first-aid training…',
+                ).copyWith(alignLabelWithHint: true),
+              ),
+            ],
+          ),
+          ConsentTile(
+            value: _consent,
+            error: trn(_errors['consent']),
+            text: 'I agree that the branch may call or message me about volunteering. '
+                'My details are used only for this.',
+            onChanged: (v) => setState(() {
+              _consent = v;
+              _errors.remove('consent');
+            }),
+          ),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: SendButton(label: 'Send to my branch', ready: _ready, onPressed: _submit),
       ),
     );
   }

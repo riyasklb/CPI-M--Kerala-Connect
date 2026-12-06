@@ -1,10 +1,25 @@
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart';
 
 import '../organisation/data/org_repository.dart';
 import '../organisation/org_tiles.dart';
 import '../organisation/org_ui.dart';
 import '../organisation/screens/membership_screen.dart';
+import '../organisation/widgets/form_widgets.dart';
 import '../l10n/l10n.dart';
+
+/// Kinds of local problem people report most, so the branch knows at a
+/// glance who to send.
+const List<(IconData, String)> issueCategories = [
+  (Icons.add_road_rounded, 'Roads'),
+  (Icons.water_drop_rounded, 'Water'),
+  (Icons.bolt_rounded, 'Electricity'),
+  (Icons.storefront_rounded, 'Ration'),
+  (Icons.elderly_rounded, 'Pension'),
+  (Icons.local_hospital_rounded, 'Health'),
+  (Icons.delete_outline_rounded, 'Waste'),
+  (Icons.more_horiz_rounded, 'Other'),
+];
 
 /// "Report an issue" for anyone: goes to the chosen branch, where the
 /// secretaries above it see it under Membership -> Issues from the public.
@@ -17,21 +32,42 @@ class PublicIssueScreen extends StatefulWidget {
 
 class _PublicIssueScreenState extends State<PublicIssueScreen> {
   final _issue = TextEditingController();
+  final _place = TextEditingController();
   final _name = TextEditingController();
   final _phone = TextEditingController();
+  String? _category;
   String? _branchId;
+  bool _consent = false;
   final Map<String, String> _errors = {};
 
   @override
-  void dispose() {
+  void initState() {
+    super.initState();
     for (final c in [_issue, _name, _phone]) {
+      c.addListener(() => setState(() {}));
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_issue, _place, _name, _phone]) {
       c.dispose();
     }
     super.dispose();
   }
 
+  String get _digits => _phone.text.replaceAll(RegExp(r'[^0-9]'), '');
+
+  bool get _ready =>
+      _category != null &&
+      _issue.text.trim().length >= 10 &&
+      _branchId != null &&
+      _name.text.trim().isNotEmpty &&
+      _digits.length == 10 &&
+      _consent;
+
   Future<void> _pickBranch() async {
-    final picked = await showBranchPicker(context);
+    final picked = await showBranchPicker(context, selectedId: _branchId);
     if (picked != null) {
       setState(() {
         _branchId = picked;
@@ -43,12 +79,12 @@ class _PublicIssueScreenState extends State<PublicIssueScreen> {
   void _send() {
     final errors = <String, String>{};
     final issue = _issue.text.trim();
+    if (_category == null) errors['category'] = 'Pick what the issue is about';
     if (issue.length < 10) errors['issue'] = 'Describe the issue in a sentence or two';
-    if (_name.text.trim().isEmpty) errors['name'] = 'Enter your name';
-    if (_phone.text.replaceAll(RegExp(r'[^0-9]'), '').length < 10) {
-      errors['phone'] = 'Enter a 10-digit mobile number';
-    }
     if (_branchId == null) errors['branch'] = 'Choose the branch for your area';
+    if (_name.text.trim().isEmpty) errors['name'] = 'Enter your name';
+    if (_digits.length != 10) errors['phone'] = 'Enter a 10-digit mobile number';
+    if (!_consent) errors['consent'] = 'Please confirm to continue';
     setState(() {
       _errors
         ..clear()
@@ -60,20 +96,30 @@ class _PublicIssueScreenState extends State<PublicIssueScreen> {
     }
     final repo = OrgRepository.instance;
     final branch = repo.unit(_branchId!);
+    final place = _place.text.trim();
     repo.submitIssue(
       name: _name.text.trim(),
-      phone: _phone.text.trim(),
+      phone: _digits,
       branchId: branch.id,
-      description: issue,
+      description: [
+        '[$_category]',
+        issue,
+        if (place.isNotEmpty) '(Place: $place)',
+      ].join(' '),
     );
-    final messenger = ScaffoldMessenger.of(context);
-    Navigator.of(context).pop();
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        behavior: SnackBarBehavior.floating,
-        content: Text('Sent to ${branch.name}. They will contact you.'),
-      ));
+    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+      builder: (_) => FormSuccessScreen(
+        icon: Icons.mark_email_read_rounded,
+        title: 'Issue sent',
+        message: 'Your report has gone to ${branch.name}. A party worker will call you on +91 $_digits.',
+        tags: [_category!, branch.place],
+        steps: const [
+          'The branch secretary reads your report.',
+          'A party worker calls you to understand the problem.',
+          'The branch takes it up with the panchayat, municipality or the office concerned.',
+        ],
+      ),
+    ));
   }
 
   @override
@@ -90,73 +136,133 @@ class _PublicIssueScreenState extends State<PublicIssueScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
-          const Text(
-            'Tell the local branch about a problem in your area: roads, water, '
-            'ration, pensions or anything else. A party worker will follow up.',
-            style: TextStyle(color: OrgColors.muted, fontSize: 13.5, height: 1.4),
+          const FormIntroBand(
+            icon: Icons.campaign_rounded,
+            title: 'Tell us what needs fixing',
+            text: 'Roads, water, ration, pensions or anything else in your area. '
+                'Your local branch will follow up.',
           ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _issue,
-            minLines: 4,
-            maxLines: 8,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: orgInput('What is the issue?', hint: 'Describe it and where it is')
-                .copyWith(errorText: trn(_errors['issue'])),
-          ),
-          const SizedBox(height: 12),
-          InkWell(
-            onTap: _pickBranch,
-            borderRadius: BorderRadius.circular(14),
-            child: InputDecorator(
-              decoration: orgInput('Your area (branch)', icon: Icons.home_work_outlined)
-                  .copyWith(
-                errorText: trn(_errors['branch']),
-                suffixIcon: const Icon(Icons.arrow_drop_down_rounded),
+          FormCard(
+            icon: Icons.category_rounded,
+            title: 'What is it about?',
+            subtitle: 'Pick the closest one',
+            children: [
+              GridView.count(
+                crossAxisCount: 4,
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 0.7,
+                children: [
+                  for (final (icon, label) in issueCategories)
+                    SelectTile(
+                      icon: icon,
+                      label: label,
+                      selected: _category == label,
+                      onTap: () => setState(() {
+                        _category = label;
+                        _errors.remove('category');
+                      }),
+                    ),
+                ],
               ),
-              child: Text(
-                branch == null
-                    ? 'Choose the branch near you'
-                    : '${branch.name} · ${unitPathLabel(branch) ?? branch.place}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14.5,
-                  color: branch == null ? OrgColors.muted : OrgColors.text,
+              if (_errors['category'] != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, left: 4),
+                  child: Text(
+                    _errors['category']!,
+                    style: const TextStyle(color: OrgColors.brandRed, fontSize: 12),
+                  ),
+                ),
+            ],
+          ),
+          FormCard(
+            icon: Icons.edit_note_rounded,
+            title: 'Describe the problem',
+            subtitle: 'What is wrong, since when, and who it affects',
+            children: [
+              TextField(
+                controller: _issue,
+                minLines: 4,
+                maxLines: 8,
+                maxLength: 600,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: orgInput(
+                  'What is the issue?',
+                  hint: 'e.g. No piped water in ward 7 for two weeks',
+                ).copyWith(errorText: trn(_errors['issue']), alignLabelWithHint: true),
+              ),
+              const SizedBox(height: 4),
+              TextField(
+                controller: _place,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: orgInput(
+                  'Where exactly? (optional)',
+                  hint: 'Landmark, ward or house name',
+                  icon: Icons.place_outlined,
                 ),
               ),
-            ),
+            ],
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _name,
-            textCapitalization: TextCapitalization.words,
-            decoration: orgInput('Your name', icon: Icons.person_outline_rounded)
-                .copyWith(errorText: trn(_errors['name'])),
+          FormCard(
+            icon: Icons.home_work_rounded,
+            title: 'Your area',
+            subtitle: 'The report goes to this branch',
+            children: [
+              ChoiceField(
+                icon: Icons.home_work_outlined,
+                label: 'Branch',
+                placeholder: 'Choose the branch near you',
+                value: branch?.name,
+                detail: branch == null ? null : unitPathLabel(branch),
+                error: trn(_errors['branch']),
+                onTap: _pickBranch,
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _phone,
-            keyboardType: TextInputType.phone,
-            decoration: orgInput('Mobile number', icon: Icons.phone_outlined)
-                .copyWith(errorText: trn(_errors['phone'])),
-          ),
-          const SizedBox(height: 10),
-          const Text(
-            'Your name and number are shared only with the branch, to follow up '
-            'on this issue.',
-            style: TextStyle(color: OrgColors.muted, fontSize: 12),
+          FormCard(
+            icon: Icons.person_rounded,
+            title: 'Your contact',
+            subtitle: 'So a party worker can call you back',
+            children: [
+              TextField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                decoration: orgInput('Your name', icon: Icons.person_outline_rounded)
+                    .copyWith(errorText: trn(_errors['name'])),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(10),
+                ],
+                decoration: orgInput('Mobile number', icon: Icons.phone_outlined)
+                    .copyWith(errorText: trn(_errors['phone']), prefixText: '+91 '),
+              ),
+              const SizedBox(height: 12),
+              ConsentTile(
+                value: _consent,
+                error: trn(_errors['consent']),
+                text: 'I agree that my name and number are shared with the branch, only to '
+                    'follow up on this issue.',
+                onChanged: (v) => setState(() {
+                  _consent = v;
+                  _errors.remove('consent');
+                }),
+              ),
+            ],
           ),
         ],
       ),
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: FilledButton.icon(
-          onPressed: _send,
-          style: orgFilledButton,
-          icon: const Icon(Icons.send_rounded),
-          label: const Text('Send to branch'),
-        ),
+        child: SendButton(label: 'Send to branch', ready: _ready, onPressed: _send),
       ),
     );
   }

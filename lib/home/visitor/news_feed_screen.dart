@@ -25,12 +25,34 @@ const List<({IconData icon, String label, String url, Color color})> keralaSocia
 ];
 
 /// Party papers and journals (from cpimkerala.org).
-const List<({String name, String about, String url})> partyPublications = [
-  (name: 'Deshabhimani', about: 'Daily newspaper', url: 'https://www.deshabhimani.com/'),
-  (name: 'Chintha', about: 'Weekly', url: 'https://www.chintha.in/'),
-  (name: 'Marxist Samvadam', about: 'Theoretical journal', url: 'https://marxistsamvadam.com/'),
-  (name: 'People’s Democracy', about: 'English weekly', url: 'https://peoplesdemocracy.in/'),
-  (name: 'The Marxist', about: 'Quarterly', url: 'https://cpim.org/the-marxist'),
+/// A party paper or journal for the "Read the party press" strip.
+class PartyPublication {
+  const PartyPublication(this.name, this.about, this.url, {this.logo, this.logoOnRed = false, this.masthead});
+
+  final String name;
+  final String about;
+  final String url;
+
+  /// Square logo (asset). Without one the card shows the name's first letter.
+  final String? logo;
+
+  /// The logo is white on transparent: put it on the party red.
+  final bool logoOnRed;
+
+  /// A wide masthead (asset) shown across the card instead of a square logo.
+  final String? masthead;
+}
+
+const List<PartyPublication> partyPublications = [
+  PartyPublication('Deshabhimani', 'Daily newspaper', 'https://www.deshabhimani.com/',
+      logo: 'assets/images/dheshambimani.jpg'),
+  PartyPublication('Chintha', 'Weekly', 'https://www.chintha.in/', logo: 'assets/images/chintha.jpeg'),
+  PartyPublication('Marxist Samvadam', 'Theoretical journal', 'https://marxistsamvadam.com/',
+      logo: 'assets/images/marxistsamvadham.jpeg'),
+  PartyPublication('People’s Democracy', 'English weekly', 'https://peoplesdemocracy.in/',
+      masthead: 'assets/images/pepledemocrasy.png'),
+  PartyPublication('The Marxist', 'Quarterly', 'https://cpim.org/the-marxist',
+      logo: 'assets/images/cpim_emblem.png', logoOnRed: true),
 ];
 
 /// News tab for visitors: top story, the State Committee's press releases,
@@ -1090,25 +1112,75 @@ class PublicationStrip extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: OrgColors.line),
               ),
-              child: Row(
+              child: p.masthead != null
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        // The paper's own banner, across the card.
+                        Container(
+                          height: 30,
+                          width: double.infinity,
+                          clipBehavior: Clip.antiAlias,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE6E3DC),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Image.asset(p.masthead!, fit: BoxFit.contain, cacheWidth: 500),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          p.about,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: OrgColors.muted, fontSize: 11.5),
+                        ),
+                      ],
+                    )
+                  : Row(
                 children: [
-                  Container(
-                    width: 38,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(6),
-                      gradient: const LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0xFFD01414), Color(0xFF8E0606)],
+                  if (p.logo case final logo?)
+                    Container(
+                      width: 50,
+                      height: 50,
+                      padding: p.logoOnRed ? const EdgeInsets.all(9) : EdgeInsets.zero,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        gradient: p.logoOnRed
+                            ? const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [Color(0xFFD01414), Color(0xFF8E0606)],
+                              )
+                            : null,
+                        borderRadius: BorderRadius.circular(10),
+                        border: p.logoOnRed ? null : Border.all(color: OrgColors.line),
+                      ),
+                      child: Image.asset(
+                        logo,
+                        fit: p.logoOnRed || logo.contains('dheshambimani') ? BoxFit.contain : BoxFit.cover,
+                        cacheWidth: 160,
+                      ),
+                    )
+                  else
+                    Container(
+                      width: 38,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(6),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFFD01414), Color(0xFF8E0606)],
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        p.name.characters.first,
+                        style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
                       ),
                     ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      p.name.characters.first,
-                      style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
-                    ),
-                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
