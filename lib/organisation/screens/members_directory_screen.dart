@@ -189,7 +189,7 @@ class _MemberRow extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  member.maskedPhone,
+                  member.displayPhone,
                   style: const TextStyle(color: OrgColors.muted, fontSize: 11.5),
                 ),
               ],

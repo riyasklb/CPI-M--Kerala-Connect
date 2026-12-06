@@ -340,6 +340,31 @@ const Map<String, String> _patterns = {
       'നിങ്ങളുടെ റിപ്പോർട്ട് {0}-ലേക്ക് അയച്ചു. ഒരു പാർട്ടി പ്രവർത്തകൻ +91 {#0} എന്ന നമ്പറിൽ നിങ്ങളെ വിളിക്കും.',
   'Your offer has gone to {0}. Someone from the branch will call you on +91 {#0}.':
       'നിങ്ങളുടെ താൽപ്പര്യം {0}-ലേക്ക് അയച്ചു. ബ്രാഞ്ചിൽ നിന്ന് ഒരാൾ +91 {#0} എന്ന നമ്പറിൽ വിളിക്കും.',
+  // ---- Member records: add, edit, transfer, status, positions
+  '{0} added to the rolls.':
+      '{0} പട്ടികയിൽ ചേർത്തു.',
+  'Transfer {0}?':
+      '{0}-നെ മാറ്റണോ?',
+  'Position on {0}':
+      '{0}-ലെ സ്ഥാനം',
+  'Take off {0}':
+      '{0}-ൽ നിന്ന് ഒഴിവാക്കുക',
+  'Add to {0}':
+      '{0}-ൽ ചേർക്കുക',
+  'Now in {0}':
+      'ഇപ്പോൾ {0}-ൽ',
+  'No mobile number on record for {0}.':
+      '{0}-ന്റെ മൊബൈൽ നമ്പർ രേഖയിലില്ല.',
+  'Member since {#0}':
+      '{#0} മുതൽ അംഗം',
+  'since {#0}':
+      '{#0} മുതൽ',
+  '{0} approved and added to the branch.':
+      '{0}-ന്റെ അപേക്ഷ അംഗീകരിച്ച് ബ്രാഞ്ചിൽ ചേർത്തു.',
+  '{0}’s membership renewed.':
+      '{0}-ന്റെ അംഗത്വം പുതുക്കി.',
+  'This mobile number already belongs to a member ({0}). Check with the applicant.':
+      'ഈ മൊബൈൽ നമ്പർ ഇതിനകം ഒരു അംഗത്തിന്റേതാണ് ({0}). അപേക്ഷകനോട് ചോദിക്കുക.',
 };
 
 // ------------------------------------------------------------- exact strings
@@ -1677,6 +1702,129 @@ const Map<String, String> _exact = {
   // ---- Issue category
   'Water':
       'വെള്ളം',
+  // ---- Member records: add, edit, transfer, status, positions
+  'Saving…':
+      'സേവ് ചെയ്യുന്നു…',
+  'Add a member':
+      'അംഗത്തെ ചേർക്കുക',
+  'Edit details':
+      'വിവരങ്ങൾ തിരുത്തുക',
+  'Put a party member on the rolls of a branch':
+      'ഒരു പാർട്ടി അംഗത്തെ ബ്രാഞ്ചിന്റെ പട്ടികയിൽ ചേർക്കുക',
+  'Membership no. (optional)':
+      'അംഗത്വ നമ്പർ (നിർബന്ധമല്ല)',
+  'Choose the branch':
+      'ബ്രാഞ്ച് തിരഞ്ഞെടുക്കുക',
+  'The member can sign in to the app with this mobile number.':
+      'ഈ മൊബൈൽ നമ്പർ ഉപയോഗിച്ച് അംഗത്തിന് ആപ്പിൽ ലോഗിൻ ചെയ്യാം.',
+  'Add member':
+      'അംഗത്തെ ചേർക്കുക',
+  'Enter the member’s name':
+      'അംഗത്തിന്റെ പേര് നൽകുക',
+  'Enter a year like 2018':
+      '2018 പോലെ ഒരു വർഷം നൽകുക',
+  'Details saved.':
+      'വിവരങ്ങൾ സേവ് ചെയ്തു.',
+  'Transfer':
+      'മാറ്റുക',
+  'Membership status':
+      'അംഗത്വ നില',
+  'A member in good standing.':
+      'സജീവ അംഗം.',
+  'Did not renew. Leaves every committee; can rejoin later.':
+      'പുതുക്കിയില്ല. എല്ലാ കമ്മിറ്റികളിൽ നിന്നും ഒഴിവാകും; പിന്നീട് വീണ്ടും ചേരാം.',
+  'Passed away. The record is kept.':
+      'അന്തരിച്ചു. രേഖ സൂക്ഷിക്കും.',
+  'Removed from the party by a decision. The record is kept.':
+      'തീരുമാനപ്രകാരം പാർട്ടിയിൽ നിന്ന് നീക്കി. രേഖ സൂക്ഷിക്കും.',
+  'Active':
+      'സജീവം',
+  'Lapsed':
+      'പുതുക്കാത്തത്',
+  'Deceased':
+      'അന്തരിച്ചു',
+  'Removed':
+      'നീക്കി',
+  'Note (optional)':
+      'കുറിപ്പ് (നിർബന്ധമല്ല)',
+  'e.g. Did not renew for 2026':
+      'ഉദാ: 2026-ൽ പുതുക്കിയില്ല',
+  'They will be taken off every committee, including their branch.':
+      'ബ്രാഞ്ച് ഉൾപ്പെടെ എല്ലാ കമ്മിറ്റികളിൽ നിന്നും ഒഴിവാക്കും.',
+  'Save status':
+      'നില സേവ് ചെയ്യുക',
+  'The current secretary stays on as a member':
+      'ഇപ്പോഴത്തെ സെക്രട്ടറി അംഗമായി തുടരും',
+  'Save position':
+      'സ്ഥാനം സേവ് ചെയ്യുക',
+  'Members whose branch is in this area':
+      'ഈ പ്രദേശത്തെ ബ്രാഞ്ചുകളിലെ അംഗങ്ങൾ',
+  'Search by name or number':
+      'പേരോ നമ്പറോ ഉപയോഗിച്ച് തിരയുക',
+  'Add to committee':
+      'കമ്മിറ്റിയിൽ ചേർക്കുക',
+  'Membership no.':
+      'അംഗത്വ നമ്പർ',
+  'Keep the record':
+      'രേഖ പുതുക്കുക',
+  'Name, mobile, occupation, membership no.':
+      'പേര്, മൊബൈൽ, തൊഴിൽ, അംഗത്വ നമ്പർ',
+  'Transfer to another branch':
+      'മറ്റൊരു ബ്രാഞ്ചിലേക്ക് മാറ്റുക',
+  'Number copied.':
+      'നമ്പർ പകർത്തി.',
+  'Not on this committee':
+      'ഈ കമ്മിറ്റിയിൽ ഇല്ല',
+  'Could not open WhatsApp on this phone.':
+      'ഈ ഫോണിൽ WhatsApp തുറക്കാനായില്ല.',
+  'This device cannot make calls.':
+      'ഈ ഉപകരണത്തിൽ നിന്ന് വിളിക്കാനാവില്ല.',
+  'This device cannot send messages.':
+      'ഈ ഉപകരണത്തിൽ നിന്ന് സന്ദേശം അയയ്ക്കാനാവില്ല.',
+  'Office-bearers':
+      'ഭാരവാഹികൾ',
+  'Former members':
+      'മുൻ അംഗങ്ങൾ',
+  'No one is on the rolls here yet.':
+      'ഇവിടെ ഇതുവരെ ആരും പട്ടികയിൽ ഇല്ല.',
+  'They will be added to the rolls of the branch they applied to.':
+      'അപേക്ഷിച്ച ബ്രാഞ്ചിന്റെ പട്ടികയിൽ അവരെ ചേർക്കും.',
+  'You can only make changes in your own area.':
+      'നിങ്ങളുടെ പ്രദേശത്തിനുള്ളിൽ മാത്രമേ മാറ്റങ്ങൾ വരുത്താനാകൂ.',
+  'Choose a branch.':
+      'ഒരു ബ്രാഞ്ച് തിരഞ്ഞെടുക്കുക.',
+  'Enter the member\'s name.':
+      'അംഗത്തിന്റെ പേര് നൽകുക.',
+  'Enter a 10-digit mobile number.':
+      '10 അക്ക മൊബൈൽ നമ്പർ നൽകുക.',
+  'A member with this mobile number is already on the rolls.':
+      'ഈ മൊബൈൽ നമ്പറുള്ള ഒരു അംഗം ഇതിനകം പട്ടികയിലുണ്ട്.',
+  'This membership number is already in use.':
+      'ഈ അംഗത്വ നമ്പർ ഇതിനകം ഉപയോഗത്തിലുണ്ട്.',
+  'You can only change members in your own area.':
+      'നിങ്ങളുടെ പ്രദേശത്തെ അംഗങ്ങളെ മാത്രമേ മാറ്റാനാകൂ.',
+  'Another member already has this mobile number.':
+      'മറ്റൊരു അംഗത്തിന് ഇതിനകം ഈ മൊബൈൽ നമ്പറുണ്ട്.',
+  'You can only transfer members in your own area.':
+      'നിങ്ങളുടെ പ്രദേശത്തെ അംഗങ്ങളെ മാത്രമേ മാറ്റാനാകൂ.',
+  'The member is already in this branch.':
+      'അംഗം ഇതിനകം ഈ ബ്രാഞ്ചിലാണ്.',
+  'You cannot change your own membership status.':
+      'സ്വന്തം അംഗത്വ നില മാറ്റാനാവില്ല.',
+  'Only active members can hold a position.':
+      'സജീവ അംഗങ്ങൾക്ക് മാത്രമേ സ്ഥാനം വഹിക്കാനാകൂ.',
+  'The committee above records a change of secretary here.':
+      'ഇവിടത്തെ സെക്രട്ടറി മാറ്റം മേൽക്കമ്മിറ്റിയാണ് രേഖപ്പെടുത്തുന്നത്.',
+  'This is the member\'s own branch. Transfer them or change their status instead.':
+      'ഇത് അംഗത്തിന്റെ സ്വന്തം ബ്രാഞ്ചാണ്. പകരം മാറ്റുകയോ നില മാറ്റുകയോ ചെയ്യുക.',
+  'Application not found.':
+      'അപേക്ഷ കണ്ടെത്തിയില്ല.',
+  'This application has already been decided.':
+      'ഈ അപേക്ഷയിൽ ഇതിനകം തീരുമാനമെടുത്തു.',
+  'Could not save. Please try again.':
+      'സേവ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കുക.',
+  'Could not save. Check your connection and try again.':
+      'സേവ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
 };
 
 // ------------------------------------------------- names and places (by word)

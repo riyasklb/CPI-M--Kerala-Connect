@@ -197,7 +197,8 @@ class Backend {
     final results = await Future.wait([
       _all('units', _unitColumns),
       _all('seats', 'id, unit_id, member_id, role'),
-      _all('members', 'id, full_name, phone, occupation, member_since'),
+      _all('members',
+          'id, full_name, phone, occupation, member_since, home_branch_id, membership_number, status, status_note'),
       _all('meetings',
           'id, unit_id, title, starts_at, venue, agenda, agenda_notes, summary, status'),
       _all('action_items', 'id, unit_id, meeting_id, agenda_index, title, assignee_id, due, status'),
@@ -314,6 +315,11 @@ class Backend {
       occupation: r['occupation'] as String? ?? '',
       memberSince: (r['member_since'] as num?)?.toInt() ?? 0,
       phoneSuffix: phone.length >= 2 ? phone.substring(phone.length - 2) : '••',
+      phone: phone,
+      status: MemberStatus.values.asNameMap()[r['status'] as String? ?? 'active'] ?? MemberStatus.active,
+      statusNote: r['status_note'] as String? ?? '',
+      homeBranchId: r['home_branch_id'] as String?,
+      membershipNumber: r['membership_number'] as String? ?? '',
     );
   }
 
@@ -451,6 +457,73 @@ class Backend {
         submittedAt: _time(r['submitted_at']),
         status: _issueStatus(r['status'] as String),
       );
+
+  // --------------------------------------------------------- member records
+
+  /// Runs one of the member-management functions on the server (they check
+  /// the caller's area there), then loads everything again. Throws a
+  /// [MemberActionError] with the server's reason when it is refused.
+  static Future<T?> _memberAction<T>(String function, Map<String, dynamic> params) async {
+    try {
+      final result = await db.rpc(function, params: params);
+      await _loadEverything();
+      return result as T?;
+    } on PostgrestException catch (e) {
+      throw MemberActionError(e.code == 'P0001' ? e.message : 'Could not save. Please try again.');
+    } catch (_) {
+      throw const MemberActionError('Could not save. Check your connection and try again.');
+    }
+  }
+
+  static Future<String?> addMember({
+    required String name,
+    required String phone,
+    required String branchId,
+    String occupation = '',
+    int? memberSince,
+    String membershipNumber = '',
+  }) =>
+      _memberAction<String>('add_member', {
+        'p_full_name': name,
+        'p_phone': phone,
+        'p_branch_id': branchId,
+        'p_occupation': occupation,
+        'p_member_since': memberSince,
+        'p_membership_number': membershipNumber,
+      });
+
+  static Future<void> updateMember({
+    required String memberId,
+    required String name,
+    required String phone,
+    String occupation = '',
+    int? memberSince,
+    String membershipNumber = '',
+  }) =>
+      _memberAction<void>('update_member', {
+        'p_member_id': memberId,
+        'p_full_name': name,
+        'p_phone': phone,
+        'p_occupation': occupation,
+        'p_member_since': memberSince,
+        'p_membership_number': membershipNumber,
+      });
+
+  static Future<void> transferMember(String memberId, String toBranchId) =>
+      _memberAction<void>('transfer_member', {'p_member_id': memberId, 'p_to_branch_id': toBranchId});
+
+  static Future<void> setMemberStatus(String memberId, MemberStatus status, String note) =>
+      _memberAction<void>(
+          'set_member_status', {'p_member_id': memberId, 'p_status': status.name, 'p_note': note});
+
+  static Future<void> setSeat(String unitId, String memberId, CommitteeRole role) =>
+      _memberAction<void>('set_seat', {'p_unit_id': unitId, 'p_member_id': memberId, 'p_role': role.name});
+
+  static Future<void> removeSeat(String unitId, String memberId) =>
+      _memberAction<void>('remove_seat', {'p_unit_id': unitId, 'p_member_id': memberId});
+
+  static Future<String?> approveApplication(String applicationId, String note) =>
+      _memberAction<String>('approve_application', {'p_application_id': applicationId, 'p_note': note});
 
   // ---------------------------------------------------------------- writing
 
@@ -900,4 +973,15 @@ class Backend {
 
 class _NotAllowed implements Exception {
   const _NotAllowed();
+}
+
+
+/// A member-management change the server refused, with its reason.
+class MemberActionError implements Exception {
+  const MemberActionError(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
 }

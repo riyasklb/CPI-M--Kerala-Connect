@@ -87,7 +87,7 @@ class OrgProfileScreen extends StatelessWidget {
                         LevelBadge(level: unit.level, onDark: true, long: true),
                         _Chip(icon: Icons.work_outline_rounded, text: me.occupation),
                         _Chip(icon: Icons.badge_outlined, text: 'Member since ${me.memberSince}'),
-                        _Chip(icon: Icons.call_outlined, text: me.maskedPhone),
+                        _Chip(icon: Icons.call_outlined, text: me.displayPhone),
                       ],
                     ),
                   ],

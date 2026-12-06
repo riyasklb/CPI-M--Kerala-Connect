@@ -33,6 +33,18 @@ enum CommitteeRole {
       };
 }
 
+/// Where a member stands. Only active members hold positions.
+enum MemberStatus {
+  active('Active'),
+  lapsed('Lapsed'),
+  deceased('Deceased'),
+  removed('Removed');
+
+  const MemberStatus(this.label);
+
+  final String label;
+}
+
 class Member {
   const Member({
     required this.id,
@@ -40,6 +52,11 @@ class Member {
     required this.occupation,
     required this.memberSince,
     required this.phoneSuffix,
+    this.phone = '',
+    this.status = MemberStatus.active,
+    this.statusNote = '',
+    this.homeBranchId,
+    this.membershipNumber = '',
   });
 
   final String id;
@@ -47,6 +64,23 @@ class Member {
   final String occupation;
   final int memberSince;
   final String phoneSuffix;
+
+  /// Full number as stored: '919846012345'. Empty when not visible.
+  final String phone;
+  final MemberStatus status;
+  final String statusNote;
+  final String? homeBranchId;
+  final String membershipNumber;
+
+  bool get isActive => status == MemberStatus.active;
+
+  /// The last ten digits, for the edit form: '9846012345'.
+  String get localPhone => phone.length >= 10 ? phone.substring(phone.length - 10) : '';
+
+  /// '+91 98460 12345', or the masked form when the number is not known.
+  String get displayPhone => localPhone.isEmpty
+      ? maskedPhone
+      : '+91 ${localPhone.substring(0, 5)} ${localPhone.substring(5)}';
 
   /// "K. P. Anil" -> "KA"
   String get initials {

@@ -273,12 +273,6 @@ class OrganisationHubScreen extends StatelessWidget {
                           child: MeetingTile(meeting: m, showCommittee: true),
                         )),
                     ],
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Sample data for demonstration. All names are fictional.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: OrgColors.muted, fontSize: 11.5),
-                    ),
                   ],
                 ),
               ),

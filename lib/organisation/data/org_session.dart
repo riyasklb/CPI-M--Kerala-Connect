@@ -65,6 +65,12 @@ class OrgSession extends ChangeNotifier {
   /// secretary to change only their own committee, not the ones below).
   bool runs(String unitId) => isSecretary && unitId == _unitId;
 
+  /// True when the logged-in person is a secretary and [unitId] is their
+  /// committee or anything below it: they may keep its member records and
+  /// positions (the server checks the same).
+  bool manages(String unitId) =>
+      isSecretary && OrgRepository.instance.isWithin(unitId, _unitId);
+
   /// Secretaries and committee members see their committee and every unit
   /// below it; a branch member sees only their own branch.
   bool canSee(String unitId) => switch (_role) {

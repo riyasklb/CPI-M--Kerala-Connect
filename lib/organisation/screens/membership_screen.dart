@@ -6,10 +6,12 @@ import '../data/org_repository.dart';
 import '../data/org_session.dart';
 import '../org_tiles.dart';
 import '../org_ui.dart';
+import '../widgets/member_manage.dart';
 import '../widgets/branch_picker.dart';
 import '../widgets/form_widgets.dart';
 import '../utils/org_format.dart';
 import '../widgets/org_visuals.dart';
+import '../../backend/backend.dart';
 import '../../home/visitor/visitor_widgets.dart';
 import '../../l10n/l10n.dart';
 
@@ -704,7 +706,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
         content: Text(
           approve
               ? a.kind == ApplicationKind.join
-                  ? 'They will be added as a candidate member of the branch.'
+                  ? 'They will be added to the rolls of the branch they applied to.'
                   : 'Their membership will be renewed for this year.'
               : 'The application will be marked as not approved.',
         ),
@@ -724,11 +726,19 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
       ),
     );
     if (ok != true || !mounted) return;
+    if (approve) {
+      // On the server: approves it and puts the person on the branch rolls.
+      await runMemberAction(
+        context,
+        () => Backend.approveApplication(a.id, ''),
+        done: a.kind == ApplicationKind.join
+            ? '${a.name} approved and added to the branch.'
+            : '${a.name}’s membership renewed.',
+      );
+      return;
+    }
     OrgRepository.instance.decideApplication(a.id, status);
-    showOrgSnack(
-      context,
-      approve ? '${a.name} approved.' : '${a.name} marked as not approved.',
-    );
+    showOrgSnack(context, '${a.name} marked as not approved.');
   }
 
   @override

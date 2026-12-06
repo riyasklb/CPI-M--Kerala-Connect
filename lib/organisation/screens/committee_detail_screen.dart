@@ -9,6 +9,7 @@ import '../org_routes.dart';
 import '../org_tiles.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
+import '../widgets/member_manage.dart';
 import '../widgets/member_sheet.dart';
 import '../widgets/org_visuals.dart';
 import '../../l10n/l10n.dart';
@@ -436,89 +437,253 @@ class _MembersTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final repo = OrgRepository.instance;
     final isBranch = unit.level == OrgLevel.branch;
-    final groups = <(String, CommitteeRole)>[
-      (isBranch ? 'Branch secretary' : 'Secretary', CommitteeRole.secretary),
-      ('Secretariat', CommitteeRole.secretariat),
-      (isBranch ? 'Branch members' : 'Committee members', CommitteeRole.member),
-    ];
-    final children = <Widget>[
-      Text(
-        '${unit.seats.length} ${isBranch ? 'members in this branch' : 'members on this committee'}',
-        style: const TextStyle(color: OrgColors.muted, fontSize: 13),
-      ),
-    ];
-    for (final (title, role) in groups) {
-      final seats = unit.seats.where((s) => s.role == role).toList();
-      if (seats.isEmpty) continue;
-      children
-        ..add(Padding(
-          padding: const EdgeInsets.only(top: 16, bottom: 8),
-          child: Text(
-            tr(title).toUpperCase(),
-            style: const TextStyle(
-              color: OrgColors.muted,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.8,
-            ),
+    final manages = OrgSession.instance.manages(unit.id);
+    final secretary = unit.seats.where((s) => s.role == CommitteeRole.secretary).toList();
+    final secretariat = unit.seats.where((s) => s.role == CommitteeRole.secretariat).toList();
+    final rest = unit.seats.where((s) => s.role == CommitteeRole.member).toList()
+      ..sort((a, b) => repo.member(a.memberId).name.compareTo(repo.member(b.memberId).name));
+    final former = manages && isBranch
+        ? repo.inactiveMembersWithin(unit.id).where((m) => m.homeBranchId == unit.id).toList()
+        : const <Member>[];
+
+    Widget heading(String text, {int? count}) => Padding(
+          padding: const EdgeInsets.only(top: 18, bottom: 8),
+          child: Row(
+            children: [
+              Text(
+                tr(text).toUpperCase(),
+                style: const TextStyle(
+                  color: OrgColors.muted,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                ),
+              ),
+              if (count != null) ...[
+                const SizedBox(width: 6),
+                Text('$count', style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
+              ],
+            ],
           ),
-        ))
-        ..addAll(seats.map((s) => Padding(
+        );
+
+    return ListView(
+      padding: _tabPadding(context),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '${unit.seats.length} ${isBranch ? 'members in this branch' : 'members on this committee'}',
+                style: const TextStyle(color: OrgColors.muted, fontSize: 13),
+              ),
+            ),
+            if (manages)
+              FilledButton.icon(
+                onPressed: () => isBranch
+                    ? showMemberForm(context, branchId: unit.id)
+                    : showAddToCommitteeSheet(context, unit),
+                style: FilledButton.styleFrom(
+                  backgroundColor: OrgColors.brandRed,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+                icon: Icon(isBranch ? Icons.person_add_alt_1_rounded : Icons.group_add_rounded, size: 18),
+                label: Text(isBranch ? 'Add member' : 'Add to committee'),
+              ),
+          ],
+        ),
+        if (secretary.isNotEmpty || secretariat.isNotEmpty) ...[
+          heading('Office-bearers'),
+          _OfficeBearers(unit: unit, seats: [...secretary, ...secretariat]),
+        ],
+        if (rest.isNotEmpty) ...[
+          heading(isBranch ? 'Branch members' : 'Committee members', count: rest.length),
+          for (final s in rest)
+            Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: _MemberTile(memberId: s.memberId, unit: unit),
-            )));
+            ),
+        ],
+        if (unit.seats.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 24),
+            child: EmptyHint(icon: Icons.groups_outlined, message: 'No one is on the rolls here yet.'),
+          ),
+        if (former.isNotEmpty) ...[
+          heading('Former members', count: former.length),
+          for (final m in former)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _MemberTile(memberId: m.id, unit: unit, former: true),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The secretary and secretariat, in one card with their positions.
+class _OfficeBearers extends StatelessWidget {
+  const _OfficeBearers({required this.unit, required this.seats});
+
+  final OrgUnit unit;
+  final List<Seat> seats;
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = OrgRepository.instance;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: OrgColors.line.withValues(alpha: 0.8)),
+        boxShadow: [
+          BoxShadow(color: OrgColors.deepRed.withValues(alpha: 0.05), blurRadius: 14, offset: const Offset(0, 6)),
+        ],
+      ),
+      child: Column(
+        children: [
+          for (final (i, s) in seats.indexed)
+            InkWell(
+              onTap: () => showMemberSheet(context, s.memberId, currentUnitId: unit.id),
+              child: Container(
+                padding: EdgeInsets.fromLTRB(14, i == 0 ? 14 : 10, 10, 10),
+                decoration: BoxDecoration(
+                  gradient: s.role == CommitteeRole.secretary
+                      ? LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: [OrgColors.brandRed.withValues(alpha: 0.07), Colors.white],
+                        )
+                      : null,
+                  border: i == seats.length - 1
+                      ? null
+                      : const Border(bottom: BorderSide(color: OrgColors.line)),
+                ),
+                child: Row(
+                  children: [
+                    InitialsAvatar(member: repo.member(s.memberId), size: s.role == CommitteeRole.secretary ? 50 : 42),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.role.labelAt(unit.level).toUpperCase(),
+                            style: TextStyle(
+                              color: s.role == CommitteeRole.secretary ? OrgColors.brandRed : const Color(0xFFB7832F),
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.7,
+                            ),
+                          ),
+                          Text(
+                            repo.member(s.memberId).name,
+                            style: TextStyle(
+                              color: OrgColors.text,
+                              fontSize: s.role == CommitteeRole.secretary ? 16 : 14.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          if (repo.member(s.memberId).occupation.isNotEmpty)
+                            Text(
+                              repo.member(s.memberId).occupation,
+                              style: const TextStyle(color: OrgColors.muted, fontSize: 12),
+                            ),
+                        ],
+                      ),
+                    ),
+                    _CallButton(member: repo.member(s.memberId)),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Round call button; hidden for yourself and when there is no number.
+class _CallButton extends StatelessWidget {
+  const _CallButton({required this.member});
+
+  final Member member;
+
+  @override
+  Widget build(BuildContext context) {
+    if (member.localPhone.isEmpty || member.id == OrgSession.instance.memberId) {
+      return const SizedBox(width: 8);
     }
-    return ListView(padding: _tabPadding(context), children: children);
+    return IconButton(
+      tooltip: tr('Call'),
+      onPressed: () => contactMember(context, member, ContactMethod.call),
+      style: IconButton.styleFrom(backgroundColor: OrgColors.brandRed.withValues(alpha: 0.08)),
+      icon: const Icon(Icons.call_rounded, color: OrgColors.brandRed, size: 20),
+    );
   }
 }
 
 class _MemberTile extends StatelessWidget {
-  const _MemberTile({required this.memberId, required this.unit});
+  const _MemberTile({required this.memberId, required this.unit, this.former = false});
 
   final String memberId;
   final OrgUnit unit;
+
+  /// No longer active: shown faded, with their status.
+  final bool former;
 
   @override
   Widget build(BuildContext context) {
     final repo = OrgRepository.instance;
     final member = repo.member(memberId);
     final others = repo.seatsOf(memberId).where((s) => s.unit.id != unit.id).toList();
-    return OrgCard(
-      onTap: () => showMemberSheet(context, memberId, currentUnitId: unit.id),
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        children: [
-          InitialsAvatar(member: member, size: 42),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  member.name,
-                  style: const TextStyle(
-                    color: OrgColors.text,
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
+    final higher = others.where((s) => s.unit.level.index < unit.level.index).toList()
+      ..sort((a, b) => a.unit.level.index.compareTo(b.unit.level.index));
+    return Opacity(
+      opacity: former ? 0.7 : 1,
+      child: OrgCard(
+        onTap: () => showMemberSheet(context, memberId, currentUnitId: unit.id),
+        padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+        child: Row(
+          children: [
+            InitialsAvatar(member: member, size: 42),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    member.name,
+                    style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w700),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${member.occupation} · since ${member.memberSince}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: OrgColors.muted, fontSize: 12),
-                ),
-              ],
+                  const SizedBox(height: 2),
+                  Text(
+                    former
+                        ? [member.status.label, if (member.statusNote.isNotEmpty) member.statusNote].join(' · ')
+                        : [
+                            if (member.occupation.isNotEmpty) member.occupation,
+                            if (member.memberSince > 0) 'since ${member.memberSince}',
+                          ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: former ? OrgColors.warning : OrgColors.muted, fontSize: 12),
+                  ),
+                ],
+              ),
             ),
-          ),
-          if (others.isNotEmpty)
-            TextPill(
-              text: 'Also ${others.first.unit.level.short}',
-              color: others.first.unit.level.color,
-            ),
-        ],
+            if (higher.isNotEmpty) ...[
+              TextPill(text: higher.first.unit.level.short, color: higher.first.unit.level.color),
+              const SizedBox(width: 2),
+            ],
+            if (!former) _CallButton(member: member),
+          ],
+        ),
       ),
     );
   }

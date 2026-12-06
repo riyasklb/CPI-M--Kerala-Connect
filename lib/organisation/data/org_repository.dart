@@ -508,6 +508,25 @@ class OrgRepository extends ChangeNotifier {
     return best.values.toList()..sort((a, b) => key(a.member).compareTo(key(b.member)));
   }
 
+  /// Every member whose own branch is in [scopeId] or below it (active or
+  /// not), sorted by given name.
+  List<Member> membersHomedWithin(String scopeId, {bool activeOnly = false}) {
+    String key(Member m) => m.name.replaceFirst(RegExp(r'^([A-Z]\.\s*)+'), '');
+    return _members.values
+        .where((m) =>
+            m.homeBranchId != null &&
+            _units.containsKey(m.homeBranchId) &&
+            isWithin(m.homeBranchId!, scopeId) &&
+            (!activeOnly || m.isActive))
+        .toList()
+      ..sort((a, b) => key(a).compareTo(key(b)));
+  }
+
+  /// Members in [scopeId] who are no longer active (lapsed, deceased,
+  /// removed), so their records can still be found.
+  List<Member> inactiveMembersWithin(String scopeId) =>
+      membersHomedWithin(scopeId).where((m) => !m.isActive).toList();
+
   /// Applications sent to branches in [scopeId] or below it, newest first.
   List<MembershipApplication> applicationsWithin(String scopeId) =>
       _applications.where((a) => isWithin(a.branchId, scopeId)).toList()
