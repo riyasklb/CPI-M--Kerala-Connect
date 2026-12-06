@@ -1356,12 +1356,12 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
   }
 
   /// Organisation, Meetings and Tasks tabs.
-  /// Visitors get News, Join and Voter help instead.
+  /// Visitors get News, Join (and Voter help, when switched on) instead.
   Widget _organisationTab(int index) => _isGuest
       ? switch (index) {
           1 => const NewsFeedScreen(),
-          2 => const GetInvolvedScreen(),
-          _ => const VoterHelpScreen(),
+          3 when AppFeatures.voterHelp => const VoterHelpScreen(),
+          _ => const GetInvolvedScreen(),
         }
       : switch (index) {
         1 => const OrganisationHubScreen(),
@@ -1372,7 +1372,8 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
 
   Widget _buildFloatingBottomNav() {
     // Signed out while on a members-only tab: back to Home.
-    if (_isGuest && _selectedNavIndex > 3) {
+    final visitorTabs = AppFeatures.voterHelp ? 4 : 3;
+    if (_isGuest && _selectedNavIndex >= visitorTabs) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(() => _selectedNavIndex = 0);
       });
@@ -1384,7 +1385,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
             (icon: Icons.home_rounded, label: 'Home'),
             (icon: Icons.newspaper_rounded, label: 'News'),
             (icon: Icons.volunteer_activism_rounded, label: 'Join'),
-            (icon: Icons.how_to_vote_rounded, label: 'Voter'),
+            if (AppFeatures.voterHelp) (icon: Icons.how_to_vote_rounded, label: 'Voter'),
           ]
         : const [
             (icon: Icons.home_rounded, label: 'Home'),

@@ -5,7 +5,7 @@ import 'org_repository.dart';
 
 /// The kinds of people who use the app.
 enum SessionRole {
-  /// Not signed in: news, programmes, donate, apply, voter help.
+  /// Not signed in: news, programmes, donate, apply (voter help when on).
   guest,
 
   /// Runs a committee; sees it and everything below it.

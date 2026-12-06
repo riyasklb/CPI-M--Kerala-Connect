@@ -31,7 +31,21 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin {
+  /// Name block and form coming up when the screen opens.
+  late final AnimationController _intro = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1500),
+  )..forward();
+
+  /// Very slow zoom on the flag photo, so the screen feels alive.
+  late final AnimationController _drift = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 16),
+  )..repeat(reverse: true);
+
+  final FocusNode _otpFocus = FocusNode();
+
   static const Color _red = Color(0xFFC0100F);
   static const Color _sheet = Color(0xFFF9EDEA);
   static const Color _ink = Color(0xFF1B1416);
@@ -50,6 +64,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
+    _intro.dispose();
+    _drift.dispose();
+    _otpFocus.dispose();
     _timer?.cancel();
     _phone.dispose();
     _otp.dispose();
@@ -92,6 +109,20 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() => _resendIn--);
     });
     showOrgSnack(context, 'Code sent by SMS. Test numbers use 123456.');
+    Future<void>.delayed(const Duration(milliseconds: 350), () {
+      if (mounted) _otpFocus.requestFocus();
+    });
+  }
+
+  /// Back to step one, to fix a mistyped number.
+  void _changeNumber() {
+    _timer?.cancel();
+    setState(() {
+      _codeSent = false;
+      _resendIn = 0;
+      _otp.clear();
+      _otpError = null;
+    });
   }
 
   Future<void> _login() async {
@@ -200,7 +231,10 @@ class _LoginScreenState extends State<LoginScreen> {
     final w = size.width;
     // The hero photo is 941 x 1672; its cream sheet starts about halfway.
     final heroHeight = w * 1672 / 941;
-    final formTop = heroHeight * 0.52;
+    // The cream sheet in the photo starts on a curve: lowest on the left
+    // (about 58% down at the edge, 55% under the title). Start the form just
+    // below it so the star and "Welcome Back" sit on cream, not on red.
+    final formTop = heroHeight * 0.545;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -223,7 +257,15 @@ class _LoginScreenState extends State<LoginScreen> {
                   colors: [Colors.white, Colors.white, Colors.transparent],
                 ).createShader(rect),
                 blendMode: BlendMode.dstIn,
-                child: Image.asset('assets/images/login_hero.jpg', fit: BoxFit.cover),
+                child: AnimatedBuilder(
+                  animation: _drift,
+                  builder: (context, child) => Transform.scale(
+                    scale: 1 + 0.06 * Curves.easeInOut.transform(_drift.value),
+                    alignment: const Alignment(-0.6, -0.4),
+                    child: child,
+                  ),
+                  child: Image.asset('assets/images/login_hero.jpg', fit: BoxFit.cover),
+                ),
               ),
             ),
             // Party name block on the red sky.
@@ -231,7 +273,7 @@ class _LoginScreenState extends State<LoginScreen> {
               top: top + 56,
               right: 14,
               width: w * 0.46,
-              child: Column(
+              child: _appear(0.05, 0.45, slide: -14, child: Column(
                 children: [
                   const FittedBox(
                     fit: BoxFit.scaleDown,
@@ -273,7 +315,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                 ],
-              ),
+              )),
             ),
             // The form, scrolling when the keyboard is open.
             Positioned.fill(
@@ -282,9 +324,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _starDivider(),
+                    _appear(0.25, 0.6, child: _starDivider()),
                     const SizedBox(height: 12),
-                    Text(
+                    _appear(0.3, 0.65, child: Text(
                       'Welcome Back',
                       textAlign: TextAlign.center,
                       style: GoogleFonts.libreBaskerville(
@@ -293,9 +335,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         fontWeight: FontWeight.w700,
                         height: 1.1,
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    const Text(
+                    )),
+                    const SizedBox(height: 8),
+                    _appear(0.36, 0.7, child: const Text(
                       'Login to continue your journey\nwith CPI(M)',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -303,114 +345,50 @@ class _LoginScreenState extends State<LoginScreen> {
                         fontSize: 14.5,
                         height: 1.35,
                       ),
-                    ),
+                    )),
                     const SizedBox(height: 14),
-                    _field(
-                      controller: _phone,
-                      icon: Icons.person_rounded,
-                      hint: 'Mobile Number',
-                      keyboard: TextInputType.phone,
-                      maxLength: 10,
-                      indiaPrefix: true,
-                      error: _phoneError,
-                      onChanged: (_) {
-                        if (_phoneError != null) setState(() => _phoneError = null);
-                      },
-                      trailing: TextButton(
-                        onPressed: _resendIn > 0 ? null : _sendCode,
-                        style: TextButton.styleFrom(
-                          foregroundColor: _red,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          textStyle: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        child: Text(_codeSent ? 'Sent' : 'Get OTP'),
-                      ),
+                    _appear(0.42, 0.78, child: _phoneStep()),
+                    // Step two slides in once the code is sent.
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 320),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.topCenter,
+                      child: _codeSent ? _codeStep() : const SizedBox(width: double.infinity, height: 12),
                     ),
+                    _appear(0.5, 0.85, child: _loginButton()),
                     const SizedBox(height: 10),
-                    _field(
-                      controller: _otp,
-                      icon: Icons.lock_rounded,
-                      hint: 'Enter OTP',
-                      keyboard: TextInputType.number,
-                      maxLength: 6,
-                      obscure: !_showCode,
-                      error: _otpError,
-                      onChanged: (_) {
-                        if (_otpError != null) setState(() => _otpError = null);
-                      },
-                      trailing: IconButton(
-                        tooltip: tr(_showCode ? 'Hide code' : 'Show code'),
-                        onPressed: () => setState(() => _showCode = !_showCode),
-                        icon: Icon(
-                          _showCode
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                          color: const Color(0xFF4A4244),
-                        ),
-                      ),
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: _codeSent && _resendIn == 0 ? _sendCode : null,
-                        style: TextButton.styleFrom(
-                          foregroundColor: _red,
-                          disabledForegroundColor: _red.withValues(alpha: 0.45),
-                          minimumSize: const Size(0, 32),
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          textStyle: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        child: Text(
-                          !_codeSent
-                              ? 'We will send a 6-digit code'
-                              : _resendIn > 0
-                                  ? 'Resend OTP in ${_resendIn}s'
-                                  : 'Resend OTP',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    _loginButton(),
+                    _appear(0.56, 0.9, child: _orDivider()),
                     const SizedBox(height: 10),
-                    _orDivider(),
-                    const SizedBox(height: 10),
-                    _visitorCard(),
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Text(
-                          'Not a member yet?',
-                          style: TextStyle(color: Color(0xFF4A4244), fontSize: 13.5),
-                        ),
-                        TextButton(
-                          onPressed: _apply,
-                          style: TextButton.styleFrom(
-                            foregroundColor: _red,
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            textStyle: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
+                    _appear(0.62, 1.0, child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _ChoiceTile(
+                              icon: Icons.travel_explore_rounded,
+                              title: 'Explore',
+                              subtitle: 'Latest news and public programmes, no login',
+                              colors: const [Color(0xFFE02020), Color(0xFF8E0606)],
+                              accent: _red,
+                              nudge: true,
+                              onTapDown: (d) => _visitorTap = d.globalPosition,
+                              onTap: _busy ? null : _explore,
                             ),
                           ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text('Apply Now'),
-                              SizedBox(width: 6),
-                              Icon(Icons.arrow_forward_rounded, size: 18),
-                            ],
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _ChoiceTile(
+                              icon: Icons.card_membership_rounded,
+                              title: 'Become a member',
+                              subtitle: 'Apply to join through your local branch',
+                              colors: const [Color(0xFFF2B233), Color(0xFFC27C0E)],
+                              accent: const Color(0xFFB0700A),
+                              onTap: _busy ? null : _apply,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
+                    )),
                   ],
                 ),
               ),
@@ -423,6 +401,122 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Fades and slides [child] in during part of the opening animation.
+  Widget _appear(double begin, double end, {required Widget child, double slide = 16}) {
+    final a = CurvedAnimation(
+      parent: _intro,
+      curve: Interval(begin, end, curve: Curves.easeOutCubic),
+    );
+    return AnimatedBuilder(
+      animation: a,
+      builder: (context, child) => Opacity(
+        opacity: a.value,
+        child: Transform.translate(offset: Offset(0, slide * (1 - a.value)), child: child),
+      ),
+      child: child,
+    );
+  }
+
+  /// Step one: the mobile number. After the code is sent it shows the
+  /// number with a tick and a way to change it.
+  Widget _phoneStep() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _field(
+          controller: _phone,
+          icon: Icons.person_rounded,
+          hint: 'Mobile Number',
+          keyboard: TextInputType.phone,
+          maxLength: 10,
+          indiaPrefix: true,
+          readOnly: _codeSent,
+          error: _phoneError,
+          onChanged: (_) {
+            if (_phoneError != null) setState(() => _phoneError = null);
+          },
+          onSubmitted: (_) => _sendCode(),
+          trailing: _codeSent
+              ? TextButton(
+                  onPressed: _changeNumber,
+                  style: TextButton.styleFrom(
+                    foregroundColor: _red,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  ),
+                  child: const Text('Change'),
+                )
+              : null,
+        ),
+        if (!_codeSent)
+          const Padding(
+            padding: EdgeInsets.only(top: 7, left: 20, right: 12),
+            child: Row(
+              children: [
+                Icon(Icons.verified_user_rounded, size: 14, color: Color(0xFF8A7B7C)),
+                SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'We will send a 6-digit code. No password needed.',
+                    style: TextStyle(color: Color(0xFF8A7B7C), fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Step two: the code from the SMS. Logs in by itself at 6 digits.
+  Widget _codeStep() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _field(
+            controller: _otp,
+            focusNode: _otpFocus,
+            icon: Icons.lock_rounded,
+            hint: 'Enter OTP',
+            keyboard: TextInputType.number,
+            maxLength: 6,
+            obscure: !_showCode,
+            error: _otpError,
+            onChanged: (v) {
+              if (_otpError != null) setState(() => _otpError = null);
+              if (v.length == 6) _login();
+            },
+            trailing: IconButton(
+              tooltip: tr(_showCode ? 'Hide code' : 'Show code'),
+              onPressed: () => setState(() => _showCode = !_showCode),
+              icon: Icon(
+                _showCode ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                color: const Color(0xFF4A4244),
+              ),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: _resendIn == 0 ? _sendCode : null,
+              style: TextButton.styleFrom(
+                foregroundColor: _red,
+                disabledForegroundColor: _red.withValues(alpha: 0.45),
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
+              child: Text(_resendIn > 0 ? 'Resend OTP in ${_resendIn}s' : 'Resend OTP'),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -463,6 +557,9 @@ class _LoginScreenState extends State<LoginScreen> {
     bool obscure = false,
     String? error,
     bool indiaPrefix = false,
+    FocusNode? focusNode,
+    bool readOnly = false,
+    ValueChanged<String>? onSubmitted,
   }) {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(30),
@@ -470,6 +567,9 @@ class _LoginScreenState extends State<LoginScreen> {
     );
     return TextField(
       controller: controller,
+      focusNode: focusNode,
+      readOnly: readOnly,
+      onSubmitted: onSubmitted,
       keyboardType: keyboard,
       obscureText: obscure,
       maxLength: maxLength,
@@ -477,7 +577,12 @@ class _LoginScreenState extends State<LoginScreen> {
         if (indiaPrefix) const _IndianMobileFormatter() else FilteringTextInputFormatter.digitsOnly,
       ],
       onChanged: onChanged,
-      style: const TextStyle(fontSize: 15.5, color: _ink, letterSpacing: 0.5),
+      style: TextStyle(
+        fontSize: 15.5,
+        color: readOnly ? const Color(0xFF6E6466) : _ink,
+        letterSpacing: 0.5,
+        fontWeight: readOnly ? FontWeight.w600 : FontWeight.w400,
+      ),
       decoration: InputDecoration(
         hintText: tr(hint),
         hintStyle: const TextStyle(color: Color(0xFF6E6466), fontSize: 15.5),
@@ -585,73 +690,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  /// "Explore as a visitor": the way in without logging in.
-  Widget _visitorCard() {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTapDown: (d) => _visitorTap = d.globalPosition,
-        onTap: _busy ? null : _explore,
-        borderRadius: BorderRadius.circular(22),
-        child: Ink(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.72),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: _red.withValues(alpha: 0.28), width: 1.2),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF7A0404).withValues(alpha: 0.10),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFFE02020), Color(0xFF8E0606)],
-                  ),
-                ),
-                child: const Icon(Icons.travel_explore_rounded, color: Colors.white, size: 25),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Explore as a visitor',
-                      style: TextStyle(
-                        color: _ink,
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
-                      'News, programmes and voter help. No login needed.',
-                      style: TextStyle(color: Color(0xFF6E6466), fontSize: 12.5, height: 1.3),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              const _NudgingArrow(color: _red),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _orDivider() {
     return const Row(
       children: [
@@ -666,6 +704,167 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
+
+/// One of the two ways in besides logging in: a glassy tile with a round
+/// icon, title, one line about it and an arrow. Sinks a little when pressed.
+class _ChoiceTile extends StatefulWidget {
+  const _ChoiceTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.colors,
+    required this.accent,
+    required this.onTap,
+    this.onTapDown,
+    this.nudge = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  /// Gradient of the icon circle (light to dark).
+  final List<Color> colors;
+  final Color accent;
+  final VoidCallback? onTap;
+  final GestureTapDownCallback? onTapDown;
+
+  /// Arrow that nudges now and then, to invite a tap.
+  final bool nudge;
+
+  @override
+  State<_ChoiceTile> createState() => _ChoiceTileState();
+}
+
+class _ChoiceTileState extends State<_ChoiceTile> {
+  bool _down = false;
+
+  void _press(bool down) {
+    if (_down != down) setState(() => _down = down);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = widget.accent;
+    // The shadow sits outside the Material: shadows drawn inside it (on the
+    // Ink) get cut off at its square edges, which showed as a rectangle.
+    return AnimatedScale(
+      scale: _down ? 0.96 : 1,
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOut,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [
+            BoxShadow(
+              color: accent.withValues(alpha: _down ? 0.07 : 0.13),
+              blurRadius: _down ? 8 : 18,
+              offset: Offset(0, _down ? 3 : 8),
+            ),
+          ],
+        ),
+        child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTapDown: (d) {
+            _press(true);
+            widget.onTapDown?.call(d);
+          },
+          onTapUp: (_) => _press(false),
+          onTapCancel: () => _press(false),
+          onTap: widget.onTap == null
+              ? null
+              : () {
+                  HapticFeedback.selectionClick();
+                  widget.onTap!();
+                },
+          borderRadius: BorderRadius.circular(22),
+          // No coloured wash over the card when pressed; the sink and the
+          // lighter shadow are the feedback.
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          child: Ink(
+            padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                // Solid white: see-through cards picked up a red tint.
+                colors: [Colors.white, Color(0xFFFFFBFA)],
+              ),
+              border: Border.all(color: accent.withValues(alpha: 0.30), width: 1.2),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: widget.colors,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: widget.colors.last.withValues(alpha: 0.35),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Icon(widget.icon, color: Colors.white, size: 22),
+                    ),
+                    const Spacer(),
+                    widget.nudge
+                        ? _NudgingArrow(color: accent)
+                        : Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: accent.withValues(alpha: 0.10),
+                            ),
+                            child: Icon(Icons.arrow_forward_rounded, color: accent, size: 18),
+                          ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  widget.title,
+                  style: const TextStyle(
+                    color: Color(0xFF1B1416),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    height: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  widget.subtitle,
+                  style: const TextStyle(
+                    color: Color(0xFF6E6466),
+                    fontSize: 11.8,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      ),
+    );
+  }
+}
 
 /// Arrow in a soft red circle that nudges forward now and then, inviting
 /// a tap.
@@ -693,8 +892,8 @@ class _NudgingArrowState extends State<_NudgingArrow> with SingleTickerProviderS
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 36,
-      height: 36,
+      width: 32,
+      height: 32,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: widget.color.withValues(alpha: 0.1),
@@ -707,7 +906,7 @@ class _NudgingArrowState extends State<_NudgingArrow> with SingleTickerProviderS
           final dx = t < 0.35 ? math.sin(t / 0.35 * math.pi * 2).abs() * 4 : 0.0;
           return Transform.translate(offset: Offset(dx, 0), child: child);
         },
-        child: Icon(Icons.arrow_forward_rounded, color: widget.color, size: 20),
+        child: Icon(Icons.arrow_forward_rounded, color: widget.color, size: 18),
       ),
     );
   }

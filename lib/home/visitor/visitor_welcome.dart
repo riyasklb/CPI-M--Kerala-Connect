@@ -244,7 +244,7 @@ class _VisitorWelcomeState extends State<_VisitorWelcome> with TickerProviderSta
                   children: [
                     _chip(_chips[0], Icons.newspaper_rounded, 'Latest news'),
                     _chip(_chips[1], Icons.event_available_rounded, 'Events & programmes'),
-                    _chip(_chips[2], Icons.how_to_vote_rounded, 'Voter help'),
+                    _chip(_chips[2], Icons.volunteer_activism_rounded, 'Get involved'),
                   ],
                 ),
                 const Spacer(flex: 4),

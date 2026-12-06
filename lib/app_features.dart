@@ -10,4 +10,8 @@ class AppFeatures {
 
   /// Committee and branch group chats and one-to-one messages.
   static const bool chat = true;
+
+  /// The Voter tab for visitors (eligibility check, roll search, official
+  /// links). Hidden for now: the screen stays in place.
+  static const bool voterHelp = false;
 }

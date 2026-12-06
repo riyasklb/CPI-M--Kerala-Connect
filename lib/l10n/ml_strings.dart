@@ -1180,6 +1180,14 @@ const Map<String, String> _exact = {
   'Latest news': 'പുതിയ വാർത്തകൾ',
   'Events & programmes': 'പരിപാടികൾ',
   'Tap to continue': 'തുടരാൻ തൊടുക',
+  // ---- Login polish
+  'We will send a 6-digit code. No password needed.':
+      '6 അക്ക കോഡ് അയയ്ക്കും. പാസ്‌വേഡ് വേണ്ട.',
+  'Change': 'മാറ്റുക',
+  'News, programmes and voter help as a visitor': 'സന്ദർശകനായി വാർത്തകൾ, പരിപാടികൾ, വോട്ടർ സഹായം',
+  'Apply to join through your local branch': 'നിങ്ങളുടെ ബ്രാഞ്ച് വഴി അംഗത്വത്തിന് അപേക്ഷിക്കാം',
+  'Explore': 'കണ്ടുനോക്കാം',
+  'Latest news and public programmes, no login': 'പുതിയ വാർത്തകളും പൊതുപരിപാടികളും, ലോഗിൻ വേണ്ട',
 };
 
 // ------------------------------------------------- names and places (by word)
