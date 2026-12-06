@@ -324,6 +324,15 @@ class PublicContent extends ChangeNotifier {
     return null;
   }
 
+  /// The published photo of a party leader with exactly this name, if any.
+  /// Lets member avatars inside the app show the same photo.
+  String? photoForName(String name) {
+    for (final l in _leaders) {
+      if (l.name == name && (l.photoPath?.isNotEmpty ?? false)) return l.photoPath;
+    }
+    return null;
+  }
+
   /// Every body this person belongs to, by group key, in display order.
   List<PublicLeader> rowsFor(String name) {
     const order = ['public_office', 'pb', 'central_committee', 'secretariat', 'control_commission', 'district', 'top'];

@@ -81,6 +81,12 @@ class OrgRepository extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Swaps in a fresh copy of the circulars only (live updates).
+  void replaceCirculars(List<Circular> circulars) {
+    _circulars = List.of(circulars);
+    notifyListeners();
+  }
+
   /// After signing out: keeps the committees and branches (visitors need
   /// them for the forms) and drops everything else.
   void clearPrivateData() {
@@ -106,6 +112,9 @@ class OrgRepository extends ChangeNotifier {
   OrgUnit unit(String id) => _units[id]!;
   /// A person by id. Someone outside what this user may see shows as
   /// "Party member".
+  /// Whether this user can see [id]'s record.
+  bool knowsMember(String id) => _members.containsKey(id);
+
   Member member(String id) =>
       _members[id] ??
       Member(id: id, name: 'Party member', occupation: '', memberSince: 0, phoneSuffix: '••');
@@ -210,15 +219,14 @@ class OrgRepository extends ChangeNotifier {
     final received = circularsTo(unitId);
     final tasks = actionsOf(unitId);
     return UnitHealth(
-      decisions: decisionRate(unitId),
-      // Circular replies only count while circulars are switched on.
+      // Each part only counts while its feature is switched on.
+      decisions: AppFeatures.meetings ? decisionRate(unitId) : null,
+      // Share of circulars its secretary has opened; only while circulars
+      // are switched on.
       replies: !AppFeatures.circulars || received.isEmpty
           ? null
-          : received
-                  .where((c) => c.responseOf(unitId).status != ResponseStatus.pending)
-                  .length /
-              received.length,
-      tasksOnTrack: tasks.isEmpty
+          : received.where((c) => c.responseOf(unitId).isSeen).length / received.length,
+      tasksOnTrack: !AppFeatures.tasks || tasks.isEmpty
           ? null
           : tasks.where((a) => !a.isOverdue).length / tasks.length,
     );
@@ -384,6 +392,7 @@ class OrgRepository extends ChangeNotifier {
   // ---------------------------------------------------------------- circulars
 
   Circular circular(String id) => _circulars.firstWhere((c) => c.id == id);
+  bool hasCircular(String id) => _circulars.any((c) => c.id == id);
 
   List<Circular> allCirculars() => [..._circulars]..sort(_newestFirst);
 
@@ -396,8 +405,20 @@ class OrgRepository extends ChangeNotifier {
       _circulars.where((c) => c.targetIds.contains(unitId)).toList()
         ..sort(_newestFirst);
 
+  /// The State secretary or a member of the State secretariat: they issue
+  /// and edit State circulars.
+  bool isStateOffice(String? memberId) =>
+      memberId != null &&
+      root.seats.any((s) => s.memberId == memberId && s.role != CommitteeRole.member);
+
+  /// Circulars the State has issued, newest first.
+  List<Circular> stateCirculars() => circularsFrom(root.id);
+
+  int unreadCircularsFor(String unitId) =>
+      circularsTo(unitId).where((c) => !c.responseOf(unitId).isRead).length;
+
   int pendingCircularsFor(String unitId) => circularsTo(unitId)
-      .where((c) => c.responseOf(unitId).status == ResponseStatus.pending)
+      .where((c) => !c.responseOf(unitId).isSeen)
       .length;
 
   /// The copy a unit passed on to the units below it, if any.

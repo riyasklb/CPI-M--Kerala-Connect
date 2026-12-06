@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart' hide Text;
 
+import '../app_features.dart';
+import '../home/public_content.dart' show PublicContent;
+import '../home/visitor/district_identity.dart';
 import 'data/org_models.dart';
 import 'data/org_repository.dart';
 import 'data/org_session.dart';
 import 'org_routes.dart';
 import 'org_ui.dart';
 import 'utils/org_format.dart';
+import 'widgets/circular_card.dart';
 import '../l10n/l10n.dart';
 
 /// "Ernakulam › Kochi" for a unit (skips the State Committee and the unit).
@@ -32,21 +36,27 @@ class ChildUnitCard extends StatelessWidget {
         .upcomingMeetings(unitId: unit.id)
         .where((m) => daysFromToday(m.startsAt) >= 0)
         .firstOrNull;
+    // A secretary with a published photo is shown by face.
+    final face = secretary != null && PublicContent.instance.photoForName(secretary.name) != null;
+    final tagline = unit.level == OrgLevel.district ? districtIdentity(unit.id).tagline : '';
     return OrgCard(
       onTap: () => openCommittee(context, unit.id),
       padding: const EdgeInsets.all(12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: unit.level.color.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(12),
+          if (face)
+            InitialsAvatar(member: secretary, size: 52)
+          else
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: unit.level.color.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(unit.level.icon, color: unit.level.color, size: 21),
             ),
-            child: Icon(unit.level.icon, color: unit.level.color, size: 21),
-          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -73,6 +83,13 @@ class ChildUnitCard extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
+                if (tagline.isNotEmpty)
+                  Text(
+                    tagline,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Color(0xFFB7832F), fontSize: 11.5, fontWeight: FontWeight.w600),
+                  ),
                 if (secretary != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
@@ -98,7 +115,7 @@ class ChildUnitCard extends StatelessWidget {
                         text: '${kids.length} '
                             '${(kids.length == 1 ? below.title : below.plural).toLowerCase()}',
                       ),
-                    if (next != null)
+                    if (AppFeatures.meetings && next != null)
                       MetaText(
                         icon: Icons.event_outlined,
                         text: 'Meets ${relativeDay(next.startsAt).toLowerCase()}',
@@ -359,8 +376,8 @@ class ActionTile extends StatelessWidget {
   }
 }
 
-/// Circular in a list: who sent it, deadline, and how many have replied
-/// (or, when viewed by a recipient, that committee's own reply).
+/// Circular in a list. Kept as a name so older screens still work; the
+/// card itself lives in widgets/circular_card.dart.
 class CircularTile extends StatelessWidget {
   const CircularTile({super.key, required this.circular, this.viewingUnitId});
 
@@ -368,99 +385,5 @@ class CircularTile extends StatelessWidget {
   final String? viewingUnitId;
 
   @override
-  Widget build(BuildContext context) {
-    final repo = OrgRepository.instance;
-    final from = repo.unit(circular.fromUnitId);
-    final total = circular.targetIds.length;
-    final responded = circular.respondedCount;
-    final viewer = viewingUnitId;
-    final mine = viewer != null && circular.targetIds.contains(viewer)
-        ? circular.responseOf(viewer)
-        : null;
-    final extraReach = repo.reachOf(circular.id) - total;
-    final parentId = circular.forwardedFromId;
-    return OrgCard(
-      onTap: () => openCircular(context, circular.id, viewingUnitId: viewingUnitId),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.campaign_rounded, size: 16, color: from.level.color),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'From ${from.name}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: from.level.color,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              if (circular.isUrgent)
-                const TextPill(text: 'Urgent', color: OrgColors.brandRed),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            circular.title,
-            style: const TextStyle(
-              color: OrgColors.text,
-              fontSize: 14.5,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          if (parentId != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 3),
-              child: MetaText(
-                icon: Icons.subdirectory_arrow_right_rounded,
-                text:
-                    'Passed on from ${repo.unit(repo.circular(parentId).fromUnitId).name}',
-              ),
-            ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 12,
-            runSpacing: 4,
-            children: [
-              MetaText(
-                icon: Icons.schedule_rounded,
-                text: 'Issued ${relativeDay(circular.issuedAt).toLowerCase()}',
-              ),
-              MetaText(
-                icon: Icons.flag_outlined,
-                text: 'Reply by ${formatDayMonth(circular.dueBy)}',
-                color: circular.isOverdue ? OrgColors.brandRed : null,
-              ),
-              if (extraReach > 0)
-                MetaText(
-                  icon: Icons.account_tree_outlined,
-                  text: 'Passed down to $extraReach more units',
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          if (mine != null)
-            Row(
-              children: [
-                const Text(
-                  'Your reply: ',
-                  style: TextStyle(color: OrgColors.muted, fontSize: 12),
-                ),
-                TextPill(text: mine.status.label, color: mine.status.color),
-              ],
-            )
-          else
-            ProgressLine(
-              value: total == 0 ? 0 : responded / total,
-              label: '$responded of $total replied',
-            ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => CircularCard(circular: circular, viewingUnitId: viewingUnitId);
 }

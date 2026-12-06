@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 
+import '../home/public_content.dart' show PublicContent, PublicImage;
 import 'data/org_models.dart';
 import '../l10n/l10n.dart';
 
@@ -253,6 +254,31 @@ class InitialsAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final badge = _initials();
+    // Party leaders with a published photo show it here too.
+    final photo = PublicContent.instance.photoForName(member.name);
+    if (photo == null) return badge;
+    return Container(
+      width: size,
+      height: size,
+      padding: EdgeInsets.all(size >= 40 ? 2 : 1.5),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: onDark ? null : const LinearGradient(colors: [Color(0xFFE02020), Color(0xFFF2B233)]),
+        color: onDark ? Colors.white.withValues(alpha: 0.7) : null,
+      ),
+      child: ClipOval(
+        child: PublicImage(
+          photo,
+          alignment: Alignment.topCenter,
+          cacheWidth: (size * 3).round(),
+          fallback: badge,
+        ),
+      ),
+    );
+  }
+
+  Widget _initials() {
     final seed = member.name.codeUnits.fold<int>(0, (s, c) => s + c);
     final color = onDark ? Colors.white : _palette[seed % _palette.length];
     return Container(

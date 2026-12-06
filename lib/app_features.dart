@@ -3,10 +3,17 @@
 class AppFeatures {
   AppFeatures._();
 
-  /// Circulars sent from a committee to the committees below it, with
-  /// replies and passing on. Hidden for now: the tables, rules and screens
-  /// stay in place.
-  static const bool circulars = false;
+  /// Circulars from the State Committee to every committee secretary, with
+  /// replies, edits and full history.
+  static const bool circulars = true;
+
+  /// Committee meetings, minutes and decisions, with the Meetings tab.
+  /// Hidden for now: the tables, rules and screens stay in place.
+  static const bool meetings = false;
+
+  /// Action items from meetings, with the Tasks tab. Hidden for now: the
+  /// tables, rules and screens stay in place.
+  static const bool tasks = false;
 
   /// Committee and branch group chats and one-to-one messages.
   static const bool chat = true;

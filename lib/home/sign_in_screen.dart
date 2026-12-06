@@ -82,7 +82,7 @@ class MembersOnlyScreen extends StatelessWidget {
                   const SizedBox(height: 6),
                   const Text(
                     'Sign in with your registered mobile number to see your '
-                    'committee, meetings and tasks.',
+                    'committee and the State circulars.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: OrgColors.muted, fontSize: 14, height: 1.4),
                   ),

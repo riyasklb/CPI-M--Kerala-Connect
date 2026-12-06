@@ -11,9 +11,11 @@ import '../org_ui.dart';
 import '../utils/org_format.dart';
 import '../widgets/member_manage.dart';
 import '../widgets/member_sheet.dart';
-import '../widgets/org_visuals.dart';
 import '../../l10n/l10n.dart';
 import '../../app_features.dart';
+import '../../home/visitor/district_identity.dart';
+import '../data/party_strength.dart';
+import 'circular_compose_screen.dart';
 
 enum CommitteeTab { structure, members, meetings, tasks, circulars }
 
@@ -43,8 +45,8 @@ class CommitteeDetailScreen extends StatelessWidget {
     final tabs = [
       if (unit.level != OrgLevel.branch) CommitteeTab.structure,
       CommitteeTab.members,
-      CommitteeTab.meetings,
-      CommitteeTab.tasks,
+      if (AppFeatures.meetings) CommitteeTab.meetings,
+      if (AppFeatures.tasks) CommitteeTab.tasks,
       if (AppFeatures.circulars) CommitteeTab.circulars,
     ];
     final initialIndex = tabs.contains(initialTab) ? tabs.indexOf(initialTab) : 0;
@@ -226,15 +228,35 @@ class _CommitteeHeader extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    HealthRing(
-                      score: repo.subtreeHealth(unit.id).score,
-                      size: 62,
-                      stroke: 6,
-                      onDark: true,
-                      showLabel: false,
+                    // The party emblem for the State; a district's own mark
+                    // for a district; the level's icon below that.
+                    Container(
+                      width: 58,
+                      height: 58,
+                      padding: EdgeInsets.all(unit.level == OrgLevel.state ? 11 : 0),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.14),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.5),
+                      ),
+                      child: unit.level == OrgLevel.state
+                          ? Image.asset('assets/images/cpim_emblem.png', fit: BoxFit.contain)
+                          : Icon(
+                              unit.level == OrgLevel.district ? districtIdentity(unit.id).icon : unit.level.icon,
+                              color: Colors.white,
+                              size: 26,
+                            ),
                     ),
                   ],
                 ),
+                if (unit.level == OrgLevel.district && districtIdentity(unit.id).tagline.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      districtIdentity(unit.id).tagline,
+                      style: const TextStyle(color: Color(0xFFFFD27A), fontSize: 12.5, fontWeight: FontWeight.w600),
+                    ),
+                  ),
                 if (secretary != null) ...[
                   const SizedBox(height: 12),
                   InkWell(
@@ -246,7 +268,7 @@ class _CommitteeHeader extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          InitialsAvatar(member: secretary, size: 34, onDark: true),
+                          InitialsAvatar(member: secretary, size: 48, onDark: true),
                           const SizedBox(width: 10),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -276,25 +298,51 @@ class _CommitteeHeader extends StatelessWidget {
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    _HeaderStat(
-                      value: '${unit.seats.length}',
-                      label: isBranch ? 'Members' : 'In committee',
-                    ),
-                    const SizedBox(width: 8),
-                    _HeaderStat(
-                      value: formatIndian(repo.membershipOf(unit.id)),
-                      label: 'Members',
-                    ),
-                    const SizedBox(width: 8),
-                    _HeaderStat(
-                      value: rate == null ? '–' : '${(rate * 100).round()}%',
-                      label: 'Decisions',
-                    ),
-                    const SizedBox(width: 8),
-                    _HeaderStat(
-                      value: '${repo.openActionCount(unit.id)}',
-                      label: 'Open tasks',
-                    ),
+                    if (unit.level == OrgLevel.state) ...[
+                      // The party's own figures for Kerala.
+                      _HeaderStat(value: formatIndian(repo.membershipOf(unit.id)), label: 'Members'),
+                      const SizedBox(width: 8),
+                      _HeaderStat(
+                        value: formatIndian(PartyStrength.committeesAt(OrgLevel.district)),
+                        label: 'Districts',
+                      ),
+                      const SizedBox(width: 8),
+                      _HeaderStat(
+                        value: formatIndian(PartyStrength.committeesAt(OrgLevel.branch)),
+                        label: 'Branches',
+                      ),
+                    ] else ...[
+                      _HeaderStat(
+                        value: '${unit.seats.length}',
+                        label: isBranch ? 'Members' : 'In committee',
+                      ),
+                      const SizedBox(width: 8),
+                      _HeaderStat(
+                        value: formatIndian(repo.membershipOf(unit.id)),
+                        label: 'Members',
+                      ),
+                      if (AppFeatures.circulars && repo.subtreeHealth(unit.id).replies != null) ...[
+                        const SizedBox(width: 8),
+                        _HeaderStat(
+                          value: '${(repo.subtreeHealth(unit.id).replies! * 100).round()}%',
+                          label: 'Circulars read',
+                        ),
+                      ],
+                    ],
+                    if (AppFeatures.meetings) ...[
+                      const SizedBox(width: 8),
+                      _HeaderStat(
+                        value: rate == null ? '–' : '${(rate * 100).round()}%',
+                        label: 'Decisions',
+                      ),
+                    ],
+                    if (AppFeatures.tasks) ...[
+                      const SizedBox(width: 8),
+                      _HeaderStat(
+                        value: '${repo.openActionCount(unit.id)}',
+                        label: 'Open tasks',
+                      ),
+                    ],
                   ],
                 ),
               ],
@@ -859,13 +907,9 @@ class _CircularsTab extends StatelessWidget {
 
   final OrgUnit unit;
 
-  Future<void> _issue(BuildContext context) async {
-    final circular = await showIssueCircularSheet(context, unit);
-    if (circular != null && context.mounted) {
-      final noun = unit.level.below!.plural.toLowerCase();
-      showOrgSnack(context, 'Circular sent to ${circular.targetIds.length} $noun.');
-    }
-  }
+  // Only the State office issues circulars; they go to every committee
+  // secretary at the levels it picks.
+  Future<void> _issue(BuildContext context) => openCircularCompose(context);
 
   @override
   Widget build(BuildContext context) {
@@ -873,7 +917,7 @@ class _CircularsTab extends StatelessWidget {
     final received = repo.circularsTo(unit.id);
     final sent = repo.circularsFrom(unit.id);
     final canIssue = repo.childrenOf(unit.id).isNotEmpty;
-    final isMine = OrgSession.instance.runs(unit.id);
+    final isMine = unit.parentId == null && repo.isStateOffice(OrgSession.instance.memberId);
     final pending = repo.pendingCircularsFor(unit.id);
     return ListView(
       padding: _tabPadding(context),
@@ -882,8 +926,8 @@ class _CircularsTab extends StatelessWidget {
           FilledButton.icon(
             onPressed: () => _issue(context),
             style: orgFilledButton,
-            icon: const Icon(Icons.campaign_rounded),
-            label: const Text('Issue a circular'),
+            icon: const Icon(Icons.edit_note_rounded),
+            label: const Text('Write a circular'),
           ),
           const SizedBox(height: 20),
         ],
@@ -891,7 +935,7 @@ class _CircularsTab extends StatelessWidget {
           OrgSectionTitle(
             'Received',
             trailing: pending > 0
-                ? TextPill(text: '$pending awaiting reply', color: OrgColors.warning)
+                ? TextPill(text: '$pending new', color: OrgColors.warning)
                 : null,
           ),
           const SizedBox(height: 10),

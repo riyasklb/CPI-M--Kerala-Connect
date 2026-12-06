@@ -37,6 +37,7 @@ import 'l10n/language_picker.dart';
 import 'l10n/l10n.dart';
 import 'app_features.dart';
 import 'organisation/widgets/account_actions.dart';
+import 'organisation/widgets/circular_extras.dart';
 
 
 Future<void> main() async {
@@ -180,9 +181,51 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
   List<GalleryPhoto> get _galleryPhotos => _content.publishedPhotos.take(12).toList();
 
   @override
+  void initState() {
+    super.initState();
+    Backend.arrivedCircular.addListener(_onCircularArrived);
+  }
+
+  @override
   void dispose() {
+    Backend.arrivedCircular.removeListener(_onCircularArrived);
     _newsController.dispose();
     super.dispose();
+  }
+
+  /// A new State circular reached this secretary's committee while the app
+  /// is open: say so, with a way straight to it.
+  void _onCircularArrived() {
+    final id = Backend.arrivedCircular.value;
+    if (id == null || !mounted || !_repo.hasCircular(id)) return;
+    final c = _repo.circular(id);
+    HapticFeedback.mediumImpact();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 6),
+        backgroundColor: const Color(0xFF7A0404),
+        content: Row(
+          children: [
+            const Icon(Icons.mark_email_unread_rounded, color: Color(0xFFFFD27A)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                '${tr('New circular')}: ${c.title}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        action: SnackBarAction(
+          label: tr('Open'),
+          textColor: const Color(0xFFFFD27A),
+          onPressed: () => openCircular(context, id),
+        ),
+      ));
+    Backend.arrivedCircular.value = null;
   }
 
   // ------------------------------------------------ navigation from Home
@@ -190,6 +233,19 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
   OrgSession get _session => OrgSession.instance;
 
   void _goToTab(int index) => setState(() => _selectedNavIndex = index);
+
+  /// A member's tabs, in order; the bottom bar and the pages follow this.
+  static List<String> get _memberTabs => [
+        'Home',
+        'Party',
+        if (AppFeatures.meetings) 'Meetings',
+        AppFeatures.tasks ? 'Tasks' : 'Circulars',
+        if (AppFeatures.chat) 'Chats',
+      ];
+
+  /// Members: their meetings (or, with meetings off, the public programmes).
+  void _openMeetingsOrEvents() =>
+      AppFeatures.meetings ? _goToTab(_memberTabs.indexOf('Meetings')) : _openEvents();
 
   bool get _isGuest => _session.isGuest;
 
@@ -275,6 +331,8 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildHeroWithQuickActions(context),
+                if (!_isGuest && AppFeatures.circulars)
+                  const NewCircularBanner(padding: EdgeInsets.fromLTRB(16.5, 18, 16.5, 0)),
                 const SizedBox(height: 22),
                 _buildSectionHeader(
                   title: 'Latest News',
@@ -287,11 +345,12 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                 _buildSectionHeader(
                   title: 'Upcoming Events',
                   actionLabel: 'View Calendar',
-                  onTap: _isGuest ? _openEvents : () => _goToTab(2),
+                  onTap: _isGuest ? _openEvents : _openMeetingsOrEvents,
                 ),
                 const SizedBox(height: 9),
-                // Visitors see public programmes; members see their meetings.
-                if (_isGuest)
+                // Visitors see public programmes; members see their meetings
+                // (or the programmes too, while meetings are off).
+                if (_isGuest || !AppFeatures.meetings)
                   _buildPublicEventCard(_nextPublicEvent)
                 else
                   _buildUpcomingEventCard(_repo.nextMeetingFor(_session.unitId)),
@@ -328,7 +387,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
             right: 13,
             bottom: MediaQuery.of(context).padding.bottom + 2,
             child: ListenableBuilder(
-              listenable: Listenable.merge([_session, ChatService.instance]),
+              listenable: Listenable.merge([_session, _repo, ChatService.instance]),
               builder: (context, _) => _buildFloatingBottomNav(),
             ),
           ),
@@ -551,10 +610,10 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                   icon: Icons.calendar_month_rounded,
                   title: 'Events',
                   subtitle: 'Programmes',
-                  badge: _session.isSecretary
+                  badge: _session.isSecretary && AppFeatures.meetings
                       ? _repo.awaitingMinutesWithin(_session.unitId).length
                       : 0,
-                  onTap: _isGuest ? _openEvents : () => _goToTab(2),
+                  onTap: _isGuest ? _openEvents : _openMeetingsOrEvents,
                 ),
               ),
               const SizedBox(width: 8.5),
@@ -1280,17 +1339,18 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
           children: [
             const Icon(Icons.event_busy_rounded, color: _brandRed, size: 22),
             const SizedBox(width: 10),
-            const Expanded(
+            Expanded(
               child: Text(
-                'No meetings scheduled yet',
-                style: TextStyle(color: _darkText, fontSize: 10.5, fontWeight: FontWeight.w600),
+                _isGuest || !AppFeatures.meetings ? 'No programmes announced yet' : 'No meetings scheduled yet',
+                style: const TextStyle(color: _darkText, fontSize: 10.5, fontWeight: FontWeight.w600),
               ),
             ),
-            TextButton(
-              onPressed: _scheduleMeeting,
-              style: TextButton.styleFrom(foregroundColor: _brandRed),
-              child: const Text('Schedule', style: TextStyle(fontSize: 10)),
-            ),
+            if (!_isGuest && AppFeatures.meetings && _session.isSecretary)
+              TextButton(
+                onPressed: _scheduleMeeting,
+                style: TextButton.styleFrom(foregroundColor: _brandRed),
+                child: const Text('Schedule', style: TextStyle(fontSize: 10)),
+              ),
           ],
         ),
       ),
@@ -1454,11 +1514,12 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
           4 when AppFeatures.voterHelp => const VoterHelpScreen(),
           _ => const GetInvolvedScreen(),
         }
-      : switch (index) {
-        1 => const OrganisationHubScreen(),
-        2 => const OrgMeetingsScreen(),
-        4 => const ChatListScreen(),
-        _ => const OrgTasksScreen(),
+      : switch (_memberTabs[index.clamp(0, _memberTabs.length - 1)]) {
+        'Party' => const OrganisationHubScreen(),
+        'Meetings' => const OrgMeetingsScreen(),
+        'Chats' => const ChatListScreen(),
+        'Tasks' => const OrgTasksScreen(),
+        _ => const CircularsScreen(),
       };
 
   Widget _buildFloatingBottomNav() {
@@ -1479,12 +1540,19 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
             (icon: Icons.volunteer_activism_rounded, label: 'Join'),
             if (AppFeatures.voterHelp) (icon: Icons.how_to_vote_rounded, label: 'Voter'),
           ]
-        : const [
-            (icon: Icons.home_rounded, label: 'Home'),
-            (icon: Icons.account_tree_rounded, label: 'Party'),
-            (icon: Icons.event_note_rounded, label: 'Meetings'),
-            (icon: Icons.assignment_turned_in_rounded, label: 'Tasks'),
-            if (AppFeatures.chat) (icon: Icons.forum_rounded, label: 'Chats'),
+        : [
+            for (final t in _memberTabs)
+              (
+                icon: switch (t) {
+                  'Home' => Icons.home_rounded,
+                  'Party' => Icons.account_tree_rounded,
+                  'Meetings' => Icons.event_note_rounded,
+                  'Tasks' => Icons.assignment_turned_in_rounded,
+                  'Chats' => Icons.forum_rounded,
+                  _ => Icons.mark_email_unread_rounded,
+                },
+                label: t,
+              ),
           ];
 
     return Container(
@@ -1584,15 +1652,17 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Badge(
-                                // Unread chat messages on the Chats tab.
-                                isLabelVisible: item.label == 'Chats' &&
-                                    ChatService.instance.totalUnread > 0,
-                                label: Text(
-                                  ChatService.instance.totalUnread > 99
-                                      ? '99+'
-                                      : '${ChatService.instance.totalUnread}',
-                                ),
+                              Builder(builder: (context) {
+                                // Unread chat messages on the Chats tab;
+                                // new State circulars on the Circulars tab.
+                                final count = switch (item.label) {
+                                  'Chats' => ChatService.instance.totalUnread,
+                                  'Circulars' => newCircularsForMe().length,
+                                  _ => 0,
+                                };
+                                return Badge(
+                                isLabelVisible: count > 0,
+                                label: Text(count > 99 ? '99+' : '$count'),
                                 backgroundColor: isSelected
                                     ? Colors.white
                                     : const Color(0xFFD50F0F),
@@ -1607,7 +1677,8 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                                       ? Colors.white
                                       : const Color(0xFF5B5F66),
                                 ),
-                              ),
+                              );
+                              }),
                               const SizedBox(height: 2),
                               Text(
                                 item.label,

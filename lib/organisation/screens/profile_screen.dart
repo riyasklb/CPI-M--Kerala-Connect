@@ -38,9 +38,7 @@ class OrgProfileScreen extends StatelessWidget {
           }
           final myOpen = repo.actionsAssignedTo(me.id).length;
           final received = repo.circularsTo(unit.id);
-          final answered = received
-              .where((c) => c.responseOf(unit.id).status != ResponseStatus.pending)
-              .length;
+          final answered = received.where((c) => c.responseOf(unit.id).isSeen).length;
           final top = MediaQuery.paddingOf(context).top;
 
           return ListView(
@@ -105,6 +103,7 @@ class OrgProfileScreen extends StatelessWidget {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            if (AppFeatures.meetings)
                             Expanded(
                               child: _StatTile(
                                 value: heldTotal == 0 ? '–' : '${(attended / heldTotal * 100).round()}%',
@@ -113,7 +112,8 @@ class OrgProfileScreen extends StatelessWidget {
                                 icon: Icons.how_to_reg_rounded,
                               ),
                             ),
-                            const SizedBox(width: 10),
+                            if (AppFeatures.tasks) ...[
+                            if (AppFeatures.meetings) const SizedBox(width: 10),
                             Expanded(
                               child: _StatTile(
                                 value: '$myOpen',
@@ -122,12 +122,14 @@ class OrgProfileScreen extends StatelessWidget {
                                 icon: Icons.task_alt_rounded,
                               ),
                             ),
-                            if (AppFeatures.circulars) const SizedBox(width: 10),
+                            ],
+                            if (AppFeatures.circulars && (AppFeatures.meetings || AppFeatures.tasks))
+                              const SizedBox(width: 10),
                             if (AppFeatures.circulars)
                             Expanded(
                               child: _StatTile(
                                 value: received.isEmpty ? '–' : '$answered/${received.length}',
-                                label: 'Circulars answered',
+                                label: 'Circulars read',
                                 color: OrgColors.warning,
                                 icon: Icons.mark_email_read_rounded,
                               ),
@@ -165,7 +167,7 @@ class OrgProfileScreen extends StatelessWidget {
                           const _SettingRow(
                             icon: Icons.notifications_none_rounded,
                             title: 'Notifications',
-                            value: AppFeatures.circulars ? 'Circulars, meetings' : 'Meetings, tasks',
+                            value: AppFeatures.circulars ? 'Circulars' : 'Meetings, tasks',
                           ),
                           const Divider(height: 1, indent: 52, color: OrgColors.line),
                           const _SettingRow(

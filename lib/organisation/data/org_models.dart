@@ -248,6 +248,22 @@ class ActionItem {
 
 enum CircularPriority { normal, urgent }
 
+/// What kind of circular it is.
+enum CircularCategory {
+  directive('Directive', 'Instructions to carry out'),
+  campaign('Campaign', 'A drive or protest to organise'),
+  programme('Programme', 'An event or meeting to hold'),
+  information('Information', 'For the committee to know');
+
+  const CircularCategory(this.label, this.about);
+
+  final String label;
+  final String about;
+
+  static CircularCategory fromDb(String? v) =>
+      values.where((c) => c.name == v).firstOrNull ?? CircularCategory.directive;
+}
+
 enum ResponseStatus {
   pending('Pending'),
   acknowledged('Acknowledged'),
@@ -259,10 +275,128 @@ enum ResponseStatus {
 }
 
 class CircularResponse {
-  const CircularResponse({required this.status, this.at, this.note = ''});
+  const CircularResponse({required this.status, this.at, this.note = '', this.readAt});
 
   final ResponseStatus status;
   final DateTime? at;
+  final String note;
+
+  /// When the committee's secretary first opened it.
+  final DateTime? readAt;
+
+  bool get isRead => readAt != null || status != ResponseStatus.pending;
+
+  /// Its secretary has opened it (or replied, on older circulars).
+  bool get isSeen => readAt != null || status != ResponseStatus.pending;
+}
+
+/// A PDF or photo sent with a circular. [path] is in the private
+/// circular-files storage bucket.
+class CircularAttachment {
+  const CircularAttachment({required this.path, required this.name, required this.mime, this.size = 0});
+
+  final String path;
+  final String name;
+  final String mime;
+
+  /// Bytes.
+  final int size;
+
+  bool get isPdf => mime == 'application/pdf';
+  bool get isImage => mime.startsWith('image/');
+
+  /// "2.4 MB", "380 KB".
+  String get sizeText {
+    if (size <= 0) return '';
+    if (size >= 1024 * 1024) return '${(size / (1024 * 1024)).toStringAsFixed(1)} MB';
+    return '${(size / 1024).ceil()} KB';
+  }
+
+  Map<String, dynamic> toJson() => {'path': path, 'name': name, 'mime': mime, 'size': size};
+
+  static CircularAttachment fromJson(Map<String, dynamic> j) => CircularAttachment(
+        path: j['path'] as String? ?? '',
+        name: j['name'] as String? ?? '',
+        mime: j['mime'] as String? ?? '',
+        size: (j['size'] as num?)?.toInt() ?? 0,
+      );
+
+  static List<CircularAttachment> listFrom(Object? json) => [
+        if (json is List)
+          for (final j in json)
+            if (j is Map<String, dynamic>) CircularAttachment.fromJson(j),
+      ];
+}
+
+/// A State circular that is still being written. Shared by the State office.
+class CircularDraft {
+  const CircularDraft({
+    required this.id,
+    this.title = '',
+    this.body = '',
+    this.category = CircularCategory.directive,
+    this.urgent = false,
+    this.dueBy,
+    this.levels = const [OrgLevel.district, OrgLevel.area, OrgLevel.local, OrgLevel.branch],
+    this.attachments = const [],
+    this.updatedAt,
+    this.updatedBy,
+  });
+
+  /// Empty until it is first saved.
+  final String id;
+  final String title;
+  final String body;
+  final CircularCategory category;
+  final bool urgent;
+  final DateTime? dueBy;
+  final List<OrgLevel> levels;
+  final List<CircularAttachment> attachments;
+  final DateTime? updatedAt;
+  final String? updatedBy;
+}
+
+/// An earlier text of an edited circular.
+class CircularVersion {
+  const CircularVersion({
+    required this.version,
+    required this.title,
+    required this.body,
+    required this.category,
+    required this.urgent,
+    required this.dueBy,
+    required this.editedAt,
+    this.editedBy,
+    this.attachments = const [],
+  });
+
+  final List<CircularAttachment> attachments;
+  final int version;
+  final String title;
+  final String body;
+  final CircularCategory category;
+  final bool urgent;
+  final DateTime dueBy;
+  final DateTime editedAt;
+  final String? editedBy;
+}
+
+enum CircularEventKind { issued, edited, read, acknowledged, actedOn, reopened }
+
+/// One step in a circular's history.
+class CircularEvent {
+  const CircularEvent({
+    required this.kind,
+    required this.at,
+    this.unitId,
+    this.memberId,
+    this.note = '',
+  });
+
+  final CircularEventKind kind;
+  final DateTime at;
+  final String? unitId;
+  final String? memberId;
   final String note;
 }
 
@@ -278,6 +412,13 @@ class Circular {
     required this.targetIds,
     this.priority = CircularPriority.normal,
     this.forwardedFromId,
+    this.refNo = '',
+    this.category = CircularCategory.directive,
+    this.version = 1,
+    this.updatedAt,
+    this.createdBy,
+    this.attachments = const [],
+    this.isSample = false,
     Map<String, CircularResponse>? responses,
   }) : responses = responses ??
             {
@@ -296,6 +437,23 @@ class Circular {
 
   /// Set when a committee passed on a circular it received.
   final String? forwardedFromId;
+
+  /// 'SC/2026/007' for State circulars.
+  final String refNo;
+
+  /// PDFs and photos sent with it.
+  final List<CircularAttachment> attachments;
+
+  /// Made up to show how the app works; not a real directive.
+  final bool isSample;
+  final CircularCategory category;
+
+  /// 1 until it is edited.
+  final int version;
+  final DateTime? updatedAt;
+  final String? createdBy;
+
+  bool get isEdited => version > 1;
   final Map<String, CircularResponse> responses;
 
   bool get isUrgent => priority == CircularPriority.urgent;

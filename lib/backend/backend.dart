@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart' hide Text;
@@ -60,6 +61,7 @@ class Backend {
       // The session ended on its own (expired or revoked): back to visitor.
       if (state.event == AuthChangeEvent.signedOut && !OrgSession.instance.isGuest) {
         ChatService.instance.stop();
+        unawaited(_stopWatchingCirculars());
         OrgRepository.instance.clearPrivateData();
         OrgSession.instance.signOut();
       }
@@ -133,6 +135,7 @@ class Backend {
     if (result == SignInResult.ok && AppFeatures.chat) unawaited(ChatService.instance.start());
     // A secretary also sees their committee's hidden news and programmes.
     if (result == SignInResult.ok) unawaited(PublicContent.instance.load());
+    if (result == SignInResult.ok) _watchCirculars();
     return result;
   }
 
@@ -162,6 +165,8 @@ class Backend {
 
   static Future<void> signOut() async {
     await ChatService.instance.stop();
+    await _stopWatchingCirculars();
+    circularDrafts.value = const [];
     try {
       await db.auth.signOut();
     } catch (_) {
@@ -173,6 +178,10 @@ class Backend {
   }
 
   // ---------------------------------------------------------------- reading
+
+  static const String _circularColumns = 'id, from_unit_id, parent_id, subject, body, urgent, issued_at, due_by, '
+      'ref_no, category, version, updated_at, created_by, attachments, is_sample';
+  static const String _targetColumns = 'circular_id, unit_id, status, note, responded_at, read_at';
 
   static const String _unitColumns = 'id, parent_id, level, name, place, reported_membership, '
       'office_name, office_address, office_phone, office_email, office_website';
@@ -202,9 +211,9 @@ class Backend {
       _all('meetings',
           'id, unit_id, title, starts_at, venue, agenda, agenda_notes, summary, status'),
       _all('action_items', 'id, unit_id, meeting_id, agenda_index, title, assignee_id, due, status'),
-      _all('circulars', 'id, from_unit_id, parent_id, subject, body, urgent, issued_at, due_by'),
-      _all('circular_targets', 'circular_id, unit_id, status, note, responded_at',
-          order: const ['circular_id', 'unit_id']),
+      _all('circulars',
+          _circularColumns),
+      _all('circular_targets', _targetColumns, order: const ['circular_id', 'unit_id']),
       _all('membership_applications',
           'id, kind, full_name, age, phone, occupation, locality, branch_id, recommended_by, '
               'membership_number, status, decision_note, submitted_at'),
@@ -395,12 +404,20 @@ class Backend {
             targetIds: [for (final t in own) t['unit_id'] as String],
             priority: r['urgent'] == true ? CircularPriority.urgent : CircularPriority.normal,
             forwardedFromId: r['parent_id'] as String?,
+            refNo: r['ref_no'] as String? ?? '',
+            category: CircularCategory.fromDb(r['category'] as String?),
+            version: (r['version'] as num?)?.toInt() ?? 1,
+            updatedAt: r['updated_at'] == null ? null : _time(r['updated_at']),
+            createdBy: r['created_by'] as String?,
+            attachments: CircularAttachment.listFrom(r['attachments']),
+            isSample: r['is_sample'] == true,
             responses: {
               for (final t in own)
                 t['unit_id'] as String: CircularResponse(
                   status: _replyStatus(t['status'] as String),
                   at: t['responded_at'] == null ? null : _time(t['responded_at']),
                   note: t['note'] as String? ?? '',
+                  readAt: t['read_at'] == null ? null : _time(t['read_at']),
                 ),
             },
           );
@@ -521,6 +538,287 @@ class Backend {
 
   static Future<void> removeSeat(String unitId, String memberId) =>
       _memberAction<void>('remove_seat', {'p_unit_id': unitId, 'p_member_id': memberId});
+
+  // ---------------------------------------------------------------- circulars
+
+  static Future<String?> issueCircular({
+    required String title,
+    required String body,
+    required CircularCategory category,
+    required bool urgent,
+    required DateTime dueBy,
+    required List<OrgLevel> levels,
+    List<CircularAttachment> attachments = const [],
+    String? draftId,
+  }) async {
+    final id = await _memberAction<String>('issue_circular', {
+      'p_subject': title,
+      'p_body': body,
+      'p_category': category.name,
+      'p_urgent': urgent,
+      'p_due_by': _dateText(dueBy),
+      'p_levels': [for (final l in levels) l.name],
+      'p_attachments': [for (final a in attachments) a.toJson()],
+      'p_draft_id': (draftId == null || draftId.isEmpty) ? null : draftId,
+    });
+    if (draftId != null && draftId.isNotEmpty) unawaited(loadCircularDrafts());
+    return id;
+  }
+
+  static Future<void> editCircular({
+    required String circularId,
+    required String title,
+    required String body,
+    required CircularCategory category,
+    required bool urgent,
+    required DateTime dueBy,
+    required String changeNote,
+    List<CircularAttachment>? attachments,
+  }) =>
+      _memberAction<void>('edit_circular', {
+        'p_circular_id': circularId,
+        'p_subject': title,
+        'p_body': body,
+        'p_category': category.name,
+        'p_urgent': urgent,
+        'p_due_by': _dateText(dueBy),
+        'p_change_note': changeNote,
+        'p_attachments': attachments == null ? null : [for (final a in attachments) a.toJson()],
+      });
+
+  // ------------------------------------------------------- circular files
+
+  static const String circularFileBucket = 'circular-files';
+
+  /// Uploads a PDF or photo for a circular (State office only) and returns
+  /// it ready to attach.
+  static Future<CircularAttachment> uploadCircularFile(Uint8List bytes, String name, String mime) async {
+    final safe = name
+        .replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_')
+        .replaceAll(RegExp(r'_+'), '_');
+    final path = 'files/${newId()}/${safe.isEmpty ? 'file' : safe}';
+    try {
+      await db.storage.from(circularFileBucket).uploadBinary(
+            path,
+            bytes,
+            fileOptions: FileOptions(contentType: mime, upsert: false),
+          );
+    } on StorageException catch (e) {
+      final tooBig = e.statusCode == '413' || e.message.toLowerCase().contains('size');
+      throw MemberActionError(tooBig ? 'That file is larger than 10 MB.' : 'Could not upload the file. Please try again.');
+    } catch (_) {
+      throw const MemberActionError('Could not upload the file. Check your connection and try again.');
+    }
+    return CircularAttachment(path: path, name: name, mime: mime, size: bytes.length);
+  }
+
+  /// A link to open an attached file, valid for an hour.
+  static Future<String?> circularFileUrl(String path) async {
+    try {
+      return await db.storage.from(circularFileBucket).createSignedUrl(path, 60 * 60);
+    } catch (error) {
+      debugPrint('Supabase: could not open the circular file: $error');
+      return null;
+    }
+  }
+
+  // ------------------------------------------------------- circular drafts
+
+  /// The State office's unsent circulars, newest first.
+  static final ValueNotifier<List<CircularDraft>> circularDrafts = ValueNotifier(const []);
+
+  static Future<void> loadCircularDrafts() async {
+    try {
+      final rows = await db
+          .from('circular_drafts')
+          .select('id, subject, body, category, urgent, due_by, levels, attachments, updated_at, updated_by')
+          .order('updated_at', ascending: false);
+      circularDrafts.value = [for (final r in rows) _draft(r)];
+    } catch (error) {
+      debugPrint('Supabase: could not load circular drafts: $error');
+    }
+  }
+
+  static CircularDraft _draft(Map<String, dynamic> r) => CircularDraft(
+        id: r['id'] as String,
+        title: r['subject'] as String? ?? '',
+        body: r['body'] as String? ?? '',
+        category: CircularCategory.fromDb(r['category'] as String?),
+        urgent: r['urgent'] == true,
+        dueBy: r['due_by'] == null ? null : _date(r['due_by']),
+        levels: [
+          for (final l in (r['levels'] as List? ?? const []))
+            if (OrgLevel.values.any((v) => v.name == l)) OrgLevel.values.byName(l as String),
+        ],
+        attachments: CircularAttachment.listFrom(r['attachments']),
+        updatedAt: r['updated_at'] == null ? null : _time(r['updated_at']),
+        updatedBy: r['updated_by'] as String?,
+      );
+
+  /// Saves [d] (new when its id is empty) and returns its id.
+  static Future<String> saveCircularDraft(CircularDraft d) async {
+    final row = {
+      'subject': d.title,
+      'body': d.body,
+      'category': d.category.name,
+      'urgent': d.urgent,
+      'due_by': d.dueBy == null ? null : _dateText(d.dueBy!),
+      'levels': [for (final l in d.levels) l.name],
+      'attachments': [for (final a in d.attachments) a.toJson()],
+    };
+    try {
+      final saved = d.id.isEmpty
+          ? await db.from('circular_drafts').insert(row).select('id').single()
+          : await db.from('circular_drafts').update(row).eq('id', d.id).select('id').single();
+      unawaited(loadCircularDrafts());
+      return saved['id'] as String;
+    } on PostgrestException catch (e) {
+      throw MemberActionError(e.code == 'P0001' ? e.message : 'Could not save the draft. Please try again.');
+    } catch (_) {
+      throw const MemberActionError('Could not save the draft. Check your connection and try again.');
+    }
+  }
+
+  static Future<void> deleteCircularDraft(String id) async {
+    try {
+      await db.from('circular_drafts').delete().eq('id', id);
+      await loadCircularDrafts();
+    } catch (_) {
+      throw const MemberActionError('Could not delete the draft. Check your connection and try again.');
+    }
+  }
+
+  // ------------------------------------------------------- live circulars
+
+  /// Set to a circular's id when a new one arrives for the signed-in
+  /// secretary's committee while the app is open.
+  static final ValueNotifier<String?> arrivedCircular = ValueNotifier(null);
+
+  static RealtimeChannel? _circularChannel;
+  static Timer? _circularReload;
+  static final Set<String> _issuedWaiting = {};
+
+  /// Follows every issue, edit and opening the person may see, so lists,
+  /// counts and "seen by" stay current without pulling down to refresh.
+  static void _watchCirculars() {
+    if (!AppFeatures.circulars || _circularChannel != null) return;
+    _circularChannel = db
+        .channel('circulars-live')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'circular_events',
+          callback: (payload) {
+            final row = payload.newRecord;
+            if (row['kind'] == 'issued' && row['circular_id'] is String) {
+              _issuedWaiting.add(row['circular_id'] as String);
+            }
+            _circularReload?.cancel();
+            _circularReload = Timer(const Duration(milliseconds: 700), _reloadCirculars);
+          },
+        )
+        .subscribe();
+  }
+
+  static Future<void> _stopWatchingCirculars() async {
+    _circularReload?.cancel();
+    _issuedWaiting.clear();
+    final channel = _circularChannel;
+    _circularChannel = null;
+    if (channel != null) await db.removeChannel(channel);
+  }
+
+  static Future<void> _reloadCirculars() async {
+    try {
+      final [rows, targets] = await Future.wait([
+        _all('circulars', _circularColumns),
+        _all('circular_targets', _targetColumns, order: const ['circular_id', 'unit_id']),
+      ]);
+      final list = _circulars(rows, targets);
+      OrgRepository.instance.replaceCirculars(list);
+      // Tell a secretary when one arrives for their committee.
+      final session = OrgSession.instance;
+      for (final id in [..._issuedWaiting]) {
+        final c = list.where((c) => c.id == id).firstOrNull;
+        if (c != null && session.isSecretary && c.targetIds.contains(session.unitId)) {
+          arrivedCircular.value = id;
+        }
+      }
+      _issuedWaiting.clear();
+    } catch (error) {
+      debugPrint('Supabase: could not refresh circulars: $error');
+    }
+  }
+
+  static Future<void> respondCircular(String circularId, String unitId, ResponseStatus status, String note) =>
+      _memberAction<void>('respond_circular', {
+        'p_circular_id': circularId,
+        'p_unit_id': unitId,
+        'p_status': _replyStatusText(status),
+        'p_note': note,
+      });
+
+  /// Marks the circular read for the signed-in secretary's committee. Quiet:
+  /// no message if it fails.
+  static Future<void> markCircularRead(String circularId) async {
+    try {
+      await db.rpc('mark_circular_read', params: {'p_circular_id': circularId});
+      await _loadEverything();
+    } catch (error) {
+      debugPrint('Supabase: could not mark the circular read: $error');
+    }
+  }
+
+  /// Earlier versions (oldest first) and every step, newest first.
+  static Future<(List<CircularVersion>, List<CircularEvent>)> loadCircularHistory(String circularId) async {
+    final results = await Future.wait([
+      db
+          .from('circular_versions')
+          .select('version, subject, body, category, urgent, due_by, edited_at, edited_by, attachments')
+          .eq('circular_id', circularId)
+          .order('version'),
+      db
+          .from('circular_events')
+          .select('kind, at, unit_id, member_id, note')
+          .eq('circular_id', circularId)
+          .order('at', ascending: false),
+    ]);
+    final [versions, events] = results;
+    CircularEventKind kind(String k) => switch (k) {
+          'issued' => CircularEventKind.issued,
+          'edited' => CircularEventKind.edited,
+          'read' => CircularEventKind.read,
+          'acknowledged' => CircularEventKind.acknowledged,
+          'acted_on' => CircularEventKind.actedOn,
+          _ => CircularEventKind.reopened,
+        };
+    return (
+      [
+        for (final r in versions)
+          CircularVersion(
+            version: (r['version'] as num).toInt(),
+            title: r['subject'] as String,
+            body: r['body'] as String,
+            category: CircularCategory.fromDb(r['category'] as String?),
+            urgent: r['urgent'] == true,
+            dueBy: _date(r['due_by']),
+            editedAt: _time(r['edited_at']),
+            editedBy: r['edited_by'] as String?,
+            attachments: CircularAttachment.listFrom(r['attachments']),
+          ),
+      ],
+      [
+        for (final r in events)
+          CircularEvent(
+            kind: kind(r['kind'] as String),
+            at: _time(r['at']),
+            unitId: r['unit_id'] as String?,
+            memberId: r['member_id'] as String?,
+            note: r['note'] as String? ?? '',
+          ),
+      ],
+    );
+  }
 
   static Future<String?> approveApplication(String applicationId, String note) =>
       _memberAction<String>('approve_application', {'p_application_id': applicationId, 'p_note': note});

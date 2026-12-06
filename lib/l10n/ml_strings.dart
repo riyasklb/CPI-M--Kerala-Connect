@@ -365,6 +365,164 @@ const Map<String, String> _patterns = {
       '{0}-ന്റെ അംഗത്വം പുതുക്കി.',
   'This mobile number already belongs to a member ({0}). Check with the applicant.':
       'ഈ മൊബൈൽ നമ്പർ ഇതിനകം ഒരു അംഗത്തിന്റേതാണ് ({0}). അപേക്ഷകനോട് ചോദിക്കുക.',
+  // ---- State circulars
+  'Reply in {#0} days':
+      '{0} ദിവസത്തിനകം മറുപടി',
+  'Overdue by {#0} days':
+      '{0} ദിവസം വൈകി',
+  'Edited · v{#0}':
+      'തിരുത്തി · പതിപ്പ് {0}',
+  'From the State Committee to {0}.':
+      'സംസ്ഥാന കമ്മിറ്റിയിൽ നിന്ന് {0}-ലേക്ക്.',
+  'Reaches the secretaries of up to {#0} committees at once':
+      'ഒറ്റയടിക്ക് {0} വരെ കമ്മിറ്റികളുടെ സെക്രട്ടറിമാരിലേക്ക് എത്തും',
+  'It goes to the secretaries of {#0} committees now. You can edit it later; every version is kept.':
+      'ഇത് ഇപ്പോൾ {0} കമ്മിറ്റികളുടെ സെക്രട്ടറിമാർക്ക് ലഭിക്കും. പിന്നീട് തിരുത്താം; എല്ലാ പതിപ്പുകളും സൂക്ഷിക്കും.',
+  'Saved as version {#0}.':
+      'പതിപ്പ് {0} ആയി സൂക്ഷിച്ചു.',
+  'Circular sent to {#0} committees.':
+      'സർക്കുലർ {0} കമ്മിറ്റികൾക്ക് അയച്ചു.',
+  'Editing {0}':
+      '{0} തിരുത്തുന്നു',
+  '{#0} words':
+      '{0} വാക്കുകൾ',
+  'Goes to {#0} committee secretaries.':
+      '{0} കമ്മിറ്റി സെക്രട്ടറിമാർക്ക് ലഭിക്കും.',
+  'Save version {#0}':
+      'പതിപ്പ് {0} സൂക്ഷിക്കുക',
+  'Send to {#0} committees':
+      '{0} കമ്മിറ്റികൾക്ക് അയയ്ക്കുക',
+  'Version {#0}':
+      'പതിപ്പ് {0}',
+  'The secretaries of all {0} committees':
+      'എല്ലാ {0} കമ്മിറ്റികളുടെയും സെക്രട്ടറിമാർക്ക്',
+  'To: {0}':
+      'സ്വീകർത്താക്കൾ: {0}',
+  'Please acknowledge and report action by {0}.':
+      '{0}-നകം കൈപ്പറ്റൽ അറിയിക്കുകയും നടപടി റിപ്പോർട്ട് ചെയ്യുകയും ചെയ്യുക.',
+  '{#0} of {#1} committees replied':
+      '{1} കമ്മിറ്റികളിൽ {0} എണ്ണം മറുപടി നൽകി',
+  'All {#0}':
+      'എല്ലാം {0}',
+  'Not replied {#0}':
+      'മറുപടി ഇല്ല {0}',
+  'Acknowledged {#0}':
+      'കൈപ്പറ്റി {0}',
+  'Acted on {#0}':
+      'നടപടി സ്വീകരിച്ചു {0}',
+  'Opened {0}':
+      '{0}-ന് തുറന്നു',
+  'Issued to {0}':
+      '{0}-ലേക്ക് അയച്ചു',
+  'Edited: {0}':
+      'തിരുത്തി: {0}',
+  '{0} opened it':
+      '{0} തുറന്നു',
+  '{0} acknowledged':
+      '{0} കൈപ്പറ്റൽ അറിയിച്ചു',
+  '{0} acted on it':
+      '{0} നടപടി സ്വീകരിച്ചു',
+  '{0} withdrew its reply':
+      '{0} മറുപടി പിൻവലിച്ചു',
+  'Hide version {#0}':
+      'പതിപ്പ് {0} മറയ്ക്കുക',
+  'Show version {#0}':
+      'പതിപ്പ് {0} കാണുക',
+  'Reply for {0}':
+      '{0}-നു വേണ്ടി മറുപടി',
+  // ---- Circulars one way (seen, due by)
+  'Due in {#0} days':
+      '{0} ദിവസത്തിനകം',
+  'Was due {0}':
+      '{0}-ന് ആയിരുന്നു',
+  'Seen by {#0} of {#1} committees':
+      '{1} കമ്മിറ്റികളിൽ {0} എണ്ണം കണ്ടു',
+  'Due by {0}':
+      '{0}-നകം പൂർത്തിയാക്കണം',
+  'To be carried out by {0}.':
+      '{0}-നകം നടപ്പാക്കണം.',
+  'Seen {#0}':
+      'കണ്ടു {0}',
+  'Not seen yet {#0}':
+      'കണ്ടിട്ടില്ല {0}',
+  'Read {0}':
+      'വായിച്ചത് {0}',
+  '{#0} new':
+      '{0} പുതിയത്',
+  // ---- Official committee counts
+  '{#0} of these are set up in the app so far; the rest receive it once their secretary is added.':
+      'ഇവയിൽ {0} എണ്ണമാണ് ഇതുവരെ ആപ്പിൽ ചേർത്തിട്ടുള്ളത്; ബാക്കിയുള്ളവയ്ക്ക് അവയുടെ സെക്രട്ടറിയെ ചേർക്കുന്നതോടെ ലഭിക്കും.',
+  // ---- Circular compose redesign
+  'Still needed: {0}':
+      'ഇനിയും വേണ്ടത്: {0}',
+  'Already sent to {#0} committees. Who receives it cannot be changed.':
+      'ഇതിനകം {0} കമ്മിറ്റികൾക്ക് അയച്ചു. സ്വീകർത്താക്കളെ മാറ്റാനാവില്ല.',
+  'Party count, {0} ({1})':
+      'പാർട്ടിയുടെ കണക്ക്, {0} ({1})',
+  'Only {#0} of these committees are set up in the app yet, so only they receive it now. The others get it once their secretary is added.':
+      'ഇവയിൽ {0} കമ്മിറ്റികൾ മാത്രമേ ഇതുവരെ ആപ്പിൽ ചേർത്തിട്ടുള്ളൂ; അവയ്ക്കാണ് ഇപ്പോൾ ലഭിക്കുക. മറ്റുള്ളവയ്ക്ക് അവയുടെ സെക്രട്ടറിയെ ചേർക്കുന്നതോടെ ലഭിക്കും.',
+  '{#0} committee secretaries':
+      '{0} കമ്മിറ്റി സെക്രട്ടറിമാർ',
+  'Complete by {0}':
+      '{0}-നകം പൂർത്തിയാക്കണം',
+  '{#0} seen':
+      '{0} കണ്ടു',
+  'delivered to {#0}':
+      '{0} കമ്മിറ്റികൾക്ക് ലഭിച്ചു',
+  '{#0} of {#1} have opened it':
+      '{1}-ൽ {0} പേർ തുറന്നു',
+  'Delivered to {#0} committees in the app':
+      'ആപ്പിലുള്ള {0} കമ്മിറ്റികൾക്ക് ലഭിച്ചു',
+  // ---- Circular drafts, attachments, search, sharing, alerts
+  '{#0} NEW CIRCULARS':
+      '{0} പുതിയ സർക്കുലറുകൾ',
+  '+{#0} more':
+      '+{0} കൂടി',
+  'New circular: {0}':
+      'പുതിയ സർക്കുലർ: {0}',
+  '{#0} attachments':
+      '{0} ഫയലുകൾ',
+  'Attachments ({#0})':
+      'ഫയലുകൾ ({0})',
+  '{#0} drafts not sent yet':
+      'അയയ്ക്കാത്ത {0} ഡ്രാഫ്റ്റുകൾ',
+  '{#0} files':
+      '{0} ഫയലുകൾ',
+  'No circular matches “{0}”.':
+      '“{0}” എന്നതുമായി ചേരുന്ന സർക്കുലർ ഇല്ല.',
+  // ---- Meetings switched off
+  'You can follow everything in {0}. The secretary receives the State circulars and keeps the member records.':
+      '{0}-ലെ എല്ലാ കാര്യങ്ങളും നിങ്ങൾക്ക് കാണാം. സംസ്ഥാന സർക്കുലറുകൾ സ്വീകരിക്കുന്നതും അംഗങ്ങളുടെ രേഖകൾ സൂക്ഷിക്കുന്നതും സെക്രട്ടറിയാണ്.',
+  // ---- Dashboard redesign
+  '{#0} to contact':
+      '{0} പേരെ ബന്ധപ്പെടാം',
+  '{#0} waiting for review':
+      '{0} പരിശോധനയ്ക്ക്',
+  'Reading by {0}':
+      '{0} തിരിച്ചുള്ള വായന',
+  'Party count, {0} ({1}) · {#2} set up in the app so far':
+      'പാർട്ടിയുടെ കണക്ക്, {0} ({1}) · ഇതുവരെ ആപ്പിൽ {2}',
+  'Sent {0} · {1}':
+      '{0} അയച്ചു · {1}',
+  '{#0} of {#1} committees have opened it':
+      '{1} കമ്മിറ്റികളിൽ {0} എണ്ണം തുറന്നു',
+  '{#0} sent this year':
+      'ഈ വർഷം {0} അയച്ചു',
+  '{#0} still current':
+      '{0} നിലവിലുള്ളവ',
+  '{#0} drafts waiting':
+      '{0} ഡ്രാഫ്റ്റുകൾ ബാക്കി',
+  '{#0} new circulars':
+      '{0} പുതിയ സർക്കുലറുകൾ',
+  '{#0} from the State Committee · {#1} still current':
+      'സംസ്ഥാന കമ്മിറ്റിയിൽ നിന്ന് {0} · {1} നിലവിലുള്ളവ',
+  'Opened {#0} of {#1} circulars sent':
+      'അയച്ച {1}-ൽ {0} തുറന്നു',
+  // ---- Kerala reading map
+  'Opened {#0} of {#1}':
+      '{1}-ൽ {0} തുറന്നു',
+  'Only {0}':
+      '{0} മാത്രം',
 };
 
 // ------------------------------------------------------------- exact strings
@@ -1825,6 +1983,434 @@ const Map<String, String> _exact = {
       'സേവ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കുക.',
   'Could not save. Check your connection and try again.':
       'സേവ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  // ---- State circulars
+  'Reply by tomorrow':
+      'നാളെക്കകം മറുപടി',
+  'Reply by today':
+      'ഇന്നു തന്നെ മറുപടി',
+  'Overdue by 1 day':
+      'ഒരു ദിവസം വൈകി',
+  'Opened':
+      'തുറന്നു',
+  'Not opened':
+      'തുറന്നിട്ടില്ല',
+  'To answer':
+      'മറുപടി നൽകാനുള്ളവ',
+  'Answered':
+      'മറുപടി നൽകിയവ',
+  'Closed':
+      'അവസാനിച്ചവ',
+  'Issued this year':
+      'ഈ വർഷം അയച്ചവ',
+  'Replied (open)':
+      'മറുപടി ലഭിച്ചവ (തുറന്നവ)',
+  'Overdue replies':
+      'വൈകിയ മറുപടികൾ',
+  'From the State Committee to every committee secretary.':
+      'സംസ്ഥാന കമ്മിറ്റിയിൽ നിന്ന് എല്ലാ കമ്മിറ്റി സെക്രട്ടറിമാർക്കും.',
+  'All caught up. Nothing waiting for your reply.':
+      'എല്ലാം പൂർത്തിയായി. മറുപടി നൽകാൻ ഒന്നും ബാക്കിയില്ല.',
+  'No circulars yet. Write the first one above.':
+      'ഇതുവരെ സർക്കുലറുകളില്ല. ആദ്യത്തേത് മുകളിൽ എഴുതുക.',
+  'STATE OFFICE':
+      'സംസ്ഥാന ഓഫീസ്',
+  'KERALA STATE COMMITTEE':
+      'കേരള സംസ്ഥാന കമ്മിറ്റി',
+  'Write a circular':
+      'സർക്കുലർ എഴുതുക',
+  'Give the circular a subject':
+      'സർക്കുലറിന് ഒരു വിഷയം നൽകുക',
+  'Write the circular (at least a sentence or two)':
+      'സർക്കുലർ എഴുതുക (കുറഞ്ഞത് ഒന്നോ രണ്ടോ വാക്യം)',
+  'Choose who receives it':
+      'ആർക്കൊക്കെ ലഭിക്കണമെന്ന് തിരഞ്ഞെടുക്കുക',
+  'Say briefly what you changed':
+      'എന്ത് മാറ്റി എന്ന് ചുരുക്കി എഴുതുക',
+  'Send this circular?':
+      'ഈ സർക്കുലർ അയയ്ക്കണോ?',
+  '3 days':
+      '3 ദിവസം',
+  '1 week':
+      '1 ആഴ്ച',
+  '2 weeks':
+      '2 ആഴ്ച',
+  '1 month':
+      '1 മാസം',
+  'Edit circular':
+      'സർക്കുലർ തിരുത്തുക',
+  'New circular':
+      'പുതിയ സർക്കുലർ',
+  'From the State Committee':
+      'സംസ്ഥാന കമ്മിറ്റിയിൽ നിന്ന്',
+  'Committees see the new text straight away. The earlier version stays in the history.':
+      'കമ്മിറ്റികൾക്ക് പുതിയ വാചകം ഉടൻ കാണാം. പഴയ പതിപ്പ് ചരിത്രത്തിൽ സൂക്ഷിക്കും.',
+  'Goes to the secretary of every committee you choose. You can edit it later; every version is kept.':
+      'നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന ഓരോ കമ്മിറ്റിയുടെയും സെക്രട്ടറിക്ക് ലഭിക്കും. പിന്നീട് തിരുത്താം; എല്ലാ പതിപ്പുകളും സൂക്ഷിക്കും.',
+  'Kind of circular':
+      'സർക്കുലറിന്റെ തരം',
+  'The circular':
+      'സർക്കുലർ',
+  'e.g. Membership renewal drive 2027':
+      'ഉദാ: അംഗത്വ പുതുക്കൽ കാമ്പയിൻ 2027',
+  'Text of the circular':
+      'സർക്കുലറിന്റെ വാചകം',
+  'What each committee must do, by when, and how to report back.':
+      'ഓരോ കമ്മിറ്റിയും എന്ത് ചെയ്യണം, എപ്പോഴേക്ക്, എങ്ങനെ റിപ്പോർട്ട് ചെയ്യണം.',
+  'Committees acknowledge or report action by this date':
+      'ഈ തീയതിക്കകം കമ്മിറ്റികൾ കൈപ്പറ്റൽ അറിയിക്കുകയോ നടപടി റിപ്പോർട്ട് ചെയ്യുകയോ വേണം',
+  'Pick a date':
+      'തീയതി തിരഞ്ഞെടുക്കുക',
+  'Mark as urgent':
+      'അടിയന്തരമായി അടയാളപ്പെടുത്തുക',
+  'Shown first and in red to every secretary':
+      'എല്ലാ സെക്രട്ടറിമാർക്കും ആദ്യം, ചുവപ്പിൽ കാണിക്കും',
+  'Send to':
+      'അയയ്ക്കേണ്ടത്',
+  'The secretary of each committee replies for it':
+      'ഓരോ കമ്മിറ്റിക്കും വേണ്ടി അതിന്റെ സെക്രട്ടറി മറുപടി നൽകും',
+  'Choose at least one level.':
+      'കുറഞ്ഞത് ഒരു തലം തിരഞ്ഞെടുക്കുക.',
+  'What changed?':
+      'എന്താണ് മാറ്റിയത്?',
+  'Shown to every committee with the new version':
+      'പുതിയ പതിപ്പിനൊപ്പം എല്ലാ കമ്മിറ്റികൾക്കും കാണിക്കും',
+  'Change note':
+      'മാറ്റത്തെക്കുറിച്ചുള്ള കുറിപ്പ്',
+  'e.g. Extended the deadline by a week':
+      'ഉദാ: അവസാന തീയതി ഒരാഴ്ച നീട്ടി',
+  'Circular':
+      'സർക്കുലർ',
+  'Responses':
+      'മറുപടികൾ',
+  'History':
+      'ചരിത്രം',
+  'Comrades,':
+      'സഖാക്കളേ,',
+  'With comradely greetings,':
+      'അഭിവാദ്യങ്ങളോടെ,',
+  'Find a committee':
+      'കമ്മിറ്റി തിരയുക',
+  'No committees in this list.':
+      'ഈ പട്ടികയിൽ കമ്മിറ്റികളില്ല.',
+  'Call the secretary':
+      'സെക്രട്ടറിയെ വിളിക്കുക',
+  'Could not load the history. Check your connection.':
+      'ചരിത്രം ലോഡ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിക്കുക.',
+  'Everything':
+      'എല്ലാം',
+  'Issued & edits':
+      'അയച്ചതും തിരുത്തലുകളും',
+  'Edited':
+      'തിരുത്തി',
+  'Report action taken':
+      'സ്വീകരിച്ച നടപടി റിപ്പോർട്ട് ചെയ്യുക',
+  'Change the note':
+      'കുറിപ്പ് മാറ്റുക',
+  'Withdraw the reply':
+      'മറുപടി പിൻവലിക്കുക',
+  'Reported as acted on.':
+      'നടപടി സ്വീകരിച്ചതായി റിപ്പോർട്ട് ചെയ്തു.',
+  'Reply withdrawn.':
+      'മറുപടി പിൻവലിച്ചു.',
+  'Optional: e.g. Will discuss at the committee meeting on Friday':
+      'ഐച്ഛികം: ഉദാ: വെള്ളിയാഴ്ചത്തെ കമ്മിറ്റി യോഗത്തിൽ ചർച്ച ചെയ്യും',
+  'What did your committee do? e.g. Held the camp in all 12 branches':
+      'നിങ്ങളുടെ കമ്മിറ്റി എന്ത് ചെയ്തു? ഉദാ: 12 ബ്രാഞ്ചുകളിലും ക്യാമ്പ് നടത്തി',
+  'Send report':
+      'റിപ്പോർട്ട് അയയ്ക്കുക',
+  'Optional: why':
+      'ഐച്ഛികം: കാരണം',
+  'Withdraw':
+      'പിൻവലിക്കുക',
+  'Note to the State office':
+      'സംസ്ഥാന ഓഫീസിനുള്ള കുറിപ്പ്',
+  'Your reply is recorded in the circular’s history with your name and the time.':
+      'നിങ്ങളുടെ മറുപടി പേരും സമയവും സഹിതം സർക്കുലറിന്റെ ചരിത്രത്തിൽ രേഖപ്പെടുത്തും.',
+  'Meetings ahead':
+      'വരാനിരിക്കുന്ന യോഗങ്ങൾ',
+  'Past reply date':
+      'മറുപടി തീയതി കഴിഞ്ഞവ',
+  'Directive':
+      'നിർദ്ദേശം',
+  'Instructions to carry out':
+      'നടപ്പാക്കേണ്ട നിർദ്ദേശങ്ങൾ',
+  'A drive or protest to organise':
+      'സംഘടിപ്പിക്കേണ്ട കാമ്പയിനോ പ്രക്ഷോഭമോ',
+  'An event or meeting to hold':
+      'നടത്തേണ്ട പരിപാടിയോ യോഗമോ',
+  'Information':
+      'അറിയിപ്പ്',
+  'For the committee to know':
+      'കമ്മിറ്റിയുടെ അറിവിലേക്ക്',
+  // ---- Circulars one way (seen, due by)
+  'Due tomorrow':
+      'നാളെ വരെ',
+  'Due today':
+      'ഇന്ന് വരെ',
+  'Seen':
+      'കണ്ടു',
+  'Not seen yet':
+      'ഇതുവരെ കണ്ടിട്ടില്ല',
+  'Seen by':
+      'കണ്ടവർ',
+  'Current':
+      'നിലവിലുള്ളവ',
+  'Past':
+      'കഴിഞ്ഞവ',
+  'Seen (current)':
+      'കണ്ടത് (നിലവിലുള്ളവ)',
+  'All caught up. You have read every circular.':
+      'എല്ലാം വായിച്ചു. എല്ലാ സർക്കുലറുകളും നിങ്ങൾ വായിച്ചു.',
+  'Due by':
+      'പൂർത്തിയാക്കേണ്ട തീയതി',
+  'When committees should have carried it out':
+      'കമ്മിറ്റികൾ ഇത് നടപ്പാക്കേണ്ട തീയതി',
+  'The secretary of each committee receives it':
+      'ഓരോ കമ്മിറ്റിയുടെയും സെക്രട്ടറിക്ക് ലഭിക്കും',
+  'New circulars':
+      'പുതിയ സർക്കുലറുകൾ',
+  'Current circulars':
+      'നിലവിലുള്ള സർക്കുലറുകൾ',
+  'Circulars read':
+      'വായിച്ച സർക്കുലറുകൾ',
+  'Health combines meeting decisions carried out, circulars read and tasks done on time.':
+      'നടപ്പാക്കിയ യോഗ തീരുമാനങ്ങൾ, വായിച്ച സർക്കുലറുകൾ, സമയത്ത് തീർത്ത ചുമതലകൾ എന്നിവ ചേർന്നതാണ് ആരോഗ്യ സൂചിക.',
+  // ---- Circular history
+  'State office':
+      'സംസ്ഥാന ഓഫീസ്',
+  // ---- Official committee counts
+  'Circular sent.':
+      'സർക്കുലർ അയച്ചു.',
+  'Committee numbers as reported at the 24th State Conference, Kollam, March 2025.':
+      'കമ്മിറ്റികളുടെ എണ്ണം: 2025 മാർച്ചിൽ കൊല്ലത്ത് നടന്ന 24-ാം സംസ്ഥാന സമ്മേളനത്തിലെ കണക്ക്.',
+  // ---- Circular compose redesign
+  'Who receives it':
+      'ആർക്കൊക്കെ ലഭിക്കും',
+  'The secretary of each committee gets it in the app':
+      'ഓരോ കമ്മിറ്റിയുടെയും സെക്രട്ടറിക്ക് ആപ്പിൽ ലഭിക്കും',
+  'Clear all':
+      'എല്ലാം ഒഴിവാക്കുക',
+  'Select every level':
+      'എല്ലാ തലങ്ങളും തിരഞ്ഞെടുക്കുക',
+  'committee secretaries':
+      'കമ്മിറ്റി സെക്രട്ടറിമാർ',
+  'Write it':
+      'എഴുതുക',
+  'Complete by':
+      'പൂർത്തിയാക്കേണ്ട തീയതി',
+  'What each committee must do, by when, and anything they should know.':
+      'ഓരോ കമ്മിറ്റിയും എന്ത് ചെയ്യണം, എപ്പോഴേക്ക്, അറിയേണ്ട മറ്റു കാര്യങ്ങൾ.',
+  'Committees see this note with the new version':
+      'പുതിയ പതിപ്പിനൊപ്പം കമ്മിറ്റികൾ ഈ കുറിപ്പ് കാണും',
+  'e.g. Extended the due date by a week':
+      'ഉദാ: അവസാന തീയതി ഒരാഴ്ച നീട്ടി',
+  'Committees see the new text as soon as you save. The earlier version stays in the history.':
+      'സേവ് ചെയ്താലുടൻ കമ്മിറ്റികൾക്ക് പുതിയ വാചകം കാണാം. പഴയ പതിപ്പ് ചരിത്രത്തിൽ സൂക്ഷിക്കും.',
+  'One circular goes to every committee secretary you choose. Opening it marks it seen; nobody needs to reply.':
+      'നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന എല്ലാ കമ്മിറ്റി സെക്രട്ടറിമാർക്കും സർക്കുലർ ലഭിക്കും. തുറക്കുമ്പോൾ കണ്ടതായി രേഖപ്പെടുത്തും; മറുപടി ആവശ്യമില്ല.',
+  'Review and send':
+      'പരിശോധിച്ച് അയയ്ക്കുക',
+  'Review changes':
+      'മാറ്റങ്ങൾ പരിശോധിക്കുക',
+  'Check before sending':
+      'അയയ്ക്കുന്നതിന് മുമ്പ് പരിശോധിക്കുക',
+  'This is how secretaries will see it.':
+      'സെക്രട്ടറിമാർ ഇങ്ങനെയാണ് ഇത് കാണുക.',
+  'Save these changes?':
+      'ഈ മാറ്റങ്ങൾ സേവ് ചെയ്യണോ?',
+  'Committees see the new version straight away.':
+      'കമ്മിറ്റികൾക്ക് പുതിയ പതിപ്പ് ഉടൻ കാണാം.',
+  'Keep editing':
+      'തിരുത്തൽ തുടരുക',
+  'Send now':
+      'ഇപ്പോൾ അയയ്ക്കുക',
+  // ---- Circular stats
+  'Seen so far':
+      'ഇതുവരെ കണ്ടത്',
+  'Committees yet to see':
+      'ഇനിയും കാണാത്ത കമ്മിറ്റികൾ',
+  // ---- Circular drafts, attachments, search, sharing, alerts
+  'NEW CIRCULAR':
+      'പുതിയ സർക്കുലർ',
+  'Could not open the file. Check your connection.':
+      'ഫയൽ തുറക്കാനായില്ല. കണക്ഷൻ പരിശോധിക്കുക.',
+  'Uploading…':
+      'അപ്‌ലോഡ് ചെയ്യുന്നു…',
+  'Share':
+      'പങ്കിടുക',
+  'Share this circular':
+      'ഈ സർക്കുലർ പങ്കിടുക',
+  'Sends the text. Attached files stay in the app.':
+      'വാചകം മാത്രം അയയ്ക്കും. ഫയലുകൾ ആപ്പിൽ തന്നെ.',
+  'WhatsApp':
+      'വാട്സ്ആപ്പ്',
+  'Choose a chat or group':
+      'ചാറ്റോ ഗ്രൂപ്പോ തിരഞ്ഞെടുക്കുക',
+  'Other apps':
+      'മറ്റ് ആപ്പുകൾ',
+  'Messages, email, Telegram…':
+      'മെസേജ്, ഇമെയിൽ, ടെലഗ്രാം…',
+  'Circular text copied.':
+      'സർക്കുലറിന്റെ വാചകം പകർത്തി.',
+  'WhatsApp is not installed on this phone.':
+      'ഈ ഫോണിൽ വാട്സ്ആപ്പ് ഇല്ല.',
+  'Draft':
+      'ഡ്രാഫ്റ്റ്',
+  'Save draft':
+      'ഡ്രാഫ്റ്റ് സേവ് ചെയ്യുക',
+  'Saved':
+      'സേവ് ചെയ്തു',
+  'Draft saved. Find it under Drafts on the Circulars screen.':
+      'ഡ്രാഫ്റ്റ് സേവ് ചെയ്തു. സർക്കുലറുകൾ സ്ക്രീനിലെ ഡ്രാഫ്റ്റുകളിൽ കാണാം.',
+  'Discard your changes?':
+      'മാറ്റങ്ങൾ ഉപേക്ഷിക്കണോ?',
+  'The circular stays as it was.':
+      'സർക്കുലർ പഴയതുപോലെ തുടരും.',
+  'Save as a draft?':
+      'ഡ്രാഫ്റ്റായി സേവ് ചെയ്യണോ?',
+  'You can finish and send it later from the Circulars screen.':
+      'പിന്നീട് സർക്കുലറുകൾ സ്ക്രീനിൽ നിന്ന് പൂർത്തിയാക്കി അയയ്ക്കാം.',
+  'Attach at most 5 files.':
+      'പരമാവധി 5 ഫയലുകൾ ചേർക്കാം.',
+  'That file is larger than 10 MB.':
+      'ആ ഫയൽ 10 MB-യിൽ കൂടുതലാണ്.',
+  'Wait for the files to finish uploading.':
+      'ഫയലുകൾ അപ്‌ലോഡ് ആകുന്നതുവരെ കാത്തിരിക്കുക.',
+  'Attachments (optional)':
+      'ഫയലുകൾ (ആവശ്യമെങ്കിൽ)',
+  'PDF or photo, up to 10 MB each. Secretaries open them from the circular.':
+      'PDF അല്ലെങ്കിൽ ഫോട്ടോ, ഓരോന്നും 10 MB വരെ. സെക്രട്ടറിമാർ സർക്കുലറിൽ നിന്ന് തുറക്കും.',
+  'Add PDF':
+      'PDF ചേർക്കുക',
+  'Add photo':
+      'ഫോട്ടോ ചേർക്കുക',
+  '1 attachment':
+      '1 ഫയൽ',
+  'Attachment':
+      'ഫയൽ',
+  'Archive':
+      'ആർക്കൈവ്',
+  'Search by subject, number or text':
+      'വിഷയം, നമ്പർ അല്ലെങ്കിൽ വാചകം കൊണ്ട് തിരയുക',
+  'Delete this draft?':
+      'ഈ ഡ്രാഫ്റ്റ് ഡിലീറ്റ് ചെയ്യണോ?',
+  'Untitled draft':
+      'പേരില്ലാത്ത ഡ്രാഫ്റ്റ്',
+  'Delete':
+      'ഡിലീറ്റ് ചെയ്യുക',
+  'Draft deleted.':
+      'ഡ്രാഫ്റ്റ് ഡിലീറ്റ് ചെയ്തു.',
+  'Delete draft':
+      'ഡ്രാഫ്റ്റ് ഡിലീറ്റ് ചെയ്യുക',
+  '1 draft not sent yet':
+      'അയയ്ക്കാത്ത 1 ഡ്രാഫ്റ്റ്',
+  '1 file':
+      '1 ഫയൽ',
+  'Could not save the draft. Please try again.':
+      'ഡ്രാഫ്റ്റ് സേവ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കുക.',
+  'Could not save the draft. Check your connection and try again.':
+      'ഡ്രാഫ്റ്റ് സേവ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  'Could not delete the draft. Check your connection and try again.':
+      'ഡ്രാഫ്റ്റ് ഡിലീറ്റ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  'Could not upload the file. Please try again.':
+      'ഫയൽ അപ്‌ലോഡ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കുക.',
+  'Could not upload the file. Check your connection and try again.':
+      'ഫയൽ അപ്‌ലോഡ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  // ---- Circular stats
+  'Yet to see':
+      'കാണാനുള്ളവ',
+  // ---- Meetings switched off
+  'No programmes announced yet':
+      'ഇതുവരെ പരിപാടികൾ പ്രഖ്യാപിച്ചിട്ടില്ല',
+  'Members see their own branch only. The branch secretary receives the State circulars.':
+      'അംഗങ്ങൾക്ക് സ്വന്തം ബ്രാഞ്ച് മാത്രമേ കാണാനാകൂ. ബ്രാഞ്ച് സെക്രട്ടറിക്കാണ് സംസ്ഥാന സർക്കുലറുകൾ ലഭിക്കുക.',
+  'Sign in with your registered mobile number to see your committee and the State circulars.':
+      'നിങ്ങളുടെ കമ്മിറ്റിയും സംസ്ഥാന സർക്കുലറുകളും കാണാൻ രജിസ്റ്റർ ചെയ്ത മൊബൈൽ നമ്പർ ഉപയോഗിച്ച് സൈൻ ഇൻ ചെയ്യുക.',
+  'Health shows the share of circulars read.':
+      'വായിച്ച സർക്കുലറുകളുടെ അനുപാതമാണ് ആരോഗ്യ സൂചിക കാണിക്കുന്നത്.',
+  // ---- Dashboard redesign
+  'KERALA AT A GLANCE':
+      'കേരളം ഒറ്റനോട്ടത്തിൽ',
+  'members':
+      'അംഗങ്ങൾ',
+  'Districts':
+      'ജില്ലകൾ',
+  'Areas':
+      'ഏരിയകൾ',
+  'Locals':
+      'ലോക്കലുകൾ',
+  'Your branch is the party’s primary unit.':
+      'നിങ്ങളുടെ ബ്രാഞ്ചാണ് പാർട്ടിയുടെ അടിസ്ഥാന ഘടകം.',
+  'Search committees and members':
+      'കമ്മിറ്റികളും അംഗങ്ങളും തിരയുക',
+  'All circulars':
+      'എല്ലാ സർക്കുലറുകളും',
+  'Quick actions':
+      'വേഗത്തിൽ ചെയ്യാൻ',
+  'To every secretary':
+      'എല്ലാ സെക്രട്ടറിമാർക്കും',
+  'All read':
+      'എല്ലാം വായിച്ചു',
+  '1 new':
+      '1 പുതിയത്',
+  'Join · renew':
+      'ചേരുക · പുതുക്കുക',
+  'Browse the structure':
+      'ഘടന കാണുക',
+  'State circulars opened by the committees in each. Lowest first.':
+      'ഓരോന്നിലെയും കമ്മിറ്റികൾ തുറന്ന സംസ്ഥാന സർക്കുലറുകൾ. കുറഞ്ഞത് ആദ്യം.',
+  'No circulars yet':
+      'ഇതുവരെ സർക്കുലറുകളില്ല',
+  'Write the first one. Every committee secretary you choose gets it in the app.':
+      'ആദ്യത്തേത് എഴുതുക. നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന എല്ലാ കമ്മിറ്റി സെക്രട്ടറിമാർക്കും ആപ്പിൽ ലഭിക്കും.',
+  'LATEST':
+      'ഏറ്റവും പുതിയത്',
+  'Seen by all':
+      'എല്ലാവരും കണ്ടു',
+  'See who hasn’t':
+      'കാണാത്തവർ',
+  'Write new':
+      'പുതിയത് എഴുതുക',
+  '1 draft waiting':
+      '1 ഡ്രാഫ്റ്റ് ബാക്കി',
+  '1 new circular':
+      '1 പുതിയ സർക്കുലർ',
+  'No circulars for your committee yet. New ones from the State Committee appear here.':
+      'നിങ്ങളുടെ കമ്മിറ്റിക്ക് ഇതുവരെ സർക്കുലറുകളില്ല. സംസ്ഥാന കമ്മിറ്റിയുടെ പുതിയവ ഇവിടെ കാണാം.',
+  'No circulars sent here yet':
+      'ഇവിടേക്ക് ഇതുവരെ സർക്കുലറുകൾ അയച്ചിട്ടില്ല',
+  // ---- Kerala reading map
+  'Circulars opened across Kerala':
+      'കേരളത്തിലുടനീളം തുറന്ന സർക്കുലറുകൾ',
+  'Every State circular so far, by district':
+      'ഇതുവരെയുള്ള എല്ലാ സംസ്ഥാന സർക്കുലറുകളും, ജില്ല തിരിച്ച്',
+  'Where it has been opened':
+      'എവിടെയൊക്കെ തുറന്നു',
+  'Committees in each district that opened this circular':
+      'ഓരോ ജില്ലയിലും ഈ സർക്കുലർ തുറന്ന കമ്മിറ്റികൾ',
+  'OPENED':
+      'തുറന്നത്',
+  '75% or more':
+      '75% അല്ലെങ്കിൽ കൂടുതൽ',
+  '40 to 74%':
+      '40 മുതൽ 74% വരെ',
+  'Under 40%':
+      '40%-ൽ താഴെ',
+  'Nothing sent':
+      'ഒന്നും അയച്ചിട്ടില്ല',
+  'Tap a district':
+      'ഒരു ജില്ലയിൽ തൊടുക',
+  'Open district':
+      'ജില്ല തുറക്കുക',
+  'Nothing sent here yet':
+      'ഇവിടേക്ക് ഇതുവരെ ഒന്നും അയച്ചിട്ടില്ല',
+  // ---- Sample circulars and committee header
+  'SAMPLE':
+      'മാതൃക',
+  'Sample circular, made up to show how the app works. It is not a directive of the State Committee and was not issued or signed by anyone.':
+      'ആപ്പ് എങ്ങനെ പ്രവർത്തിക്കുന്നു എന്ന് കാണിക്കാനുള്ള മാതൃകാ സർക്കുലർ. ഇത് സംസ്ഥാന കമ്മിറ്റിയുടെ നിർദ്ദേശമല്ല; ആരും പുറപ്പെടുവിക്കുകയോ ഒപ്പിടുകയോ ചെയ്തിട്ടില്ല.',
+  'Sample – not signed':
+      'മാതൃക – ഒപ്പില്ല',
 };
 
 // ------------------------------------------------- names and places (by word)

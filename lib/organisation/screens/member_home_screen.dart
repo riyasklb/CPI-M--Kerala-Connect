@@ -110,6 +110,7 @@ class MemberHomeScreen extends StatelessWidget {
                         ],
                       ),
                     )),
+                    if (AppFeatures.meetings) ...[
                     const SizedBox(height: 22),
                     reveal(const OrgSectionTitle('Meetings')),
                     const SizedBox(height: 10),
@@ -138,6 +139,8 @@ class MemberHomeScreen extends StatelessWidget {
                       ),
                       reveal(MeetingTile(meeting: lastHeld)),
                     ],
+                    ],
+                    if (AppFeatures.tasks) ...[
                     const SizedBox(height: 22),
                     reveal(OrgSectionTitle(
                       'My tasks',
@@ -158,6 +161,7 @@ class MemberHomeScreen extends StatelessWidget {
                           padding: const EdgeInsets.only(bottom: 10),
                           child: ActionTile(action: a),
                         )),
+                    ],
                     if (AppFeatures.circulars && circulars.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       reveal(const OrgSectionTitle('Circulars to your branch')),
@@ -196,8 +200,8 @@ class MemberHomeScreen extends StatelessWidget {
                     )),
                     const SizedBox(height: 16),
                     const Text(
-                      'Members see their own branch only. Secretaries run '
-                      'meetings, tasks and circulars.',
+                      'Members see their own branch only. The branch secretary '
+                      'receives the State circulars.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: OrgColors.muted, fontSize: 11.5),
                     ),
