@@ -148,32 +148,43 @@ class OrgCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(18);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
+    // The shadow sits outside the Material: drawn inside the Ink it is cut
+    // to the Material's square bounds and shows as a pale box.
+    return DecoratedBox(
+      decoration: BoxDecoration(
         borderRadius: radius,
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [OrgColors.cardTop, OrgColors.card],
-            ),
-            border: Border.all(
-              color: borderColor ?? Colors.white,
-              width: borderColor == null ? 1.2 : 1.6,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: OrgColors.deepRed.withValues(alpha: 0.07),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
+        boxShadow: [
+          BoxShadow(
+            color: OrgColors.deepRed.withValues(alpha: 0.07),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
-          child: Padding(padding: padding, child: child),
+        ],
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          splashColor: Colors.transparent,
+          highlightColor: OrgColors.brandRed.withValues(alpha: 0.04),
+          child: Ink(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [OrgColors.cardTop, OrgColors.card],
+              ),
+              border: Border.all(
+                color: borderColor ?? Colors.white,
+                width: borderColor == null ? 1.2 : 1.6,
+              ),
+            ),
+            child: Padding(padding: padding, child: child),
+          ),
         ),
       ),
     );

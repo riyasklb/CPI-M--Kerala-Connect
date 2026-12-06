@@ -329,6 +329,12 @@ const Map<String, String> _patterns = {
   // ---- Branch picker
   '{#0} branches':
       '{#0} ബ്രാഞ്ചുകൾ',
+  // ---- District tiles
+  '{#0} areas':
+      '{#0} ഏരിയകൾ',
+  // ---- Kerala map
+  'District Secretary · {0}':
+      'ജില്ലാ സെക്രട്ടറി · {0}',
 };
 
 // ------------------------------------------------------------- exact strings
@@ -1501,6 +1507,53 @@ const Map<String, String> _exact = {
       'ഫോട്ടോ മാറ്റി.',
   'Could not save the photo. Please try again.':
       'ഫോട്ടോ സേവ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കുക.',
+  // ---- District identities
+  'The capital':
+      'തലസ്ഥാനം',
+  'Cashew & coast':
+      'കശുവണ്ടിയും കടലോരവും',
+  'Rivers & forests':
+      'പുഴകളും കാടുകളും',
+  'Backwaters':
+      'കായൽനാട്',
+  'Letters & latex':
+      'അക്ഷരവും റബ്ബറും',
+  'High ranges':
+      'ഹൈറേഞ്ച്',
+  'Port city':
+      'തുറമുഖ നഗരം',
+  'Cultural capital':
+      'സാംസ്കാരിക തലസ്ഥാനം',
+  'Rice bowl':
+      'നെല്ലറ',
+  'Football heartland':
+      'ഫുട്ബോളിന്റെ നാട്',
+  'Malabar coast':
+      'മലബാർ തീരം',
+  'Coffee hills':
+      'കാപ്പിമലകൾ',
+  'Looms & Theyyam':
+      'തറിയും തെയ്യവും',
+  'Forts & coast':
+      'കോട്ടകളും കടലോരവും',
+  'Call the district office':
+      'ജില്ലാ ഓഫീസിലേക്ക് വിളിക്കുക',
+  // ---- District tiles
+  '1 area':
+      '1 ഏരിയ',
+  // ---- Kerala map
+  'EXPLORE BY DISTRICT':
+      'ജില്ല തിരിച്ച് അറിയാം',
+  'district committees':
+      'ജില്ലാ കമ്മിറ്റികൾ',
+  'Tap a district on the map to meet its secretary and reach the office.':
+      'സെക്രട്ടറിയെ അറിയാനും ഓഫീസുമായി ബന്ധപ്പെടാനും മാപ്പിൽ ഒരു ജില്ല തൊടുക.',
+  'Tap the map':
+      'മാപ്പിൽ തൊടുക',
+  'Map: DataMeet (CC BY 2.5)':
+      'മാപ്പ്: DataMeet (CC BY 2.5)',
+  'District Secretary':
+      'ജില്ലാ സെക്രട്ടറി',
 };
 
 // ------------------------------------------------- names and places (by word)

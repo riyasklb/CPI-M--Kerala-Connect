@@ -7,6 +7,8 @@ import '../../organisation/org_ui.dart';
 import '../../organisation/screens/membership_screen.dart';
 import '../../l10n/l10n.dart';
 import '../public_content.dart';
+import 'district_identity.dart';
+import 'kerala_map.dart';
 import 'leadership_screen.dart';
 import 'news_feed_screen.dart' show PublicationStrip, SocialRow;
 import 'visitor_widgets.dart';
@@ -50,9 +52,9 @@ class ExploreOrganisationScreen extends StatelessWidget {
               const _FindCommitteeBar(),
               if (repo.isLoaded) ...[
                 const VisitorSectionTitle('Committees in Kerala'),
+                const KeralaDistrictMap(),
+                const SizedBox(height: 14),
                 _StateCommitteeCard(unit: repo.root),
-                const SizedBox(height: 12),
-                _DistrictGrid(districts: repo.unitsAt(OrgLevel.district)),
               ],
               const VisitorSectionTitle('How the party is organised'),
               const _StructureLadder(),
@@ -411,101 +413,6 @@ class _StateCommitteeCard extends StatelessWidget {
   }
 }
 
-class _DistrictGrid extends StatelessWidget {
-  const _DistrictGrid({required this.districts});
-
-  final List<OrgUnit> districts;
-
-  @override
-  Widget build(BuildContext context) {
-    final repo = OrgRepository.instance;
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        mainAxisExtent: 76,
-      ),
-      itemCount: districts.length,
-      itemBuilder: (context, i) {
-        final d = districts[i];
-        final areas = repo.childrenOf(d.id).length;
-        // Pops in one after another when the tab opens.
-        return TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: 1),
-          duration: Duration(milliseconds: 350 + i * 45),
-          curve: Curves.easeOutCubic,
-          builder: (context, v, child) => Opacity(
-            opacity: v,
-            child: Transform.translate(offset: Offset(0, 14 * (1 - v)), child: child),
-          ),
-          child: Material(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () => openCommittee(context, d),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: OrgColors.line),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: OrgLevel.district.color.withValues(alpha: 0.10),
-                      ),
-                      child: Icon(OrgLevel.district.icon, color: OrgLevel.district.color, size: 19),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Long names (Thiruvananthapuram) shrink to fit.
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              d.place,
-                              maxLines: 1,
-                              style: const TextStyle(
-                                color: OrgColors.text,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            areas == 1 ? '1 area committee' : '$areas area committees',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: OrgColors.muted, fontSize: 11.5),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
 /// One committee in a list: level icon, name, place (and where it sits).
 class _UnitRow extends StatelessWidget {
   const _UnitRow({required this.unit, this.showPath = false});
@@ -601,7 +508,11 @@ class CommitteeScreen extends StatelessWidget {
                   Positioned(
                     right: -40,
                     bottom: -40,
-                    child: Icon(unit.level.icon, size: 200, color: Colors.white.withValues(alpha: 0.08)),
+                    child: Icon(
+                      unit.level == OrgLevel.district ? districtIdentity(unit.id).icon : unit.level.icon,
+                      size: 200,
+                      color: Colors.white.withValues(alpha: 0.10),
+                    ),
                   ),
                   Padding(
                     padding: EdgeInsets.fromLTRB(4, top + 2, 20, 22),
@@ -768,8 +679,8 @@ class CommitteeScreen extends StatelessWidget {
               ),
               for (final c in children)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: _UnitRow(unit: c),
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, c.level == OrgLevel.district ? 12 : 8),
+                  child: c.level == OrgLevel.district ? DistrictCard(unit: c) : _UnitRow(unit: c),
                 ),
             ],
             const VisitorSectionTitle('Get involved here'),
