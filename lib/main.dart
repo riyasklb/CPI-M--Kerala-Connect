@@ -4,6 +4,8 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import 'backend/backend.dart';
+import 'chat/chat_list_screen.dart';
+import 'chat/chat_service.dart';
 import 'home/donate_screen.dart';
 import 'home/home_pages.dart';
 import 'home/login_screen.dart';
@@ -335,7 +337,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
             right: 13,
             bottom: MediaQuery.of(context).padding.bottom + 2,
             child: ListenableBuilder(
-              listenable: _session,
+              listenable: Listenable.merge([_session, ChatService.instance]),
               builder: (context, _) => _buildFloatingBottomNav(),
             ),
           ),
@@ -1352,10 +1354,17 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
       : switch (index) {
         1 => const OrganisationHubScreen(),
         2 => const OrgMeetingsScreen(),
+        4 => const ChatListScreen(),
         _ => const OrgTasksScreen(),
       };
 
   Widget _buildFloatingBottomNav() {
+    // Signed out while on a members-only tab: back to Home.
+    if (_isGuest && _selectedNavIndex > 3) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _selectedNavIndex = 0);
+      });
+    }
     // Filled icons for every tab, as in the reference. Visitors get
     // public tabs; members get their party work.
     final items = _isGuest
@@ -1370,6 +1379,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
             (icon: Icons.account_tree_rounded, label: 'Party'),
             (icon: Icons.event_note_rounded, label: 'Meetings'),
             (icon: Icons.assignment_turned_in_rounded, label: 'Tasks'),
+            if (AppFeatures.chat) (icon: Icons.forum_rounded, label: 'Chats'),
           ];
 
     return Container(
@@ -1469,12 +1479,29 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(
-                                item.icon,
-                                size: 23,
-                                color: isSelected
+                              Badge(
+                                // Unread chat messages on the Chats tab.
+                                isLabelVisible: item.label == 'Chats' &&
+                                    ChatService.instance.totalUnread > 0,
+                                label: Text(
+                                  ChatService.instance.totalUnread > 99
+                                      ? '99+'
+                                      : '${ChatService.instance.totalUnread}',
+                                ),
+                                backgroundColor: isSelected
                                     ? Colors.white
-                                    : const Color(0xFF5B5F66),
+                                    : const Color(0xFFD50F0F),
+                                textColor: isSelected
+                                    ? const Color(0xFFD50F0F)
+                                    : Colors.white,
+                                offset: const Offset(9, -5),
+                                child: Icon(
+                                  item.icon,
+                                  size: 23,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : const Color(0xFF5B5F66),
+                                ),
                               ),
                               const SizedBox(height: 2),
                               Text(

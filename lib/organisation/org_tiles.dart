@@ -278,8 +278,22 @@ class ActionTile extends StatelessWidget {
             tooltip: tr(canUpdate
                 ? 'Mark as ${action.status.next.label.toLowerCase()}'
                 : action.status.label),
-            onPressed: canUpdate ? () => repo.advanceAction(action.id) : null,
-            icon: Icon(action.status.icon, color: action.status.color),
+            // Someone who may not update it is told who can, rather than
+            // the tap doing nothing.
+            onPressed: canUpdate
+                ? () => repo.advanceAction(action.id)
+                : () => showOrgSnack(
+                      context,
+                      'Only {0} or the {1} secretary can update this task.'
+                          .replaceFirst('{0}', assignee.name)
+                          .replaceFirst('{1}', unit.name),
+                    ),
+            icon: Icon(
+              action.status.icon,
+              color: canUpdate
+                  ? action.status.color
+                  : action.status.color.withValues(alpha: 0.4),
+            ),
           ),
           Expanded(
             child: Padding(

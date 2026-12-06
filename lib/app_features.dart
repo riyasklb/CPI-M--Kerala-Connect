@@ -7,4 +7,7 @@ class AppFeatures {
   /// replies and passing on. Hidden for now: the tables, rules and screens
   /// stay in place.
   static const bool circulars = false;
+
+  /// Committee and branch group chats and one-to-one messages.
+  static const bool chat = true;
 }

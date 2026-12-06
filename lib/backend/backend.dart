@@ -5,6 +5,8 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../app_features.dart';
+import '../chat/chat_service.dart';
 import '../l10n/l10n.dart';
 import '../organisation/data/org_models.dart';
 import '../organisation/data/org_repository.dart';
@@ -56,6 +58,7 @@ class Backend {
     db.auth.onAuthStateChange.listen((state) {
       // The session ended on its own (expired or revoked): back to visitor.
       if (state.event == AuthChangeEvent.signedOut && !OrgSession.instance.isGuest) {
+        ChatService.instance.stop();
         OrgRepository.instance.clearPrivateData();
         OrgSession.instance.signOut();
       }
@@ -124,7 +127,10 @@ class Backend {
         .maybeSingle();
     if (me == null) return SignInResult.notRegistered;
     await _loadEverything();
-    return _startSession(me['id'] as String, me['home_branch_id'] as String?);
+    final result = _startSession(me['id'] as String, me['home_branch_id'] as String?);
+    // Chats load in the background; the app opens without waiting for them.
+    if (result == SignInResult.ok && AppFeatures.chat) unawaited(ChatService.instance.start());
+    return result;
   }
 
   /// Picks how the app opens for this person from the positions they hold:
@@ -152,6 +158,7 @@ class Backend {
   }
 
   static Future<void> signOut() async {
+    await ChatService.instance.stop();
     try {
       await db.auth.signOut();
     } catch (_) {
