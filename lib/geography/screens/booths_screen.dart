@@ -240,8 +240,9 @@ class BoothDetailScreen extends StatelessWidget {
             VoterListButton(
               scope: VoterScope.booth(b.id),
               title: 'Booth ${b.partNumber} voters',
-              subtitle: 'Search, filter, families and field notes',
+              subtitle: 'Search, filter, update and track house visits',
             ),
+            if (ac != null) RollImportStatusLine(ac: ac.number, part: b.partNumber),
             if (sections.isNotEmpty) ...[
               const SizedBox(height: 22),
               const OrgSectionTitle('Areas in this booth'),
@@ -618,7 +619,7 @@ class _AddRollSheetState extends State<_AddRollSheet> {
     }
     setState(() => _saving = true);
     try {
-      await GeoRepository.instance.addRoll(
+      final queued = await GeoRepository.instance.addRoll(
         part: widget.booth,
         bytes: bytes,
         fileName: f.name,
@@ -631,7 +632,12 @@ class _AddRollSheetState extends State<_AddRollSheet> {
       );
       if (!mounted) return;
       Navigator.of(context).pop();
-      showOrgSnack(context, 'Roll PDF added. It waits for a verifier.');
+      showOrgSnack(
+        context,
+        queued
+            ? 'Roll PDF added. Its voters will be added by about ${rollClock(nextRollImportCheck())}.'
+            : 'Roll PDF added. It waits for a verifier.',
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);

@@ -4,10 +4,13 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
-import '../../organisation/widgets/form_widgets.dart';
 import '../geo_repository.dart';
 import '../geo_ui.dart';
 import 'voter_data.dart';
+import 'voter_update_screen.dart';
+import 'voter_widgets.dart';
+
+export 'voter_widgets.dart' show VoterTile;
 
 /// Voter list for a booth, a whole panchayat or a ward, with a Families tab.
 /// Only people with a booths & wards role for this area (and the State
@@ -26,10 +29,21 @@ class _VoterListScreenState extends State<VoterListScreen> {
   VoterSummary? _summary;
   bool _summaryFailed = false;
 
+  /// Bumped when the other tab saved something, so each tab reloads.
+  final _votersRevision = ValueNotifier(0);
+  final _familiesRevision = ValueNotifier(0);
+
   @override
   void initState() {
     super.initState();
     _loadSummary();
+  }
+
+  @override
+  void dispose() {
+    _votersRevision.dispose();
+    _familiesRevision.dispose();
+    super.dispose();
   }
 
   Future<void> _loadSummary() async {
@@ -55,11 +69,15 @@ class _VoterListScreenState extends State<VoterListScreen> {
           title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w800)),
           bottom: isWard && s != null && s.total == 0
               ? null
-              : const TabBar(
+              : TabBar(
                   labelColor: OrgColors.brandRed,
                   indicatorColor: OrgColors.brandRed,
                   unselectedLabelColor: OrgColors.muted,
-                  tabs: [Tab(text: 'Voters'), Tab(text: 'Families')],
+                  labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  tabs: [
+                    Tab(text: tr(s == null ? 'Voters' : 'Voters (${s.total})')),
+                    Tab(text: tr(s == null ? 'Families' : 'Families (${s.households})')),
+                  ],
                 ),
         ),
         body: s == null
@@ -72,41 +90,25 @@ class _VoterListScreenState extends State<VoterListScreen> {
                 ? _WardNotLoaded(wardId: widget.scope.wardId!)
                 : TabBarView(
                     children: [
-                      _VotersTab(scope: widget.scope, summary: s, onChanged: _loadSummary),
-                      _FamiliesTab(scope: widget.scope),
+                      _VotersTab(
+                        scope: widget.scope,
+                        summary: s,
+                        revision: _votersRevision,
+                        onChanged: () {
+                          _loadSummary();
+                          _familiesRevision.value++;
+                        },
+                      ),
+                      _FamiliesTab(
+                        scope: widget.scope,
+                        revision: _familiesRevision,
+                        onChanged: () {
+                          _loadSummary();
+                          _votersRevision.value++;
+                        },
+                      ),
                     ],
                   ),
-      ),
-    );
-  }
-}
-
-class _SummaryStrip extends StatelessWidget {
-  const _SummaryStrip({required this.summary});
-
-  final VoterSummary summary;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget cell(String v, String label, Color c) => Expanded(
-          child: Column(
-            children: [
-              Text(v, style: TextStyle(color: c, fontSize: 18, fontWeight: FontWeight.w800)),
-              Text(label, textAlign: TextAlign.center, style: const TextStyle(color: OrgColors.muted, fontSize: 10.5)),
-            ],
-          ),
-        );
-    return OrgCard(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-      child: Row(
-        children: [
-          cell('${summary.total}', 'Voters', OrgColors.brandRed),
-          cell('${summary.men}', 'Men', OrgColors.info),
-          cell('${summary.women}', 'Women', const Color(0xFF9E2F6E)),
-          cell('${summary.firstTime}', 'Age 18–21', OrgColors.success),
-          cell('${summary.overseas}', 'Overseas', OrgColors.warning),
-          cell('${summary.households}', 'Families', OrgColors.text),
-        ],
       ),
     );
   }
@@ -115,10 +117,11 @@ class _SummaryStrip extends StatelessWidget {
 // ------------------------------------------------------------------ voters
 
 class _VotersTab extends StatefulWidget {
-  const _VotersTab({required this.scope, required this.summary, required this.onChanged});
+  const _VotersTab({required this.scope, required this.summary, required this.revision, required this.onChanged});
 
   final VoterScope scope;
   final VoterSummary summary;
+  final ValueNotifier<int> revision;
   final VoidCallback onChanged;
 
   @override
@@ -127,6 +130,7 @@ class _VotersTab extends StatefulWidget {
 
 class _VotersTabState extends State<_VotersTab> with AutomaticKeepAliveClientMixin {
   VoterFilter _filter = const VoterFilter();
+  final _search = TextEditingController();
   final List<Voter> _voters = [];
   int _total = 0;
   bool _loading = false;
@@ -134,26 +138,21 @@ class _VotersTabState extends State<_VotersTab> with AutomaticKeepAliveClientMix
   Timer? _debounce;
   int _request = 0;
 
-  static const _ages = <String, (int?, int?)>{
-    'Any age': (null, null),
-    '18–21': (18, 21),
-    '22–35': (22, 35),
-    '36–59': (36, 59),
-    '60+': (60, null),
-  };
-
   @override
   bool get wantKeepAlive => true;
 
   @override
   void initState() {
     super.initState();
+    widget.revision.addListener(_reload);
     _reload();
   }
 
   @override
   void dispose() {
+    widget.revision.removeListener(_reload);
     _debounce?.cancel();
+    _search.dispose();
     super.dispose();
   }
 
@@ -174,7 +173,12 @@ class _VotersTabState extends State<_VotersTab> with AutomaticKeepAliveClientMix
         _loading = false;
       });
     } catch (_) {
-      if (mounted && req == _request) setState(() => _failed = true);
+      if (mounted && req == _request) {
+        setState(() {
+          _failed = true;
+          _loading = false;
+        });
+      }
     }
   }
 
@@ -205,31 +209,40 @@ class _VotersTabState extends State<_VotersTab> with AutomaticKeepAliveClientMix
     }
   }
 
-  String get _ageKey =>
-      _ages.entries.firstWhere((e) => e.value == (_filter.ageMin, _filter.ageMax), orElse: () => _ages.entries.first).key;
+  Future<void> _open(int i) async {
+    final changed = await VoterUpdateScreen.open(context, List.of(_voters), i, onSaved: (v) {
+      final at = _voters.indexWhere((x) => x.id == v.id);
+      if (at >= 0 && mounted) setState(() => _voters[at] = v);
+    });
+    if (changed) widget.onChanged();
+  }
+
+  Future<void> _openFilters() async {
+    final f = await showOrgSheet<VoterFilter>(context, _FilterSheet(filter: _filter));
+    if (f != null) _setFilter(f);
+  }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
     return RefreshIndicator(
       color: OrgColors.brandRed,
-      onRefresh: _reload,
+      onRefresh: () async {
+        widget.onChanged();
+        await _reload();
+      },
       child: ListView.builder(
         padding: EdgeInsets.fromLTRB(16, 12, 16, 32 + MediaQuery.paddingOf(context).bottom),
         itemCount: _voters.length + 2,
         itemBuilder: (context, i) {
-          if (i == 0) return _filters();
+          if (i == 0) return _header();
           if (i == _voters.length + 1) return _footer();
-          final v = _voters[i - 1];
           return Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: VoterTile(
-              voter: v,
+              voter: _voters[i - 1],
               showBooth: widget.scope.partId == null,
-              onSaved: () {
-                _reload();
-                widget.onChanged();
-              },
+              onTap: () => _open(i - 1),
             ),
           );
         },
@@ -237,51 +250,60 @@ class _VotersTabState extends State<_VotersTab> with AutomaticKeepAliveClientMix
     );
   }
 
-  Widget _filters() {
+  Widget _header() {
+    final s = widget.summary;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _SummaryStrip(summary: widget.summary),
+        _FieldWorkCard(
+          summary: s,
+          leaning: VoterLeaning.parse(_filter.leaning),
+          need: VoterNeed.parse(_filter.need),
+          onLeaning: (l) => _setFilter(_filter.copyWith(leaning: _filter.leaning == l.db ? null : l.db)),
+          onNeed: (n) => _setFilter(_filter.copyWith(need: _filter.need == n.db ? null : n.db)),
+          onNotUpdated: () => _setFilter(_filter.copyWith(updated: _filter.updated == false ? null : false)),
+        ),
         const SizedBox(height: 12),
         TextField(
+          controller: _search,
           onChanged: (v) => _setFilter(_filter.copyWith(search: v), debounce: true),
-          decoration: orgInput('Name, house, voter ID or serial number', icon: Icons.search_rounded),
+          decoration: orgInput('Name, house, voter ID, serial or phone', icon: Icons.search_rounded).copyWith(
+            suffixIcon: _search.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: tr('Clear'),
+                    icon: const Icon(Icons.close_rounded, color: OrgColors.muted),
+                    onPressed: () {
+                      _search.clear();
+                      _setFilter(_filter.copyWith(search: ''));
+                    },
+                  ),
+          ),
         ),
         const SizedBox(height: 10),
-        PillChoice(
-          options: const ['Everyone', 'Men', 'Women'],
-          value: switch (_filter.gender) { 'male' => 'Men', 'female' => 'Women', _ => 'Everyone' },
-          onChanged: (v) => _setFilter(_filter.copyWith(gender: switch (v) { 'Men' => 'male', 'Women' => 'female', _ => null })),
-        ),
-        const SizedBox(height: 8),
-        PillChoice(
-          options: _ages.keys.toList(),
-          value: _ageKey,
-          onChanged: (v) => _setFilter(_filter.copyWith(ageMin: _ages[v]!.$1, ageMax: _ages[v]!.$2)),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            FilterChip(
-              label: const Text('Overseas voters'),
-              selected: _filter.overseasOnly,
-              onSelected: (on) => _setFilter(_filter.copyWith(overseasOnly: on)),
-            ),
-            _StatusFilter(
-              value: _filter.status,
-              onChanged: (v) => _setFilter(_filter.copyWith(status: v)),
-            ),
-          ],
-        ),
+        _QuickFilters(filter: _filter, onChanged: _setFilter, onMore: _openFilters),
         const SizedBox(height: 10),
         if (!_failed && !(_loading && _voters.isEmpty))
-          Text(
-            _filter.isEmpty ? '$_total voters' : '$_total match',
-            style: const TextStyle(color: OrgColors.muted, fontSize: 13),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _filter.isEmpty ? '$_total voters' : '$_total of ${s.total} voters',
+                  style: const TextStyle(color: OrgColors.muted, fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+              if (!_filter.isEmpty)
+                TextButton(
+                  onPressed: () {
+                    _search.clear();
+                    _setFilter(const VoterFilter());
+                  },
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                  child: const Text('Clear filters', style: TextStyle(color: OrgColors.brandRed)),
+                ),
+            ],
           ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
       ],
     );
   }
@@ -299,7 +321,14 @@ class _VotersTabState extends State<_VotersTab> with AutomaticKeepAliveClientMix
         child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
       );
     }
-    if (_voters.isEmpty) return const EmptyHint(icon: Icons.person_search_rounded, message: 'No voters match.');
+    if (_voters.isEmpty) {
+      return EmptyHint(
+        icon: Icons.person_search_rounded,
+        message: _filter.updated == false && _filter.count == 1 && _filter.search.isEmpty
+            ? 'Everyone here is updated. Well done!'
+            : 'No voters match.',
+      );
+    }
     if (_voters.length < _total) {
       return OutlinedButton(
         onPressed: _more,
@@ -311,186 +340,368 @@ class _VotersTabState extends State<_VotersTab> with AutomaticKeepAliveClientMix
   }
 }
 
-class _StatusFilter extends StatelessWidget {
-  const _StatusFilter({required this.value, required this.onChanged});
+/// Our side's progress for this list: how many updated, how they lean,
+/// and who needs help. Every number is a shortcut to that list.
+class _FieldWorkCard extends StatelessWidget {
+  const _FieldWorkCard({
+    required this.summary,
+    required this.leaning,
+    required this.need,
+    required this.onLeaning,
+    required this.onNeed,
+    required this.onNotUpdated,
+  });
 
-  final String? value;
-  final ValueChanged<String?> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final label = value == null
-        ? 'Any status'
-        : value == 'none'
-            ? 'Not marked'
-            : VoterStatus.parse(value)?.label ?? 'Status';
-    return PopupMenuButton<String>(
-      onSelected: (v) => onChanged(v == 'any' ? null : v),
-      itemBuilder: (_) => [
-        PopupMenuItem(value: 'any', child: Text(tr('Any status'))),
-        PopupMenuItem(value: 'none', child: Text(tr('Not marked'))),
-        for (final s in VoterStatus.values) PopupMenuItem(value: s.db, child: Text(tr(s.label))),
-      ],
-      child: Chip(
-        avatar: const Icon(Icons.flag_outlined, size: 18),
-        label: Text(label),
-        backgroundColor: value == null ? null : OrgColors.brandRed.withValues(alpha: 0.1),
-      ),
-    );
-  }
-}
-
-/// One voter row; tap for details and field notes.
-class VoterTile extends StatelessWidget {
-  const VoterTile({super.key, required this.voter, required this.onSaved, this.showBooth = false});
-
-  final Voter voter;
-  final VoidCallback onSaved;
-  final bool showBooth;
+  final VoterSummary summary;
+  final VoterLeaning? leaning;
+  final VoterNeed? need;
+  final ValueChanged<VoterLeaning> onLeaning;
+  final ValueChanged<VoterNeed> onNeed;
+  final VoidCallback onNotUpdated;
 
   @override
   Widget build(BuildContext context) {
-    final v = voter;
+    final s = summary;
+    final left = s.total - s.updated;
+    final away = s.statuses.entries.where((e) => e.value > 0).toList();
     return OrgCard(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      onTap: () => showOrgSheet<bool>(context, _VoterSheet(voter: v)).then((saved) {
-        if (saved == true) onSaved();
-      }),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            width: 44,
-            child: Column(
-              children: [
-                Text('${v.serial}', style: const TextStyle(color: OrgColors.brandRed, fontSize: 15, fontWeight: FontWeight.w800)),
-                if (showBooth) Text('B ${v.partNumber}', style: const TextStyle(color: OrgColors.muted, fontSize: 10.5)),
-              ],
-            ),
+          Text(
+            '${s.total} voters · ${s.men} men · ${s.women} women'
+            '${s.thirdGender > 0 ? ' · ${s.thirdGender} third gender' : ''} · ${s.households} families',
+            style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(v.name, style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w700)),
-                if (v.relationName != null)
-                  Text('${tr(v.relationLabel)}: ${v.relationName}',
-                      style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
-                if (v.house != null)
-                  Text(v.house!, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
-              ],
+          const SizedBox(height: 12),
+          UpdateProgress(done: s.updated, total: s.total),
+          if (left > 0) ...[
+            const SizedBox(height: 8),
+            InkWell(
+              onTap: onNotUpdated,
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    const Icon(Icons.pending_actions_rounded, size: 16, color: OrgColors.brandRed),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text('$left not updated yet. Show them',
+                          style: const TextStyle(color: OrgColors.brandRed, fontSize: 13, fontWeight: FontWeight.w700)),
+                    ),
+                    const Icon(Icons.chevron_right_rounded, size: 18, color: OrgColors.brandRed),
+                  ],
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: 6),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          ],
+          const SizedBox(height: 14),
+          Row(
             children: [
-              Text('${v.age ?? '–'} ${v.genderShort}',
-                  style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 4),
-              if (v.status != null) TextPill(text: v.status!.label, color: OrgColors.warning),
-              if (v.isOverseas && v.status == null) const TextPill(text: 'Overseas', color: OrgColors.info),
+              const Expanded(
+                child: Text('Political leaning',
+                    style: TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w800)),
+              ),
+              Text('${s.assessed} marked', style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
             ],
           ),
+          const SizedBox(height: 8),
+          LeaningBar(counts: s.leanings, onTap: onLeaning, selected: leaning),
+          if (s.needs.values.any((n) => n > 0) || away.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            const Text('Needs and whereabouts',
+                style: TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final e in s.needs.entries)
+                  if (e.value > 0)
+                    _CountChip(
+                      icon: e.key.icon,
+                      text: e.key.label,
+                      count: e.value,
+                      color: e.key == VoterNeed.followUp ? OrgColors.brandRed : OrgColors.info,
+                      selected: need == e.key,
+                      onTap: () => onNeed(e.key),
+                    ),
+                for (final e in away)
+                  _CountChip(icon: e.key.icon, text: e.key.label, count: e.value, color: OrgColors.warning),
+              ],
+            ),
+          ],
+          if (s.updated == 0) ...[
+            const SizedBox(height: 10),
+            const GeoNote('Tap a voter to record what you learn on a house visit. '
+                'Use "Save & next" to go through a family quickly.',
+                icon: Icons.tips_and_updates_outlined),
+          ],
         ],
       ),
     );
   }
 }
 
-class _VoterSheet extends StatefulWidget {
-  const _VoterSheet({required this.voter});
+class _CountChip extends StatelessWidget {
+  const _CountChip({
+    required this.icon,
+    required this.text,
+    required this.count,
+    required this.color,
+    this.selected = false,
+    this.onTap,
+  });
 
-  final Voter voter;
-
-  @override
-  State<_VoterSheet> createState() => _VoterSheetState();
-}
-
-class _VoterSheetState extends State<_VoterSheet> {
-  late VoterStatus? _status = widget.voter.status;
-  late final _employment = TextEditingController(text: widget.voter.employment ?? '');
-  late final _remark = TextEditingController(text: widget.voter.remark);
-  bool _saving = false;
-
-  @override
-  void dispose() {
-    _employment.dispose();
-    _remark.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    setState(() => _saving = true);
-    try {
-      await VoterData.setNote(widget.voter.id, status: _status, employment: _employment.text, remark: _remark.text);
-      if (!mounted) return;
-      Navigator.of(context).pop(true);
-      showOrgSnack(context, 'Saved.');
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _saving = false);
-      showOrgSnack(context, geoErrorText(e));
-    }
-  }
+  final IconData icon;
+  final String text;
+  final int count;
+  final Color color;
+  final bool selected;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final v = widget.voter;
-    return OrgSheet(
-      title: v.name,
-      subtitle: 'Booth ${v.partNumber} · Serial ${v.serial}',
-      children: [
-        OrgCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              GeoFact(v.relationLabel, v.relationName),
-              GeoFact('House', v.house),
-              GeoFact('Age / gender', '${v.age ?? '–'} · ${switch (v.gender) { 'male' => tr('Man'), 'female' => tr('Woman'), 'third_gender' => tr('Third gender'), _ => '' }}'),
-              GeoFact('Voter ID', v.epic),
-              GeoFact('Section', v.section == 999 ? 'Overseas electors' : '${v.section}'),
-              GeoFact('Family', v.householdLabel),
-            ],
-          ),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(7, 4, 9, 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: selected ? 0.18 : 0.08),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: selected ? color : Colors.transparent),
         ),
-        const SizedBox(height: 16),
-        const Text('Field notes', style: TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800)),
-        const GeoNote('Seen only by booths & wards admins for this area. Every change is recorded.',
-            icon: Icons.lock_outline_rounded),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            ChoiceChip(
-              label: const Text('No status'),
-              selected: _status == null,
-              onSelected: (_) => setState(() => _status = null),
-            ),
-            for (final s in VoterStatus.values)
-              ChoiceChip(
-                label: Text(s.label),
-                selected: _status == s,
-                onSelected: (_) => setState(() => _status = s),
-              ),
+            Icon(icon, size: 13, color: color),
+            const SizedBox(width: 4),
+            Text(text, style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w600)),
+            const SizedBox(width: 5),
+            Text('$count', style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w800)),
           ],
         ),
-        const SizedBox(height: 12),
-        TextField(controller: _employment, decoration: orgInput('Employment (optional)', icon: Icons.work_outline_rounded)),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _remark,
-          minLines: 2,
-          maxLines: 4,
-          decoration: orgInput('Remark', icon: Icons.notes_rounded),
-        ),
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          style: orgFilledButton,
-          child: Text(_saving ? 'Saving…' : 'Save'),
+      ),
+    );
+  }
+}
+
+/// One row of the most-used filters, plus a "Filters" button for the rest.
+class _QuickFilters extends StatelessWidget {
+  const _QuickFilters({required this.filter, required this.onChanged, required this.onMore});
+
+  final VoterFilter filter;
+  final ValueChanged<VoterFilter> onChanged;
+  final VoidCallback onMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = filter;
+    final chips = <Widget>[
+      SoftChip(
+        label: 'Not updated',
+        icon: Icons.pending_actions_rounded,
+        selected: f.updated == false,
+        onTap: () => onChanged(f.copyWith(updated: f.updated == false ? null : false)),
+      ),
+      SoftChip(
+        label: 'Supporters',
+        dot: VoterLeaning.supporter.color,
+        color: VoterLeaning.supporter.color,
+        selected: f.leaning == VoterLeaning.supporter.db,
+        onTap: () => onChanged(f.copyWith(leaning: f.leaning == VoterLeaning.supporter.db ? null : VoterLeaning.supporter.db)),
+      ),
+      SoftChip(
+        label: 'Undecided',
+        dot: VoterLeaning.undecided.color,
+        color: VoterLeaning.undecided.color,
+        selected: f.leaning == VoterLeaning.undecided.db,
+        onTap: () => onChanged(f.copyWith(leaning: f.leaning == VoterLeaning.undecided.db ? null : VoterLeaning.undecided.db)),
+      ),
+      SoftChip(
+        label: 'Visit again',
+        icon: VoterNeed.followUp.icon,
+        selected: f.need == VoterNeed.followUp.db,
+        onTap: () => onChanged(f.copyWith(need: f.need == VoterNeed.followUp.db ? null : VoterNeed.followUp.db)),
+      ),
+      SoftChip(
+        label: 'First-time 18–21',
+        icon: Icons.cake_outlined,
+        selected: f.ageMin == 18 && f.ageMax == 21,
+        onTap: () => onChanged(f.ageMin == 18 && f.ageMax == 21
+            ? f.copyWith(ageMin: null, ageMax: null)
+            : f.copyWith(ageMin: 18, ageMax: 21)),
+      ),
+      SoftChip(
+        label: '60+',
+        icon: Icons.elderly_rounded,
+        selected: f.ageMin == 60 && f.ageMax == null,
+        onTap: () => onChanged(f.ageMin == 60 && f.ageMax == null
+            ? f.copyWith(ageMin: null, ageMax: null)
+            : f.copyWith(ageMin: 60, ageMax: null)),
+      ),
+      SoftChip(
+        label: 'Abroad',
+        icon: VoterStatus.abroad.icon,
+        selected: f.status == VoterStatus.abroad.db,
+        onTap: () => onChanged(f.copyWith(status: f.status == VoterStatus.abroad.db ? null : VoterStatus.abroad.db)),
+      ),
+    ];
+    return SizedBox(
+      height: 40,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          Material(
+            color: f.count > 0 ? OrgColors.text : OrgColors.cardTop,
+            shape: StadiumBorder(side: BorderSide(color: f.count > 0 ? OrgColors.text : OrgColors.line, width: 1.2)),
+            child: InkWell(
+              customBorder: const StadiumBorder(),
+              onTap: onMore,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.tune_rounded, size: 16, color: f.count > 0 ? Colors.white : OrgColors.text),
+                    const SizedBox(width: 5),
+                    Text(
+                      f.count > 0 ? 'Filters (${f.count})' : 'Filters',
+                      style: TextStyle(
+                        color: f.count > 0 ? Colors.white : OrgColors.text,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          for (final c in chips) Padding(padding: const EdgeInsets.only(left: 8), child: c),
+        ],
+      ),
+    );
+  }
+}
+
+/// All filters in one sheet. Returns the new filter, or null if closed.
+class _FilterSheet extends StatefulWidget {
+  const _FilterSheet({required this.filter});
+
+  final VoterFilter filter;
+
+  @override
+  State<_FilterSheet> createState() => _FilterSheetState();
+}
+
+class _FilterSheetState extends State<_FilterSheet> {
+  late VoterFilter _f = widget.filter;
+
+  static const _ages = <String, (int?, int?)>{
+    'Any age': (null, null),
+    '18–21': (18, 21),
+    '22–35': (22, 35),
+    '36–59': (36, 59),
+    '60+': (60, null),
+    '85+': (85, null),
+  };
+
+  void _set(VoterFilter f) => setState(() => _f = f);
+
+  Widget _row(List<Widget> chips) => Wrap(spacing: 8, runSpacing: 8, children: chips);
+
+  @override
+  Widget build(BuildContext context) {
+    final f = _f;
+    return OrgSheet(
+      title: 'Filter voters',
+      subtitle: 'Combine as many as you need.',
+      children: [
+        const SmallHeading('Our update'),
+        _row([
+          SoftChip(label: 'Any', selected: f.updated == null, onTap: () => _set(f.copyWith(updated: null))),
+          SoftChip(label: 'Updated', icon: Icons.check_circle_outline_rounded, selected: f.updated == true,
+              onTap: () => _set(f.copyWith(updated: true))),
+          SoftChip(label: 'Not updated', icon: Icons.pending_actions_rounded, selected: f.updated == false,
+              onTap: () => _set(f.copyWith(updated: false))),
+        ]),
+        const SmallHeading('Political leaning'),
+        _row([
+          SoftChip(label: 'Any', selected: f.leaning == null, onTap: () => _set(f.copyWith(leaning: null))),
+          SoftChip(label: 'Not marked', selected: f.leaning == 'none', onTap: () => _set(f.copyWith(leaning: 'none'))),
+          for (final l in VoterLeaning.values)
+            SoftChip(label: l.label, dot: l.color, color: l.color, selected: f.leaning == l.db,
+                onTap: () => _set(f.copyWith(leaning: l.db))),
+        ]),
+        const SmallHeading('Where they are now'),
+        _row([
+          SoftChip(label: 'Any', selected: f.status == null, onTap: () => _set(f.copyWith(status: null))),
+          SoftChip(label: 'Living here', icon: Icons.home_outlined, selected: f.status == 'none',
+              onTap: () => _set(f.copyWith(status: 'none'))),
+          for (final s in VoterStatus.values)
+            SoftChip(label: s.label, icon: s.icon, color: OrgColors.warning, selected: f.status == s.db,
+                onTap: () => _set(f.copyWith(status: s.db))),
+        ]),
+        const SmallHeading('Needs'),
+        _row([
+          SoftChip(label: 'Any', selected: f.need == null, onTap: () => _set(f.copyWith(need: null))),
+          for (final n in VoterNeed.values)
+            SoftChip(label: n.label, icon: n.icon, color: OrgColors.info, selected: f.need == n.db,
+                onTap: () => _set(f.copyWith(need: n.db))),
+        ]),
+        const SmallHeading('Gender'),
+        _row([
+          SoftChip(label: 'Everyone', selected: f.gender == null, onTap: () => _set(f.copyWith(gender: null))),
+          SoftChip(label: 'Men', selected: f.gender == 'male', onTap: () => _set(f.copyWith(gender: 'male'))),
+          SoftChip(label: 'Women', selected: f.gender == 'female', onTap: () => _set(f.copyWith(gender: 'female'))),
+        ]),
+        const SmallHeading('Age'),
+        _row([
+          for (final e in _ages.entries)
+            SoftChip(
+              label: e.key,
+              selected: (f.ageMin, f.ageMax) == e.value,
+              onTap: () => _set(f.copyWith(ageMin: e.value.$1, ageMax: e.value.$2)),
+            ),
+        ]),
+        const SmallHeading('More'),
+        _row([
+          SoftChip(
+            label: 'Overseas section of the roll',
+            icon: Icons.public_rounded,
+            selected: f.overseasOnly,
+            onTap: () => _set(f.copyWith(overseasOnly: !f.overseasOnly)),
+          ),
+          SoftChip(
+            label: 'Has a phone number',
+            icon: Icons.call_outlined,
+            selected: f.hasPhone == true,
+            onTap: () => _set(f.copyWith(hasPhone: f.hasPhone == true ? null : true)),
+          ),
+        ]),
+        const SizedBox(height: 22),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => _set(f.cleared()),
+                style: orgOutlinedButton,
+                child: const Text('Clear all'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 2,
+              child: FilledButton(
+                onPressed: () => Navigator.of(context).pop(_f),
+                style: orgFilledButton,
+                child: const Text('Show voters'),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -499,10 +710,14 @@ class _VoterSheetState extends State<_VoterSheet> {
 
 // ---------------------------------------------------------------- families
 
+enum _FamilyView { all, notStarted, partly, done, visitAgain }
+
 class _FamiliesTab extends StatefulWidget {
-  const _FamiliesTab({required this.scope});
+  const _FamiliesTab({required this.scope, required this.revision, required this.onChanged});
 
   final VoterScope scope;
+  final ValueNotifier<int> revision;
+  final VoidCallback onChanged;
 
   @override
   State<_FamiliesTab> createState() => _FamiliesTabState();
@@ -512,6 +727,7 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
   List<VoterHousehold>? _houses;
   bool _failed = false;
   String _search = '';
+  _FamilyView _view = _FamilyView.all;
   Timer? _debounce;
   int _request = 0;
 
@@ -521,21 +737,20 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
   @override
   void initState() {
     super.initState();
+    widget.revision.addListener(_load);
     _load();
   }
 
   @override
   void dispose() {
+    widget.revision.removeListener(_load);
     _debounce?.cancel();
     super.dispose();
   }
 
   Future<void> _load() async {
     final req = ++_request;
-    setState(() {
-      _houses = null;
-      _failed = false;
-    });
+    setState(() => _failed = false);
     try {
       final h = await VoterData.households(widget.scope, search: _search);
       if (mounted && req == _request) setState(() => _houses = h);
@@ -544,82 +759,214 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
     }
   }
 
+  bool _shows(VoterHousehold h) => switch (_view) {
+        _FamilyView.all => true,
+        _FamilyView.notStarted => h.updated == 0,
+        _FamilyView.partly => h.updated > 0 && !h.allUpdated,
+        _FamilyView.done => h.allUpdated,
+        _FamilyView.visitAgain => h.followUp > 0,
+      };
+
+  Future<void> _open(VoterHousehold h) async {
+    final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => _FamilyScreen(scope: widget.scope, house: h),
+    ));
+    if (changed == true) {
+      _load();
+      widget.onChanged();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final houses = _houses;
-    return ListView(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 32 + MediaQuery.paddingOf(context).bottom),
-      children: [
-        TextField(
-          onChanged: (v) {
-            _search = v;
-            _debounce?.cancel();
-            _debounce = Timer(const Duration(milliseconds: 400), _load);
-          },
-          decoration: orgInput('House name or a member\'s name', icon: Icons.search_rounded),
-        ),
-        const GeoNote('Families are grouped from the house number and name on the roll. '
-            'It is a close guess, not an official household list.'),
-        const SizedBox(height: 8),
-        if (_failed)
-          OrgCard(onTap: _load, child: const EmptyHint(icon: Icons.cloud_off_rounded, message: 'Could not load. Tap to try again.'))
-        else if (houses == null)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
-          )
-        else if (houses.isEmpty)
-          const EmptyHint(icon: Icons.home_outlined, message: 'No families match.')
-        else ...[
-          Text('${houses.length} families', style: const TextStyle(color: OrgColors.muted, fontSize: 13)),
-          const SizedBox(height: 8),
-          for (final h in houses)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: OrgCard(
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => _FamilyScreen(scope: widget.scope, house: h),
-                )),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: OrgColors.brandRed.withValues(alpha: 0.09)),
-                      child: Text('${h.members}',
-                          style: const TextStyle(color: OrgColors.brandRed, fontSize: 16, fontWeight: FontWeight.w800)),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(h.label, style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w700)),
-                          const SizedBox(height: 2),
-                          Text(
-                            [
-                              if (widget.scope.partId == null) 'Booth ${h.partNumber}',
-                              '${h.men} men · ${h.women} women',
-                              if (h.firstTime > 0) '${h.firstTime} aged 18–21',
-                            ].join(' · '),
-                            style: const TextStyle(color: OrgColors.muted, fontSize: 12),
-                          ),
-                        ],
+    final shown = houses?.where(_shows).toList();
+    final done = houses?.where((h) => h.allUpdated).length ?? 0;
+    final started = houses?.where((h) => h.updated > 0).length ?? 0;
+    return RefreshIndicator(
+      color: OrgColors.brandRed,
+      onRefresh: _load,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(16, 12, 16, 32 + MediaQuery.paddingOf(context).bottom),
+        children: [
+          if (houses != null && houses.isNotEmpty) ...[
+            OrgCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text('House visits',
+                            style: TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w800)),
                       ),
-                    ),
-                    const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
-                  ],
-                ),
+                      Text('$started started', style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  UpdateProgress(done: done, total: houses.length, compact: true),
+                  const SizedBox(height: 4),
+                  const Text('A family counts as done when every member is updated.',
+                      style: TextStyle(color: OrgColors.muted, fontSize: 11.5)),
+                ],
               ),
             ),
+            const SizedBox(height: 12),
+          ],
+          TextField(
+            onChanged: (v) {
+              _search = v;
+              _debounce?.cancel();
+              _debounce = Timer(const Duration(milliseconds: 400), _load);
+            },
+            decoration: orgInput('House name or a member\'s name', icon: Icons.search_rounded),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final (view, label) in const [
+                  (_FamilyView.all, 'All'),
+                  (_FamilyView.notStarted, 'Not visited'),
+                  (_FamilyView.partly, 'Partly done'),
+                  (_FamilyView.done, 'Done'),
+                  (_FamilyView.visitAgain, 'Visit again'),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: SoftChip(label: label, selected: _view == view, onTap: () => setState(() => _view = view)),
+                  ),
+              ],
+            ),
+          ),
+          const GeoNote('Families are grouped from the house number and name on the roll. '
+              'It is a close guess, not an official household list.'),
+          const SizedBox(height: 4),
+          if (_failed)
+            OrgCard(onTap: _load, child: const EmptyHint(icon: Icons.cloud_off_rounded, message: 'Could not load. Tap to try again.'))
+          else if (shown == null)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+            )
+          else if (shown.isEmpty)
+            const EmptyHint(icon: Icons.home_outlined, message: 'No families match.')
+          else ...[
+            Text('${shown.length} families', style: const TextStyle(color: OrgColors.muted, fontSize: 13)),
+            const SizedBox(height: 8),
+            for (final h in shown)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _FamilyTile(house: h, showBooth: widget.scope.partId == null, onTap: () => _open(h)),
+              ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
 
+class _FamilyTile extends StatelessWidget {
+  const _FamilyTile({required this.house, required this.showBooth, required this.onTap});
+
+  final VoterHousehold house;
+  final bool showBooth;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final h = house;
+    final color = h.allUpdated
+        ? OrgColors.success
+        : h.updated > 0
+            ? OrgColors.warning
+            : OrgColors.brandRed;
+    return OrgCard(
+      onTap: onTap,
+      child: Row(
+        children: [
+          SizedBox(
+            width: 44,
+            height: 44,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                CircularProgressIndicator(
+                  value: h.members == 0 ? 0 : h.updated / h.members,
+                  strokeWidth: 3.5,
+                  backgroundColor: OrgColors.line,
+                  color: color,
+                ),
+                h.allUpdated
+                    ? const Icon(Icons.check_rounded, color: OrgColors.success, size: 22)
+                    : Text('${h.members}', style: TextStyle(color: color, fontSize: 15, fontWeight: FontWeight.w800)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(h.label, style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    if (showBooth) 'Booth ${h.partNumber}',
+                    '${h.members} voters',
+                    '${h.updated} of ${h.members} updated',
+                  ].join(' · '),
+                  style: const TextStyle(color: OrgColors.muted, fontSize: 12),
+                ),
+                if (h.withUs + h.undecided + h.against + h.followUp + h.firstTime > 0) ...[
+                  const SizedBox(height: 5),
+                  Wrap(
+                    spacing: 5,
+                    runSpacing: 4,
+                    children: [
+                      if (h.withUs > 0) _Mini(color: VoterLeaning.supporter.color, text: 'With us', count: h.withUs),
+                      if (h.undecided > 0) _Mini(color: VoterLeaning.undecided.color, text: 'Undecided', count: h.undecided),
+                      if (h.against > 0) _Mini(color: VoterLeaning.opposed.color, text: 'Against', count: h.against),
+                      if (h.followUp > 0) const _Mini(color: OrgColors.brandRed, text: 'Visit again'),
+                      if (h.firstTime > 0) _Mini(color: OrgColors.success, text: 'First-time', count: h.firstTime),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
+        ],
+      ),
+    );
+  }
+}
+
+class _Mini extends StatelessWidget {
+  const _Mini({required this.color, required this.text, this.count});
+
+  final Color color;
+  final String text;
+  final int? count;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(color: color.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(20)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(text, style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w600)),
+            if (count != null) Text(' $count', style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w800)),
+          ],
+        ),
+      );
+}
+
+/// One family: its members and a button to update them one after another.
 class _FamilyScreen extends StatefulWidget {
   const _FamilyScreen({required this.scope, required this.house});
 
@@ -632,6 +979,7 @@ class _FamilyScreen extends StatefulWidget {
 
 class _FamilyScreenState extends State<_FamilyScreen> {
   List<Voter>? _members;
+  bool _changed = false;
 
   @override
   void initState() {
@@ -648,26 +996,66 @@ class _FamilyScreenState extends State<_FamilyScreen> {
     }
   }
 
+  Future<void> _open(int i) async {
+    final m = _members;
+    if (m == null || m.isEmpty) return;
+    final changed = await VoterUpdateScreen.open(context, m, i, onSaved: (v) {
+      final at = _members!.indexWhere((x) => x.id == v.id);
+      if (at >= 0 && mounted) setState(() => _members![at] = v);
+    });
+    if (changed) _changed = true;
+  }
+
   @override
   Widget build(BuildContext context) {
     final m = _members;
-    return GeoPage(
-      title: widget.house.label,
-      children: [
-        GeoNote('Booth ${widget.house.partNumber} · ${widget.house.members} voters at this house (grouped from the roll).'),
-        const SizedBox(height: 6),
-        if (m == null)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
-          )
-        else
-          for (final v in m)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: VoterTile(voter: v, onSaved: _load),
+    final done = m?.where((v) => v.isUpdated).length ?? 0;
+    final firstOpen = m == null ? -1 : m.indexWhere((v) => !v.isUpdated);
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.of(context).pop(_changed);
+      },
+      child: GeoPage(
+        title: widget.house.label,
+        children: [
+          OrgCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Booth ${widget.house.partNumber} · ${widget.house.members} voters at this house',
+                    style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+                const SizedBox(height: 10),
+                UpdateProgress(done: done, total: m?.length ?? widget.house.members, compact: true),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: m == null || m.isEmpty ? null : () => _open(firstOpen < 0 ? 0 : firstOpen),
+                  style: orgFilledButton,
+                  icon: const Icon(Icons.how_to_reg_rounded),
+                  label: Text(firstOpen < 0 && m != null ? 'Review this family' : 'Update this family'),
+                ),
+                const SizedBox(height: 4),
+                const Text('Opens the first member not yet updated. Use "Save & next" for the rest.',
+                    style: TextStyle(color: OrgColors.muted, fontSize: 11.5)),
+              ],
             ),
-      ],
+          ),
+          const SizedBox(height: 12),
+          if (m == null)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+            )
+          else
+            for (var i = 0; i < m.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: VoterTile(voter: m[i], onTap: () => _open(i)),
+              ),
+          const GeoNote('Grouped from the house number and name on the roll. '
+              'A member who lives elsewhere can be marked on their own page.'),
+        ],
+      ),
     );
   }
 }
@@ -681,7 +1069,6 @@ class _WardNotLoaded extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final repo = GeoRepository.instance;
-    final ward = repo.ward(wardId);
     final links = repo.linksOfWard(wardId);
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -714,7 +1101,6 @@ class _WardNotLoaded extends StatelessWidget {
                 ),
               ),
         ],
-        if (ward != null) const SizedBox(height: 8),
       ],
     );
   }

@@ -10,6 +10,8 @@ import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../geo_repository.dart';
 import '../geo_ui.dart';
+import 'voter_data.dart';
+import 'voter_list_screen.dart';
 
 /// Election Commission roll file names carry the constituency and booth:
 /// 2027-EROLLGEN-S11-47-SSR-DraftRoll-Revision1-MAL-185-WI.pdf
@@ -20,6 +22,32 @@ final RegExp _rollName = RegExp(r'^\d{4}-EROLLGEN-S11-(\d+)-.*-(\d+)-W[IO]\.pdf$
   if (m == null) return null;
   return (ac: int.parse(m.group(1)!), part: int.parse(m.group(2)!));
 }
+
+/// The importer is a scheduled job that runs every hour at :07 UTC
+/// (tools/voter_import/import-rolls.yml), which is :37 in India.
+/// Returns the next run in local time.
+DateTime nextRollImportCheck([DateTime? now]) {
+  final n = (now ?? DateTime.now()).toUtc();
+  var next = DateTime.utc(n.year, n.month, n.day, n.hour, 7);
+  if (!next.isAfter(n)) next = next.add(const Duration(hours: 1));
+  return next.toLocal();
+}
+
+/// "11:37 AM"
+String rollClock(DateTime t) {
+  final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+  return '$h:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'AM' : 'PM'}';
+}
+
+/// "11:37 AM" today, otherwise "7/12 11:37 AM".
+String _when(DateTime t) {
+  final now = DateTime.now();
+  final today = t.year == now.year && t.month == now.month && t.day == now.day;
+  return today ? rollClock(t) : '${t.day}/${t.month} ${rollClock(t)}';
+}
+
+/// A roll still waiting after this long means the hourly job did not run.
+const Duration _late = Duration(hours: 2);
 
 /// Adds roll PDFs to the import queue. The PDF goes to the private
 /// 'electoral-rolls' bucket; the worker reads it and loads the voters.
@@ -53,7 +81,8 @@ class RollImportJob {
         status = r['status'] as String,
         message = r['message'] as String? ?? '',
         voters = (r['voters_loaded'] as num?)?.toInt(),
-        createdAt = DateTime.tryParse(r['created_at'] as String? ?? '')?.toLocal() ?? DateTime.now();
+        createdAt = DateTime.tryParse(r['created_at'] as String? ?? '')?.toLocal() ?? DateTime.now(),
+        finishedAt = DateTime.tryParse(r['finished_at'] as String? ?? '')?.toLocal();
 
   final String id;
   final int ac;
@@ -63,16 +92,48 @@ class RollImportJob {
   final String message;
   final int? voters;
   final DateTime createdAt;
+  final DateTime? finishedAt;
 
   bool get waiting => status == 'queued' || status == 'processing';
+  bool get done => status == 'done';
+  bool get problem => !waiting && !done;
+
+  /// Waiting much longer than an hour: the scheduled job is not running.
+  bool get late => waiting && DateTime.now().difference(createdAt) > _late;
 
   (String, Color, IconData) get look => switch (status) {
+        _ when late => ('Delayed', OrgColors.warning, Icons.hourglass_bottom_rounded),
         'queued' => ('Waiting', OrgColors.info, Icons.schedule_rounded),
         'processing' => ('Reading', OrgColors.info, Icons.autorenew_rounded),
         'done' => ('Loaded', OrgColors.success, Icons.check_circle_rounded),
-        'needs_review' => ('Needs attention', OrgColors.warning, Icons.warning_amber_rounded),
+        'needs_review' => ('Not loaded', OrgColors.warning, Icons.warning_amber_rounded),
         _ => ('Failed', OrgColors.brandRed, Icons.error_outline_rounded),
       };
+
+  /// What is happening and whether the person needs to do anything.
+  String get explanation {
+    if (late) return 'This is taking longer than usual. Tell the State office.';
+    return switch (status) {
+      'queued' => 'Waiting for the next automatic check at about ${rollClock(nextRollImportCheck())}. '
+          'Nothing to do. You can close the app.',
+      'processing' => 'Being read now. This takes about a minute.',
+      'done' => '',
+      _ => 'Nothing was loaded from this file. Check that it is the right roll PDF and upload it again, '
+          'or send this message to the State office.',
+    };
+  }
+}
+
+/// The latest import of one booth, or null.
+Future<RollImportJob?> latestRollImport(int ac, int part) async {
+  final rows = await Backend.db
+      .from('roll_import_jobs')
+      .select()
+      .eq('ac_number', ac)
+      .eq('part_number', part)
+      .order('created_at', ascending: false)
+      .limit(1);
+  return rows.isEmpty ? null : RollImportJob.fromRow(rows.first);
 }
 
 /// A picked file before upload: ready, or why it cannot be used.
@@ -120,12 +181,17 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
           .order('created_at', ascending: false)
           .limit(100);
       if (!mounted) return;
+      final before = {for (final j in _jobs ?? const <RollImportJob>[]) j.id: j.status};
       final jobs = [for (final r in rows) RollImportJob.fromRow(r)];
       setState(() => _jobs = jobs);
       _poll?.cancel();
       // Check again while something is waiting; the worker runs on a schedule.
       if (jobs.any((j) => j.waiting)) _poll = Timer(const Duration(seconds: 30), _loadJobs);
-      if (jobs.any((j) => j.status == 'done')) unawaited(GeoRepository.instance.load());
+      // Something finished while this screen was open: refresh the booths.
+      final finished = jobs.where((j) => j.done && before[j.id] != null && before[j.id] != 'done');
+      if ((before.isEmpty && jobs.any((j) => j.done)) || finished.isNotEmpty) {
+        unawaited(GeoRepository.instance.load());
+      }
     } catch (_) {
       if (mounted) setState(() => _jobs ??= const []);
     }
@@ -146,7 +212,8 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
         final p = _Pick(f);
         p.booth = rollFileBooth(f.name);
         if (p.booth == null) {
-          p.problem = 'Not an Election Commission roll file name.';
+          p.problem = 'This file was renamed or is not an Election Commission roll. '
+              'Use the PDF with its original name.';
         } else if (!allowed.contains(p.booth!.ac)) {
           p.problem = 'Constituency ${p.booth!.ac} is not in your area.';
         }
@@ -182,31 +249,68 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
       _uploading = false;
       _picks.removeWhere((p) => p.state == 'queued');
     });
-    showOrgSnack(context, ok == 1 ? '1 roll added to the import queue.' : '$ok rolls added to the import queue.');
+    if (ok > 0) {
+      final at = rollClock(nextRollImportCheck());
+      showOrgSnack(
+        context,
+        ok == 1
+            ? 'Uploaded. The voters will be added by about $at. You can close the app.'
+            : '$ok rolls uploaded. The voters will be added by about $at. You can close the app.',
+      );
+    }
     _loadJobs();
+  }
+
+  void _openBooth(RollImportJob j) {
+    final repo = GeoRepository.instance;
+    final ac = repo.constituenciesInScope.where((a) => a.number == j.ac).firstOrNull;
+    final booth = ac == null ? null : repo.boothsIn(ac.id).where((b) => b.partNumber == j.part).firstOrNull;
+    if (booth == null) {
+      showOrgSnack(context, 'Open Booths & wards to see this booth.');
+      return;
+    }
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => VoterListScreen(scope: VoterScope.booth(booth.id), title: 'Booth ${j.part} voters'),
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
     final ready = _picks.where((p) => p.problem == null && p.state == 'ready').length;
     final jobs = _jobs;
+    final waiting = jobs?.where((j) => j.waiting).length ?? 0;
+    final next = rollClock(nextRollImportCheck());
     return GeoPage(
       title: 'Upload roll PDFs',
       children: [
-        const OrgCard(
+        OrgCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Upload many booths at once',
+              const Text('How it works',
                   style: TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800)),
-              SizedBox(height: 6),
-              GeoNote('Choose the roll PDFs exactly as downloaded from the Election Commission portal. '
-                  'The booth number is read from the file name.'),
-              GeoNote('Each roll is read and checked against its own totals. Booth details, sections, '
-                  'voters and families are loaded automatically, usually within an hour.',
-                  icon: Icons.fact_check_outlined),
-              GeoNote('A roll that does not add up is not loaded and shows "Needs attention".',
-                  icon: Icons.warning_amber_rounded),
+              const SizedBox(height: 10),
+              const _Step(
+                n: 1,
+                title: 'Choose the roll PDFs',
+                body: 'As downloaded from the Election Commission. Do not rename them: '
+                    'the booth number is read from the file name. You can choose many at once.',
+              ),
+              const _Step(
+                n: 2,
+                title: 'Upload',
+                body: 'After this you can close the app. Nothing else to do.',
+              ),
+              _Step(
+                n: 3,
+                title: 'Voters are added automatically',
+                body: 'The app checks for new rolls once an hour. Next check: about $next. '
+                    'Each roll is checked against the totals on its first page before it is added.',
+                last: true,
+              ),
+              const SizedBox(height: 4),
+              const GeoNote('The list below shows each upload and updates by itself.',
+                  icon: Icons.autorenew_rounded),
             ],
           ),
         ),
@@ -244,8 +348,8 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
                             style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700),
                           ),
                           Text(
-                            p.problem ?? (p.state == 'uploading' ? 'Uploading…' : p.file.name),
-                            maxLines: 2,
+                            p.problem ?? (p.state == 'uploading' ? 'Uploading…' : 'Ready to upload'),
+                            maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: p.problem != null ? OrgColors.brandRed : OrgColors.muted,
@@ -273,7 +377,7 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
         ],
         const SizedBox(height: 24),
         OrgSectionTitle(
-          'Import queue',
+          'Your uploads',
           trailing: IconButton(
             onPressed: _loadJobs,
             tooltip: tr('Refresh'),
@@ -281,6 +385,16 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
           ),
         ),
         const SizedBox(height: 8),
+        if (waiting > 0) ...[
+          _Banner(
+            icon: Icons.schedule_rounded,
+            color: OrgColors.info,
+            text: waiting == 1
+                ? '1 roll waiting. Next automatic check: about $next.'
+                : '$waiting rolls waiting. Next automatic check: about $next.',
+          ),
+          const SizedBox(height: 8),
+        ],
         if (jobs == null)
           const Padding(
             padding: EdgeInsets.all(24),
@@ -292,34 +406,197 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
           for (final j in jobs)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: OrgCard(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(j.look.$3, color: j.look.$2),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Constituency ${j.ac} · Booth ${j.part}',
-                              style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
-                          if (j.message.isNotEmpty)
-                            Text(j.message, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
-                          Text(j.fileName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: OrgColors.muted, fontSize: 11)),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    TextPill(text: j.look.$1, color: j.look.$2),
-                  ],
-                ),
-              ),
+              child: _JobCard(job: j, onOpen: j.done ? () => _openBooth(j) : null),
             ),
       ],
+    );
+  }
+}
+
+/// One upload in the queue, with what it means in plain words.
+class _JobCard extends StatelessWidget {
+  const _JobCard({required this.job, this.onOpen});
+
+  final RollImportJob job;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final j = job;
+    final (label, color, icon) = j.look;
+    final times = j.finishedAt != null && j.done
+        ? 'Uploaded ${_when(j.createdAt)} · added ${_when(j.finishedAt!)}'
+        : 'Uploaded ${_when(j.createdAt)}';
+    return OrgCard(
+      onTap: onOpen,
+      borderColor: j.problem || j.late ? color.withValues(alpha: 0.45) : null,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Constituency ${j.ac} · Booth ${j.part}',
+                    style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                if (j.done && j.message.isNotEmpty)
+                  Text(j.message,
+                      style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600)),
+                if (j.explanation.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(j.explanation,
+                        style: TextStyle(
+                            color: j.problem || j.late ? color : OrgColors.muted, fontSize: 12.5, height: 1.35)),
+                  ),
+                if (j.problem && j.message.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(j.message, style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
+                  ),
+                const SizedBox(height: 4),
+                Text(times, style: const TextStyle(color: OrgColors.muted, fontSize: 11)),
+                if (onOpen != null)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text('Open voter list →',
+                        style: TextStyle(color: OrgColors.brandRed, fontSize: 13, fontWeight: FontWeight.w700)),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          TextPill(text: label, color: color),
+        ],
+      ),
+    );
+  }
+}
+
+class _Step extends StatelessWidget {
+  const _Step({required this.n, required this.title, required this.body, this.last = false});
+
+  final int n;
+  final String title;
+  final String body;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: last ? 4 : 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CircleAvatar(
+            radius: 12,
+            backgroundColor: OrgColors.brandRed,
+            child: Text('$n', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(body, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, height: 1.4)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Banner extends StatelessWidget {
+  const _Banner({required this.icon, required this.color, required this.text});
+
+  final IconData icon;
+  final Color color;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(text, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// On a booth page: says when a roll for this booth is still being added,
+/// or could not be added. Shows nothing once it is loaded.
+class RollImportStatusLine extends StatefulWidget {
+  const RollImportStatusLine({super.key, required this.ac, required this.part});
+
+  final int ac;
+  final int part;
+
+  @override
+  State<RollImportStatusLine> createState() => _RollImportStatusLineState();
+}
+
+class _RollImportStatusLineState extends State<RollImportStatusLine> {
+  RollImportJob? _job;
+  Timer? _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final job = await latestRollImport(widget.ac, widget.part);
+      if (!mounted) return;
+      final wasWaiting = _job?.waiting ?? false;
+      setState(() => _job = job);
+      _poll?.cancel();
+      if (job != null && job.waiting) _poll = Timer(const Duration(seconds: 30), _load);
+      if (wasWaiting && job != null && job.done) unawaited(GeoRepository.instance.load());
+    } catch (_) {
+      // Leave the line hidden; the booth page works without it.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final j = _job;
+    if (j == null || j.done) return const SizedBox.shrink();
+    final (_, color, icon) = j.look;
+    final text = j.waiting && !j.late
+        ? 'A roll for this booth was uploaded at ${_when(j.createdAt)}. '
+            'Its voters will be added at about ${rollClock(nextRollImportCheck())}.'
+        : j.late
+            ? 'A roll for this booth is taking longer than usual. Tell the State office.'
+            : 'The last roll uploaded for this booth could not be added. See Upload roll PDFs.';
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: _Banner(icon: icon, color: color, text: text),
     );
   }
 }

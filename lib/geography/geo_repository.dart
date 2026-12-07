@@ -401,8 +401,9 @@ class GeoRepository extends ChangeNotifier {
   }
 
   /// Uploads an official roll PDF for a booth with its cover details and
-  /// totals. Individual voters are never read from it.
-  Future<void> addRoll({
+  /// totals. Returns true when it is an Election Commission roll for this
+  /// booth, which is then queued so its voters are added automatically.
+  Future<bool> addRoll({
     required GeoPart part,
     required Uint8List bytes,
     required String fileName,
@@ -443,7 +444,9 @@ class GeoRepository extends ChangeNotifier {
     });
     // An Election Commission roll for this booth: queue it so the voters load too.
     final named = RegExp(r'^\d{4}-EROLLGEN-S11-(\d+)-.*-(\d+)-W[IO]\.pdf$').firstMatch(fileName);
-    if (named != null && int.parse(named.group(1)!) == ac?.number && int.parse(named.group(2)!) == part.partNumber) {
+    final queued =
+        named != null && int.parse(named.group(1)!) == ac?.number && int.parse(named.group(2)!) == part.partNumber;
+    if (queued) {
       await _db.from('roll_import_jobs').insert({
         'ac_number': ac!.number,
         'part_number': part.partNumber,
@@ -452,6 +455,7 @@ class GeoRepository extends ChangeNotifier {
       });
     }
     await load();
+    return queued;
   }
 
   /// A short-lived link to open an uploaded roll PDF.
