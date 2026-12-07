@@ -17,6 +17,11 @@ enum SessionRole {
 
   /// Ordinary member: sees only their own branch.
   branchMember,
+
+  /// Looks after booths and wards for a local body or constituency (see
+  /// GeoRepository) and holds no committee position: sees only the
+  /// Booths & wards screens, no committees.
+  dataAdmin,
 }
 
 /// Who is using the app: a visitor who has not logged in, or a party member
@@ -54,6 +59,9 @@ class OrgSession extends ChangeNotifier {
   /// Ordinary member of a branch.
   bool get isBranchMember => _role == SessionRole.branchMember;
 
+  /// Booths & wards only, without a committee position.
+  bool get isDataAdmin => _role == SessionRole.dataAdmin;
+
   /// Not logged in: only the public parts of the app.
   bool get isGuest => _role == SessionRole.guest;
 
@@ -75,6 +83,7 @@ class OrgSession extends ChangeNotifier {
   /// below it; a branch member sees only their own branch.
   bool canSee(String unitId) => switch (_role) {
         SessionRole.guest => false,
+        SessionRole.dataAdmin => false,
         SessionRole.branchMember => unitId == _unitId,
         _ => OrgRepository.instance.isWithin(unitId, _unitId),
       };

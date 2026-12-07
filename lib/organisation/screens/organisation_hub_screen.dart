@@ -28,6 +28,8 @@ import 'membership_screen.dart';
 import 'org_search_screen.dart';
 import 'task_list_screen.dart';
 import '../../l10n/l10n.dart';
+import '../../geography/geo_repository.dart';
+import '../../geography/screens/geography_home_screen.dart';
 
 /// Personal dashboard for whoever is signed in (see [OrgSession]): their
 /// committee at a glance, the circulars, quick ways in, and which units
@@ -56,11 +58,13 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: ListenableBuilder(
-        listenable: Listenable.merge([repo, session]),
+        listenable: Listenable.merge([repo, session, GeoRepository.instance]),
         builder: (context, _) {
           // Branch members get their own, simpler Party tab. Secretaries
           // and committee members get the dashboard; committee members
           // without the buttons that change things.
+          // Booths & wards admins without a committee position.
+          if (session.isDataAdmin) return const GeographyHomeScreen();
           if (session.isBranchMember) return const MemberHomeScreen();
           final runsIt = session.isSecretary;
           final office = repo.isStateOffice(session.memberId);
@@ -173,6 +177,10 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                           ),
                         ],
                       )),
+                      if (GeoRepository.instance.hasAccess) ...[
+                        const SizedBox(height: 10),
+                        reveal(const _BoothsWardsCard()),
+                      ],
                       if (AppFeatures.tasks) ...[
                         const SizedBox(height: 10),
                         reveal(SizedBox(
@@ -1058,6 +1066,48 @@ class _Action {
   /// Subtitle in red: something waits.
   final bool highlight;
   final int badge;
+}
+
+/// Way into Booths & wards for committee people who also look after them
+/// (and the State office).
+class _BoothsWardsCard extends StatelessWidget {
+  const _BoothsWardsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final geo = GeoRepository.instance;
+    final waiting = geo.loaded && geo.isVerifier ? geo.reviewQueue.length : 0;
+    return OrgCard(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const GeographyHomeScreen(asPage: true)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.how_to_vote_rounded, color: OrgColors.brandRed),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Booths & wards',
+                  style: TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800),
+                ),
+                Text(
+                  waiting > 0 ? '$waiting waiting for your check' : 'Wards, polling stations and roll PDFs',
+                  style: TextStyle(
+                    color: waiting > 0 ? OrgColors.warning : OrgColors.muted,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
+        ],
+      ),
+    );
+  }
 }
 
 class _ActionGrid extends StatelessWidget {

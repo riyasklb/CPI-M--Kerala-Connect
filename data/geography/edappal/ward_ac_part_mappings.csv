@@ -1,0 +1,3 @@
+﻿ac_number,part_number,ward_code,ward_name,mapping_status,evidence,missing_evidence
+47,185,G10094016,KOLOLAMB,UNVERIFIED,"Roll section name 'Kololamb Bhagam 1' matches ward name; SEC stations 001/002 of this ward sit in G.U.P. School, Kololamba, the same school as AC booth 185.",No official ward-to-part concordance seen. Need the SEC ward roll / delimitation notification or ERO confirmation.
+47,185,G10094014,PULIKKAD,UNVERIFIED,"SEC stations 001/002 of this ward also sit in G.U.P. School, Kololamba (East-West building). Shared building only; no name match.",No official ward-to-part concordance seen. Shared building does not imply shared electors; need the SEC ward roll or ERO confirmation.

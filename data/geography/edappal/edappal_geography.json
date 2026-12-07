@@ -1,0 +1,735 @@
+{
+  "generated": "2026-12-07",
+  "scope_note": "Demo scope: all SEC wards and local-body polling stations for Edappal; ONE Assembly part (AC 47 Thavanur, Part 185). Other AC parts covering Edappal are not yet collected.",
+  "district": {
+    "name": "Malappuram",
+    "name_ml": "മലപ്പുറം",
+    "state": "Kerala",
+    "eci_state_code": "S11",
+    "constituencies": [
+      {
+        "name": "Thavanur",
+        "number": "047",
+        "pc": {
+          "number": 7,
+          "name": "Ponnani"
+        },
+        "relationship_evidence": "Roll for AC 47 Part 185 lists Panchayat = Edappal. This confirms at least part of Edappal lies in Thavanur AC; whether ALL of Edappal does is UNVERIFIED here.",
+        "local_bodies": [
+          {
+            "name": "Edappal",
+            "type": "Grama Panchayat",
+            "block": "Ponnani",
+            "taluk": "Ponnani",
+            "local_body_code": "G10094",
+            "local_body_code_status": "derived (common prefix of all SEC ward codes)",
+            "ward_count": 21,
+            "ward_count_status": "verified (SEC polling station list)",
+            "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+            "accessed": "2026-12-07",
+            "wards": [
+              {
+                "ward_code": "G10094001",
+                "ward_number": 1,
+                "ward_number_status": "derived from ward code suffix",
+                "ward_name": "THUYYAM NORTH",
+                "verification_status": "verified",
+                "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                "polling_stations": [
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "001",
+                    "station_uid": "G10094001-001",
+                    "station_name": "THUYYAM NORTH ,VIJAYA U.P. SCHOOL THUYYAM, EAST-WEST BLDG, EAST SIDE",
+                    "building": "VIJAYA U.P. SCHOOL, THUYYAM",
+                    "room_or_side": "EAST-WEST BLDG, EAST SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  },
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "002",
+                    "station_uid": "G10094001-002",
+                    "station_name": "THUYYAM NORTH ,VIJAYA U.P. SCHOOL, EAST-WEST BLDG, WEST SIDE",
+                    "building": "VIJAYA U.P. SCHOOL, THUYYAM",
+                    "room_or_side": "EAST-WEST BLDG, WEST SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  }
+                ],
+                "ac_part_mappings": []
+              },
+              {
+                "ward_code": "G10094002",
+                "ward_number": 2,
+                "ward_number_status": "derived from ward code suffix",
+                "ward_name": "THATTANPADI",
+                "verification_status": "verified",
+                "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                "polling_stations": [
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "001",
+                    "station_uid": "G10094002-001",
+                    "station_name": "THUYYAM ,G.L.P. SCHOOL, THUYYAM, EAST-WEST BLDG, EAST SIDE",
+                    "building": "G.L.P. SCHOOL, THUYYAM",
+                    "room_or_side": "EAST-WEST BLDG, EAST SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  }
+                ],
+                "ac_part_mappings": []
+              },
+              {
+                "ward_code": "G10094003",
+                "ward_number": 3,
+                "ward_number_status": "derived from ward code suffix",
+                "ward_name": "PONNAZHIKKARA",
+                "verification_status": "verified",
+                "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                "polling_stations": [
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "001",
+                    "station_uid": "G10094003-001",
+                    "station_name": "PONAZHIKKARA ,G.L.P. SCHOOL, EDAPPAL POROOKKARA, EAST-WEST BLDG, EAST SIDE",
+                    "building": "G.L.P. SCHOOL, EDAPPAL POROOKKARA",
+                    "room_or_side": "EAST-WEST BLDG, EAST SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  }
+                ],
+                "ac_part_mappings": []
+              },
+              {
+                "ward_code": "G10094004",
+                "ward_number": 4,
+                "ward_number_status": "derived from ward code suffix",
+                "ward_name": "THARAYKKAL",
+                "verification_status": "verified",
+                "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                "polling_stations": [
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "001",
+                    "station_uid": "G10094004-001",
+                    "station_name": "THARAKKAL ,G.L.P. SCHOOL POLPPAKKARA, SOUTH-NORTH BLDG, SOUTH SIDE",
+                    "building": "G.L.P. SCHOOL, POLPPAKKARA",
+                    "room_or_side": "SOUTH-NORTH BLDG, SOUTH SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  }
+                ],
+                "ac_part_mappings": []
+              },
+              {
+                "ward_code": "G10094005",
+                "ward_number": 5,
+                "ward_number_status": "derived from ward code suffix",
+                "ward_name": "POLPPAKKARA",
+                "verification_status": "verified",
+                "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                "polling_stations": [
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "001",
+                    "station_uid": "G10094005-001",
+                    "station_name": "POLPPAKKARA ,BLOSSOM PUBLIC SCHOOL, MAIN BLOCK, EAST- WEST BLDG - EAST SIDE",
+                    "building": "BLOSSOM PUBLIC SCHOOL, MAIN BLOCK",
+                    "room_or_side": "EAST-WEST BLDG - EAST SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  },
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "002",
+                    "station_uid": "G10094005-002",
+                    "station_name": "POLPPAKKARA ,BLOSSOM PUBLIC SCHOOL, MAIN BLOCK, EAST- WEST BLDG - WEST SIDE",
+                    "building": "BLOSSOM PUBLIC SCHOOL, MAIN BLOCK",
+                    "room_or_side": "EAST-WEST BLDG - WEST SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  }
+                ],
+                "ac_part_mappings": []
+              },
+              {
+                "ward_code": "G10094006",
+                "ward_number": 6,
+                "ward_number_status": "derived from ward code suffix",
+                "ward_name": "PERUMPARAMBA",
+                "verification_status": "verified",
+                "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                "polling_stations": [
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "001",
+                    "station_uid": "G10094006-001",
+                    "station_name": "PERUMPARAMBA ,G.L.P. SCHOOL, PERUMPARAMBA, SOUTH-NORTH BLDG - SOUTH SIDE",
+                    "building": "G.L.P. SCHOOL, PERUMPARAMBA",
+                    "room_or_side": "SOUTH-NORTH BLDG - SOUTH SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  }
+                ],
+                "ac_part_mappings": []
+              },
+              {
+                "ward_code": "G10094007",
+                "ward_number": 7,
+                "ward_number_status": "derived from ward code suffix",
+                "ward_name": "VAIDHYAR PADI",
+                "verification_status": "verified",
+                "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                "polling_stations": [
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "001",
+                    "station_uid": "G10094007-001",
+                    "station_name": "VAIDHYAR PADI - A.U.P. SCHOOL, PERUMPARAMBA - MAIN BLDG",
+                    "building": "A.U.P. SCHOOL, PERUMPARAMBA",
+                    "room_or_side": "MAIN BLDG",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  }
+                ],
+                "ac_part_mappings": []
+              },
+              {
+                "ward_code": "G10094008",
+                "ward_number": 8,
+                "ward_number_status": "derived from ward code suffix",
+                "ward_name": "POROOKKARA",
+                "verification_status": "verified",
+                "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                "polling_stations": [
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "001",
+                    "station_uid": "G10094008-001",
+                    "station_name": "POROOKKARA - G.L.P. SCHOOL, EDAPPAL, POROOKKARA - NEW SOUTH-NORTH BLDG - SOUTH SIDE",
+                    "building": "G.L.P. SCHOOL, EDAPPAL, POROOKKARA",
+                    "room_or_side": "NEW SOUTH-NORTH BLDG - SOUTH SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  }
+                ],
+                "ac_part_mappings": []
+              },
+              {
+                "ward_code": "G10094009",
+                "ward_number": 9,
+                "ward_number_status": "derived from ward code suffix",
+                "ward_name": "EDAPPAL ANGAADI",
+                "verification_status": "verified",
+                "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                "polling_stations": [
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "001",
+                    "station_uid": "G10094009-001",
+                    "station_name": "EDAPPAL ANGADI - THALAMUNDA MADRASSA - WEST SIDE",
+                    "building": "THALAMUNDA MADRASSA",
+                    "room_or_side": "WEST SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  }
+                ],
+                "ac_part_mappings": []
+              },
+              {
+                "ward_code": "G10094010",
+                "ward_number": 10,
+                "ward_number_status": "derived from ward code suffix",
+                "ward_name": "EDAPPAL CENTRE",
+                "verification_status": "verified",
+                "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                "polling_stations": [
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "001",
+                    "station_uid": "G10094010-001",
+                    "station_name": "EDAPPAL CENTRE - G.M.U.P. SCHOOL, AMSHAKACHERI - MAIN BLDG - WEST SIDE",
+                    "building": "G.M.U.P. SCHOOL, AMSHAKACHERI",
+                    "room_or_side": "MAIN BLDG - WEST SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  }
+                ],
+                "ac_part_mappings": []
+              },
+              {
+                "ward_code": "G10094011",
+                "ward_number": 11,
+                "ward_number_status": "derived from ward code suffix",
+                "ward_name": "THALAMUNDA",
+                "verification_status": "verified",
+                "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                "polling_stations": [
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "001",
+                    "station_uid": "G10094011-001",
+                    "station_name": "THALAMUNDA - C.M.C.L.P. SCHOOL, THALAMUNDA - MAIN BLDG - WEST SIDE",
+                    "building": "C.M.C.L.P. SCHOOL, THALAMUNDA",
+                    "room_or_side": "MAIN BLDG - WEST SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  },
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "002",
+                    "station_uid": "G10094011-002",
+                    "station_name": "THALAMUNDA - C.M.C.L.P. SCHOOL, THALAMUNDA - MAIN BLDG - EAST SIDE",
+                    "building": "C.M.C.L.P. SCHOOL, THALAMUNDA",
+                    "room_or_side": "MAIN BLDG - EAST SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  }
+                ],
+                "ac_part_mappings": []
+              },
+              {
+                "ward_code": "G10094012",
+                "ward_number": 12,
+                "ward_number_status": "derived from ward code suffix",
+                "ward_name": "VENGINIKKARA",
+                "verification_status": "verified",
+                "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                "polling_stations": [
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "001",
+                    "station_uid": "G10094012-001",
+                    "station_name": "VENGINIKKARA - VALLATHOL COLLEGE - SOUTH- NORTH BLDG - SOUTH SIDE",
+                    "building": "VALLATHOL COLLEGE",
+                    "room_or_side": "SOUTH-NORTH BLDG - SOUTH SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  }
+                ],
+                "ac_part_mappings": []
+              },
+              {
+                "ward_code": "G10094013",
+                "ward_number": 13,
+                "ward_number_status": "derived from ward code suffix",
+                "ward_name": "PONKUNNU",
+                "verification_status": "verified",
+                "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                "polling_stations": [
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "001",
+                    "station_uid": "G10094013-001",
+                    "station_name": "PONKUNNU - A.M.L.P. SCHOOL, POOKKARATHARA - SOUTH-NORTH BLDG - SOUTH SIDE",
+                    "building": "A.M.L.P. SCHOOL, POOKKARATHARA",
+                    "room_or_side": "SOUTH-NORTH BLDG - SOUTH SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  }
+                ],
+                "ac_part_mappings": []
+              },
+              {
+                "ward_code": "G10094014",
+                "ward_number": 14,
+                "ward_number_status": "derived from ward code suffix",
+                "ward_name": "PULIKKAD",
+                "verification_status": "verified",
+                "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                "polling_stations": [
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "001",
+                    "station_uid": "G10094014-001",
+                    "station_name": "PULIKKAD - G.U.P. SCHOOL, KOLOLAMBA - EAST- WEST BLDG - EAST SIDE",
+                    "building": "G.U.P. SCHOOL, KOLOLAMBA",
+                    "room_or_side": "EAST-WEST BLDG - EAST SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  },
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "002",
+                    "station_uid": "G10094014-002",
+                    "station_name": "PULIKKAD - G.U.P. SCHOOL, KOLOLAMBA - EAST- WEST BLDG - WEST SIDE",
+                    "building": "G.U.P. SCHOOL, KOLOLAMBA",
+                    "room_or_side": "EAST-WEST BLDG - WEST SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  }
+                ],
+                "ac_part_mappings": [
+                  {
+                    "ac_number": 47,
+                    "part_number": 185,
+                    "ward_code": "G10094014",
+                    "ward_name": "PULIKKAD",
+                    "mapping_status": "UNVERIFIED",
+                    "evidence": "SEC stations 001/002 of this ward also sit in G.U.P. School, Kololamba (East-West building). Shared building only; no name match.",
+                    "missing_evidence": "No official ward-to-part concordance seen. Shared building does not imply shared electors; need the SEC ward roll or ERO confirmation."
+                  }
+                ]
+              },
+              {
+                "ward_code": "G10094015",
+                "ward_number": 15,
+                "ward_number_status": "derived from ward code suffix",
+                "ward_name": "KOTTAPURAM",
+                "verification_status": "verified",
+                "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                "polling_stations": [
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "001",
+                    "station_uid": "G10094015-001",
+                    "station_name": "KOTTAPURAM - A.M.L.P. SCHOOL,KOLOLAMB - SSA Building - SOUTH SIDE",
+                    "building": "A.M.L.P. SCHOOL, KOLOLAMB",
+                    "room_or_side": "SSA BUILDING - SOUTH SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  }
+                ],
+                "ac_part_mappings": []
+              },
+              {
+                "ward_code": "G10094016",
+                "ward_number": 16,
+                "ward_number_status": "derived from ward code suffix",
+                "ward_name": "KOLOLAMB",
+                "verification_status": "verified",
+                "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                "polling_stations": [
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "001",
+                    "station_uid": "G10094016-001",
+                    "station_name": "KOLOLAMBA - G.U.P. SCHOOL, KOLOLAMBA - SOUTH-NORTH BLDG - SOUTH SIDE",
+                    "building": "G.U.P. SCHOOL, KOLOLAMBA",
+                    "room_or_side": "SOUTH-NORTH BLDG - SOUTH SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  },
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "002",
+                    "station_uid": "G10094016-002",
+                    "station_name": "KOLOLAMBA - G.U.P. SCHOOL, KOLOLAMBAM - SOUTH-NORTH BLDG - NORTH SIDE",
+                    "building": "G.U.P. SCHOOL, KOLOLAMBA",
+                    "room_or_side": "SOUTH-NORTH BLDG - NORTH SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  }
+                ],
+                "ac_part_mappings": [
+                  {
+                    "ac_number": 47,
+                    "part_number": 185,
+                    "ward_code": "G10094016",
+                    "ward_name": "KOLOLAMB",
+                    "mapping_status": "UNVERIFIED",
+                    "evidence": "Roll section name 'Kololamb Bhagam 1' matches ward name; SEC stations 001/002 of this ward sit in G.U.P. School, Kololamba, the same school as AC booth 185.",
+                    "missing_evidence": "No official ward-to-part concordance seen. Need the SEC ward roll / delimitation notification or ERO confirmation."
+                  }
+                ]
+              },
+              {
+                "ward_code": "G10094017",
+                "ward_number": 17,
+                "ward_number_status": "derived from ward code suffix",
+                "ward_name": "VAIDHYAR MOOLA",
+                "verification_status": "verified",
+                "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                "polling_stations": [
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "001",
+                    "station_uid": "G10094017-001",
+                    "station_name": "VAIDHYAR MOOLA - KOLALAMBA ,G.H.W.L.P.S, VALYAD - EAST-WEST BLDG - EAST SIDE",
+                    "building": "G.H.W.L.P.S, VALYAD (KOLALAMBA)",
+                    "room_or_side": "EAST-WEST BLDG - EAST SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  },
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "002",
+                    "station_uid": "G10094017-002",
+                    "station_name": "VAIDHYAR MOOLA - KOLALAMBA , G.H.W.L.P.S, VALYAD - EAST-WEST BLDG - WEST SIDE",
+                    "building": "G.H.W.L.P.S, VALYAD (KOLALAMBA)",
+                    "room_or_side": "EAST-WEST BLDG - WEST SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  }
+                ],
+                "ac_part_mappings": []
+              },
+              {
+                "ward_code": "G10094018",
+                "ward_number": 18,
+                "ward_number_status": "derived from ward code suffix",
+                "ward_name": "POOKKARATHARA",
+                "verification_status": "verified",
+                "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                "polling_stations": [
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "001",
+                    "station_uid": "G10094018-001",
+                    "station_name": "POOKKARATHARA - POOKKARATHARA MADRASSA - WEST SIDE BLDG",
+                    "building": "POOKKARATHARA MADRASSA",
+                    "room_or_side": "WEST SIDE BLDG",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  },
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "002",
+                    "station_uid": "G10094018-002",
+                    "station_name": "POOKKARATHARA - POOKKARATHARA MADRASSA - SOUTH SIDE BLDG",
+                    "building": "POOKKARATHARA MADRASSA",
+                    "room_or_side": "SOUTH SIDE BLDG",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  }
+                ],
+                "ac_part_mappings": []
+              },
+              {
+                "ward_code": "G10094019",
+                "ward_number": 19,
+                "ward_number_status": "derived from ward code suffix",
+                "ward_name": "AYILAKKAD EAST",
+                "verification_status": "verified",
+                "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                "polling_stations": [
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "001",
+                    "station_uid": "G10094019-001",
+                    "station_name": "AYILAKKAD EAST - A.M.L.P. SCHOOL, AYILAKKAD - EAST- WEST BLDG - EAST SIDE",
+                    "building": "A.M.L.P. SCHOOL, AYILAKKAD",
+                    "room_or_side": "EAST-WEST BLDG - EAST SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  },
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "002",
+                    "station_uid": "G10094019-002",
+                    "station_name": "AYILAKKAD EAST - A.M.L.P. SCHOOL,AYILAKKAD - EAST- WEST BLDG- WEST SIDE",
+                    "building": "A.M.L.P. SCHOOL, AYILAKKAD",
+                    "room_or_side": "EAST-WEST BLDG - WEST SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  }
+                ],
+                "ac_part_mappings": []
+              },
+              {
+                "ward_code": "G10094020",
+                "ward_number": 20,
+                "ward_number_status": "derived from ward code suffix",
+                "ward_name": "AYILAKKAD WEST",
+                "verification_status": "verified",
+                "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                "polling_stations": [
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "001",
+                    "station_uid": "G10094020-001",
+                    "station_name": "AYILAKKAD WEST - A.M.L.P. SCHOOL, AYILAKKAD - CENTRE BLDG - EAST SIDE",
+                    "building": "A.M.L.P. SCHOOL, AYILAKKAD",
+                    "room_or_side": "CENTRE BLDG - EAST SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  },
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "002",
+                    "station_uid": "G10094020-002",
+                    "station_name": "AYILAKKAD WEST - A.M.L.P. SCHOOL, AYILAKKAD - CENTRE BLDG - WEST SIDE",
+                    "building": "A.M.L.P. SCHOOL, AYILAKKAD",
+                    "room_or_side": "CENTRE BLDG - WEST SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  }
+                ],
+                "ac_part_mappings": []
+              },
+              {
+                "ward_code": "G10094021",
+                "ward_number": 21,
+                "ward_number_status": "derived from ward code suffix",
+                "ward_name": "THUYYAM SOUTH",
+                "verification_status": "verified",
+                "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                "polling_stations": [
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "001",
+                    "station_uid": "G10094021-001",
+                    "station_name": "THUYYAM SOUTH - G.L.P. SCHOOL, THUYYAM - SOUTH-NORTH BLDG - SOUTH SIDE",
+                    "building": "G.L.P. SCHOOL, THUYYAM",
+                    "room_or_side": "SOUTH-NORTH BLDG - SOUTH SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  },
+                  {
+                    "dataset": "SEC_LOCAL_BODY",
+                    "station_code": "002",
+                    "station_uid": "G10094021-002",
+                    "station_name": "THUYYAM SOUTH - G.L.P. SCHOOL, THUYYAM - SOUTH-NORTH BLDG - NORTH SIDE",
+                    "building": "G.L.P. SCHOOL, THUYYAM",
+                    "room_or_side": "SOUTH-NORTH BLDG - NORTH SIDE",
+                    "building_room_parsed": true,
+                    "source": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+                    "verification_status": "verified"
+                  }
+                ],
+                "ac_part_mappings": []
+              }
+            ]
+          }
+        ],
+        "ac_polling_parts": [
+          {
+            "dataset": "ECI_ASSEMBLY",
+            "state_code": "S11",
+            "ac_number": 47,
+            "ac_name": "Thavanur",
+            "ac_name_ml": "തവനൂര്‍",
+            "ac_reservation": "General",
+            "pc_number": 7,
+            "pc_name": "Ponnani",
+            "pc_reservation": "General",
+            "part_number": 185,
+            "polling_station_number": 185,
+            "polling_station_name_ml": "ഗവ. അപ്പര്‍ പ്രൈമറി സ്കൂള്‍, കോലളമ്പ്",
+            "polling_station_name_en_transliteration": "Govt. Upper Primary School, Kolalamb",
+            "polling_station_address_ml": "ഗവ. അപ്പര്‍ പ്രൈമറി സ്കൂള്‍, കോലളമ്പ്",
+            "polling_station_type": "General",
+            "auxiliary_polling_stations": 0,
+            "sections": [
+              {
+                "section_number": 1,
+                "section_name_ml": "കോലൊളമ്പ് ഭാഗം 1",
+                "section_name_en_transliteration": "Kololamb Bhagam 1",
+                "serial_from": 1,
+                "serial_to": 723
+              },
+              {
+                "section_number": 999,
+                "section_name_ml": "പ്രവാസി വോട്ടർമാർ",
+                "section_name_en_transliteration": "Overseas (Pravasi) electors",
+                "serial_from": 724,
+                "serial_to": 738
+              }
+            ],
+            "main_town_village_ml": "എടപ്പാൾ",
+            "post_office_ml": "കോലൊളംമ്പ്",
+            "police_station_ml": "പൊന്നാനി",
+            "panchayat_ml": "എടപ്പാള്‍",
+            "block_ml": "പൊന്നാനി",
+            "taluk_ml": "പൊന്നാനി",
+            "district_ml": "മലപ്പുറം",
+            "pincode": "679576",
+            "main_town_village": "Edappal",
+            "post_office": "Kololamb",
+            "police_station": "Ponnani",
+            "panchayat": "Edappal",
+            "block": "Ponnani",
+            "taluk": "Ponnani",
+            "district": "Malappuram",
+            "electors": {
+              "male": 355,
+              "female": 383,
+              "third_gender": 0,
+              "total": 738
+            },
+            "source_document": "2027-EROLLGEN-S11-47-SSR-DraftRoll-Revision1-MAL-185-WI.pdf",
+            "source_portal": "https://voters.eci.gov.in/download-eroll?stateCode=S11",
+            "verification_status": "verified",
+            "verification_note": "Read from the official roll PDF, page 1 (cover) and page 29 (summary). English names are transliterations, not official English spellings.",
+            "accessed": "2026-12-07"
+          }
+        ]
+      }
+    ]
+  },
+  "electoral_roll_documents": [
+    {
+      "ac_number": 47,
+      "part_number": 185,
+      "file_name": "2027-EROLLGEN-S11-47-SSR-DraftRoll-Revision1-MAL-185-WI.pdf",
+      "revision_year": 2027,
+      "roll_type": "SSR Draft Roll 2027",
+      "roll_identification": "Special Summary Revision",
+      "revision_label": "Revision1",
+      "qualifying_date": "2027-01-01",
+      "published_date": "2026-11-12",
+      "language": "Malayalam",
+      "with_images": true,
+      "pages": 29,
+      "source_portal": "https://voters.eci.gov.in/download-eroll?stateCode=S11",
+      "accessed": "2026-12-07"
+    }
+  ],
+  "sources": [
+    {
+      "id": "SEC_EDAPPAL_PS",
+      "publisher": "State Election Commission, Kerala",
+      "title": "Polling Station List of Edappal",
+      "url": "https://sec.kerala.gov.in/public/ps/ps/96efa22d-1634-40bd-af2b-13454ef78c61",
+      "publication_date": "not shown on page",
+      "accessed": "2026-12-07"
+    },
+    {
+      "id": "ECI_ROLL_AC47_P185",
+      "publisher": "Election Commission of India / CEO Kerala",
+      "title": "Electoral Roll 2027, AC 47 Thavanur, Part 185 (SSR Draft Roll, Malayalam, with images)",
+      "url": "https://voters.eci.gov.in/download-eroll?stateCode=S11",
+      "file": "2027-EROLLGEN-S11-47-SSR-DraftRoll-Revision1-MAL-185-WI.pdf",
+      "publication_date": "2026-11-12",
+      "accessed": "2026-12-07"
+    },
+    {
+      "id": "ECI_EROLL_PORTAL",
+      "publisher": "Election Commission of India",
+      "title": "Download Electoral Roll",
+      "url": "https://voters.eci.gov.in/download-eroll?stateCode=S11",
+      "accessed": "2026-12-07"
+    }
+  ]
+}

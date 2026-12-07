@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Voter data from electoral rolls: never commit
+/supabase/voter_imports/

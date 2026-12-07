@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import '../app_features.dart';
 import '../chat/chat_service.dart';
+import '../geography/geo_repository.dart';
 import '../home/public_content.dart';
 import '../organisation/data/org_models.dart';
 import '../organisation/data/org_repository.dart';
@@ -63,6 +64,7 @@ class Backend {
         ChatService.instance.stop();
         unawaited(_stopWatchingCirculars());
         OrgRepository.instance.clearPrivateData();
+        GeoRepository.instance.clear();
         OrgSession.instance.signOut();
       }
     });
@@ -130,7 +132,14 @@ class Backend {
         .maybeSingle();
     if (me == null) return SignInResult.notRegistered;
     await _loadEverything();
-    final result = _startSession(me['id'] as String, me['home_branch_id'] as String?);
+    var result = _startSession(me['id'] as String, me['home_branch_id'] as String?);
+    // No committee position, but looks after booths and wards (geo_admins).
+    if (result == SignInResult.notRegistered && await _hasGeoRole(me['id'] as String)) {
+      OrgSession.instance.signIn(SessionRole.dataAdmin, OrgRepository.instance.root.id, me['id'] as String);
+      result = SignInResult.ok;
+    }
+    // Booths and wards load in the background for anyone with a role there.
+    if (result == SignInResult.ok) unawaited(_loadGeography());
     // Chats load in the background; the app opens without waiting for them.
     if (result == SignInResult.ok && AppFeatures.chat) unawaited(ChatService.instance.start());
     // A secretary also sees their committee's hidden news and programmes.
@@ -163,6 +172,22 @@ class Backend {
     return SignInResult.ok;
   }
 
+  static Future<bool> _hasGeoRole(String memberId) async {
+    try {
+      return await GeoRepository.instance.hasRole(memberId);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> _loadGeography() async {
+    try {
+      await GeoRepository.instance.load();
+    } catch (_) {
+      // The Booths & wards page offers to try again.
+    }
+  }
+
   static Future<void> signOut() async {
     await ChatService.instance.stop();
     await _stopWatchingCirculars();
@@ -173,6 +198,7 @@ class Backend {
       // Offline: the saved login is still cleared on this phone.
     }
     OrgRepository.instance.clearPrivateData();
+    GeoRepository.instance.clear();
     OrgSession.instance.signOut();
     unawaited(PublicContent.instance.load());
   }

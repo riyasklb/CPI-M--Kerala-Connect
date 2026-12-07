@@ -1,0 +1,155 @@
+"""Imports roll PDFs queued from the app (roll_import_jobs).
+
+Runs in GitHub Actions (.github/workflows/import-rolls.yml) with two secrets:
+SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. For each queued job it downloads
+the PDF from the private 'electoral-rolls' bucket, reads the cover and every
+voter card, checks the count against the roll's own totals, groups families,
+and calls import_roll() which saves everything in one transaction.
+
+Logs show job ids, booth numbers and counts only, never names: Actions logs
+can be visible to anyone with access to the repository.
+
+Offline check: python3 -I import_worker.py --dry-run roll.pdf
+"""
+import json, os, re, sys, tempfile, time
+from collections import Counter
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from parse_roll import parse_voters      # noqa: E402
+from roll_cover import parse_cover       # noqa: E402
+from households import group             # noqa: E402
+
+BUCKET = 'electoral-rolls'
+FILE_RE = re.compile(r'(\d{4})-EROLLGEN-S11-(\d+)-([A-Za-z]+)-([A-Za-z]+)-(Revision\d+)?-?([A-Z]{3})-(\d+)-W[IO]\.pdf$')
+REL = {'father', 'mother', 'husband', 'wife', 'other'}
+
+
+class RollProblem(Exception):
+    """The roll could not be read safely; nothing is loaded."""
+
+
+def file_facts(file_name):
+    """Year, roll type, revision and language from an ECI file name."""
+    m = FILE_RE.search(file_name)
+    if not m:
+        return {}
+    year, _ac, kind, roll, revision, lang, _part = m.groups()
+    return {
+        'roll_type': f"{kind} {re.sub(r'Roll$', ' Roll', roll)} {year}".replace('  ', ' '),
+        'revision_label': revision,
+        'language': {'MAL': 'Malayalam', 'ENG': 'English'}.get(lang, lang),
+    }
+
+
+def build_payload(pdf_path, file_name):
+    cover = parse_cover(pdf_path)
+    if not cover.get('total') or not cover.get('ac_number') or not cover.get('part_number'):
+        raise RollProblem('Could not read the roll cover (constituency, booth or totals).')
+    voters, problems = parse_voters(pdf_path)
+    g = Counter(v['gender'] for v in voters)
+    serials = sorted(v['serial'] for v in voters)
+    checks = [
+        (len(voters) == cover['total'], f"read {len(voters)} voters, roll says {cover['total']}"),
+        (g['male'] == cover.get('male'), f"read {g['male']} men, roll says {cover.get('male')}"),
+        (g['female'] == cover.get('female'), f"read {g['female']} women, roll says {cover.get('female')}"),
+        (serials == list(range(cover.get('serial_from', 1), cover.get('serial_to', 0) + 1)), 'serial numbers have gaps'),
+        (not problems, f'{len(problems)} entries are missing a field'),
+        (all(v['relation_type'] in REL for v in voters), 'unknown relation type'),
+    ]
+    failed = [msg for ok, msg in checks if not ok]
+    if failed:
+        raise RollProblem('Not loaded: ' + '; '.join(failed) + '.')
+    cover.update(file_facts(file_name))
+    houses = group(voters)
+    hh = []
+    key_of = {}
+    for k, vs in houses.items():
+        label = Counter(v['house_raw'] or v['name'] for v in vs).most_common(1)[0][0]
+        hn = Counter(v['house_no'] for v in vs if v['house_no']).most_common(1)
+        hh.append([k, label, hn[0][0] if hn else None])
+        for v in vs:
+            key_of[v['serial']] = k
+    rows = [[v['section_number'], v['serial'], v['epic'], v['name'], v['relation_type'], v['relation_name'],
+             key_of[v['serial']], v['house_raw'], v['house_no'], v['house_name'], v['age'], v['gender']]
+            for v in voters]
+    return {'cover': cover, 'households': hh, 'voters': rows}
+
+
+# --------------------------------------------------------------- Supabase
+
+def _session():
+    import requests
+    url = os.environ['SUPABASE_URL'].rstrip('/')
+    key = os.environ['SUPABASE_SERVICE_ROLE_KEY']
+    s = requests.Session()
+    s.headers['apikey'] = key
+    # Legacy service_role keys are JWTs and also go in Authorization;
+    # new secret keys (sb_secret_...) are sent in apikey only.
+    if key.startswith('eyJ'):
+        s.headers['Authorization'] = f'Bearer {key}'
+    return s, url
+
+
+def _set(s, url, job_id, **fields):
+    r = s.patch(f'{url}/rest/v1/roll_import_jobs', params={'id': f'eq.{job_id}'}, json=fields)
+    r.raise_for_status()
+
+
+def run():
+    s, url = _session()
+    now = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    # Jobs stuck in 'processing' for over an hour (a crashed run) go back in the queue.
+    stale = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() - 3600))
+    s.patch(f'{url}/rest/v1/roll_import_jobs',
+            params={'status': 'eq.processing', 'started_at': f'lt.{stale}', 'attempts': 'lt.3'},
+            json={'status': 'queued'}).raise_for_status()
+    r = s.get(f'{url}/rest/v1/roll_import_jobs',
+              params={'status': 'eq.queued', 'order': 'created_at.asc', 'limit': '50', 'select': '*'})
+    r.raise_for_status()
+    jobs = r.json()
+    print(f'{len(jobs)} queued')
+    done = failed = 0
+    for job in jobs:
+        claim = s.patch(f'{url}/rest/v1/roll_import_jobs',
+                        params={'id': f"eq.{job['id']}", 'status': 'eq.queued'},
+                        json={'status': 'processing', 'started_at': now, 'attempts': job['attempts'] + 1},
+                        headers={'Prefer': 'return=representation'})
+        claim.raise_for_status()
+        if not claim.json():
+            continue  # another run took it
+        tag = f"job {job['id'][:8]} AC {job['ac_number']} booth {job['part_number']}"
+        try:
+            pdf = s.get(f"{url}/storage/v1/object/{BUCKET}/{job['storage_path']}")
+            if pdf.status_code != 200:
+                raise RollProblem('The uploaded PDF could not be found.')
+            with tempfile.NamedTemporaryFile(suffix='.pdf') as f:
+                f.write(pdf.content)
+                f.flush()
+                payload = build_payload(f.name, job['file_name'])
+            res = s.post(f'{url}/rest/v1/rpc/import_roll', json={'p_job_id': job['id'], 'p_payload': payload})
+            if res.status_code >= 300:
+                detail = (res.json() or {}).get('message', '') if res.headers.get('content-type', '').startswith('application/json') else ''
+                raise RollProblem((detail or 'The database refused the import.')[:300])
+            out = res.json()
+            print(f"{tag}: loaded {out['voters']} voters, {out['households']} families")
+            done += 1
+        except RollProblem as e:
+            _set(s, url, job['id'], status='needs_review', message=str(e)[:300],
+                 finished_at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
+            print(f'{tag}: needs review')
+            failed += 1
+        except Exception as e:  # unexpected: keep the message short and free of roll text
+            _set(s, url, job['id'], status='failed', message=f'Import error ({type(e).__name__}). It will not retry by itself.',
+                 finished_at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
+            print(f'{tag}: failed ({type(e).__name__})')
+            failed += 1
+    print(f'done {done}, not loaded {failed}')
+
+
+if __name__ == '__main__':
+    if len(sys.argv) == 3 and sys.argv[1] == '--dry-run':
+        p = build_payload(sys.argv[2], os.path.basename(sys.argv[2]))
+        print(json.dumps({'cover': {k: v for k, v in p['cover'].items() if k != 'sections'},
+                          'voters': len(p['voters']), 'households': len(p['households'])}, ensure_ascii=False))
+    else:
+        run()

@@ -11,6 +11,7 @@ import '../widgets/account_actions.dart';
 import '../../l10n/language_picker.dart';
 import '../../l10n/l10n.dart';
 import '../../app_features.dart';
+import '../../geography/geo_repository.dart';
 
 /// Profile of the logged-in member, with language and sign out.
 class OrgProfileScreen extends StatelessWidget {
@@ -72,7 +73,9 @@ class OrgProfileScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${CommitteeRole.secretary.labelAt(unit.level)}, ${unit.name}',
+                      session.isDataAdmin
+                          ? 'Booths & wards · ${GeoRepository.instance.areaNames.join(', ')}'
+                          : '${CommitteeRole.secretary.labelAt(unit.level)}, ${unit.name}',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 13),
                     ),
@@ -82,9 +85,9 @@ class OrgProfileScreen extends StatelessWidget {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        LevelBadge(level: unit.level, onDark: true, long: true),
-                        _Chip(icon: Icons.work_outline_rounded, text: me.occupation),
-                        _Chip(icon: Icons.badge_outlined, text: 'Member since ${me.memberSince}'),
+                        if (!session.isDataAdmin) LevelBadge(level: unit.level, onDark: true, long: true),
+                        if (me.occupation.isNotEmpty) _Chip(icon: Icons.work_outline_rounded, text: me.occupation),
+                        if (me.memberSince > 0) _Chip(icon: Icons.badge_outlined, text: 'Member since ${me.memberSince}'),
                         _Chip(icon: Icons.call_outlined, text: me.displayPhone),
                       ],
                     ),

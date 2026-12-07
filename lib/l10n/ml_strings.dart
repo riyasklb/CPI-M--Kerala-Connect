@@ -14,6 +14,8 @@
 // To add a translation, add the English text exactly as it appears on
 // screen. Keep Malayalam short where space is tight (tabs, buttons, cards).
 
+import 'ml_strings_geo.dart';
+
 String translateToMalayalam(String text) {
   if (text.isEmpty) return text;
   final cached = _cache[text];
@@ -166,6 +168,7 @@ _Pattern _compile(String source, String target) {
 // Specific patterns first; the general ones at the end.
 
 const Map<String, String> _patterns = {
+  ...geoPatterns,
   // Home & login
   'Added to {0} tasks.': '{0} ചുമതലകളിൽ ചേർത്തു.',
   '{0} meeting': '{0} യോഗം',
@@ -544,6 +547,7 @@ const Map<String, String> _patterns = {
 // ------------------------------------------------------------- exact strings
 
 const Map<String, String> _exact = {
+  ...geoExact,
   // ---- Brand
   'Visit Fort Kochi branches about the house-visit campaign': 'ഗൃഹസന്ദർശന പ്രചാരണത്തെക്കുറിച്ച് ഫോർട്ട് കൊച്ചി ബ്രാഞ്ചുകൾ സന്ദർശിക്കുക',
   'Collect membership renewal figures from Palluruthy': 'പള്ളുരുത്തിയിൽ നിന്ന് അംഗത്വം പുതുക്കൽ കണക്കുകൾ ശേഖരിക്കുക',
