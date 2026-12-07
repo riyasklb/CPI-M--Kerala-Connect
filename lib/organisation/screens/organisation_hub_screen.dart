@@ -29,7 +29,7 @@ import 'org_search_screen.dart';
 import 'task_list_screen.dart';
 import '../../l10n/l10n.dart';
 import '../../geography/geo_repository.dart';
-import '../../geography/screens/geography_home_screen.dart';
+import '../../home/visitor/explore_org_screen.dart' show ExploreOrganisationScreen;
 
 /// Personal dashboard for whoever is signed in (see [OrgSession]): their
 /// committee at a glance, the circulars, quick ways in, and which units
@@ -64,7 +64,9 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
           // and committee members get the dashboard; committee members
           // without the buttons that change things.
           // Booths & wards admins without a committee position.
-          if (session.isDataAdmin) return const GeographyHomeScreen();
+          // Their voter work is all on the Voters tab; here they explore
+          // the organisation like everyone else.
+          if (session.isDataAdmin) return const ExploreOrganisationScreen();
           if (session.isBranchMember) return const MemberHomeScreen();
           final runsIt = session.isSecretary;
           final office = repo.isStateOffice(session.memberId);

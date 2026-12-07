@@ -387,6 +387,23 @@ const Map<String, String> geoExact = {
   'Committee name or place': 'കമ്മിറ്റിയുടെ പേര് അല്ലെങ്കിൽ സ്ഥലം',
   'Type a district, area, local or branch name.': 'ജില്ല, ഏരിയ, ലോക്കൽ അല്ലെങ്കിൽ ബ്രാഞ്ച് പേര് ടൈപ്പ് ചെയ്യുക.',
   'No committee matches.': 'യോജിക്കുന്ന കമ്മിറ്റിയില്ല.',
+  // Simple panchayat voters flow
+  'Your panchayats': 'നിങ്ങളുടെ പഞ്ചായത്തുകൾ',
+  'Add voters': 'വോട്ടർമാരെ ചേർക്കുക',
+  'Upload roll PDFs, many at once': 'പട്ടിക PDF-കൾ അപ്‌ലോഡ് ചെയ്യുക, ഒരുമിച്ച് നിരവധി',
+  'Upload roll PDFs. New booths appear here once loaded.': 'പട്ടിക PDF-കൾ അപ്‌ലോഡ് ചെയ്യുക. ചേർത്തുകഴിഞ്ഞാൽ പുതിയ ബൂത്തുകൾ ഇവിടെ കാണാം.',
+  'Other booths': 'മറ്റ് ബൂത്തുകൾ',
+  'No voter list added yet': 'ഇതുവരെ വോട്ടർ പട്ടിക ചേർത്തിട്ടില്ല',
+  'No areas are assigned to you yet. The State office assigns them.': 'നിങ്ങൾക്ക് ഇതുവരെ പ്രദേശം നൽകിയിട്ടില്ല. സംസ്ഥാന ഓഫീസ് നൽകും.',
+  'Search, filter and families for the whole panchayat.': 'പഞ്ചായത്തിലെ മുഴുവൻ വോട്ടർമാർക്കും തിരയൽ, ഫിൽട്ടർ, കുടുംബങ്ങൾ.',
+  'Booth: Election Commission polling booth. Voter lists are added booth by booth.': 'ബൂത്ത്: തിരഞ്ഞെടുപ്പ് കമ്മീഷന്റെ പോളിംഗ് ബൂത്ത്. വോട്ടർ പട്ടിക ബൂത്ത് തിരിച്ചാണ് ചേർക്കുന്നത്.',
+  'Ward: panchayat ward, from the State Election Commission ward roll.': 'വാർഡ്: പഞ്ചായത്ത് വാർഡ്, സംസ്ഥാന തിരഞ്ഞെടുപ്പ് കമ്മീഷന്റെ വാർഡ് പട്ടികയിൽ നിന്ന്.',
+  'No voter lists here yet. Use "Add voters" below.': 'ഇവിടെ ഇതുവരെ വോട്ടർ പട്ടികയില്ല. താഴെ "വോട്ടർമാരെ ചേർക്കുക" ഉപയോഗിക്കുക.',
+  'Find a booth by number or school': 'നമ്പറോ സ്കൂളോ വച്ച് ബൂത്ത് കണ്ടെത്തുക',
+  'No booths match.': 'ബൂത്തുകൾ ഒന്നും പൊരുത്തപ്പെടുന്നില്ല.',
+  'Ward lists are not added yet': 'വാർഡ് പട്ടിക ഇതുവരെ ചേർത്തിട്ടില്ല',
+  'Ward-wise voters appear here once the ward roll is added. Until then, work booth by booth.': 'വാർഡ് പട്ടിക ചേർത്തുകഴിഞ്ഞാൽ വാർഡ് തിരിച്ചുള്ള വോട്ടർമാർ ഇവിടെ കാണാം. അതുവരെ ബൂത്ത് തിരിച്ച് പ്രവർത്തിക്കുക.',
+  'Go to booths': 'ബൂത്തുകളിലേക്ക്',
 };
 
 const Map<String, String> geoPatterns = {
@@ -506,4 +523,9 @@ const Map<String, String> geoPatterns = {
   '{0} can now approve.': '{0}-ന് ഇപ്പോൾ അംഗീകരിക്കാം.',
   '{0} can no longer approve.': '{0}-ന് ഇനി അംഗീകരിക്കാനാവില്ല.',
   'Uses the app for booths and wards only. If {0} is a party member, put them in their branch; if they sit on a committee, add them there. Their booth work stays as it is.': 'ബൂത്തുകൾക്കും വാർഡുകൾക്കും മാത്രം ആപ്പ് ഉപയോഗിക്കുന്നു. {0} പാർട്ടി അംഗമാണെങ്കിൽ അവരുടെ ബ്രാഞ്ചിൽ ചേർക്കുക; കമ്മിറ്റിയിലുണ്ടെങ്കിൽ അവിടെ ചേർക്കുക. ബൂത്ത് ജോലി അതേപടി തുടരും.',
+  // Simple panchayat voters flow
+  'By booth ({#0})': 'ബൂത്ത് തിരിച്ച് ({#0})',
+  'By ward ({#0})': 'വാർഡ് തിരിച്ച് ({#0})',
+  '{0} has {#1} wards. Ward-wise voters appear here once the ward roll is added. Until then, work booth by booth.': '{0}-ൽ {#1} വാർഡുകൾ. വാർഡ് പട്ടിക ചേർത്തുകഴിഞ്ഞാൽ വാർഡ് തിരിച്ചുള്ള വോട്ടർമാർ ഇവിടെ കാണാം. അതുവരെ ബൂത്ത് തിരിച്ച് പ്രവർത്തിക്കുക.',
+  '{#0} more wards appear once their ward roll is added.': 'വാർഡ് പട്ടിക ചേർത്താൽ {#0} വാർഡുകൾ കൂടി കാണാം.',
 };

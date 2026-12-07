@@ -8,21 +8,23 @@ import '../../organisation/org_ui.dart';
 import '../../organisation/widgets/org_visuals.dart' show FadeSlideIn;
 import '../../organisation/widgets/page_header.dart';
 import '../geo_repository.dart';
-import '../screens/geography_home_screen.dart';
+import 'panchayat_voters_screen.dart';
 import 'roll_upload_screen.dart';
 import 'state_voters_view.dart';
 import 'voter_data.dart';
 import 'voter_field_map.dart';
 import 'voter_list_screen.dart';
-import 'voter_overview_screen.dart';
+import 'voter_overview_screen.dart' show VoterRecentTile;
 import 'voter_update_screen.dart';
 import 'voter_widgets.dart';
 
 /// The Voters tab: everything about voters in one place, apart from the
 /// committee work on the Party tab.
 ///
-/// Top: your numbers and "Find a voter". Then the Kerala map (State office),
-/// your booths, tools and the latest house-visit updates.
+/// For an area admin, one simple path: numbers and "Find a voter", then
+/// their panchayats (tap one for its booths or wards, then the voters),
+/// one "Add voters" button, and the latest house-visit updates.
+/// The State office gets the Kerala view instead.
 class VotersTab extends StatefulWidget {
   const VotersTab({super.key});
 
@@ -37,12 +39,6 @@ class _VotersTabState extends State<VotersTab> {
 
   bool get _isOffice => OrgRepository.instance.isStateOffice(OrgSession.instance.memberId);
 
-  /// Ward and booth links waiting for this person's check.
-  int get _waiting {
-    final geo = GeoRepository.instance;
-    return 0; // Verification is switched off for now.
-  }
-
   @override
   void initState() {
     super.initState();
@@ -54,14 +50,13 @@ class _VotersTabState extends State<VotersTab> {
     try {
       final r = await Future.wait([
         VoterOverviewData.booths(),
-        VoterOverviewData.wards(),
         VoterOverviewData.recent(limit: 8),
       ]);
       if (!mounted) return;
       final booths = r[0] as List<BoothOverview>;
       setState(() {
         _booths = booths;
-        _recent = r[2] as List<RecentUpdate>;
+        _recent = r[1] as List<RecentUpdate>;
         _failed = false;
       });
     } catch (_) {
@@ -74,8 +69,29 @@ class _VotersTabState extends State<VotersTab> {
     if (mounted) _load();
   }
 
-  void _openBooth(BoothOverview b) =>
-      _push(VoterListScreen(scope: VoterScope.booth(b.partId), title: 'Booth ${b.partNumber} voters'));
+  void _openArea(_Area a) => _push(PanchayatVotersScreen(localBodyId: a.localBodyId, name: a.name));
+
+  /// The person's booths grouped by panchayat; booths not yet placed in a
+  /// panchayat come last. Panchayats in their area with no list yet show too.
+  List<_Area> _areas(List<BoothOverview> booths) {
+    final byLb = <String?, List<BoothOverview>>{};
+    for (final b in booths) {
+      byLb.putIfAbsent(b.localBodyId, () => []).add(b);
+    }
+    final geo = GeoRepository.instance;
+    final names = {for (final lb in geo.localBodiesInScope) lb.id: lb.name};
+    for (final id in names.keys) {
+      byLb.putIfAbsent(id, () => []);
+    }
+    final out = [
+      for (final e in byLb.entries)
+        if (e.key != null)
+          _Area(e.key, names[e.key] ?? e.value.firstOrNull?.localBodyName ?? tr('Local body'), e.value),
+    ]..sort((a, b) => a.name.compareTo(b.name));
+    final loose = byLb[null];
+    if (loose != null && loose.isNotEmpty) out.add(_Area(null, tr('Other booths'), loose));
+    return out;
+  }
 
   Future<void> _openUpdate(RecentUpdate u) async {
     final v = await VoterOverviewData.voter(u);
@@ -166,59 +182,20 @@ class _VotersTabState extends State<VotersTab> {
                     ),
                   )
                 else ...[
-                  reveal(OrgSectionTitle(
-                    'Your booths',
-                    trailing: booths.isEmpty
-                        ? null
-                        : TextButton(
-                            onPressed: () => _push(const VoterOverviewScreen()),
-                            child: const Text('Full overview',
-                                style: TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w700)),
-                          ),
-                  )),
+                  reveal(const OrgSectionTitle('Your panchayats')),
                   const SizedBox(height: 10),
-                  if (booths.isEmpty)
+                  for (final a in _areas(booths))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: reveal(_AreaCard(area: a, onTap: () => _openArea(a))),
+                    ),
+                  if (_areas(booths).isEmpty)
                     reveal(const EmptyHint(
                       icon: Icons.how_to_vote_outlined,
-                      message: 'No voter lists are loaded in your areas yet. Upload roll PDFs below.',
-                    ))
-                  else
-                    for (final b in _myBooths(booths))
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: reveal(_BoothTile(booth: b, onTap: () => _openBooth(b))),
-                      ),
-                  if (booths.length > 6)
-                    TextButton(
-                      onPressed: () => _push(const VoterOverviewScreen()),
-                      child: Text('See all ${booths.length} booths',
-                          style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w700)),
-                    ),
-                  const SizedBox(height: 18),
-                  reveal(const OrgSectionTitle('Tools')),
-                  const SizedBox(height: 10),
-                  reveal(Row(
-                    children: [
-                      Expanded(
-                        child: _ToolTile(
-                          icon: Icons.upload_file_rounded,
-                          title: 'Upload rolls',
-                          subtitle: 'Add roll PDFs for booths',
-                          onTap: () => _push(const RollUploadScreen()),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _ToolTile(
-                          icon: Icons.map_rounded,
-                          title: 'Booths & wards',
-                          subtitle: _waiting > 0 ? '$_waiting waiting for your check' : 'Polling stations, ward links',
-                          highlight: _waiting > 0,
-                          onTap: () => _push(const GeographyHomeScreen(asPage: true)),
-                        ),
-                      ),
-                    ],
-                  )),
+                      message: 'No areas are assigned to you yet. The State office assigns them.',
+                    )),
+                  const SizedBox(height: 8),
+                  reveal(_AddVotersTile(onTap: () => _push(const RollUploadScreen()))),
                   const SizedBox(height: 22),
                   reveal(const OrgSectionTitle('Latest updates')),
                   const SizedBox(height: 10),
@@ -246,12 +223,6 @@ class _VotersTabState extends State<VotersTab> {
         ],
       ),
     );
-  }
-
-  /// Least updated first: where work is needed.
-  List<BoothOverview> _myBooths(List<BoothOverview> all) {
-    final l = [...all]..sort((a, b) => a.progress.compareTo(b.progress));
-    return l.take(6).toList();
   }
 }
 
@@ -326,15 +297,28 @@ class _HeaderBottom extends StatelessWidget {
   }
 }
 
-class _BoothTile extends StatelessWidget {
-  const _BoothTile({required this.booth, required this.onTap});
+/// One panchayat (or the booths not yet in one) and its booths.
+class _Area {
+  _Area(this.localBodyId, this.name, this.booths) : t = OverviewTotals(booths);
 
-  final BoothOverview booth;
+  final String? localBodyId;
+  final String name;
+  final List<BoothOverview> booths;
+  final OverviewTotals t;
+}
+
+class _AreaCard extends StatelessWidget {
+  const _AreaCard({required this.area, required this.onTap});
+
+  final _Area area;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final b = booth;
+    final t = area.t;
+    final ac = area.booths.isEmpty
+        ? null
+        : area.booths.map((b) => '${b.acNumber} ${b.acName}').toSet().join(', ');
     return OrgCard(
       onTap: onTap,
       child: Column(
@@ -343,32 +327,30 @@ class _BoothTile extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
+                width: 46,
+                height: 46,
                 decoration: BoxDecoration(
                   color: OrgColors.brandRed.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: Text('${b.partNumber}',
-                    style: const TextStyle(color: OrgColors.brandRed, fontSize: 16, fontWeight: FontWeight.w900)),
+                child: const Icon(Icons.holiday_village_rounded, color: OrgColors.brandRed),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(b.stationName ?? 'Booth ${b.partNumber}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                    Text(area.name,
+                        style: const TextStyle(color: OrgColors.text, fontSize: 17, fontWeight: FontWeight.w800)),
                     Text(
-                      [
-                        if (b.localBodyName != null) b.localBodyName!,
-                        '${b.total} voters',
-                        if (b.lastUpdate != null) tr(voterDay(b.lastUpdate!)),
-                      ].join(' · '),
-                      style: const TextStyle(color: OrgColors.muted, fontSize: 12),
+                      t.booths == 0
+                          ? tr('No voter list added yet')
+                          : [
+                              '${fieldNumber(t.total)} voters',
+                              '${t.booths} booths',
+                              if (ac != null) ac,
+                            ].join(' · '),
+                      style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
                     ),
                   ],
                 ),
@@ -376,46 +358,42 @@ class _BoothTile extends StatelessWidget {
               const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
             ],
           ),
-          const SizedBox(height: 10),
-          UpdateProgress(done: b.updated, total: b.total, compact: true),
+          if (t.total > 0) ...[
+            const SizedBox(height: 12),
+            UpdateProgress(done: t.updated, total: t.total, compact: true),
+          ],
         ],
       ),
     );
   }
 }
 
-class _ToolTile extends StatelessWidget {
-  const _ToolTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.highlight = false,
-  });
+/// The one way to add or refresh voter lists.
+class _AddVotersTile extends StatelessWidget {
+  const _AddVotersTile({required this.onTap});
 
-  final IconData icon;
-  final String title;
-  final String subtitle;
   final VoidCallback onTap;
-  final bool highlight;
 
   @override
   Widget build(BuildContext context) => OrgCard(
         onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        borderColor: OrgColors.brandRed.withValues(alpha: 0.35),
+        child: const Row(
           children: [
-            Icon(icon, color: OrgColors.brandRed),
-            const SizedBox(height: 8),
-            Text(title, style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w800)),
-            Text(subtitle,
-                maxLines: 2,
-                style: TextStyle(
-                  color: highlight ? OrgColors.warning : OrgColors.muted,
-                  fontSize: 11.5,
-                  height: 1.25,
-                  fontWeight: highlight ? FontWeight.w700 : FontWeight.w400,
-                )),
+            Icon(Icons.upload_file_rounded, color: OrgColors.brandRed),
+            SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Add voters',
+                      style: TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800)),
+                  Text('Upload roll PDFs, many at once',
+                      style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
           ],
         ),
       );
