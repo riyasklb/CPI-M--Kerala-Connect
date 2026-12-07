@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 
 import 'backend/backend.dart';
 import 'chat/chat_list_screen.dart';
+import 'geography/voters/voters_tab.dart';
+import 'geography/geo_repository.dart';
 import 'chat/chat_service.dart';
 import 'home/donate_screen.dart';
 import 'home/home_pages.dart';
@@ -222,6 +224,8 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
   static List<String> get _memberTabs => [
         'Home',
         'Party',
+        // Voter lists and house visits, for people with booths or wards.
+        if (GeoRepository.instance.hasAccess) 'Voters',
         if (AppFeatures.meetings) 'Meetings',
         AppFeatures.tasks ? 'Tasks' : 'Circulars',
         if (AppFeatures.chat) 'Chats',
@@ -303,7 +307,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
               child: StatusBarScrim(
                 // Rebuild when someone signs in or out.
                 child: ListenableBuilder(
-                  listenable: _session,
+                  listenable: Listenable.merge([_session, GeoRepository.instance]),
                   builder: (context, _) => _organisationTab(_selectedNavIndex),
                 ),
               ),
@@ -373,7 +377,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
             right: 13,
             bottom: MediaQuery.of(context).padding.bottom + 2,
             child: ListenableBuilder(
-              listenable: Listenable.merge([_session, _repo, ChatService.instance]),
+              listenable: Listenable.merge([_session, _repo, ChatService.instance, GeoRepository.instance]),
               builder: (context, _) => _buildFloatingBottomNav(),
             ),
           ),
@@ -1502,6 +1506,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
         }
       : switch (_memberTabs[index.clamp(0, _memberTabs.length - 1)]) {
         'Party' => const OrganisationHubScreen(),
+        'Voters' => const VotersTab(),
         'Meetings' => const OrgMeetingsScreen(),
         'Chats' => const ChatListScreen(),
         'Tasks' => const OrgTasksScreen(),
@@ -1532,6 +1537,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                 icon: switch (t) {
                   'Home' => Icons.home_rounded,
                   'Party' => Icons.account_tree_rounded,
+                  'Voters' => Icons.how_to_vote_rounded,
                   'Meetings' => Icons.event_note_rounded,
                   'Tasks' => Icons.assignment_turned_in_rounded,
                   'Chats' => Icons.forum_rounded,

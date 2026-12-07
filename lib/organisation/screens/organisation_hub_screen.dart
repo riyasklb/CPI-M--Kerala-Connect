@@ -177,10 +177,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                           ),
                         ],
                       )),
-                      if (GeoRepository.instance.hasAccess) ...[
-                        const SizedBox(height: 10),
-                        reveal(const _BoothsWardsCard()),
-                      ],
                       if (AppFeatures.tasks) ...[
                         const SizedBox(height: 10),
                         reveal(SizedBox(
@@ -1070,46 +1066,6 @@ class _Action {
 
 /// Way into Booths & wards for committee people who also look after them
 /// (and the State office).
-class _BoothsWardsCard extends StatelessWidget {
-  const _BoothsWardsCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final geo = GeoRepository.instance;
-    final waiting = geo.loaded && geo.isVerifier ? geo.reviewQueue.length : 0;
-    return OrgCard(
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const GeographyHomeScreen(asPage: true)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.how_to_vote_rounded, color: OrgColors.brandRed),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Booths & wards',
-                  style: TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800),
-                ),
-                Text(
-                  waiting > 0 ? '$waiting waiting for your check' : 'Wards, polling stations and roll PDFs',
-                  style: TextStyle(
-                    color: waiting > 0 ? OrgColors.warning : OrgColors.muted,
-                    fontSize: 12.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
-        ],
-      ),
-    );
-  }
-}
-
 class _ActionGrid extends StatelessWidget {
   const _ActionGrid({required this.actions});
 

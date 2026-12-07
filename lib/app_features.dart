@@ -21,4 +21,9 @@ class AppFeatures {
   /// The Voter tab for visitors (eligibility check, roll search, official
   /// links). Hidden for now: the screen stays in place.
   static const bool voterHelp = false;
+
+  /// Voter overview: offer made-up figures for the whole state (real place
+  /// names), clearly labelled "Sample", next to the real loaded rolls.
+  /// Set to false once real rolls cover enough of Kerala.
+  static const bool voterOverviewSample = true;
 }

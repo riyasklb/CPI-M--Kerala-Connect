@@ -467,3 +467,367 @@ class VoterData {
         'p_remark': u.remark.trim(),
       });
 }
+
+// ----------------------------------------------------------- overview
+
+/// One booth's totals for the overview (counts only).
+class BoothOverview {
+  BoothOverview.fromRow(Map<String, dynamic> r)
+      : partId = r['part_id'] as String,
+        districtId = r['district_id'] as String?,
+        districtName = r['district_name'] as String?,
+        acId = r['ac_id'] as String,
+        acNumber = _i(r['ac_number']),
+        acName = r['ac_name'] as String? ?? '',
+        localBodyId = r['local_body_id'] as String?,
+        localBodyName = r['local_body_name'] as String?,
+        partNumber = _i(r['part_number']),
+        stationName = r['station_name'] as String?,
+        total = _i(r['total']),
+        men = _i(r['men']),
+        women = _i(r['women']),
+        firstTime = _i(r['first_time']),
+        seniors = _i(r['seniors']),
+        households = _i(r['households']),
+        updated = _i(r['updated']),
+        leanings = {for (final l in VoterLeaning.values) l: _i(r[l.db])},
+        statuses = {for (final s in VoterStatus.values) s: _i(r[s.db])},
+        needs = {for (final n in VoterNeed.values) n: _i(r[n.db])},
+        withPhone = _i(r['with_phone']),
+        lastUpdate = DateTime.tryParse(r['last_update'] as String? ?? '')?.toLocal(),
+        taluk = null,
+        isSample = false;
+
+  /// Sample figures for the demo overview (or a real booth placed in it).
+  BoothOverview.sample({
+    required this.partId,
+    required this.districtId,
+    required this.districtName,
+    required this.acId,
+    required this.acNumber,
+    required this.acName,
+    required this.localBodyId,
+    required this.localBodyName,
+    required this.partNumber,
+    required this.stationName,
+    required this.total,
+    required this.men,
+    required this.women,
+    required this.firstTime,
+    required this.seniors,
+    required this.households,
+    required this.updated,
+    required this.leanings,
+    required this.statuses,
+    required this.needs,
+    required this.withPhone,
+    required this.lastUpdate,
+    required this.taluk,
+    this.isSample = true,
+  });
+
+  /// This real booth, placed in the sample state under the given names.
+  BoothOverview placedAs({
+    required String districtId,
+    required String districtName,
+    required String acId,
+    required String? localBodyId,
+    required String? taluk,
+  }) =>
+      BoothOverview.sample(
+        partId: partId,
+        districtId: districtId,
+        districtName: districtName,
+        acId: acId,
+        acNumber: acNumber,
+        acName: acName,
+        localBodyId: localBodyId,
+        localBodyName: localBodyName,
+        partNumber: partNumber,
+        stationName: stationName,
+        total: total,
+        men: men,
+        women: women,
+        firstTime: firstTime,
+        seniors: seniors,
+        households: households,
+        updated: updated,
+        leanings: leanings,
+        statuses: statuses,
+        needs: needs,
+        withPhone: withPhone,
+        lastUpdate: lastUpdate,
+        taluk: taluk,
+        isSample: false,
+      );
+
+  final String partId;
+  final String? districtId;
+  final String? districtName;
+  final String acId;
+  final int acNumber;
+  final String acName;
+  final String? localBodyId;
+  final String? localBodyName;
+  final int partNumber;
+  final String? stationName;
+  final int total;
+  final int men;
+  final int women;
+  final int firstTime;
+  final int seniors;
+  final int households;
+  final int updated;
+  final Map<VoterLeaning, int> leanings;
+  final Map<VoterStatus, int> statuses;
+  final Map<VoterNeed, int> needs;
+  final int withPhone;
+  final DateTime? lastUpdate;
+
+  /// Revenue taluk (sample data only for now).
+  final String? taluk;
+
+  /// Made-up figures for the demo, not from a roll.
+  final bool isSample;
+
+  double get progress => total == 0 ? 0 : updated / total;
+  int get withUs => (leanings[VoterLeaning.supporter] ?? 0) + (leanings[VoterLeaning.leaningUs] ?? 0);
+  int get assessed => leanings.values.fold(0, (a, b) => a + b);
+}
+
+/// Totals over many booths.
+class OverviewTotals {
+  OverviewTotals(List<BoothOverview> booths)
+      : booths = booths.length,
+        constituencies = booths.map((b) => b.acId).toSet().length,
+        total = booths.fold(0, (a, b) => a + b.total),
+        men = booths.fold(0, (a, b) => a + b.men),
+        women = booths.fold(0, (a, b) => a + b.women),
+        firstTime = booths.fold(0, (a, b) => a + b.firstTime),
+        seniors = booths.fold(0, (a, b) => a + b.seniors),
+        households = booths.fold(0, (a, b) => a + b.households),
+        updated = booths.fold(0, (a, b) => a + b.updated),
+        withPhone = booths.fold(0, (a, b) => a + b.withPhone),
+        leanings = {
+          for (final l in VoterLeaning.values) l: booths.fold(0, (a, b) => a + (b.leanings[l] ?? 0)),
+        },
+        statuses = {
+          for (final s in VoterStatus.values) s: booths.fold(0, (a, b) => a + (b.statuses[s] ?? 0)),
+        },
+        needs = {
+          for (final n in VoterNeed.values) n: booths.fold(0, (a, b) => a + (b.needs[n] ?? 0)),
+        },
+        lastUpdate = booths
+            .map((b) => b.lastUpdate)
+            .whereType<DateTime>()
+            .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+
+  /// Totals of totals (e.g. all districts on the map).
+  OverviewTotals.sum(Iterable<OverviewTotals> parts)
+      : booths = parts.fold(0, (a, b) => a + b.booths),
+        constituencies = parts.fold(0, (a, b) => a + b.constituencies),
+        total = parts.fold(0, (a, b) => a + b.total),
+        men = parts.fold(0, (a, b) => a + b.men),
+        women = parts.fold(0, (a, b) => a + b.women),
+        firstTime = parts.fold(0, (a, b) => a + b.firstTime),
+        seniors = parts.fold(0, (a, b) => a + b.seniors),
+        households = parts.fold(0, (a, b) => a + b.households),
+        updated = parts.fold(0, (a, b) => a + b.updated),
+        withPhone = parts.fold(0, (a, b) => a + b.withPhone),
+        leanings = {for (final l in VoterLeaning.values) l: parts.fold(0, (a, b) => a + (b.leanings[l] ?? 0))},
+        statuses = {for (final s in VoterStatus.values) s: parts.fold(0, (a, b) => a + (b.statuses[s] ?? 0))},
+        needs = {for (final n in VoterNeed.values) n: parts.fold(0, (a, b) => a + (b.needs[n] ?? 0))},
+        lastUpdate = parts
+            .map((p) => p.lastUpdate)
+            .whereType<DateTime>()
+            .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+
+  final int booths;
+  final int constituencies;
+  final int total;
+  final int men;
+  final int women;
+  final int firstTime;
+  final int seniors;
+  final int households;
+  final int updated;
+  final int withPhone;
+  final Map<VoterLeaning, int> leanings;
+  final Map<VoterStatus, int> statuses;
+  final Map<VoterNeed, int> needs;
+  final DateTime? lastUpdate;
+
+  int get assessed => leanings.values.fold(0, (a, b) => a + b);
+  int get withUs => (leanings[VoterLeaning.supporter] ?? 0) + (leanings[VoterLeaning.leaningUs] ?? 0);
+}
+
+/// A party worker's field updates in one booth (the app totals them).
+class WorkerBooth {
+  WorkerBooth.fromRow(Map<String, dynamic> r)
+      : name = r['member_name'] as String? ?? 'Unknown',
+        partId = r['part_id'] as String,
+        updated = _i(r['updated']),
+        today = _i(r['today']),
+        thisWeek = _i(r['this_week']),
+        lastAt = DateTime.tryParse(r['last_at'] as String? ?? '')?.toLocal();
+
+  const WorkerBooth.sample({
+    required this.name,
+    required this.partId,
+    required this.updated,
+    required this.today,
+    required this.thisWeek,
+    required this.lastAt,
+  });
+
+  final String name;
+  final String partId;
+  final int updated;
+  final int today;
+  final int thisWeek;
+  final DateTime? lastAt;
+}
+
+/// A party worker's field updates over an area.
+class VoterWorker {
+  VoterWorker(this.name, List<WorkerBooth> rows)
+      : updated = rows.fold(0, (a, b) => a + b.updated),
+        today = rows.fold(0, (a, b) => a + b.today),
+        thisWeek = rows.fold(0, (a, b) => a + b.thisWeek),
+        booths = rows.length,
+        lastAt = rows
+            .map((r) => r.lastAt)
+            .whereType<DateTime>()
+            .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+
+  /// Workers active in the given booths, most updates first.
+  static List<VoterWorker> forBooths(List<WorkerBooth> rows, Set<String> partIds) {
+    final by = <String, List<WorkerBooth>>{};
+    for (final r in rows) {
+      if (partIds.contains(r.partId)) by.putIfAbsent(r.name, () => []).add(r);
+    }
+    final list = [for (final e in by.entries) VoterWorker(e.key, e.value)];
+    list.sort((a, b) => b.updated.compareTo(a.updated));
+    return list;
+  }
+
+  final String name;
+  final int updated;
+  final int today;
+  final int thisWeek;
+  final int booths;
+  final DateTime? lastAt;
+}
+
+/// A ward: voters from the SEC ward roll (when loaded) and its linked booths.
+class WardOverview {
+  WardOverview.fromRow(Map<String, dynamic> r)
+      : wardId = r['ward_id'] as String,
+        localBodyId = r['local_body_id'] as String,
+        number = _i(r['ward_number']),
+        name = r['ward_name'] as String?,
+        nameMl = r['ward_name_ml'] as String?,
+        total = _i(r['total']),
+        updated = _i(r['updated']),
+        withUs = _i(r['with_us']),
+        undecided = _i(r['undecided']),
+        against = _i(r['against']),
+        linked = [
+          for (final b in (r['linked_booths'] as List? ?? const []))
+            (
+              partId: (b as Map)['part_id'] as String,
+              number: _i(b['part_number']),
+              verified: b['status'] == 'verified',
+            ),
+        ],
+        isSample = false;
+
+  WardOverview.sample({
+    required this.wardId,
+    required this.localBodyId,
+    required this.number,
+    required this.name,
+    required this.nameMl,
+    required this.total,
+    required this.updated,
+    required this.withUs,
+    required this.undecided,
+    required this.against,
+    required this.linked,
+  }) : isSample = true;
+
+  final String wardId;
+  final String localBodyId;
+  final int number;
+  final String? name;
+  final String? nameMl;
+  final int total;
+  final int updated;
+  final int withUs;
+  final int undecided;
+  final int against;
+  final List<({String partId, int number, bool verified})> linked;
+  final bool isSample;
+}
+
+/// One of the latest field updates.
+class RecentUpdate {
+  RecentUpdate.fromRow(Map<String, dynamic> r)
+      : voterId = r['voter_id'] as String,
+        partId = r['part_id'] as String,
+        partNumber = _i(r['part_number']),
+        serial = _i(r['serial_no']),
+        name = r['name_ml'] as String,
+        nameEn = r['name_en'] as String?,
+        age = r['age'] == null ? null : _i(r['age']),
+        gender = r['gender'] as String?,
+        leaning = VoterLeaning.parse(r['leaning']),
+        status = VoterStatus.parse(r['status']),
+        needs = (r['needs'] as List? ?? const []).map(VoterNeed.parse).whereType<VoterNeed>().toSet(),
+        by = r['updated_by_name'] as String?,
+        at = DateTime.tryParse(r['updated_at'] as String? ?? '')?.toLocal() ?? DateTime.now();
+
+  final String voterId;
+  final String partId;
+  final int partNumber;
+  final int serial;
+  final String name;
+  final String? nameEn;
+  final int? age;
+  final String? gender;
+  final VoterLeaning? leaning;
+  final VoterStatus? status;
+  final Set<VoterNeed> needs;
+  final String? by;
+  final DateTime at;
+}
+
+class VoterOverviewData {
+  VoterOverviewData._();
+
+  static Future<List<BoothOverview>> booths() async {
+    final rows = await Backend.db.rpc('voter_overview') as List;
+    return [for (final r in rows) BoothOverview.fromRow((r as Map).cast<String, dynamic>())];
+  }
+
+  static Future<List<WorkerBooth>> workers() async {
+    final rows = await Backend.db.rpc('voter_workers') as List;
+    return [for (final r in rows) WorkerBooth.fromRow((r as Map).cast<String, dynamic>())];
+  }
+
+  static Future<List<WardOverview>> wards() async {
+    final rows = await Backend.db.rpc('voter_overview_wards') as List;
+    return [for (final r in rows) WardOverview.fromRow((r as Map).cast<String, dynamic>())];
+  }
+
+  static Future<List<RecentUpdate>> recent({int limit = 30}) async {
+    final rows = await Backend.db.rpc('voter_recent_updates', params: {'p_limit': limit}) as List;
+    return [for (final r in rows) RecentUpdate.fromRow((r as Map).cast<String, dynamic>())];
+  }
+
+  /// The full voter row for one update, to open it.
+  static Future<Voter?> voter(RecentUpdate u) async {
+    final list = await VoterData.list(VoterScope.booth(u.partId), VoterFilter(search: '${u.serial}'));
+    return list.where((v) => v.id == u.voterId).firstOrNull;
+  }
+}
