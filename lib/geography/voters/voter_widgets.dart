@@ -111,11 +111,20 @@ class UpdateMark extends StatelessWidget {
 
 /// One voter in a list. The left edge shows the leaning colour.
 class VoterTile extends StatelessWidget {
-  const VoterTile({super.key, required this.voter, required this.onTap, this.showBooth = false});
+  const VoterTile({
+    super.key,
+    required this.voter,
+    required this.onTap,
+    this.showBooth = false,
+    this.showEnglish = false,
+  });
 
   final Voter voter;
   final VoidCallback onTap;
   final bool showBooth;
+
+  /// Show the name in English letters too (when searching in English).
+  final bool showEnglish;
 
   @override
   Widget build(BuildContext context) {
@@ -169,6 +178,10 @@ class VoterTile extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(v.name, style: nameStyle),
+                          if (showEnglish && v.nameEn != null)
+                            Text(v.nameEn!,
+                                style: const TextStyle(
+                                    color: OrgColors.info, fontSize: 12.5, fontWeight: FontWeight.w600)),
                           if (v.relationName != null)
                             Text('${tr(v.relationLabel)}: ${v.relationName}',
                                 style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),

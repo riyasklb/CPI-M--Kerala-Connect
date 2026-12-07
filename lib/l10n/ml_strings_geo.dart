@@ -46,6 +46,8 @@ const Map<String, String> geoExact = {
       'പട്ടികയുടെ ആദ്യ പേജ് (മണ്ഡലം, ബൂത്ത്, ആകെ എണ്ണം) വായിക്കാനായില്ല.',
 
   // Voter list and field updates
+  'Search in English or Malayalam': 'ഇംഗ്ലീഷിലോ മലയാളത്തിലോ തിരയുക',
+  'Name, house, voter ID, serial or phone': 'പേര്, വീട്, വോട്ടർ ഐഡി, ക്രമനമ്പർ അല്ലെങ്കിൽ ഫോൺ',
   'Not updated': 'അപ്‌ഡേറ്റ് ചെയ്തിട്ടില്ല',
   'Overseas list': 'പ്രവാസി പട്ടിക',
   'Supporter': 'അനുഭാവി',
@@ -92,7 +94,6 @@ const Map<String, String> geoExact = {
   'From the official roll. It cannot be changed here.': 'ഔദ്യോഗിക വോട്ടർ പട്ടികയിൽ നിന്ന്. ഇവിടെ മാറ്റാനാകില്ല.',
   'Not saved yet': 'ഇതുവരെ സേവ് ചെയ്തിട്ടില്ല',
   'Not updated yet. Record what you learn below.': 'ഇതുവരെ അപ്‌ഡേറ്റ് ചെയ്തിട്ടില്ല. അറിഞ്ഞ കാര്യങ്ങൾ താഴെ രേഖപ്പെടുത്തുക.',
-  'Name, house, voter ID, serial or phone': 'പേര്, വീട്, വോട്ടർ ഐഡി, ക്രമനമ്പർ അല്ലെങ്കിൽ ഫോൺ',
   'Clear filters': 'ഫിൽട്ടറുകൾ മായ്ക്കുക',
   'Everyone here is updated. Well done!': 'എല്ലാവരെയും അപ്‌ഡേറ്റ് ചെയ്തു. നന്നായി!',
   'Needs and whereabouts': 'ആവശ്യങ്ങളും താമസവും',

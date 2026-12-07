@@ -456,6 +456,8 @@ class _RollCard extends StatelessWidget {
               ),
             ],
           ),
+          if (v.nameEn != null)
+            Text(v.nameEn!, style: const TextStyle(color: OrgColors.info, fontSize: 14, fontWeight: FontWeight.w600)),
           if (v.relationName != null) fact(Icons.family_restroom_rounded, '${tr(v.relationLabel)}: ${v.relationName}'),
           if (v.house != null) fact(Icons.home_outlined, v.house!),
           if (v.epic != null)

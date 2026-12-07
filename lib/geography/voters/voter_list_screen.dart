@@ -129,6 +129,7 @@ class _VotersTab extends StatefulWidget {
 }
 
 class _VotersTabState extends State<_VotersTab> with AutomaticKeepAliveClientMixin {
+  static final _latin = RegExp('[A-Za-z]');
   VoterFilter _filter = const VoterFilter();
   final _search = TextEditingController();
   final List<Voter> _voters = [];
@@ -242,6 +243,7 @@ class _VotersTabState extends State<_VotersTab> with AutomaticKeepAliveClientMix
             child: VoterTile(
               voter: _voters[i - 1],
               showBooth: widget.scope.partId == null,
+              showEnglish: _latin.hasMatch(_filter.search),
               onTap: () => _open(i - 1),
             ),
           );
@@ -267,7 +269,7 @@ class _VotersTabState extends State<_VotersTab> with AutomaticKeepAliveClientMix
         TextField(
           controller: _search,
           onChanged: (v) => _setFilter(_filter.copyWith(search: v), debounce: true),
-          decoration: orgInput('Name, house, voter ID, serial or phone', icon: Icons.search_rounded).copyWith(
+          decoration: orgInput('Search in English or Malayalam', hint: 'Name, house, voter ID, serial or phone', icon: Icons.search_rounded).copyWith(
             suffixIcon: _search.text.isEmpty
                 ? null
                 : IconButton(
@@ -820,7 +822,7 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
               _debounce?.cancel();
               _debounce = Timer(const Duration(milliseconds: 400), _load);
             },
-            decoration: orgInput('House name or a member\'s name', icon: Icons.search_rounded),
+            decoration: orgInput('Search in English or Malayalam', hint: 'House name or a member\'s name', icon: Icons.search_rounded),
           ),
           const SizedBox(height: 10),
           SizedBox(

@@ -187,6 +187,7 @@ class Voter {
         serial = _i(r['serial_no']),
         epic = r['epic'] as String?,
         name = r['name_ml'] as String,
+        nameEn = r['name_en'] as String?,
         relationType = r['relation_type'] as String?,
         relationName = r['relation_name_ml'] as String?,
         house = r['house_raw'] as String?,
@@ -222,6 +223,7 @@ class Voter {
         serial = v.serial,
         epic = v.epic,
         name = v.name,
+        nameEn = v.nameEn,
         relationType = v.relationType,
         relationName = v.relationName,
         house = v.house,
@@ -252,6 +254,9 @@ class Voter {
   final int serial;
   final String? epic;
   final String name;
+
+  /// The name in English letters, worked out from the Malayalam (approximate).
+  final String? nameEn;
   final String? relationType;
   final String? relationName;
   final String? house;
