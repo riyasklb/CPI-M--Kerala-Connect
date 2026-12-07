@@ -47,7 +47,7 @@ class CommitteeDetailScreen extends StatelessWidget {
       CommitteeTab.members,
       if (AppFeatures.meetings) CommitteeTab.meetings,
       if (AppFeatures.tasks) CommitteeTab.tasks,
-      if (AppFeatures.circulars) CommitteeTab.circulars,
+      if (OrgSession.instance.receivesCirculars) CommitteeTab.circulars,
     ];
     final initialIndex = tabs.contains(initialTab) ? tabs.indexOf(initialTab) : 0;
 
@@ -327,7 +327,7 @@ class _CommitteeHeader extends StatelessWidget {
                         value: compactCount(repo.membershipOf(unit.id)),
                         label: 'Members',
                       ),
-                      if (AppFeatures.circulars && repo.subtreeHealth(unit.id).replies != null) ...[
+                      if (OrgSession.instance.receivesCirculars && repo.subtreeHealth(unit.id).replies != null) ...[
                         const SizedBox(width: 8),
                         _HeaderStat(
                           value: '${(repo.subtreeHealth(unit.id).replies! * 100).round()}%',

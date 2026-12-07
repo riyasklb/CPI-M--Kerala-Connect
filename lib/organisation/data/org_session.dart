@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'org_models.dart';
 import 'org_repository.dart';
+import '../../app_features.dart';
 
 /// The kinds of people who use the app.
 enum SessionRole {
@@ -55,6 +56,12 @@ class OrgSession extends ChangeNotifier {
 
   /// Member of a committee above branch level (not its secretary).
   bool get isCommitteeMember => _role == SessionRole.committeeMember;
+
+  /// State circulars are for secretaries (and the State office, which sends
+  /// them). Committee and branch members don't get the Circulars tab,
+  /// banners or alerts.
+  bool get receivesCirculars =>
+      AppFeatures.circulars && (isSecretary || OrgRepository.instance.isStateOffice(_memberId));
 
   /// Ordinary member of a branch.
   bool get isBranchMember => _role == SessionRole.branchMember;

@@ -105,14 +105,14 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
               padding: const EdgeInsets.only(bottom: 130),
               children: [
                 _DashboardHeader(unit: unit, subtree: subtree),
-                if (AppFeatures.circulars)
+                if (session.receivesCirculars)
                   const NewCircularBanner(padding: EdgeInsets.fromLTRB(16, 16, 16, 0)),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (AppFeatures.circulars) ...[
+                      if (session.receivesCirculars) ...[
                         reveal(_SectionHead(
                           eyebrow: 'From the State Committee',
                           title: 'Circulars',
@@ -129,7 +129,7 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                       const SizedBox(height: 10),
                       reveal(_ActionGrid(
                         actions: [
-                          if (AppFeatures.circulars)
+                          if (session.receivesCirculars)
                             office
                                 ? _Action(
                                     icon: Icons.edit_note_rounded,
@@ -242,7 +242,7 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                         const SizedBox(height: 16),
                         reveal(_NextMeetingCard(meeting: next)),
                       ],
-                      if (AppFeatures.circulars && children.isNotEmpty) ...[
+                      if (session.receivesCirculars && children.isNotEmpty) ...[
                         const SizedBox(height: 24),
                         reveal(_SectionHead(
                           eyebrow: unit.level == OrgLevel.state ? 'Across Kerala' : 'Below you',

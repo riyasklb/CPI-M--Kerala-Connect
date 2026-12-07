@@ -86,7 +86,9 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
   _Sort _sort = _Sort.name;
 
   /// Showing the made-up demo figures instead of the loaded rolls.
-  late bool _sample = AppFeatures.voterOverviewSample && (widget.sample ?? true);
+  /// Made-up figures fill the rest of Kerala for the State office only.
+  /// Everyone else sees just the booths their own areas allow.
+  late bool _sample = AppFeatures.voterOverviewSample && _isOffice && (widget.sample ?? true);
   bool _started = false;
   SampleOverview? _demo;
 
@@ -140,7 +142,7 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
       if (!mounted) return;
       final all = r[0] as List<BoothOverview>;
       final wards = r[2] as List<WardOverview>;
-      final demo = AppFeatures.voterOverviewSample ? SampleOverview.build(real: all, realWards: wards) : null;
+      final demo = _sample ? SampleOverview.build(real: all, realWards: wards) : null;
       setState(() {
         _all = all;
         _workers = r[1] as List<WorkerBooth>;

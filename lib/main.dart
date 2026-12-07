@@ -227,7 +227,10 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
         // Voter lists and house visits, for people with booths or wards.
         if (GeoRepository.instance.hasAccess) 'Voters',
         if (AppFeatures.meetings) 'Meetings',
-        AppFeatures.tasks ? 'Tasks' : 'Circulars',
+        if (AppFeatures.tasks)
+          'Tasks'
+        else if (OrgSession.instance.receivesCirculars)
+          'Circulars',
         if (AppFeatures.chat) 'Chats',
       ];
 
@@ -321,7 +324,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildHeroWithQuickActions(context),
-                if (!_isGuest && AppFeatures.circulars)
+                if (_session.receivesCirculars)
                   const NewCircularBanner(padding: EdgeInsets.fromLTRB(16.5, 18, 16.5, 0)),
                 const SizedBox(height: 22),
                 _buildSectionHeader(
@@ -588,7 +591,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                       : 0,
                   onTap: _isGuest
                       ? () => _goToTab(1)
-                      : AppFeatures.circulars
+                      : _session.receivesCirculars
                           ? _openCirculars
                           : _openNewsList,
                 ),
@@ -701,18 +704,18 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
             IconButton(
               tooltip: tr(_isGuest
                   ? 'Sign in'
-                  : AppFeatures.circulars
+                  : _session.receivesCirculars
                       ? 'Circulars'
                       : 'Profile'),
               onPressed: _isGuest
                   ? _openSignIn
-                  : AppFeatures.circulars
+                  : _session.receivesCirculars
                       ? _openCirculars
                       : () => openProfile(context),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
               icon: Icon(
-                _isGuest || !AppFeatures.circulars
+                _isGuest || !_session.receivesCirculars
                     ? Icons.account_circle_outlined
                     : Icons.notifications_none_rounded,
                 color: Colors.white,

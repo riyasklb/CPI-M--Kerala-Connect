@@ -126,9 +126,9 @@ class OrgProfileScreen extends StatelessWidget {
                               ),
                             ),
                             ],
-                            if (AppFeatures.circulars && (AppFeatures.meetings || AppFeatures.tasks))
+                            if (OrgSession.instance.receivesCirculars && (AppFeatures.meetings || AppFeatures.tasks))
                               const SizedBox(width: 10),
-                            if (AppFeatures.circulars)
+                            if (OrgSession.instance.receivesCirculars)
                             Expanded(
                               child: _StatTile(
                                 value: received.isEmpty ? '–' : '$answered/${received.length}',

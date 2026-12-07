@@ -727,7 +727,7 @@ class Backend {
   /// Follows every issue, edit and opening the person may see, so lists,
   /// counts and "seen by" stay current without pulling down to refresh.
   static void _watchCirculars() {
-    if (!AppFeatures.circulars || _circularChannel != null) return;
+    if (!OrgSession.instance.receivesCirculars || _circularChannel != null) return;
     _circularChannel = db
         .channel('circulars-live')
         .onPostgresChanges(

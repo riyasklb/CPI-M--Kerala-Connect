@@ -162,7 +162,7 @@ class MemberHomeScreen extends StatelessWidget {
                           child: ActionTile(action: a),
                         )),
                     ],
-                    if (AppFeatures.circulars && circulars.isNotEmpty) ...[
+                    if (OrgSession.instance.receivesCirculars && circulars.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       reveal(const OrgSectionTitle('Circulars to your branch')),
                       const SizedBox(height: 10),
