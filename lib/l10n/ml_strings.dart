@@ -532,6 +532,13 @@ const Map<String, String> _patterns = {
       'പാർട്ടി കണക്ക് · {0}',
   '{#0} opened circulars':
       '{#0} സർക്കുലറുകൾ തുറന്നു',
+  // ---- Premium Party and Circulars screens
+  '{#0} of {#1} committees':
+      '{#1}-ൽ {#0} കമ്മിറ്റികൾ',
+  '{#0} still to open it':
+      '{#0} എണ്ണം ഇനിയും തുറക്കാനുണ്ട്',
+  'Show all {#0}':
+      'എല്ലാ {#0}-ഉം കാണിക്കുക',
 };
 
 // ------------------------------------------------------------- exact strings
@@ -2432,6 +2439,27 @@ const Map<String, String> _exact = {
   // ---- Compact counts and clearer labels
   'Not opened yet':
       'ഇതുവരെ തുറന്നിട്ടില്ല',
+  // ---- Premium Party and Circulars screens
+  'Shortcuts':
+      'എളുപ്പവഴികൾ',
+  'Across Kerala':
+      'കേരളമാകെ',
+  'Below you':
+      'താഴെയുള്ളവ',
+  'At a glance':
+      'ഒറ്റനോട്ടത്തിൽ',
+  'Opened by':
+      'തുറന്നത്',
+  'Every committee has opened it':
+      'എല്ലാ കമ്മിറ്റികളും തുറന്നു',
+  'Lowest first · worth a call':
+      'കുറവുള്ളവ ആദ്യം · ഒന്നു വിളിക്കാം',
+  'All, lowest first':
+      'എല്ലാം, കുറവുള്ളവ ആദ്യം',
+  'Show fewer':
+      'കുറച്ച് കാണിക്കുക',
+  'From the State Committee to every secretary.':
+      'സംസ്ഥാന കമ്മിറ്റിയിൽ നിന്ന് എല്ലാ സെക്രട്ടറിമാർക്കും.',
 };
 
 // ------------------------------------------------- names and places (by word)

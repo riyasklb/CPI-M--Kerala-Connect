@@ -6,6 +6,7 @@ import '../data/org_session.dart';
 import '../org_routes.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
+import 'luxe.dart';
 import '../../l10n/l10n.dart';
 
 // Shared pieces for State circulars: colours and icons per kind, the due
@@ -261,7 +262,7 @@ class CircularCard extends StatelessWidget {
     final delivery = circularShowsDelivery(c);
     final t = circularTally(c);
     return Material(
-      color: Colors.white,
+      color: Lux.paper,
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
@@ -272,12 +273,10 @@ class CircularCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: unread ? OrgColors.brandRed.withValues(alpha: 0.45) : OrgColors.line.withValues(alpha: 0.8),
-              width: unread ? 1.4 : 1,
+              color: unread ? OrgColors.brandRed.withValues(alpha: 0.45) : Lux.hairline,
+              width: unread ? 1.4 : 1.1,
             ),
-            boxShadow: [
-              BoxShadow(color: OrgColors.deepRed.withValues(alpha: 0.05), blurRadius: 14, offset: const Offset(0, 6)),
-            ],
+            boxShadow: Lux.softShadow(),
           ),
           child: IntrinsicHeight(
             child: Row(
@@ -307,10 +306,10 @@ class CircularCard extends StatelessWidget {
                                   c.refNo,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                    color: OrgColors.muted,
+                                    color: Lux.goldDeep,
                                     fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.3,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.4,
                                   ),
                                 ),
                               ),
@@ -338,12 +337,7 @@ class CircularCard extends StatelessWidget {
                                 c.title,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: OrgColors.text,
-                                  fontSize: 15.5,
-                                  fontWeight: unread ? FontWeight.w800 : FontWeight.w700,
-                                  height: 1.3,
-                                ),
+                                style: Lux.serif(size: 15.5, height: 1.4),
                               ),
                             ),
                           ],

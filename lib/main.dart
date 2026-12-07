@@ -272,7 +272,9 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bgBlush,
+      // Home keeps its blush; the Party, Circulars and Chats tabs sit on
+      // warm ivory.
+      backgroundColor: _selectedNavIndex == 0 ? _bgBlush : const Color(0xFFF7F1E8),
       body: Stack(
         children: [
           // Subtle bottom skyline watermark behind the floating nav bar

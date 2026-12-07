@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../home/public_content.dart' show PublicContent, PublicImage;
 import 'data/org_models.dart';
+import 'widgets/luxe.dart';
 import 'widgets/top_toast.dart';
 import '../l10n/l10n.dart';
 
@@ -11,12 +12,12 @@ class OrgColors {
 
   static const Color brandRed = Color(0xFFB80A0A);
   static const Color deepRed = Color(0xFF7A0404);
-  static const Color background = Color(0xFFF6EDED);
-  static const Color cardTop = Color(0xFFFEFAFA);
-  static const Color card = Color(0xFFF9F0F0);
-  static const Color line = Color(0xFFE7D3D3);
+  static const Color background = Color(0xFFF7F1E8);
+  static const Color cardTop = Color(0xFFFFFDF9);
+  static const Color card = Color(0xFFFBF6EE);
+  static const Color line = Color(0xFFEADCC4);
   static const Color text = Color(0xFF141414);
-  static const Color muted = Color(0xFF6E6565);
+  static const Color muted = Color(0xFF75685F);
   static const Color success = Color(0xFF1E8E4E);
   static const Color warning = Color(0xFFC77700);
   static const Color info = Color(0xFF2563A8);
@@ -155,9 +156,9 @@ class OrgCard extends StatelessWidget {
         borderRadius: radius,
         boxShadow: [
           BoxShadow(
-            color: OrgColors.deepRed.withValues(alpha: 0.07),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
+            color: const Color(0xFF5A2A10).withValues(alpha: 0.07),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
@@ -179,8 +180,8 @@ class OrgCard extends StatelessWidget {
                 colors: [OrgColors.cardTop, OrgColors.card],
               ),
               border: Border.all(
-                color: borderColor ?? Colors.white,
-                width: borderColor == null ? 1.2 : 1.6,
+                color: borderColor ?? Lux.hairline,
+                width: borderColor == null ? 1.1 : 1.6,
               ),
             ),
             child: Padding(padding: padding, child: child),
@@ -200,17 +201,17 @@ class LevelBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = onDark ? Colors.white : level.color;
+    final color = onDark ? Lux.goldLight : level.color;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: onDark
-            ? Colors.white.withValues(alpha: 0.16)
+            ? Lux.gold.withValues(alpha: 0.12)
             : level.color.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: onDark
-              ? Colors.white.withValues(alpha: 0.35)
+              ? Lux.gold.withValues(alpha: 0.6)
               : level.color.withValues(alpha: 0.25),
         ),
       ),
@@ -316,20 +317,13 @@ class OrgSectionTitle extends StatelessWidget {
           width: 4,
           height: 20,
           decoration: BoxDecoration(
-            color: OrgColors.brandRed,
+            gradient: Lux.foil,
             borderRadius: BorderRadius.circular(2),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 10),
         Expanded(
-          child: Text(
-            title,
-            style: const TextStyle(
-              color: OrgColors.text,
-              fontSize: 17.5,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
+          child: Text(title, style: Lux.serif(size: 18)),
         ),
         if (trailing != null) trailing!,
       ],

@@ -10,6 +10,7 @@ import '../data/org_session.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
 import '../widgets/circular_card.dart';
+import '../widgets/luxe.dart';
 import 'circular_compose_screen.dart';
 import '../../l10n/l10n.dart';
 
@@ -130,15 +131,23 @@ class _CircularsScreenState extends State<CircularsScreen> {
             if (m != month) {
               month = m;
               rows.add(Padding(
-                padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
-                child: Text(
-                  m.toUpperCase(),
-                  style: const TextStyle(
-                    color: OrgColors.muted,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1,
-                  ),
+                padding: const EdgeInsets.fromLTRB(4, 16, 4, 10),
+                child: Row(
+                  children: [
+                    Container(width: 6, height: 6, decoration: const BoxDecoration(shape: BoxShape.circle, color: Lux.gold)),
+                    const SizedBox(width: 8),
+                    Text(
+                      m.toUpperCase(),
+                      style: const TextStyle(
+                        color: Lux.goldDeep,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.4,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(child: Container(height: 1, color: Lux.hairline)),
+                  ],
                 ),
               ));
             }
@@ -156,7 +165,7 @@ class _CircularsScreenState extends State<CircularsScreen> {
                 _Header(
                   office: office,
                   subtitle: office
-                      ? 'From the State Committee to every committee secretary.'
+                      ? 'From the State Committee to every secretary.'
                       : 'From the State Committee to ${session.unit.name}.',
                   stats: stats,
                 ),
@@ -216,9 +225,10 @@ class _CircularsScreenState extends State<CircularsScreen> {
                           duration: const Duration(milliseconds: 200),
                           padding: const EdgeInsets.only(left: 14, right: 8),
                           decoration: BoxDecoration(
-                            color: on ? OrgColors.brandRed : Colors.white,
+                            color: on ? null : Lux.paper,
+                            gradient: on ? Lux.night : null,
                             borderRadius: BorderRadius.circular(19),
-                            border: Border.all(color: on ? OrgColors.brandRed : OrgColors.line),
+                            border: Border.all(color: on ? Lux.gold.withValues(alpha: 0.7) : Lux.hairline),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -235,13 +245,13 @@ class _CircularsScreenState extends State<CircularsScreen> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: on ? Colors.white.withValues(alpha: 0.22) : OrgColors.brandRed.withValues(alpha: 0.08),
+                                  color: on ? Lux.gold.withValues(alpha: 0.9) : Lux.crimson.withValues(alpha: 0.07),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Text(
                                   '${apply(f).length}',
                                   style: TextStyle(
-                                    color: on ? Colors.white : OrgColors.brandRed,
+                                    color: on ? Lux.wine : Lux.crimson,
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -292,132 +302,136 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     final canPop = Navigator.of(context).canPop();
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: const BoxDecoration(
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF5D0000), Color(0xFF8E0606), Color(0xFFB80A0A)],
-        ),
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -40,
-            top: top + 10,
-            child: Opacity(
-              opacity: 0.10,
-              child: Image.asset('assets/images/cpim_emblem.png', width: 210),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(canPop ? 4 : 20, top + (canPop ? 2 : 16), 16, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (canPop)
-                  IconButton(
-                    tooltip: tr('Back'),
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-                  ),
-                Padding(
-                  padding: EdgeInsets.only(left: canPop ? 16 : 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+    return LuxHeroBackdrop(
+      image: 'assets/images/hero_flag.jpg.png',
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(canPop ? 4 : 20, top + (canPop ? 2 : 14), 16, 22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (canPop)
+              IconButton(
+                tooltip: tr('Back'),
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+              ),
+            Padding(
+              padding: EdgeInsets.only(left: canPop ? 16 : 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.14),
+                          color: Lux.gold.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                          border: Border.all(color: Lux.gold.withValues(alpha: 0.6)),
                         ),
-                        child: Text(
-                          office ? 'STATE OFFICE' : 'KERALA STATE COMMITTEE',
-                          style: const TextStyle(
-                            color: Color(0xFFFFD27A),
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      const Text(
-                        'Circulars',
-                        style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(subtitle, style: const TextStyle(color: Colors.white70, fontSize: 13.5, height: 1.35)),
-                      const SizedBox(height: 16),
-                      IntrinsicHeight(
                         child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final (i, (value, label, icon)) in stats.indexed) ...[
-                            if (i > 0) const SizedBox(width: 8),
-                            Expanded(
-                              child: Container(
-                                padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Icon(icon, size: 18, color: const Color(0xFFFFD27A)),
-                                    const SizedBox(height: 8),
-                                    FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        value,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 24,
-                                          fontWeight: FontWeight.w800,
-                                          height: 1,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(color: Colors.white70, fontSize: 11.5),
-                                    ),
-                                    // A share gets a small bar to read at a glance.
-                                    if (value.endsWith('%')) ...[
-                                      const SizedBox(height: 6),
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(3),
-                                        child: LinearProgressIndicator(
-                                          value: (int.tryParse(value.replaceAll('%', '')) ?? 0) / 100,
-                                          minHeight: 4,
-                                          backgroundColor: Colors.white.withValues(alpha: 0.18),
-                                          valueColor: const AlwaysStoppedAnimation(Color(0xFFFFD27A)),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.workspace_premium_rounded, size: 12, color: Lux.goldLight),
+                            const SizedBox(width: 5),
+                            Text(
+                              office ? 'STATE OFFICE' : 'KERALA STATE COMMITTEE',
+                              style: const TextStyle(
+                                color: Lux.goldLight,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.4,
                               ),
                             ),
                           ],
-                        ],
-                      ),
+                        ),
                       ),
                     ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  Text('Circulars', style: Lux.serif(size: 30, color: Colors.white, height: 1.1)),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    maxLines: 2,
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 13.5, height: 1.35),
+                  ),
+                  const SizedBox(height: 16),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final (i, (value, label, icon)) in stats.indexed) ...[
+                          if (i > 0) const SizedBox(width: 8),
+                          Expanded(child: _HeaderStat(value: value, label: label, icon: icon)),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One glass tile in the header; a share gets a small gold bar.
+class _HeaderStat extends StatelessWidget {
+  const _HeaderStat({required this.value, required this.label, required this.icon});
+
+  final String value;
+  final String label;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final share = value.endsWith('%') ? (int.tryParse(value.replaceAll('%', '')) ?? 0) / 100 : null;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Colors.white.withValues(alpha: 0.14), Colors.white.withValues(alpha: 0.04)],
+        ),
+        border: Border.all(color: Lux.gold.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: Lux.goldLight),
+          const SizedBox(height: 8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: Lux.serif(size: 24, color: Colors.white, height: 1),
             ),
           ),
+          const SizedBox(height: 5),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 11.5),
+          ),
+          if (share != null) ...[
+            const Spacer(),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: share,
+                minHeight: 4,
+                backgroundColor: Colors.white.withValues(alpha: 0.15),
+                valueColor: const AlwaysStoppedAnimation(Lux.goldLight),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -433,59 +447,54 @@ class _WriteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final count = PartyStrength.belowState;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(color: OrgColors.brandRed.withValues(alpha: 0.25), blurRadius: 18, offset: const Offset(0, 8)),
-        ],
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () {
-            HapticFeedback.lightImpact();
-            onTap();
-          },
-          child: Ink(
-            padding: const EdgeInsets.all(16),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(colors: [Color(0xFFD41616), Color(0xFFA80A0A)]),
+    return LuxCard(
+      dark: true,
+      radius: 24,
+      padding: EdgeInsets.zero,
+      onTap: () {
+        HapticFeedback.lightImpact();
+        onTap();
+      },
+      child: Stack(
+        children: [
+          Positioned(
+            right: -20,
+            bottom: -30,
+            child: Opacity(
+              opacity: 0.06,
+              child: Image.asset('assets/images/cpim_emblem.png', width: 130, height: 130),
             ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white.withValues(alpha: 0.18),
-                  ),
-                  child: const Icon(Icons.edit_note_rounded, color: Colors.white, size: 26),
-                ),
+                const LuxMedallion(icon: Icons.history_edu_rounded, size: 52, onDark: true),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Write a circular',
-                        style: TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w800),
-                      ),
+                      Text('Write a circular', style: Lux.serif(size: 17, color: Colors.white)),
+                      const SizedBox(height: 3),
                       Text(
                         'Reaches up to ${compactCount(count)} committee secretaries at once',
-                        style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 12.5, height: 1.3),
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.arrow_forward_rounded, color: Colors.white),
+                const SizedBox(width: 8),
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: const BoxDecoration(shape: BoxShape.circle, gradient: Lux.foil),
+                  child: const Icon(Icons.arrow_forward_rounded, color: Lux.wine, size: 19),
+                ),
               ],
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -529,9 +538,10 @@ class _DraftsCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 6, 6),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: circularGold.withValues(alpha: 0.4)),
+        color: Lux.paper,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Lux.gold.withValues(alpha: 0.5)),
+        boxShadow: Lux.softShadow(),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -542,7 +552,7 @@ class _DraftsCard extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 drafts.length == 1 ? '1 draft not sent yet' : '${drafts.length} drafts not sent yet',
-                style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w800),
+                style: Lux.serif(size: 14.5),
               ),
             ],
           ),
