@@ -53,7 +53,8 @@ def build_payload(pdf_path, file_name):
         (g['male'] == cover.get('male'), f"read {g['male']} men, roll says {cover.get('male')}"),
         (g['female'] == cover.get('female'), f"read {g['female']} women, roll says {cover.get('female')}"),
         (serials == list(range(cover.get('serial_from', 1), cover.get('serial_to', 0) + 1)), 'serial numbers have gaps'),
-        (not problems, f'{len(problems)} entries are missing a field'),
+        (not problems, f'{len(problems)} entries are missing a field ('
+         + ', '.join(f"serial {p['serial']} page {p['page']}: {'/'.join(p['missing'])}" for p in problems[:5]) + ')'),
         (all(v['relation_type'] in REL for v in voters), 'unknown relation type'),
     ]
     failed = [msg for ok, msg in checks if not ok]

@@ -261,6 +261,17 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
     _loadJobs();
   }
 
+  Future<void> _retry(RollImportJob j) async {
+    try {
+      await Backend.db.rpc('roll_import_retry', params: {'p_job_id': j.id});
+      if (!mounted) return;
+      showOrgSnack(context, 'Added back to the queue. It will be read again at the next check.');
+      _loadJobs();
+    } catch (e) {
+      if (mounted) showOrgSnack(context, geoErrorText(e));
+    }
+  }
+
   void _openBooth(RollImportJob j) {
     final repo = GeoRepository.instance;
     final ac = repo.constituenciesInScope.where((a) => a.number == j.ac).firstOrNull;
@@ -406,7 +417,11 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
           for (final j in jobs)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: _JobCard(job: j, onOpen: j.done ? () => _openBooth(j) : null),
+              child: _JobCard(
+                job: j,
+                onOpen: j.done ? () => _openBooth(j) : null,
+                onRetry: j.problem ? () => _retry(j) : null,
+              ),
             ),
       ],
     );
@@ -415,10 +430,11 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
 
 /// One upload in the queue, with what it means in plain words.
 class _JobCard extends StatelessWidget {
-  const _JobCard({required this.job, this.onOpen});
+  const _JobCard({required this.job, this.onOpen, this.onRetry});
 
   final RollImportJob job;
   final VoidCallback? onOpen;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -458,6 +474,22 @@ class _JobCard extends StatelessWidget {
                   ),
                 const SizedBox(height: 4),
                 Text(times, style: const TextStyle(color: OrgColors.muted, fontSize: 11)),
+                if (onRetry != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: InkWell(
+                      onTap: onRetry,
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.refresh_rounded, size: 16, color: OrgColors.brandRed),
+                          SizedBox(width: 4),
+                          Text('Try again',
+                              style: TextStyle(color: OrgColors.brandRed, fontSize: 13, fontWeight: FontWeight.w700)),
+                        ],
+                      ),
+                    ),
+                  ),
                 if (onOpen != null)
                   const Padding(
                     padding: EdgeInsets.only(top: 6),

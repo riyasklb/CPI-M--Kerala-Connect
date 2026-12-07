@@ -46,6 +46,9 @@ const Map<String, String> geoExact = {
       'പട്ടികയുടെ ആദ്യ പേജ് (മണ്ഡലം, ബൂത്ത്, ആകെ എണ്ണം) വായിക്കാനായില്ല.',
 
   // Voter list and field updates
+  'Added back to the queue. It will be read again at the next check.':
+      'വീണ്ടും ക്യൂവിൽ ചേർത്തു. അടുത്ത പരിശോധനയിൽ വീണ്ടും വായിക്കും.',
+  'This upload cannot be tried again.': 'ഈ അപ്‌ലോഡ് വീണ്ടും ശ്രമിക്കാനാകില്ല.',
   'Search in English or Malayalam': 'ഇംഗ്ലീഷിലോ മലയാളത്തിലോ തിരയുക',
   'Name, house, voter ID, serial or phone': 'പേര്, വീട്, വോട്ടർ ഐഡി, ക്രമനമ്പർ അല്ലെങ്കിൽ ഫോൺ',
   'Not updated': 'അപ്‌ഡേറ്റ് ചെയ്തിട്ടില്ല',

@@ -24,6 +24,26 @@ REL = {'അച്ഛന്റെ പേര്': 'father', 'അമ്മയുട
        'ഭാര്യയുടെ പേര്': 'wife', 'മറ്റുള്ളവ': 'other'}
 GENDER = {'പുരുഷൻ': 'male', 'സ്ത്രീ': 'female', 'മൂന്നാം ലിംഗം': 'third_gender', 'ട്രാൻസ്ജെൻഡർ': 'third_gender'}
 
+# Old-style chillu (consonant + virama + ZWJ) -> atomic chillu, for matching
+# labels and gender words only; stored text keeps the roll's own spelling.
+CHILLU = {'ണ്\u200d': 'ൺ', 'ന്\u200d': 'ൻ', 'ര്\u200d': 'ർ', 'ല്\u200d': 'ൽ', 'ള്\u200d': 'ൾ', 'ക്\u200d': 'ൿ'}
+
+def norm(s):
+    s = unicodedata.normalize('NFC', s or '')
+    for k, v in CHILLU.items():
+        s = s.replace(k, v)
+    return s.replace('\u200d', '').replace('\u200c', '')
+
+def gender_of(text):
+    t = norm(text)
+    if 'പുരുഷ' in t:
+        return 'male'
+    if 'സ്ത്രീ' in t:
+        return 'female'
+    if 'മൂന്നാം' in t or 'ട്രാൻസ്' in t:
+        return 'third_gender'
+    return None
+
 def clean(s):
     return re.sub(r'\s+', ' ', s).strip(' ,:')
 
@@ -38,6 +58,11 @@ def parse_card(text):
     epic = epic.group(1) if epic else None
     body = re.sub(r'\b[A-Z]{3}\d{7}\b', ' ', flat[m.end():])
     rel_pat = '|'.join(map(re.escape, REL))
+    # Labels with any spacing before the colon and either chillu spelling.
+    body = re.sub(r'പേര്\s*:', 'പേര് :', body)
+    body = re.sub(r'വീട്ടു\s*നമ്പ(?:ർ|ര്\u200d)\s*:', 'വീട്ടു നമ്പർ :', body)
+    body = re.sub(r'പ്രായം\s*:', 'പ്രായം :', body)
+    body = re.sub(r'ലിംഗം\s*:', 'ലിംഗം :', body)
     labels = r'(?P<lab>പേര് :|' + rel_pat + r'|വീട്ടു നമ്പർ :|പ്രായം :|ലിംഗം :)'
     parts = re.split(labels, body)
     fields, rel_type = {}, None
@@ -55,7 +80,14 @@ def parse_card(text):
         elif lab == 'പ്രായം :':
             fields['age'] = int(re.match(r'\d+', val).group()) if re.match(r'\d+', val) else None
         elif lab == 'ലിംഗം :':
-            fields['gender'] = next((g for k, g in GENDER.items() if val.startswith(k)), None)
+            fields['gender'] = gender_of(val[:20])
+    # Fall-backs when a label was split oddly across lines.
+    if fields.get('age') is None:
+        am = re.search(r'പ്രായം\s*:?\s*(\d{2,3})', flat)
+        fields['age'] = int(am.group(1)) if am else None
+    if not fields.get('gender'):
+        gm = re.search(r'ലിംഗം\s*:?\s*(\S+(?:\s\S+)?)', flat)
+        fields['gender'] = gender_of(gm.group(1)) if gm else None
     house = fields.get('house', '')
     hm = re.match(r'^([0-9]+\s*/\s*[0-9A-Za-zഏഎബിസിഡി-]*|/\s*[0-9]*|[0-9]+[A-Za-zഏഎബിസിഡി]*(?=[\s,]))[\s,]*(.*)$', house)
     house_no, house_name = (clean(hm.group(1)), clean(hm.group(2))) if hm else (None, house)
@@ -87,8 +119,18 @@ def parse_voters(path):
                 v = parse_card(txt)
                 if not v:
                     continue
-                v.update(page=pno, section_number=section_no, section_name=section_name)
                 missing = [k for k in ('name', 'age', 'gender', 'house_raw') if not v.get(k)]
+                if missing:
+                    # The last line may sit a little low or wide: read a larger box.
+                    txt2 = crop(path, pno, x0 - 4, top - 6, x1 - x0 + 8, CARD_H + 18)
+                    v2 = parse_card(txt2)
+                    if v2 and v2['serial'] == v['serial']:
+                        for k in ('name', 'age', 'gender', 'house_raw', 'house_no', 'house_name',
+                                  'relation_type', 'relation_name', 'epic'):
+                            if not v.get(k) and v2.get(k):
+                                v[k] = v2[k]
+                        missing = [k for k in ('name', 'age', 'gender', 'house_raw') if not v.get(k)]
+                v.update(page=pno, section_number=section_no, section_name=section_name)
                 if missing:
                     problems.append({'serial': v['serial'], 'page': pno, 'missing': missing, 'text': txt})
                 voters.append(v)
