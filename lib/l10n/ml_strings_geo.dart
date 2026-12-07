@@ -46,6 +46,7 @@ const Map<String, String> geoExact = {
       'പട്ടികയുടെ ആദ്യ പേജ് (മണ്ഡലം, ബൂത്ത്, ആകെ എണ്ണം) വായിക്കാനായില്ല.',
 
   // Voter list and field updates
+  'Age is not printed on the roll for this voter.': 'ഈ വോട്ടറുടെ പ്രായം പട്ടികയിൽ അച്ചടിച്ചിട്ടില്ല.',
   'Added back to the queue. It will be read again at the next check.':
       'വീണ്ടും ക്യൂവിൽ ചേർത്തു. അടുത്ത പരിശോധനയിൽ വീണ്ടും വായിക്കും.',
   'This upload cannot be tried again.': 'ഈ അപ്‌ലോഡ് വീണ്ടും ശ്രമിക്കാനാകില്ല.',

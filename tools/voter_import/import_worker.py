@@ -46,6 +46,24 @@ def build_payload(pdf_path, file_name):
     if not cover.get('total') or not cover.get('ac_number') or not cover.get('part_number'):
         raise RollProblem('Could not read the roll cover (constituency, booth or totals).')
     voters, problems = parse_voters(pdf_path)
+    # Entries whose age/gender line is not printed on the roll (not a reading
+    # error). Gender is then worked out from the roll's own totals, but only
+    # when that has a single possible answer; age stays blank.
+    unprinted = [p for p in problems if not set(p['missing']) - set(p.get('not_printed', []))]
+    problems = [p for p in problems if p not in unprinted]
+    notes = []
+    if unprinted:
+        g0 = Counter(v['gender'] for v in voters)
+        short = {k: (cover.get(c) or 0) - g0[k] for k, c in
+                 (('male', 'male'), ('female', 'female'), ('third_gender', 'third_gender'))}
+        no_gender = [v for v in voters if not v['gender']]
+        gaps = {k: n for k, n in short.items() if n}
+        if no_gender and len(gaps) == 1 and next(iter(gaps.values())) == len(no_gender):
+            for v in no_gender:
+                v['gender'] = next(iter(gaps))
+        serials = ', '.join(str(p['serial']) for p in unprinted[:10])
+        notes.append(f'Serial {serials}: age not printed on the roll'
+                     + ('; gender taken from the roll totals.' if no_gender else '.'))
     g = Counter(v['gender'] for v in voters)
     serials = sorted(v['serial'] for v in voters)
     checks = [
@@ -73,7 +91,7 @@ def build_payload(pdf_path, file_name):
     rows = [[v['section_number'], v['serial'], v['epic'], v['name'], v['relation_type'], v['relation_name'],
              key_of[v['serial']], v['house_raw'], v['house_no'], v['house_name'], v['age'], v['gender']]
             for v in voters]
-    return {'cover': cover, 'households': hh, 'voters': rows}
+    return {'cover': cover, 'households': hh, 'voters': rows, 'note': ' '.join(notes) or None}
 
 
 # --------------------------------------------------------------- Supabase
@@ -151,6 +169,7 @@ if __name__ == '__main__':
     if len(sys.argv) == 3 and sys.argv[1] == '--dry-run':
         p = build_payload(sys.argv[2], os.path.basename(sys.argv[2]))
         print(json.dumps({'cover': {k: v for k, v in p['cover'].items() if k != 'sections'},
-                          'voters': len(p['voters']), 'households': len(p['households'])}, ensure_ascii=False))
+                          'voters': len(p['voters']), 'households': len(p['households']),
+                          'note': p['note']}, ensure_ascii=False))
     else:
         run()

@@ -132,7 +132,13 @@ def parse_voters(path):
                         missing = [k for k in ('name', 'age', 'gender', 'house_raw') if not v.get(k)]
                 v.update(page=pno, section_number=section_no, section_name=section_name)
                 if missing:
-                    problems.append({'serial': v['serial'], 'page': pno, 'missing': missing, 'text': txt})
+                    # A long name or house can push the age/gender line off a
+                    # full card: then the roll itself does not print them.
+                    flat = norm(txt)
+                    not_printed = [k for k, label in (('age', 'പ്രായം'), ('gender', 'ലിംഗം'))
+                                   if k in missing and label not in flat]
+                    problems.append({'serial': v['serial'], 'page': pno, 'missing': missing,
+                                     'not_printed': not_printed, 'text': txt})
                 voters.append(v)
     voters.sort(key=lambda v: v['serial'])
     return voters, problems

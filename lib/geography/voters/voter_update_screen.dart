@@ -486,6 +486,7 @@ class _RollCard extends StatelessWidget {
               ),
             ),
           if (v.section == 999) fact(Icons.public_rounded, 'Overseas (Pravasi) section of the roll'),
+          if (v.age == null) fact(Icons.info_outline_rounded, 'Age is not printed on the roll for this voter.'),
           const SizedBox(height: 10),
           const Text('From the official roll. It cannot be changed here.',
               style: TextStyle(color: OrgColors.muted, fontSize: 11.5)),
