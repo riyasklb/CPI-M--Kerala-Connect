@@ -10,7 +10,6 @@ import '../geo_repository.dart';
 import '../geo_ui.dart';
 import '../voters/roll_upload_screen.dart';
 import 'booths_screen.dart';
-import 'review_screen.dart';
 import 'wards_screen.dart';
 
 /// Booths & wards home: the person's areas, what waits for their check,
@@ -59,7 +58,6 @@ class _GeographyHomeScreenState extends State<GeographyHomeScreen> {
         builder: (context, _) {
           final localBodies = _repo.localBodiesInScope;
           final acs = _repo.constituenciesInScope;
-          final queue = _repo.isVerifier ? _repo.reviewQueue : const <GeoReviewItem>[];
           var step = 0;
           Widget reveal(Widget child) => FadeSlideIn(index: step++, child: child);
 
@@ -93,10 +91,6 @@ class _GeographyHomeScreenState extends State<GeographyHomeScreen> {
                           ),
                         )
                       else ...[
-                        if (_repo.isVerifier) ...[
-                          reveal(_ReviewCard(count: queue.length, onTap: () => _push(const GeoReviewScreen()))),
-                          const SizedBox(height: 22),
-                        ],
                         if (localBodies.isNotEmpty) ...[
                           reveal(const OrgSectionTitle('Local bodies and wards')),
                           const SizedBox(height: 10),
@@ -156,51 +150,6 @@ class _GeographyHomeScreenState extends State<GeographyHomeScreen> {
   }
 }
 
-class _ReviewCard extends StatelessWidget {
-  const _ReviewCard({required this.count, required this.onTap});
-
-  final int count;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final waiting = count > 0;
-    final color = waiting ? OrgColors.warning : OrgColors.success;
-    return OrgCard(
-      onTap: onTap,
-      borderColor: waiting ? OrgColors.warning.withValues(alpha: 0.5) : null,
-      child: Row(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: color.withValues(alpha: 0.12)),
-            child: Icon(waiting ? Icons.fact_check_rounded : Icons.verified_rounded, color: color),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  waiting ? '$count waiting for your check' : 'Nothing waiting for your check',
-                  style: const TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 2),
-                const Text(
-                  'Verify wards, booths, ward–booth links and roll PDFs',
-                  style: TextStyle(color: OrgColors.muted, fontSize: 12.5),
-                ),
-              ],
-            ),
-          ),
-          const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
-        ],
-      ),
-    );
-  }
-}
-
 class _LocalBodyCard extends StatelessWidget {
   const _LocalBodyCard({required this.localBody, required this.onTap});
 
@@ -211,7 +160,6 @@ class _LocalBodyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final repo = GeoRepository.instance;
     final wards = repo.wardsOf(localBody.id);
-    final verified = wards.where((w) => w.status == GeoStatus.verified).length;
     final acs = repo.constituenciesOf(localBody.id).map((a) => a.name).join(', ');
     return OrgCard(
       onTap: onTap,
@@ -248,11 +196,6 @@ class _LocalBodyCard extends StatelessWidget {
               _Count(value: '${repo.boothsOfLocalBody(localBody.id).length}', label: 'Assembly booths'),
             ],
           ),
-          const SizedBox(height: 10),
-          ProgressLine(
-            value: wards.isEmpty ? 0 : verified / wards.length,
-            label: '$verified of ${wards.length} wards verified',
-          ),
         ],
       ),
     );
@@ -268,7 +211,6 @@ class _ConstituencyCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final booths = GeoRepository.instance.boothsIn(ac.id);
-    final linked = booths.where((b) => GeoRepository.instance.linksOfBooth(b.id).isNotEmpty).length;
     return OrgCard(
       onTap: onTap,
       child: Row(
@@ -287,7 +229,6 @@ class _ConstituencyCard extends StatelessWidget {
                   [
                     if (ac.pcName != null) '${ac.pcName} Lok Sabha',
                     '${booths.length} booths added',
-                    '$linked linked to wards',
                   ].join(' · '),
                   style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
                 ),

@@ -92,7 +92,6 @@ class _WardTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final repo = GeoRepository.instance;
     final stations = repo.stationsOf(ward.id).length;
-    final links = repo.linksOfWard(ward.id);
     return OrgCard(
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => WardDetailScreen(wardId: ward.id)),
@@ -128,11 +127,6 @@ class _WardTile extends StatelessWidget {
                   spacing: 10,
                   children: [
                     MetaText(icon: Icons.how_to_vote_outlined, text: '$stations polling stations'),
-                    MetaText(
-                      icon: Icons.link_rounded,
-                      text: links.isEmpty ? 'No Assembly booth linked' : '${links.length} Assembly booth link',
-                      color: links.isEmpty ? OrgColors.warning : null,
-                    ),
                   ],
                 ),
               ],
@@ -168,18 +162,8 @@ class WardDetailScreen extends StatelessWidget {
         final canEdit = repo.canEditLocalBody(ward.localBodyId);
         final canVerify = repo.canVerifyLocalBody(ward.localBodyId);
         final stations = repo.stationsOf(ward.id);
-        final links = repo.linksOfWard(ward.id);
         return GeoPage(
           title: 'Ward ${ward.number}',
-          action: canEdit
-              ? FloatingActionButton.extended(
-                  backgroundColor: OrgColors.brandRed,
-                  foregroundColor: Colors.white,
-                  onPressed: () => showOrgSheet<void>(context, _SuggestBoothSheet(ward: ward)),
-                  icon: const Icon(Icons.add_link_rounded),
-                  label: const Text('Link a booth'),
-                )
-              : null,
           children: [
             OrgCard(
               child: Column(
@@ -236,24 +220,6 @@ class WardDetailScreen extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: _StationCard(station: s, canVerify: canVerify),
                 ),
-            const SizedBox(height: 18),
-            const OrgSectionTitle('Assembly booths for this ward'),
-            const GeoNote('Election Commission booths used for Assembly and Lok Sabha elections. '
-                'A ward can vote at more than one booth.'),
-            const SizedBox(height: 6),
-            if (links.isEmpty)
-              EmptyHint(
-                icon: Icons.link_off_rounded,
-                message: canEdit
-                    ? 'No booth linked yet. Use "Link a booth" to suggest one.'
-                    : 'No booth linked yet.',
-              )
-            else
-              for (final m in links)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _LinkCard(link: m, canVerify: repo.canVerifyMapping(m)),
-                ),
           ],
         );
       },
@@ -302,53 +268,6 @@ class _StationCard extends StatelessWidget {
   }
 }
 
-class _LinkCard extends StatelessWidget {
-  const _LinkCard({required this.link, required this.canVerify});
-
-  final GeoMapping link;
-  final bool canVerify;
-
-  @override
-  Widget build(BuildContext context) {
-    final repo = GeoRepository.instance;
-    final part = repo.part(link.partId);
-    final source = repo.source(link.sourceId);
-    return OrgCard(
-      onTap: part == null
-          ? null
-          : () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => BoothDetailScreen(partId: part.id)),
-              ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              TextPill(text: 'Booth ${part?.partNumber ?? '?'}', color: OrgColors.info),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  part?.title ?? 'Booth',
-                  style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w700),
-                ),
-              ),
-              GeoStatusPill(link.status),
-            ],
-          ),
-          if (link.evidence.isNotEmpty) GeoNote(link.evidence, icon: Icons.lightbulb_outline_rounded),
-          if (link.status != GeoStatus.verified && link.missingEvidence.isNotEmpty)
-            GeoNote(link.missingEvidence, icon: Icons.warning_amber_rounded),
-          if (source != null) GeoNote('Confirmed by: ${source.title}', icon: Icons.verified_outlined),
-          if (canVerify) ...[
-            const SizedBox(height: 8),
-            GeoReviewButtons(kind: GeoItemKind.link, id: link.id, status: link.status),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 class _WardNameSheet extends StatefulWidget {
   const _WardNameSheet({required this.ward});
 
@@ -384,110 +303,17 @@ class _WardNameSheetState extends State<_WardNameSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final repo = GeoRepository.instance;
-    final sendsBack = widget.ward.status == GeoStatus.verified && !repo.canVerifyLocalBody(widget.ward.localBodyId);
     return OrgSheet(
       title: 'Malayalam name',
       subtitle: 'Ward ${widget.ward.number} · ${widget.ward.name}',
       children: [
         TextField(controller: _name, decoration: orgInput('Name in Malayalam', icon: Icons.translate_rounded)),
-        if (sendsBack) const GeoNote('This ward is verified. Saving a change sends it back for checking.'),
         const SizedBox(height: 16),
         FilledButton(
           onPressed: _saving ? null : _save,
           style: orgFilledButton,
           child: Text(_saving ? 'Saving…' : 'Save'),
         ),
-      ],
-    );
-  }
-}
-
-/// Suggests an Assembly booth for a ward, with the reason.
-class _SuggestBoothSheet extends StatefulWidget {
-  const _SuggestBoothSheet({required this.ward});
-
-  final GeoWard ward;
-
-  @override
-  State<_SuggestBoothSheet> createState() => _SuggestBoothSheetState();
-}
-
-class _SuggestBoothSheetState extends State<_SuggestBoothSheet> {
-  String? _partId;
-  final _why = TextEditingController();
-  bool _saving = false;
-
-  @override
-  void dispose() {
-    _why.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    if (_partId == null) return;
-    if (_why.text.trim().isEmpty) {
-      showOrgSnack(context, 'Say why this booth belongs to the ward.');
-      return;
-    }
-    setState(() => _saving = true);
-    try {
-      await GeoRepository.instance.suggestLink(widget.ward.id, _partId!, _why.text);
-      if (!mounted) return;
-      Navigator.of(context).pop();
-      showOrgSnack(context, 'Link suggested. It waits for a verifier.');
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _saving = false);
-      showOrgSnack(context, geoErrorText(e));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final repo = GeoRepository.instance;
-    final linked = {for (final m in repo.linksOfWard(widget.ward.id)) m.partId};
-    final booths = [
-      for (final ac in repo.constituenciesOf(widget.ward.localBodyId))
-        for (final b in repo.boothsIn(ac.id))
-          if (!linked.contains(b.id)) b,
-    ];
-    return OrgSheet(
-      title: 'Link an Assembly booth',
-      subtitle: 'Ward ${widget.ward.number} · ${widget.ward.name}',
-      children: [
-        if (booths.isEmpty)
-          const EmptyHint(
-            icon: Icons.how_to_vote_outlined,
-            message: 'No other booths added yet. Add the booth first under Assembly booths.',
-          )
-        else ...[
-          DropdownButtonFormField<String>(
-            initialValue: _partId,
-            isExpanded: true,
-            decoration: orgInput('Booth', icon: Icons.how_to_vote_rounded),
-            items: [
-              for (final b in booths)
-                DropdownMenuItem(value: b.id, child: Text('${b.partNumber} – ${b.title}', overflow: TextOverflow.ellipsis)),
-            ],
-            onChanged: (v) => setState(() => _partId = v),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _why,
-            minLines: 2,
-            maxLines: 4,
-            decoration: orgInput('Why (e.g. roll section name, same school)', icon: Icons.notes_rounded),
-          ),
-          const GeoNote('A suggestion is not a fact. It stays "Suggested" until a verifier checks it '
-              'against an official document.'),
-          const SizedBox(height: 12),
-          FilledButton(
-            onPressed: _saving || _partId == null ? null : _save,
-            style: orgFilledButton,
-            child: Text(_saving ? 'Saving…' : 'Suggest link'),
-          ),
-        ],
       ],
     );
   }

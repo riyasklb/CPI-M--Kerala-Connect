@@ -831,8 +831,6 @@ class _WardRow extends StatelessWidget {
                 for (final b in w.linked)
                   ActionChip(
                     visualDensity: VisualDensity.compact,
-                    avatar: Icon(b.verified ? Icons.verified_rounded : Icons.help_outline_rounded,
-                        size: 15, color: b.verified ? OrgColors.success : OrgColors.warning),
                     label: Text('${b.number}'),
                     onPressed: () => onBooth(b.partId, b.number),
                   ),

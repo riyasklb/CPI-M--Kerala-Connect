@@ -40,8 +40,12 @@ class GeoReviewButtons extends StatelessWidget {
   final String id;
   final GeoStatus status;
 
+  /// Verification is switched off for now: no buttons are shown.
+  static const enabled = false;
+
   @override
   Widget build(BuildContext context) {
+    if (!enabled) return const SizedBox.shrink();
     if (status == GeoStatus.verified || status == GeoStatus.rejected) {
       return Align(
         alignment: Alignment.centerLeft,

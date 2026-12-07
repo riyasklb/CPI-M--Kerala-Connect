@@ -110,7 +110,6 @@ class _BoothTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final repo = GeoRepository.instance;
     final roll = repo.latestRoll(booth.id);
-    final links = repo.linksOfBooth(booth.id);
     return OrgCard(
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => BoothDetailScreen(partId: booth.id)),
@@ -144,11 +143,6 @@ class _BoothTile extends StatelessWidget {
                   spacing: 10,
                   children: [
                     if (roll?.total != null) MetaText(icon: Icons.groups_outlined, text: '${roll!.total} electors'),
-                    MetaText(
-                      icon: Icons.link_rounded,
-                      text: links.isEmpty ? 'No ward linked' : '${links.length} ward link',
-                      color: links.isEmpty ? OrgColors.warning : null,
-                    ),
                   ],
                 ),
               ],
@@ -187,7 +181,6 @@ class BoothDetailScreen extends StatelessWidget {
         final sections = repo.sectionsOf(b.id);
         final rolls = repo.rollsOf(b.id);
         final latest = rolls.firstOrNull;
-        final links = repo.linksOfBooth(b.id);
         return GeoPage(
           title: 'Booth ${b.partNumber}',
           action: canEdit
@@ -282,17 +275,6 @@ class BoothDetailScreen extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 22),
-            const OrgSectionTitle('Wards linked to this booth'),
-            const SizedBox(height: 6),
-            if (links.isEmpty)
-              const EmptyHint(icon: Icons.link_off_rounded, message: 'No ward linked yet. Link it from the ward.')
-            else
-              for (final m in links)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _WardLinkTile(link: m),
-                ),
-            const SizedBox(height: 12),
             const OrgSectionTitle('Roll PDFs'),
             const GeoNote('Official rolls only. The app keeps the cover details and totals; '
                 'it does not read or store individual voters.', icon: Icons.lock_outline_rounded),
@@ -340,37 +322,6 @@ class _TotalsCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           GeoNote('From ${roll.rollType}${roll.publishedDate == null ? '' : ', published ${_date(roll.publishedDate)}'}.'),
-        ],
-      ),
-    );
-  }
-}
-
-class _WardLinkTile extends StatelessWidget {
-  const _WardLinkTile({required this.link});
-
-  final GeoMapping link;
-
-  @override
-  Widget build(BuildContext context) {
-    final ward = GeoRepository.instance.ward(link.wardId);
-    return OrgCard(
-      onTap: ward == null
-          ? null
-          : () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => WardDetailScreen(wardId: ward.id)),
-              ),
-      child: Row(
-        children: [
-          const Icon(Icons.holiday_village_outlined, color: OrgColors.brandRed),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              ward == null ? 'Ward' : 'Ward ${ward.number} · ${ward.name}',
-              style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w700),
-            ),
-          ),
-          GeoStatusPill(link.status),
         ],
       ),
     );
@@ -495,7 +446,7 @@ class _AddBoothSheetState extends State<_AddBoothSheet> {
       );
       if (!mounted) return;
       Navigator.of(context).pop();
-      showOrgSnack(context, 'Booth $n added. It waits for a verifier.');
+      showOrgSnack(context, 'Booth $n added.');
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -636,7 +587,7 @@ class _AddRollSheetState extends State<_AddRollSheet> {
         context,
         queued
             ? 'Roll PDF added. Its voters will be added by about ${rollClock(nextRollImportCheck())}.'
-            : 'Roll PDF added. It waits for a verifier.',
+            : 'Roll PDF added.',
       );
     } catch (e) {
       if (!mounted) return;

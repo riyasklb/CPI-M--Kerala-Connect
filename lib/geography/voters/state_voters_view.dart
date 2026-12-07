@@ -76,7 +76,7 @@ class _StateVotersViewState extends State<StateVotersView> {
 
   int get _waiting {
     final geo = GeoRepository.instance;
-    return geo.loaded && geo.isVerifier ? geo.reviewQueue.length : 0;
+    return 0; // Verification is switched off for now.
   }
 
   @override

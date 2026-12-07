@@ -26,8 +26,9 @@ class GeoStatusPill extends StatelessWidget {
 
   final GeoStatus status;
 
+  // Status badges are hidden for now: uploaded data is shown as it loads.
   @override
-  Widget build(BuildContext context) => TextPill(text: status.label, color: status.color);
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 /// Plain screen with the app's light app bar, for pages opened from the tab.
