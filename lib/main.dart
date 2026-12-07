@@ -38,6 +38,7 @@ import 'l10n/l10n.dart';
 import 'app_features.dart';
 import 'organisation/widgets/account_actions.dart';
 import 'organisation/widgets/circular_extras.dart';
+import 'organisation/widgets/top_toast.dart';
 
 
 Future<void> main() async {
@@ -62,6 +63,7 @@ class CpimApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: Backend.messengerKey,
+      navigatorKey: appNavigatorKey,
       title: 'CPI(M) Kerala',
       // Malayalam calendar, buttons and screen-reader text when Malayalam is on.
       locale: language.locale,
@@ -199,32 +201,14 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
     final id = Backend.arrivedCircular.value;
     if (id == null || !mounted || !_repo.hasCircular(id)) return;
     final c = _repo.circular(id);
-    HapticFeedback.mediumImpact();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 6),
-        backgroundColor: const Color(0xFF7A0404),
-        content: Row(
-          children: [
-            const Icon(Icons.mark_email_unread_rounded, color: Color(0xFFFFD27A)),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                '${tr('New circular')}: ${c.title}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        action: SnackBarAction(
-          label: tr('Open'),
-          textColor: const Color(0xFFFFD27A),
-          onPressed: () => openCircular(context, id),
-        ),
-      ));
+    showTopToast(
+      c.title,
+      title: c.isUrgent ? 'URGENT CIRCULAR · STATE COMMITTEE' : 'NEW CIRCULAR · STATE COMMITTEE',
+      kind: ToastKind.circular,
+      actionLabel: 'Open',
+      onAction: () => openCircular(context, id),
+      duration: const Duration(seconds: 7),
+    );
     Backend.arrivedCircular.value = null;
   }
 

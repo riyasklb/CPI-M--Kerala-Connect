@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
+import '../organisation/widgets/top_toast.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -158,14 +159,13 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
       return;
     }
     final name = OrgSession.instance.me.name;
-    final messenger = ScaffoldMessenger.of(context);
     if (widget.onSkip == null) Navigator.of(context).pop(true);
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        behavior: SnackBarBehavior.floating,
-        content: Text('Welcome, $name.'),
-      ));
+    showTopToast(
+      'Welcome, $name.',
+      title: 'Signed in',
+      kind: ToastKind.success,
+      icon: Icons.waving_hand_rounded,
+    );
   }
 
   void _notRegistered() {

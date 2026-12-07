@@ -300,17 +300,23 @@ class _CommitteeHeader extends StatelessWidget {
                   children: [
                     if (unit.level == OrgLevel.state) ...[
                       // The party's own figures for Kerala.
-                      _HeaderStat(value: formatIndian(repo.membershipOf(unit.id)), label: 'Members'),
-                      const SizedBox(width: 8),
                       _HeaderStat(
-                        value: formatIndian(PartyStrength.committeesAt(OrgLevel.district)),
-                        label: 'Districts',
+                        value: compactCount(repo.membershipOf(unit.id)),
+                        label: 'Members',
+                        icon: Icons.groups_rounded,
                       ),
-                      const SizedBox(width: 8),
-                      _HeaderStat(
-                        value: formatIndian(PartyStrength.committeesAt(OrgLevel.branch)),
-                        label: 'Branches',
-                      ),
+                      for (final l in const [OrgLevel.district, OrgLevel.local, OrgLevel.branch]) ...[
+                        const SizedBox(width: 8),
+                        _HeaderStat(
+                          value: compactCount(PartyStrength.committeesAt(l)),
+                          label: switch (l) {
+                            OrgLevel.district => 'Districts',
+                            OrgLevel.local => 'Locals',
+                            _ => 'Branches',
+                          },
+                          icon: l.icon,
+                        ),
+                      ],
                     ] else ...[
                       _HeaderStat(
                         value: '${unit.seats.length}',
@@ -318,7 +324,7 @@ class _CommitteeHeader extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       _HeaderStat(
-                        value: formatIndian(repo.membershipOf(unit.id)),
+                        value: compactCount(repo.membershipOf(unit.id)),
                         label: 'Members',
                       ),
                       if (AppFeatures.circulars && repo.subtreeHealth(unit.id).replies != null) ...[
@@ -355,10 +361,11 @@ class _CommitteeHeader extends StatelessWidget {
 }
 
 class _HeaderStat extends StatelessWidget {
-  const _HeaderStat({required this.value, required this.label});
+  const _HeaderStat({required this.value, required this.label, this.icon});
 
   final String value;
   final String label;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -371,13 +378,17 @@ class _HeaderStat extends StatelessWidget {
         ),
         child: Column(
           children: [
+            if (icon != null) ...[
+              Icon(icon, size: 15, color: const Color(0xFFFFD27A)),
+              const SizedBox(height: 4),
+            ],
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
                 value,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 17,
+                  fontSize: 18,
                   fontWeight: FontWeight.w800,
                 ),
               ),

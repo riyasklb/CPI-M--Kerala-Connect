@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../home/public_content.dart' show PublicContent, PublicImage;
 import 'data/org_models.dart';
+import 'widgets/top_toast.dart';
 import '../l10n/l10n.dart';
 
 /// Colours matched to the home screen.
@@ -110,12 +111,10 @@ final ButtonStyle orgFilledButton = FilledButton.styleFrom(
   textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
 );
 
-void showOrgSnack(BuildContext context, String message) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-    );
+/// A short message at the top of the screen (see [showTopToast]). The kind
+/// (done, problem, information) is read from the wording unless given.
+void showOrgSnack(BuildContext context, String message, {ToastKind? kind, String? title}) {
+  showTopToast(message, kind: kind ?? guessToastKind(message), title: title, context: context);
 }
 
 Future<T?> showOrgSheet<T>(BuildContext context, Widget child) {

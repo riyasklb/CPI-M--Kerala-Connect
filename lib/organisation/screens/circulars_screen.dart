@@ -99,9 +99,9 @@ class _CircularsScreenState extends State<CircularsScreen> {
             final sent = current.fold<int>(0, (s, c) => s + c.targetIds.length);
             final seen = current.fold<int>(0, (s, c) => s + circularTally(c).seen);
             stats = [
-              ('$thisYear', 'Issued this year', Icons.outbox_rounded),
-              (sent == 0 ? '–' : '${(seen * 100 / sent).round()}%', 'Seen so far', Icons.mark_email_read_rounded),
-              ('${sent - seen}', 'Yet to see', Icons.mark_email_unread_rounded),
+              ('$thisYear', 'Sent in ${DateTime.now().year}', Icons.outbox_rounded),
+              (sent == 0 ? '–' : '${(seen * 100 / sent).round()}%', 'Opened', Icons.mark_email_read_rounded),
+              (compactCount(sent - seen), 'Not opened yet', Icons.mark_email_unread_rounded),
             ];
           } else if (myUnit != null) {
             stats = [
@@ -353,7 +353,9 @@ class _Header extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(subtitle, style: const TextStyle(color: Colors.white70, fontSize: 13.5, height: 1.35)),
                       const SizedBox(height: 16),
-                      Row(
+                      IntrinsicHeight(
+                        child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           for (final (i, (value, label, icon)) in stats.indexed) ...[
                             if (i > 0) const SizedBox(width: 8),
@@ -389,12 +391,26 @@ class _Header extends StatelessWidget {
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(color: Colors.white70, fontSize: 11.5),
                                     ),
+                                    // A share gets a small bar to read at a glance.
+                                    if (value.endsWith('%')) ...[
+                                      const SizedBox(height: 6),
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(3),
+                                        child: LinearProgressIndicator(
+                                          value: (int.tryParse(value.replaceAll('%', '')) ?? 0) / 100,
+                                          minHeight: 4,
+                                          backgroundColor: Colors.white.withValues(alpha: 0.18),
+                                          valueColor: const AlwaysStoppedAnimation(Color(0xFFFFD27A)),
+                                        ),
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),
                             ),
                           ],
                         ],
+                      ),
                       ),
                     ],
                   ),
@@ -459,7 +475,7 @@ class _WriteCard extends StatelessWidget {
                         style: TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w800),
                       ),
                       Text(
-                        'Reaches the secretaries of up to ${formatIndian(count)} committees at once',
+                        'Reaches up to ${compactCount(count)} committee secretaries at once',
                         style: const TextStyle(color: Colors.white70, fontSize: 12.5),
                       ),
                     ],

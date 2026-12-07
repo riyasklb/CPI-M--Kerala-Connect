@@ -849,7 +849,7 @@ class _LevelRow extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  formatIndian(count),
+                  compactCount(count),
                   style: TextStyle(
                     color: selected ? OrgColors.brandRed : OrgColors.muted,
                     fontSize: 16,
@@ -924,7 +924,7 @@ class _ReachPanel extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    formatIndian(recipients),
+                    compactCount(recipients),
                     style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800, height: 1),
                   ),
                   const SizedBox(width: 8),

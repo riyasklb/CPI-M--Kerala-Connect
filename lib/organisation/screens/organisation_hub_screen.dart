@@ -148,7 +148,7 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                           _Action(
                             icon: Icons.contacts_rounded,
                             title: 'Members',
-                            subtitle: '${formatIndian(repo.membersWithin(unit.id).length)} to contact',
+                            subtitle: '${compactCount(repo.membersWithin(unit.id).length)} to contact',
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(builder: (_) => const MembersDirectoryScreen()),
                             ),
@@ -495,20 +495,29 @@ class _StrengthCard extends StatelessWidget {
                       children: [
                         AnimatedCount(
                           value: members,
-                          format: formatIndian,
+                          format: compactCount,
                           style: const TextStyle(
                             color: OrgColors.text,
-                            fontSize: 28,
+                            fontSize: 32,
                             fontWeight: FontWeight.w800,
                             height: 1.05,
                           ),
                         ),
                         const SizedBox(width: 6),
-                        const Padding(
-                          padding: EdgeInsets.only(bottom: 3),
-                          child: Text(
-                            'members',
-                            style: TextStyle(color: OrgColors.muted, fontSize: 13, fontWeight: FontWeight.w600),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 2),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'members',
+                                style: TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.1),
+                              ),
+                              Text(
+                                formatIndian(members),
+                                style: const TextStyle(color: OrgColors.muted, fontSize: 11, fontWeight: FontWeight.w600),
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -554,8 +563,8 @@ class _StrengthCard extends StatelessWidget {
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
-                                formatIndian(countAt(l)),
-                                style: TextStyle(color: l.color, fontSize: 16, fontWeight: FontWeight.w800),
+                                compactCount(countAt(l)),
+                                style: TextStyle(color: l.color, fontSize: 18, fontWeight: FontWeight.w800),
                               ),
                             ),
                             Text(
@@ -579,12 +588,19 @@ class _StrengthCard extends StatelessWidget {
             ),
           if (isState) ...[
             const SizedBox(height: 4),
-            Text(
-              'Party count, ${PartyStrength.source} (${PartyStrength.asOf}) · '
-              '${formatIndian(repo.unitCount - 1)} set up in the app so far',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: OrgColors.muted, fontSize: 10.5),
+            const Row(
+              children: [
+                Icon(Icons.verified_rounded, size: 12, color: circularGold),
+                SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    'Party figures · ${PartyStrength.source}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: OrgColors.muted, fontSize: 10.5),
+                  ),
+                ),
+              ],
             ),
           ],
         ],

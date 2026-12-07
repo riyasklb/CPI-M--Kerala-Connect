@@ -83,3 +83,20 @@ String formatIndian(int n) {
   if (rest.isNotEmpty) groups.insert(0, rest);
   return '$sign${groups.join(',')},$last3';
 }
+
+/// Short counts for tiles, chips and headlines, Indian style:
+/// 950 -> "950", 2444 -> "2.4K", 38426 -> "38.4K", 564895 -> "5.6L"
+/// (lakh), 12000000 -> "1.2Cr". Use [formatIndian] where the exact
+/// figure matters.
+String compactCount(int n) {
+  final a = n.abs();
+  final sign = n < 0 ? '-' : '';
+  String short(double v) {
+    final t = v >= 100 ? v.round().toString() : v.toStringAsFixed(1);
+    return t.endsWith('.0') ? t.substring(0, t.length - 2) : t;
+  }
+  if (a < 1000) return '$sign$a';
+  if (a < 99950) return '$sign${short(a / 1000)}K';
+  if (a < 9995000) return '$sign${short(a / 100000)}L';
+  return '$sign${short(a / 10000000)}Cr';
+}

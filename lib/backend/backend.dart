@@ -9,10 +9,10 @@ import 'package:uuid/uuid.dart';
 import '../app_features.dart';
 import '../chat/chat_service.dart';
 import '../home/public_content.dart';
-import '../l10n/l10n.dart';
 import '../organisation/data/org_models.dart';
 import '../organisation/data/org_repository.dart';
 import '../organisation/data/org_session.dart';
+import '../organisation/widgets/top_toast.dart';
 import 'logging_client.dart';
 
 /// What happened when someone tried to log in.
@@ -848,17 +848,7 @@ class Backend {
     });
   }
 
-  static void _tell(String message) {
-    final messenger = messengerKey.currentState;
-    if (messenger == null) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: const Color(0xFF7A0404),
-        content: Text(message),
-      ));
-  }
+  static void _tell(String message) => showTopToast(message, kind: ToastKind.error, title: 'Not saved');
 
   static String? get _me => OrgSession.instance.memberId;
 

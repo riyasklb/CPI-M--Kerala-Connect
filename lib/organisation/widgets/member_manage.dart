@@ -6,6 +6,7 @@ import '../data/org_models.dart';
 import '../data/org_repository.dart';
 import '../org_tiles.dart';
 import '../org_ui.dart';
+import 'top_toast.dart';
 import 'branch_picker.dart' show showBranchPicker;
 import 'form_widgets.dart';
 import '../../l10n/l10n.dart';
@@ -52,11 +53,11 @@ Future<bool> runMemberAction(
   try {
     await action();
     navigator.pop();
-    if (context.mounted) showOrgSnack(context, done);
+    if (context.mounted) showOrgSnack(context, done, kind: ToastKind.success);
     return true;
   } on MemberActionError catch (e) {
     navigator.pop();
-    if (context.mounted) showOrgSnack(context, e.message);
+    if (context.mounted) showOrgSnack(context, e.message, kind: ToastKind.error, title: 'Not saved');
     return false;
   }
 }

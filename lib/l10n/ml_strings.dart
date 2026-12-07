@@ -151,7 +151,7 @@ _Pattern _compile(String source, String target) {
     buf.write(RegExp.escape(literal));
     final name = m.group(1)!;
     names.add(name);
-    buf.write(name.startsWith('#') ? r'([0-9][0-9,.]*%?)' : r'(.+?)');
+    buf.write(name.startsWith('#') ? r'([0-9][0-9,.]*(?:%|K|L|Cr)?)' : r'(.+?)');
     last = m.end;
   }
   final tail = source.substring(last);
@@ -523,6 +523,15 @@ const Map<String, String> _patterns = {
       '{1}-ൽ {0} തുറന്നു',
   'Only {0}':
       '{0} മാത്രം',
+  // ---- Compact counts and clearer labels
+  'Sent in {#0}':
+      '{#0}-ൽ അയച്ചത്',
+  'Reaches up to {#0} committee secretaries at once':
+      'ഒറ്റയടിക്ക് {#0} വരെ കമ്മിറ്റി സെക്രട്ടറിമാരിലെത്തും',
+  'Party figures · {0}':
+      'പാർട്ടി കണക്ക് · {0}',
+  '{#0} opened circulars':
+      '{#0} സർക്കുലറുകൾ തുറന്നു',
 };
 
 // ------------------------------------------------------------- exact strings
@@ -2411,6 +2420,18 @@ const Map<String, String> _exact = {
       'ആപ്പ് എങ്ങനെ പ്രവർത്തിക്കുന്നു എന്ന് കാണിക്കാനുള്ള മാതൃകാ സർക്കുലർ. ഇത് സംസ്ഥാന കമ്മിറ്റിയുടെ നിർദ്ദേശമല്ല; ആരും പുറപ്പെടുവിക്കുകയോ ഒപ്പിടുകയോ ചെയ്തിട്ടില്ല.',
   'Sample – not signed':
       'മാതൃക – ഒപ്പില്ല',
+  // ---- Top toasts
+  'NEW CIRCULAR · STATE COMMITTEE':
+      'പുതിയ സർക്കുലർ · സംസ്ഥാന കമ്മിറ്റി',
+  'URGENT CIRCULAR · STATE COMMITTEE':
+      'അടിയന്തര സർക്കുലർ · സംസ്ഥാന കമ്മിറ്റി',
+  'Not saved':
+      'സേവ് ആയില്ല',
+  'Signed in':
+      'സൈൻ ഇൻ ചെയ്തു',
+  // ---- Compact counts and clearer labels
+  'Not opened yet':
+      'ഇതുവരെ തുറന്നിട്ടില്ല',
 };
 
 // ------------------------------------------------- names and places (by word)

@@ -11,6 +11,7 @@ import '../org_routes.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
 import 'circular_card.dart';
+import 'top_toast.dart';
 import '../../l10n/l10n.dart';
 
 // Attachments, sharing and the "new circular" banner, shared by the
@@ -141,11 +142,10 @@ IconData attachmentIcon(CircularAttachment a) =>
 
 /// Opens an attached file: photos in the app, PDFs in the phone's viewer.
 Future<void> openCircularAttachment(BuildContext context, CircularAttachment a) async {
-  final messenger = ScaffoldMessenger.of(context);
   final navigator = Navigator.of(context);
   final url = await Backend.circularFileUrl(a.path);
   if (url == null) {
-    messenger.showSnackBar(SnackBar(content: Text(tr('Could not open the file. Check your connection.'))));
+    showTopToast('Could not open the file. Check your connection.', kind: ToastKind.error);
     return;
   }
   if (a.isImage) {
@@ -153,7 +153,7 @@ Future<void> openCircularAttachment(BuildContext context, CircularAttachment a) 
     return;
   }
   final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.inAppBrowserView);
-  if (!ok) messenger.showSnackBar(SnackBar(content: Text(tr('Could not open the file. Check your connection.'))));
+  if (!ok) showTopToast('Could not open the file. Check your connection.', kind: ToastKind.error);
 }
 
 /// A file in a list: icon, name, size; tap to open, or remove (when
@@ -296,7 +296,6 @@ String circularShareText(Circular c) {
 /// WhatsApp, the phone's share sheet, or copy.
 Future<void> shareCircular(BuildContext context, Circular c) async {
   final text = circularShareText(c);
-  final messenger = ScaffoldMessenger.of(context);
   final box = context.findRenderObject() as RenderBox?;
   final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
   await showModalBottomSheet<void>(
@@ -334,7 +333,7 @@ Future<void> shareCircular(BuildContext context, Circular c) async {
                 Uri.parse('https://wa.me/?text=${Uri.encodeComponent(text)}'),
                 mode: LaunchMode.externalApplication,
               );
-              if (!ok) messenger.showSnackBar(SnackBar(content: Text(tr('WhatsApp is not installed on this phone.'))));
+              if (!ok) showTopToast('WhatsApp is not installed on this phone.', kind: ToastKind.error);
             },
           ),
           ListTile(
@@ -354,7 +353,7 @@ Future<void> shareCircular(BuildContext context, Circular c) async {
             onTap: () async {
               Navigator.of(sheet).pop();
               await Clipboard.setData(ClipboardData(text: text));
-              messenger.showSnackBar(SnackBar(content: Text(tr('Circular text copied.'))));
+              showTopToast('Circular text copied.', kind: ToastKind.success, icon: Icons.copy_rounded);
             },
           ),
           const SizedBox(height: 8),

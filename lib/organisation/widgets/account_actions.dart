@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../../backend/backend.dart';
 import '../../l10n/l10n.dart';
 import '../org_ui.dart';
+import 'top_toast.dart';
 import '../screens/profile_screen.dart';
 
 /// Opens the logged-in member's profile (language, positions, sign out).
@@ -55,13 +56,7 @@ Future<void> confirmSignOut(BuildContext context) async {
     ),
   );
   if (yes != true || !context.mounted) return;
-  final messenger = ScaffoldMessenger.of(context);
   Navigator.of(context).popUntil((route) => route.isFirst);
   await Backend.signOut();
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(const SnackBar(
-      behavior: SnackBarBehavior.floating,
-      content: Text('Signed out.'),
-    ));
+  showTopToast('Signed out.', kind: ToastKind.info, icon: Icons.logout_rounded);
 }
