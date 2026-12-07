@@ -188,7 +188,14 @@ class OrgRepository extends ChangeNotifier {
     final members = _members.values
         .where((m) =>
             m.name.toLowerCase().contains(q) &&
-            seatsOf(m.id).any((s) => inScope(s.unit.id)))
+            (seatsOf(m.id).any((s) => inScope(s.unit.id)) ||
+                // Branch members in the area, too.
+                (m.homeBranchId != null && _units.containsKey(m.homeBranchId) && inScope(m.homeBranchId!)) ||
+                // In no branch and on no committee (e.g. a booth data admin):
+                // only the State level finds them.
+                (m.homeBranchId == null &&
+                    seatsOf(m.id).isEmpty &&
+                    (withinUnitId == null || withinUnitId == root.id))))
         .toList()
       ..sort((a, b) => a.name.compareTo(b.name));
     return (units: units.take(30).toList(), members: members.take(30).toList());
@@ -528,6 +535,13 @@ class OrgRepository extends ChangeNotifier {
     String key(Member m) => m.name.replaceFirst(RegExp(r'^([A-Z]\.\s*)+'), '');
     return best.values.toList()..sort((a, b) => key(a.member).compareTo(key(b.member)));
   }
+
+  /// Active people in no branch and on no committee (e.g. booth data
+  /// admins), for the State office to place.
+  List<Member> unattachedMembers() => _members.values
+      .where((m) => m.isActive && m.homeBranchId == null && seatsOf(m.id).isEmpty)
+      .toList()
+    ..sort((a, b) => a.name.compareTo(b.name));
 
   /// Every member whose own branch is in [scopeId] or below it (active or
   /// not), sorted by given name.

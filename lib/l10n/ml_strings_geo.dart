@@ -359,6 +359,34 @@ const Map<String, String> geoExact = {
   'The biggest group still to win over': 'ഇനിയും നേടാനുള്ള ഏറ്റവും വലിയ വിഭാഗം',
   'Leaning is only what workers saw or heard in person, never guessed from a name or community. Percentages of "with us" are of the voters marked so far.': 'ചായ്‌വ് പ്രവർത്തകർ നേരിട്ട് കണ്ടതോ കേട്ടതോ മാത്രമാണ്; പേരിൽ നിന്നോ സമുദായത്തിൽ നിന്നോ ഊഹിക്കുന്നതല്ല. "നമ്മോടൊപ്പം" ശതമാനം ഇതുവരെ അടയാളപ്പെടുത്തിയവരിൽ നിന്നാണ്.',
   'VOTERS': 'വോട്ടർമാർ',
+
+  // People and roles
+  'Not in a branch or committee': 'ബ്രാഞ്ചിലോ കമ്മിറ്റിയിലോ ഇല്ല',
+  'Not in a branch or committee yet': 'ഇനിയും ബ്രാഞ്ചിലോ കമ്മിറ്റിയിലോ ഇല്ല',
+  'Not in a branch yet': 'ഇനിയും ബ്രാഞ്ചിലില്ല',
+  'Uses the app for booths and wards only.': 'ബൂത്തുകൾക്കും വാർഡുകൾക്കും മാത്രം ആപ്പ് ഉപയോഗിക്കുന്നു.',
+  'Put in a branch': 'ബ്രാഞ്ചിൽ ചേർക്കുക',
+  'Add to a committee': 'ഒരു കമ്മിറ്റിയിൽ ചേർക്കുക',
+  'Any committee in Kerala': 'കേരളത്തിലെ ഏത് കമ്മിറ്റിയും',
+  'No booth or ward areas.': 'ബൂത്ത്/വാർഡ് പ്രദേശങ്ങളില്ല.',
+  'Can add, edit and approve': 'ചേർക്കാനും തിരുത്താനും അംഗീകരിക്കാനും കഴിയും',
+  'Can add and edit · someone else approves': 'ചേർക്കാനും തിരുത്താനും കഴിയും · മറ്റൊരാൾ അംഗീകരിക്കും',
+  'Stop approving': 'അംഗീകരിക്കുന്നത് നിർത്തുക',
+  'Allow approving': 'അംഗീകരിക്കാൻ അനുവദിക്കുക',
+  'Remove this area': 'ഈ പ്രദേശം നീക്കുക',
+  'Area removed.': 'പ്രദേശം നീക്കി.',
+  'Give a booth or ward area': 'ബൂത്ത്/വാർഡ് പ്രദേശം നൽകുക',
+  'Give an area': 'പ്രദേശം നൽകുക',
+  'They can then add and fix wards, booths and roll PDFs there': 'അവർക്ക് അവിടെ വാർഡുകളും ബൂത്തുകളും പട്ടിക PDF-കളും ചേർക്കാനും തിരുത്താനും കഴിയും',
+  'Can also approve': 'അംഗീകരിക്കാനും കഴിയും',
+  'Off: someone else checks their work': 'ഓഫ്: മറ്റൊരാൾ അവരുടെ ജോലി പരിശോധിക്കും',
+  'Search local body or constituency': 'തദ്ദേശ സ്ഥാപനമോ മണ്ഡലമോ തിരയുക',
+  'No area matches.': 'യോജിക്കുന്ന പ്രദേശമില്ല.',
+  'Assembly constituency': 'നിയമസഭാ മണ്ഡലം',
+  'Add to which committee?': 'ഏത് കമ്മിറ്റിയിൽ ചേർക്കണം?',
+  'Committee name or place': 'കമ്മിറ്റിയുടെ പേര് അല്ലെങ്കിൽ സ്ഥലം',
+  'Type a district, area, local or branch name.': 'ജില്ല, ഏരിയ, ലോക്കൽ അല്ലെങ്കിൽ ബ്രാഞ്ച് പേര് ടൈപ്പ് ചെയ്യുക.',
+  'No committee matches.': 'യോജിക്കുന്ന കമ്മിറ്റിയില്ല.',
 };
 
 const Map<String, String> geoPatterns = {
@@ -472,4 +500,10 @@ const Map<String, String> geoPatterns = {
   'Booths & wards: {#0} waiting for your check': 'ബൂത്തുകളും വാർഡുകളും: {#0} എണ്ണം നിങ്ങളുടെ പരിശോധന കാത്തിരിക്കുന്നു',
   '{#0}% with us · {#1}% undecided · {#2}% against': '{#0}% നമ്മോടൊപ്പം · {#1}% തീരുമാനിക്കാത്തവർ · {#2}% എതിര്',
 
+
+  // People and roles
+  'Area given to {0}.': '{0}-ന് പ്രദേശം നൽകി.',
+  '{0} can now approve.': '{0}-ന് ഇപ്പോൾ അംഗീകരിക്കാം.',
+  '{0} can no longer approve.': '{0}-ന് ഇനി അംഗീകരിക്കാനാവില്ല.',
+  'Uses the app for booths and wards only. If {0} is a party member, put them in their branch; if they sit on a committee, add them there. Their booth work stays as it is.': 'ബൂത്തുകൾക്കും വാർഡുകൾക്കും മാത്രം ആപ്പ് ഉപയോഗിക്കുന്നു. {0} പാർട്ടി അംഗമാണെങ്കിൽ അവരുടെ ബ്രാഞ്ചിൽ ചേർക്കുക; കമ്മിറ്റിയിലുണ്ടെങ്കിൽ അവിടെ ചേർക്കുക. ബൂത്ത് ജോലി അതേപടി തുടരും.',
 };

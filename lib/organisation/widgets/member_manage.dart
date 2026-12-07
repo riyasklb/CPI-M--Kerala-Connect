@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../backend/backend.dart';
 import '../data/org_models.dart';
 import '../data/org_repository.dart';
+import '../data/org_session.dart';
 import '../org_tiles.dart';
 import '../org_ui.dart';
 import 'top_toast.dart';
@@ -495,8 +496,11 @@ class _AddToCommitteeSheetState extends State<_AddToCommitteeSheet> {
     final repo = OrgRepository.instance;
     final seated = {for (final s in widget.unit.seats) s.memberId};
     final q = _query.trim().toLowerCase();
-    final candidates = repo
-        .membersHomedWithin(widget.unit.id, activeOnly: true)
+    // The State office can also seat people who are in no branch yet.
+    final unattached = repo.isStateOffice(OrgSession.instance.memberId)
+        ? repo.unattachedMembers()
+        : const <Member>[];
+    final candidates = [...repo.membersHomedWithin(widget.unit.id, activeOnly: true), ...unattached]
         .where((m) => !seated.contains(m.id))
         .where((m) => q.isEmpty || m.name.toLowerCase().contains(q) || m.phone.contains(q))
         .take(40)
@@ -520,7 +524,7 @@ class _AddToCommitteeSheetState extends State<_AddToCommitteeSheet> {
                 leading: InitialsAvatar(member: m, size: 40),
                 title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text(
-                  m.homeBranchId == null ? m.occupation : repo.unit(m.homeBranchId!).name,
+                  m.homeBranchId == null ? tr('Not in a branch yet') : repo.unit(m.homeBranchId!).name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),

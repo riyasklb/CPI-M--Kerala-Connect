@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../l10n/l10n.dart';
+
 import '../backend/backend.dart';
 import '../organisation/data/org_repository.dart';
 import '../organisation/data/org_session.dart';
@@ -29,6 +31,9 @@ class GeoRepository extends ChangeNotifier {
   bool get loaded => _loaded;
 
   List<GeoRole> _roles = const [];
+
+  /// Every active role this person may see (all of them for the State office).
+  List<GeoRole> _allRoles = const [];
   Map<String, GeoLocalBody> _localBodies = const {};
   Map<String, GeoConstituency> _acs = const {};
   List<({String localBodyId, String acId})> _lbAcs = const [];
@@ -58,9 +63,10 @@ class GeoRepository extends ChangeNotifier {
       _db.from('electoral_roll_documents').select().order('created_at', ascending: false),
       _db.from('data_sources').select().order('created_at'),
     ]);
+    _allRoles = [for (final r in rows[0]) GeoRole.fromRow(r)];
     _roles = [
-      for (final r in rows[0])
-        if (memberId == null || r['member_id'] == memberId) GeoRole.fromRow(r),
+      for (final r in _allRoles)
+        if (memberId == null || r.memberId == memberId) r,
     ];
     _localBodies = {for (final r in rows[1]) r['id'] as String: GeoLocalBody.fromRow(r)};
     _acs = {for (final r in rows[2]) r['id'] as String: GeoConstituency.fromRow(r)};
@@ -93,6 +99,7 @@ class GeoRepository extends ChangeNotifier {
   void clear() {
     _loaded = false;
     _roles = const [];
+    _allRoles = const [];
     _localBodies = const {};
     _acs = const {};
     _lbAcs = const [];
@@ -111,6 +118,58 @@ class GeoRepository extends ChangeNotifier {
   bool get _isOffice => OrgRepository.instance.isStateOffice(OrgSession.instance.memberId);
 
   List<GeoRole> get roles => _roles;
+
+  /// Someone's Booths & wards roles (the State office sees everyone's).
+  List<GeoRole> rolesOf(String memberId) => [for (final r in _allRoles) if (r.memberId == memberId) r];
+
+  /// Ids of everyone with a Booths & wards role.
+  Set<String> get roleHolders => {for (final r in _allRoles) r.memberId};
+
+  /// "Edappal (grama panchayat)" or "47 Thavanur".
+  String roleAreaName(GeoRole r) {
+    if (r.localBodyId != null) return localBody(r.localBodyId)?.name ?? tr('Local body');
+    final ac = constituency(r.acId);
+    return ac == null ? tr('Constituency') : '${ac.number} ${ac.name}';
+  }
+
+  /// All local bodies and constituencies, for giving someone an area.
+  List<GeoLocalBody> get allLocalBodies => _localBodies.values.toList()..sort((a, b) => a.name.compareTo(b.name));
+  List<GeoConstituency> get allConstituencies => _acs.values.toList()..sort((a, b) => a.number.compareTo(b.number));
+
+  /// State office: give [memberId] a local body or constituency (or turn an
+  /// old one back on).
+  Future<void> assignRole(String memberId, {String? localBodyId, String? acId, bool canVerify = false}) async {
+    final old = await _db
+        .from('geo_admins')
+        .select('id')
+        .eq('member_id', memberId)
+        .filter('local_body_id', localBodyId == null ? 'is' : 'eq', localBodyId)
+        .filter('ac_id', acId == null ? 'is' : 'eq', acId)
+        .limit(1);
+    if (old.isNotEmpty) {
+      await _db.from('geo_admins').update({'active': true, 'can_verify': canVerify}).eq('id', old.first['id'] as String);
+    } else {
+      await _db.from('geo_admins').insert({
+        'member_id': memberId,
+        'scope': localBodyId != null ? 'local_body' : 'assembly_constituency',
+        'local_body_id': localBodyId,
+        'ac_id': acId,
+        'can_verify': canVerify,
+      });
+    }
+    await load();
+  }
+
+  Future<void> setRoleCanVerify(GeoRole r, bool canVerify) async {
+    await _db.from('geo_admins').update({'can_verify': canVerify}).eq('id', r.id);
+    await load();
+  }
+
+  /// Takes the area away (kept in history, switched off).
+  Future<void> removeRole(GeoRole r) async {
+    await _db.from('geo_admins').update({'active': false}).eq('id', r.id);
+    await load();
+  }
 
   /// Shows the Booths & wards screens at all.
   bool get hasAccess => _roles.isNotEmpty || _isOffice;

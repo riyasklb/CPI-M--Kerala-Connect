@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../data/org_repository.dart';
 import '../data/org_session.dart';
 import '../org_tiles.dart';
+import '../../geography/geo_repository.dart';
 import '../org_ui.dart';
 import '../widgets/member_sheet.dart';
 import '../../l10n/l10n.dart';
@@ -103,14 +104,28 @@ class _OrgSearchScreenState extends State<OrgSearchScreen> {
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
-                                    if (top != null)
+                                    Text(
+                                      top != null
+                                          ? '${top.role.labelAt(top.unit.level)}, ${top.unit.name}'
+                                          : m.homeBranchId != null && repo.hasUnit(m.homeBranchId!)
+                                              ? '${tr('Member')}, ${repo.unit(m.homeBranchId!).name}'
+                                              : tr('Not in a branch or committee'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: OrgColors.muted,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    if (GeoRepository.instance.rolesOf(m.id).isNotEmpty)
                                       Text(
-                                        '${top.role.labelAt(top.unit.level)}, ${top.unit.name}',
+                                        'Booths & wards · ${GeoRepository.instance.rolesOf(m.id).map(GeoRepository.instance.roleAreaName).join(', ')}',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
-                                          color: OrgColors.muted,
+                                          color: OrgColors.info,
                                           fontSize: 12,
+                                          fontWeight: FontWeight.w600,
                                         ),
                                       ),
                                   ],
