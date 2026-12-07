@@ -16,10 +16,13 @@ export 'voter_widgets.dart' show VoterTile;
 /// Only people with a booths & wards role for this area (and the State
 /// office) get here; the database checks again and logs every list.
 class VoterListScreen extends StatefulWidget {
-  const VoterListScreen({super.key, required this.scope, required this.title});
+  const VoterListScreen({super.key, required this.scope, required this.title, this.filter = const VoterFilter()});
 
   final VoterScope scope;
   final String title;
+
+  /// Filters already on when the list opens (e.g. "Needs transport").
+  final VoterFilter filter;
 
   @override
   State<VoterListScreen> createState() => _VoterListScreenState();
@@ -92,6 +95,7 @@ class _VoterListScreenState extends State<VoterListScreen> {
                     children: [
                       _VotersTab(
                         scope: widget.scope,
+                        filter: widget.filter,
                         summary: s,
                         revision: _votersRevision,
                         onChanged: () {
@@ -117,9 +121,16 @@ class _VoterListScreenState extends State<VoterListScreen> {
 // ------------------------------------------------------------------ voters
 
 class _VotersTab extends StatefulWidget {
-  const _VotersTab({required this.scope, required this.summary, required this.revision, required this.onChanged});
+  const _VotersTab({
+    required this.scope,
+    required this.filter,
+    required this.summary,
+    required this.revision,
+    required this.onChanged,
+  });
 
   final VoterScope scope;
+  final VoterFilter filter;
   final VoterSummary summary;
   final ValueNotifier<int> revision;
   final VoidCallback onChanged;
@@ -130,7 +141,7 @@ class _VotersTab extends StatefulWidget {
 
 class _VotersTabState extends State<_VotersTab> with AutomaticKeepAliveClientMixin {
   static final _latin = RegExp('[A-Za-z]');
-  VoterFilter _filter = const VoterFilter();
+  late VoterFilter _filter = widget.filter;
   final _search = TextEditingController();
   final List<Voter> _voters = [];
   int _total = 0;

@@ -22,8 +22,8 @@ class AppFeatures {
   /// links). Hidden for now: the screen stays in place.
   static const bool voterHelp = false;
 
-  /// Voter overview: offer made-up figures for the whole state (real place
-  /// names), clearly labelled "Sample", next to the real loaded rolls.
-  /// Set to false once real rolls cover enough of Kerala.
+  /// Voter overview: fill the rest of Kerala with made-up figures (real place
+  /// names) around the real loaded booths, shown together without a label.
+  /// TURN OFF (false) before real use, so only real rolls are counted.
   static const bool voterOverviewSample = true;
 }

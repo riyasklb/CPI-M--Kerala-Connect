@@ -21,7 +21,10 @@ import 'voter_widgets.dart';
 /// bodies, wards, booths); tapping a row narrows to it, the trail at the top
 /// widens again. Every booth opens its voter list.
 class VoterOverviewScreen extends StatefulWidget {
-  const VoterOverviewScreen({super.key, this.startDistrict, this.sample});
+  const VoterOverviewScreen({super.key, this.startDistrict, this.startAc, this.sample});
+
+  /// Open straight at this constituency (its id).
+  final String? startAc;
 
   /// Open straight at this district (map key, e.g. 'd-malappuram').
   final String? startDistrict;
@@ -101,26 +104,23 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
   /// Once, after the first load: narrow to the district the map was opened at.
   void _startAtDistrict() {
     final key = widget.startDistrict;
-    if (_started || key == null) return;
+    final ac = widget.startAc;
+    if (_started || (key == null && ac == null)) return;
     _started = true;
-    final b = _source.where((b) => fieldMapKey(b.districtName) == key).firstOrNull;
-    if (b?.districtId == null) return;
+    final b = ac != null
+        ? _source.where((b) => b.acId == ac).firstOrNull
+        : _source.where((b) => fieldMapKey(b.districtName) == key).firstOrNull;
+    if (b == null) return;
     _trail
       ..clear()
-      ..addAll([_top, _Scope(_Level.district, b!.districtId, b.districtName ?? '')]);
+      ..addAll([
+        _top,
+        if (b.districtId != null) _Scope(_Level.district, b.districtId, b.districtName ?? ''),
+        if (ac != null) _Scope(_Level.ac, b.acId, '${b.acNumber} ${b.acName}'),
+      ]);
     _show = null;
   }
 
-  void _setSample(bool on) {
-    if (on == _sample) return;
-    setState(() {
-      _sample = on;
-      _trail
-        ..clear()
-        ..add(_top);
-      _show = null;
-    });
-  }
 
   @override
   void initState() {
@@ -303,11 +303,6 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
         surfaceTintColor: Colors.transparent,
         title: const Text('Voter overview', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
-          if (AppFeatures.voterOverviewSample && _all != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: VoterDataSwitch(sample: _sample, onChanged: _setSample),
-            ),
           IconButton(
             tooltip: tr('Refresh'),
             onPressed: _load,
@@ -358,18 +353,12 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
       padding: EdgeInsets.fromLTRB(16, 0, 16, 40 + MediaQuery.paddingOf(context).bottom),
       children: [
         _Trail(trail: _trail, onTap: _widen, onPick: () => _pickArea(all)),
-        const SizedBox(height: 10),
-        if (_sample) ...[
-          const VoterSampleBanner(),
-          const SizedBox(height: 12),
-        ],
-        if (_scope.level == _Level.state) ...[
-          _mapCard(all),
-          const SizedBox(height: 12),
-          _StateCoverage(booths: all, isOffice: _isOffice || _sample),
-          const SizedBox(height: 12),
-        ],
+        const SizedBox(height: 12),
         _Headline(t: t),
+        if (_scope.level == _Level.state) ...[
+          const SizedBox(height: 12),
+          _mapCard(all),
+        ],
         if (_scope.level == _Level.localBody && !(_scope.id ?? '').startsWith('lb-')) ...[
           const SizedBox(height: 10),
           OutlinedButton.icon(
@@ -384,15 +373,14 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
         ],
         const SizedBox(height: 12),
         _LeaningCard(t: t),
-        if (t.needs.values.any((n) => n > 0) || t.statuses.values.any((n) => n > 0)) ...[
-          const SizedBox(height: 12),
-          _NeedsCard(t: t),
-        ],
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
+        _ActionCard(t: t, onTap: (a) => _showWhere(a, booths)),
+        const SizedBox(height: 24),
         Row(
           children: [
             const Expanded(
-              child: Text('Show', style: TextStyle(color: OrgColors.text, fontSize: 18, fontWeight: FontWeight.w800)),
+              child: Text('Break down by',
+                  style: TextStyle(color: OrgColors.text, fontSize: 18, fontWeight: FontWeight.w800)),
             ),
             if (level != _Level.ward)
               PopupMenuButton<_Sort>(
@@ -462,12 +450,7 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
               child: VoterRecentTile(update: u, onTap: () => _openUpdate(u)),
             ),
         const SizedBox(height: 8),
-        if (_sample)
-          const GeoNote('Sample data: place names are real, the numbers are made up to show how the '
-              'overview will look. Booths 181, 185 and 186 of Edappal and the latest updates are real.',
-              icon: Icons.science_outlined)
-        else
-          const GeoNote('Counts cover every booth whose roll is loaded in your area. '
+        const GeoNote('Counts cover every booth whose roll is loaded in your area. '
               'Opening the latest updates is recorded.',
               icon: Icons.lock_outline_rounded),
       ],
@@ -512,7 +495,7 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
               child: _WardRow(
                 ward: w,
                 onTap: () => w.wardId.startsWith('sample-')
-                    ? showOrgSnack(context, 'This is a sample ward. Its details are not set up yet.')
+                    ? showOrgSnack(context, 'This ward is not set up yet.')
                     : _push(WardDetailScreen(wardId: w.wardId)),
                 onBooth: (partId, number) =>
                     _openBooth(partId, number, sample: partId.startsWith('sample-')),
@@ -541,9 +524,83 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
   /// Booth rows listed at once; past this the person narrows the area.
   static const _boothCap = 100;
 
+  /// "Where?" for one action: the booths with the most of it, each opening
+  /// its voter list already filtered. One booth in scope: straight in.
+  void _showWhere(_Action a, List<BoothOverview> booths) {
+    final ranked = [
+      for (final b in booths)
+        if (a.countIn(b) > 0) b,
+    ]..sort((x, y) => a.countIn(y).compareTo(a.countIn(x)));
+    if (ranked.isEmpty) {
+      showOrgSnack(context, 'Nothing here yet for "${tr(a.title)}".');
+      return;
+    }
+    void open(BoothOverview b) {
+      if (b.isSample) {
+        showOrgSnack(context, 'Booth ${b.partNumber}: voter list not loaded yet.');
+        return;
+      }
+      _push(VoterListScreen(
+        scope: VoterScope.booth(b.partId),
+        title: 'Booth ${b.partNumber} voters',
+        filter: a.filter,
+      ));
+    }
+
+    if (booths.length == 1) {
+      open(booths.first);
+      return;
+    }
+    final top = ranked.take(15).toList();
+    showOrgSheet<void>(
+      context,
+      OrgSheet(
+        title: a.title,
+        children: [
+          Text(
+            ranked.length > top.length
+                ? 'Booths with the most, top ${top.length} of ${_n(ranked.length)}. Tap one to see the voters.'
+                : 'Booths with the most first. Tap one to see the voters.',
+            style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
+          ),
+          const SizedBox(height: 8),
+          for (final b in top)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              onTap: () {
+                Navigator.of(context).pop();
+                open(b);
+              },
+              leading: Container(
+                width: 42,
+                height: 42,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: a.color.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text('${b.partNumber}',
+                    style: TextStyle(color: a.color, fontSize: 15, fontWeight: FontWeight.w900)),
+              ),
+              title: Text(b.stationName ?? 'Booth ${b.partNumber}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+              subtitle: Text(
+                [if (b.localBodyName != null) b.localBodyName!, '${b.acNumber} ${b.acName}'].join(' · '),
+                style: const TextStyle(fontSize: 12),
+              ),
+              trailing: Text(_n(a.countIn(b)),
+                  style: TextStyle(color: a.color, fontSize: 16, fontWeight: FontWeight.w900)),
+            ),
+        ],
+      ),
+    );
+  }
+
   void _openBooth(String partId, int number, {required bool sample}) {
     if (sample) {
-      showOrgSnack(context, 'Booth $number is sample data. Its voter list is not loaded.');
+      showOrgSnack(context, 'Booth $number: voter list not loaded yet.');
       return;
     }
     _push(VoterListScreen(scope: VoterScope.booth(partId), title: 'Booth $number voters'));
@@ -583,81 +640,6 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
   }
 }
 
-/// Live (loaded rolls) or Sample (the demo state).
-class VoterDataSwitch extends StatelessWidget {
-  const VoterDataSwitch({required this.sample, required this.onChanged});
-
-  final bool sample;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget half(String label, bool on, VoidCallback tap) => InkWell(
-          onTap: tap,
-          borderRadius: BorderRadius.circular(16),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: on ? OrgColors.brandRed : Colors.transparent,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Text(label,
-                style: TextStyle(
-                  color: on ? Colors.white : OrgColors.muted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                )),
-          ),
-        );
-    return Container(
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        border: Border.all(color: OrgColors.line),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          half('Live', !sample, () => onChanged(false)),
-          half('Sample', sample, () => onChanged(true)),
-        ],
-      ),
-    );
-  }
-}
-
-/// Always on top while sample figures are shown.
-class VoterSampleBanner extends StatelessWidget {
-  const VoterSampleBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: BoxDecoration(
-        color: OrgColors.warning.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: OrgColors.warning.withValues(alpha: 0.5)),
-      ),
-      child: const Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.science_outlined, size: 20, color: OrgColors.warning),
-          SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Sample data. Districts, taluks, constituencies and the Thavanur panchayats are real names; '
-              'every number except Edappal booths 181, 185 and 186 is made up. Switch to Live for real figures only.',
-              style: TextStyle(color: OrgColors.text, fontSize: 12.5, height: 1.35),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Kerala › Malappuram › 47 Thavanur › Edappal, each step tappable.
 class _Trail extends StatelessWidget {
   const _Trail({required this.trail, required this.onTap, required this.onPick});
@@ -668,12 +650,11 @@ class _Trail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: SingleChildScrollView(
+        SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            reverse: true,
             child: Row(
               children: [
                 for (var i = 0; i < trail.length; i++) ...[
@@ -696,62 +677,18 @@ class _Trail extends StatelessWidget {
                 ],
               ],
             ),
-          ),
         ),
-        TextButton.icon(
+        const SizedBox(height: 2),
+        ActionChip(
           onPressed: onPick,
-          icon: const Icon(Icons.place_outlined, size: 18, color: OrgColors.brandRed),
-          label: const Text('Choose area', style: TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w700)),
+          avatar: const Icon(Icons.place_outlined, size: 16, color: OrgColors.brandRed),
+          label: const Text('Change area',
+              style: TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w700, fontSize: 12.5)),
+          side: BorderSide(color: OrgColors.brandRed.withValues(alpha: 0.3)),
+          backgroundColor: Colors.white,
+          shape: const StadiumBorder(),
         ),
       ],
-    );
-  }
-}
-
-/// How much of Kerala has voter lists in the app.
-class _StateCoverage extends StatelessWidget {
-  const _StateCoverage({required this.booths, required this.isOffice});
-
-  final List<BoothOverview> booths;
-  final bool isOffice;
-
-  @override
-  Widget build(BuildContext context) {
-    final districts = booths.map((b) => b.districtId).whereType<String>().toSet().length;
-    final acs = booths.map((b) => b.acId).toSet().length;
-    final lbs = booths.map((b) => b.localBodyId).whereType<String>().toSet().length;
-    Widget cell(String value, String label) => Expanded(
-          child: Column(
-            children: [
-              Text(value, style: const TextStyle(color: OrgColors.text, fontSize: 17, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 2),
-              Text(label, textAlign: TextAlign.center, style: const TextStyle(color: OrgColors.muted, fontSize: 11)),
-            ],
-          ),
-        );
-    return OrgCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(isOffice ? 'Voter lists in the app, Kerala' : 'Voter lists in your areas',
-              style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              cell(isOffice ? '$districts / 14' : '$districts', 'Districts'),
-              cell(isOffice ? '$acs / 140' : '$acs', 'Constituencies'),
-              cell('$lbs', 'Local bodies'),
-              cell('${booths.length}', 'Booths'),
-            ],
-          ),
-          if (isOffice) ...[
-            const SizedBox(height: 8),
-            const Text('Kerala has 14 districts and 140 assembly constituencies. '
-                'Areas appear here once their roll PDFs are uploaded.',
-                style: TextStyle(color: OrgColors.muted, fontSize: 11.5)),
-          ],
-        ],
-      ),
     );
   }
 }
@@ -802,7 +739,7 @@ class _AreaRow extends StatelessWidget {
             const SizedBox(height: 8),
             _MiniLeaning(counts: t.leanings),
             const SizedBox(height: 4),
-            Text('With us ${t.withUs} · Undecided ${t.leanings[VoterLeaning.undecided] ?? 0} · Against $against',
+            Text('With us ${_n(t.withUs)} · Undecided ${_n(t.leanings[VoterLeaning.undecided] ?? 0)} · Against ${_n(against)}',
                 style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
           ],
         ],
@@ -971,7 +908,7 @@ class _AreaPickerState extends State<_AreaPicker> {
   }
 }
 
-/// The big numbers.
+/// The big numbers: voters, how much is done, who they are.
 class _Headline extends StatelessWidget {
   const _Headline({required this.t});
 
@@ -979,15 +916,43 @@ class _Headline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget stat(String value, String label, Color color) => Expanded(
-          child: Column(
-            children: [
-              Text(value, style: TextStyle(color: color, fontSize: 20, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 2),
-              Text(label,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
-            ],
+    final pct = voterPct(t.updated, t.total);
+    final left = t.total - t.updated;
+    final big = t.total >= 100000;
+    Widget pill(String text) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          decoration: BoxDecoration(
+            color: OrgColors.background,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: OrgColors.line),
+          ),
+          child: Text(text,
+              style: const TextStyle(color: OrgColors.text, fontSize: 11.5, fontWeight: FontWeight.w700)),
+        );
+    Widget tile(IconData icon, int value, String label, Color color) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.07),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, size: 18, color: color),
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(voterCompact(value),
+                      style: TextStyle(color: color, fontSize: 17, fontWeight: FontWeight.w900, height: 1.1)),
+                ),
+                Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: OrgColors.muted, fontSize: 11)),
+              ],
+            ),
           ),
         );
     return OrgCard(
@@ -995,35 +960,85 @@ class _Headline extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(_n(t.total),
-                  style: const TextStyle(color: OrgColors.brandRed, fontSize: 34, fontWeight: FontWeight.w900, height: 1)),
-              const SizedBox(width: 8),
+              _Ring(value: t.total == 0 ? 0 : t.updated / t.total, label: '$pct%', caption: 'updated'),
+              const SizedBox(width: 16),
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 3),
-                  child: Text(t.booths == 1 ? 'voters in 1 booth' : 'voters in ${t.booths} booths',
-                      style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('VOTERS',
+                        style: TextStyle(
+                            color: OrgColors.muted, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(voterCompact(t.total),
+                          style: const TextStyle(
+                              color: OrgColors.brandRed, fontSize: 32, fontWeight: FontWeight.w900, height: 1.1)),
+                    ),
+                    if (big)
+                      Text(_n(t.total), style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        pill(t.booths == 1 ? tr('1 booth') : '${_n(t.booths)} ${tr('booths')}'),
+                        if (t.constituencies > 1) pill('${t.constituencies} ${tr('constituencies')}'),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
           const SizedBox(height: 14),
-          UpdateProgress(done: t.updated, total: t.total),
-          if (t.lastUpdate != null) ...[
-            const SizedBox(height: 6),
-            Text('Last update ${tr(voterDay(t.lastUpdate!))} ${voterClock(t.lastUpdate!)}',
-                style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
-          ],
-          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: (left == 0 ? OrgColors.success : OrgColors.warning).withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Icon(left == 0 ? Icons.check_circle_rounded : Icons.door_front_door_outlined,
+                    size: 18, color: left == 0 ? OrgColors.success : OrgColors.warning),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    left == 0 ? 'Every voter updated' : '${voterCompact(left)} not updated yet',
+                    style: TextStyle(
+                      color: left == 0 ? OrgColors.success : OrgColors.warning,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                if (t.lastUpdate != null)
+                  Text('${tr(voterDay(t.lastUpdate!))} ${voterClock(t.lastUpdate!)}',
+                      style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
-              stat(_n(t.men), 'Men', OrgColors.info),
-              stat(_n(t.women), 'Women', const Color(0xFF9C2B6B)),
-              stat(_n(t.households), 'Families', OrgColors.text),
-              stat(_n(t.firstTime), 'First-time', OrgColors.success),
-              stat(_n(t.withPhone), 'Phones', OrgColors.text),
+              tile(Icons.man_rounded, t.men, 'Men', OrgColors.info),
+              const SizedBox(width: 8),
+              tile(Icons.woman_rounded, t.women, 'Women', const Color(0xFF9C2B6B)),
+              const SizedBox(width: 8),
+              tile(Icons.family_restroom_rounded, t.households, 'Families', OrgColors.deepRed),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              tile(Icons.how_to_vote_rounded, t.firstTime, 'First-time', OrgColors.success),
+              const SizedBox(width: 8),
+              tile(Icons.elderly_rounded, t.seniors, 'Aged 60+', OrgColors.warning),
+              const SizedBox(width: 8),
+              tile(Icons.phone_rounded, t.withPhone, 'Phones', OrgColors.text),
             ],
           ),
         ],
@@ -1032,6 +1047,51 @@ class _Headline extends StatelessWidget {
   }
 }
 
+/// A progress ring with the percentage inside.
+class _Ring extends StatelessWidget {
+  const _Ring({required this.value, required this.label, required this.caption});
+
+  final double value;
+  final String label;
+  final String caption;
+
+  @override
+  Widget build(BuildContext context) {
+    final colour = value >= 0.5 ? OrgColors.success : value >= 0.2 ? OrgColors.warning : OrgColors.brandRed;
+    return SizedBox(
+      width: 84,
+      height: 84,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: value),
+            duration: const Duration(milliseconds: 900),
+            curve: Curves.easeOutCubic,
+            builder: (context, v, _) => CircularProgressIndicator(
+              value: v,
+              strokeWidth: 8,
+              strokeCap: StrokeCap.round,
+              backgroundColor: OrgColors.line,
+              color: colour,
+            ),
+          ),
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(label, style: TextStyle(color: colour, fontSize: 19, fontWeight: FontWeight.w900, height: 1)),
+                Text(caption, style: const TextStyle(color: OrgColors.muted, fontSize: 10.5)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Where people stand, among the voters a worker has marked.
 class _LeaningCard extends StatelessWidget {
   const _LeaningCard({required this.t});
 
@@ -1039,53 +1099,17 @@ class _LeaningCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final share = t.assessed == 0 ? 0 : (t.withUs * 100 / t.assessed).round();
-    return OrgCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    final marked = t.assessed;
+    final withUs = t.withUs;
+    final against = (t.leanings[VoterLeaning.leaningAway] ?? 0) + (t.leanings[VoterLeaning.opposed] ?? 0);
+    final undecided = t.leanings[VoterLeaning.undecided] ?? 0;
+    final lead = withUs - against;
+    Widget big(String value, String label, Color color) => Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Expanded(
-                child: Text('Political leaning',
-                    style: TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w800)),
-              ),
-              Text('${t.assessed} marked', style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
-            ],
-          ),
-          if (t.assessed > 0) ...[
-            const SizedBox(height: 4),
-            Text('$share% of those marked are with us',
-                style: TextStyle(color: VoterLeaning.supporter.color, fontSize: 13, fontWeight: FontWeight.w700)),
-          ],
-          const SizedBox(height: 10),
-          LeaningBar(counts: t.leanings),
-          if (t.assessed == 0) ...[
-            const SizedBox(height: 8),
-            const Text('No leaning marked yet. Workers mark it on house visits.',
-                style: TextStyle(color: OrgColors.muted, fontSize: 12)),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _NeedsCard extends StatelessWidget {
-  const _NeedsCard({required this.t});
-
-  final OverviewTotals t;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget row(IconData icon, String label, int n, Color color) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Row(
-            children: [
-              Icon(icon, size: 18, color: color),
-              const SizedBox(width: 10),
-              Expanded(child: Text(label, style: const TextStyle(color: OrgColors.text, fontSize: 13.5))),
-              Text('$n', style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w800)),
+              Text(value, style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.w900, height: 1.1)),
+              Text(label, style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
             ],
           ),
         );
@@ -1093,14 +1117,267 @@ class _NeedsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Needs and whereabouts',
-              style: TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w800)),
+          Row(
+            children: [
+              const Expanded(
+                child: Text('Where people stand',
+                    style: TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800)),
+              ),
+              Text('${_n(marked)} marked · ${voterPct(marked, t.total)}%',
+                  style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
+            ],
+          ),
+          if (marked == 0) ...[
+            const SizedBox(height: 8),
+            const Text('No one marked yet. Workers mark leaning during house visits.',
+                style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+          ] else ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                big('${voterPct(withUs, marked)}%', 'With us', VoterLeaning.supporter.color),
+                big('${voterPct(undecided, marked)}%', 'Undecided', VoterLeaning.undecided.color),
+                big('${voterPct(against, marked)}%', 'Against', VoterLeaning.opposed.color),
+              ],
+            ),
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: SizedBox(
+                height: 12,
+                child: Row(
+                  children: [
+                    for (final l in VoterLeaning.values)
+                      if ((t.leanings[l] ?? 0) > 0) Expanded(flex: t.leanings[l]!, child: Container(color: l.color)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            for (final l in VoterLeaning.values)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  children: [
+                    Container(width: 10, height: 10, decoration: BoxDecoration(color: l.color, shape: BoxShape.circle)),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(l.label, style: const TextStyle(color: OrgColors.text, fontSize: 13))),
+                    Text(_n(t.leanings[l] ?? 0),
+                        style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w800)),
+                    SizedBox(
+                      width: 44,
+                      child: Text('${voterPct(t.leanings[l] ?? 0, marked)}%',
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: (lead >= 0 ? OrgColors.success : OrgColors.brandRed).withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Icon(lead >= 0 ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+                      size: 20, color: lead >= 0 ? OrgColors.success : OrgColors.brandRed),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      lead >= 0
+                          ? 'Ahead by ${_n(lead)} among marked voters'
+                          : 'Behind by ${_n(-lead)} among marked voters',
+                      style: TextStyle(
+                        color: lead >= 0 ? OrgColors.success : OrgColors.brandRed,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '${_n(undecided)} undecided can still be won. Only what workers heard in person; '
+              '${_n(t.total - marked)} not marked yet.',
+              style: const TextStyle(color: OrgColors.muted, fontSize: 11.5, height: 1.35),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One job from the field data, and where it is.
+class _Action {
+  const _Action({
+    required this.icon,
+    required this.title,
+    required this.hint,
+    required this.color,
+    required this.countIn,
+    required this.filter,
+  });
+
+  final IconData icon;
+  final String title;
+  final String hint;
+  final Color color;
+  final int Function(BoothOverview) countIn;
+
+  /// Opens the booth's voter list with these filters on.
+  final VoterFilter filter;
+
+  static final List<_Action> all = [
+    _Action(
+      icon: Icons.door_front_door_outlined,
+      title: 'Not visited yet',
+      hint: 'No update yet. Plan the next house visits here.',
+      color: OrgColors.brandRed,
+      countIn: (b) => b.total - b.updated,
+      filter: const VoterFilter(updated: false),
+    ),
+    _Action(
+      icon: Icons.help_outline_rounded,
+      title: 'Undecided',
+      hint: 'Can still be won. Worth another visit.',
+      color: VoterLeaning.undecided.color,
+      countIn: (b) => b.leanings[VoterLeaning.undecided] ?? 0,
+      filter: const VoterFilter(leaning: 'undecided'),
+    ),
+    _Action(
+      icon: VoterNeed.followUp.icon,
+      title: 'Visit again',
+      hint: 'A worker asked for another visit.',
+      color: OrgColors.brandRed,
+      countIn: (b) => b.needs[VoterNeed.followUp] ?? 0,
+      filter: const VoterFilter(need: 'follow_up'),
+    ),
+    _Action(
+      icon: VoterNeed.transport.icon,
+      title: 'Transport to booth',
+      hint: 'Arrange vehicles for polling day.',
+      color: OrgColors.info,
+      countIn: (b) => b.needs[VoterNeed.transport] ?? 0,
+      filter: const VoterFilter(need: 'transport'),
+    ),
+    _Action(
+      icon: VoterNeed.homeVote.icon,
+      title: 'Home voting',
+      hint: "Can't reach the booth. Apply for home voting in time.",
+      color: OrgColors.info,
+      countIn: (b) => b.needs[VoterNeed.homeVote] ?? 0,
+      filter: const VoterFilter(need: 'home_vote'),
+    ),
+    _Action(
+      icon: Icons.flight_takeoff_rounded,
+      title: 'Abroad',
+      hint: 'Reach them by phone before polling day.',
+      color: OrgColors.warning,
+      countIn: (b) => b.statuses[VoterStatus.abroad] ?? 0,
+      filter: const VoterFilter(status: 'abroad'),
+    ),
+    _Action(
+      icon: VoterNeed.correction.icon,
+      title: 'Roll correction',
+      hint: 'Wrong details on the roll. Fix in the next revision.',
+      color: OrgColors.warning,
+      countIn: (b) => b.needs[VoterNeed.correction] ?? 0,
+      filter: const VoterFilter(need: 'correction'),
+    ),
+    _Action(
+      icon: Icons.moving_rounded,
+      title: 'Shifted for good',
+      hint: 'Still on the roll here. Report for deletion.',
+      color: OrgColors.muted,
+      countIn: (b) => b.statuses[VoterStatus.shifted] ?? 0,
+      filter: const VoterFilter(status: 'shifted'),
+    ),
+  ];
+
+  int countInTotals(OverviewTotals t) => switch (title) {
+        'Not visited yet' => t.total - t.updated,
+        'Undecided' => t.leanings[VoterLeaning.undecided] ?? 0,
+        'Visit again' => t.needs[VoterNeed.followUp] ?? 0,
+        'Transport to booth' => t.needs[VoterNeed.transport] ?? 0,
+        'Home voting' => t.needs[VoterNeed.homeVote] ?? 0,
+        'Abroad' => t.statuses[VoterStatus.abroad] ?? 0,
+        'Roll correction' => t.needs[VoterNeed.correction] ?? 0,
+        _ => t.statuses[VoterStatus.shifted] ?? 0,
+      };
+}
+
+/// What to do next, from the field data. Each row shows where.
+class _ActionCard extends StatelessWidget {
+  const _ActionCard({required this.t, required this.onTap});
+
+  final OverviewTotals t;
+  final ValueChanged<_Action> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = [
+      for (final a in _Action.all)
+        if (a.countInTotals(t) > 0) (a, a.countInTotals(t)),
+    ];
+    return OrgCard(
+      padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('What to do next',
+              style: TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800)),
+          const Text('Tap a line to see which booths, then the voters.',
+              style: TextStyle(color: OrgColors.muted, fontSize: 12)),
           const SizedBox(height: 6),
-          for (final e in t.needs.entries)
-            if (e.value > 0)
-              row(e.key.icon, e.key.label, e.value, e.key == VoterNeed.followUp ? OrgColors.brandRed : OrgColors.info),
-          for (final e in t.statuses.entries)
-            if (e.value > 0) row(e.key.icon, e.key.label, e.value, OrgColors.warning),
+          if (rows.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Text('Nothing pending here.', style: TextStyle(color: OrgColors.muted, fontSize: 13)),
+            ),
+          for (final (a, n) in rows)
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => onTap(a),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 9),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: a.color.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(a.icon, size: 20, color: a.color),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(a.title,
+                              style:
+                                  const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                          Text(a.hint,
+                              maxLines: 2,
+                              style: const TextStyle(color: OrgColors.muted, fontSize: 11.5, height: 1.3)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(_n(n), style: TextStyle(color: a.color, fontSize: 16, fontWeight: FontWeight.w900)),
+                    const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -1150,7 +1427,7 @@ class _BoothRow extends StatelessWidget {
                       Text('${b.localBodyName ?? ''} · ${b.acNumber} ${b.acName}',
                           style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
                     Text(
-                      '${b.total} voters · ${b.households} families'
+                      '${_n(b.total)} voters · ${_n(b.households)} families'
                       '${b.lastUpdate == null ? '' : ' · ${tr(voterDay(b.lastUpdate!))}'}',
                       style: const TextStyle(color: OrgColors.muted, fontSize: 12),
                     ),
@@ -1177,8 +1454,8 @@ class _BoothRow extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 4),
-            Text('With us ${b.withUs} · Undecided ${b.leanings[VoterLeaning.undecided] ?? 0} · '
-                'Against ${(b.leanings[VoterLeaning.leaningAway] ?? 0) + (b.leanings[VoterLeaning.opposed] ?? 0)}',
+            Text('With us ${_n(b.withUs)} · Undecided ${_n(b.leanings[VoterLeaning.undecided] ?? 0)} · '
+                'Against ${_n((b.leanings[VoterLeaning.leaningAway] ?? 0) + (b.leanings[VoterLeaning.opposed] ?? 0))}',
                 style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
           ],
         ],

@@ -7,6 +7,39 @@ import 'voter_data.dart';
 // Small pieces shared by the voter list, family and update screens.
 
 /// "Today", "Yesterday" or "7/12".
+/// 1,23,456 (Indian grouping).
+String voterNum(int n) {
+  if (n < 0) return '-${voterNum(-n)}';
+  final s = n.toString();
+  if (s.length <= 3) return s;
+  final last3 = s.substring(s.length - 3);
+  var rest = s.substring(0, s.length - 3);
+  final parts = <String>[];
+  while (rest.length > 2) {
+    parts.insert(0, rest.substring(rest.length - 2));
+    rest = rest.substring(0, rest.length - 2);
+  }
+  if (rest.isNotEmpty) parts.insert(0, rest);
+  return '${parts.join(',')},$last3';
+}
+
+/// Short form for tight spaces: 9,876 · 43.7K · 4.37 L · 1.2 Cr.
+String voterCompact(int n) {
+  String trim(double v, int digits) {
+    var s = v.toStringAsFixed(digits);
+    if (s.contains('.')) s = s.replaceFirst(RegExp(r'\.?0+$'), '');
+    return s;
+  }
+
+  if (n < 10000) return voterNum(n);
+  if (n < 100000) return '${trim(n / 1000, 1)}K';
+  if (n < 10000000) return '${trim(n / 100000, 2)} L';
+  return '${trim(n / 10000000, 2)} Cr';
+}
+
+/// Whole-number percent of [part] in [whole], or 0.
+int voterPct(int part, int whole) => whole == 0 ? 0 : (part * 100 / whole).round();
+
 String voterDay(DateTime t) {
   final now = DateTime.now();
   final d = DateTime(t.year, t.month, t.day);
@@ -296,7 +329,7 @@ class LeaningBar extends StatelessWidget {
                       const SizedBox(width: 5),
                       Text(l.label, style: const TextStyle(color: OrgColors.text, fontSize: 11.5)),
                       const SizedBox(width: 5),
-                      Text('${counts[l] ?? 0}',
+                      Text(voterNum(counts[l] ?? 0),
                           style: TextStyle(color: l.color, fontSize: 12, fontWeight: FontWeight.w800)),
                     ],
                   ),
@@ -327,7 +360,7 @@ class UpdateProgress extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text('$done of $total updated',
+              child: Text('${voterNum(done)} of ${voterNum(total)} updated',
                   style: TextStyle(
                       color: OrgColors.text, fontSize: compact ? 12.5 : 14, fontWeight: FontWeight.w700)),
             ),

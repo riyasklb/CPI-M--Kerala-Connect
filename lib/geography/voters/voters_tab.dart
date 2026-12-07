@@ -1,7 +1,6 @@
 import 'package:cpim_digital_connect/geography/geo_ui.dart';
 import 'package:flutter/material.dart' hide Text;
 
-import '../../app_features.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/data/org_repository.dart';
 import '../../organisation/data/org_session.dart';
@@ -11,7 +10,7 @@ import '../../organisation/widgets/page_header.dart';
 import '../geo_repository.dart';
 import '../screens/geography_home_screen.dart';
 import 'roll_upload_screen.dart';
-import 'sample_overview.dart';
+import 'state_voters_view.dart';
 import 'voter_data.dart';
 import 'voter_field_map.dart';
 import 'voter_list_screen.dart';
@@ -33,11 +32,8 @@ class VotersTab extends StatefulWidget {
 
 class _VotersTabState extends State<VotersTab> {
   List<BoothOverview>? _booths;
-  List<WardOverview> _wards = const [];
   List<RecentUpdate> _recent = const [];
-  SampleOverview? _demo;
   bool _failed = false;
-  bool _sample = AppFeatures.voterOverviewSample;
 
   bool get _isOffice => OrgRepository.instance.isStateOffice(OrgSession.instance.memberId);
 
@@ -54,6 +50,7 @@ class _VotersTabState extends State<VotersTab> {
   }
 
   Future<void> _load() async {
+    if (_isOffice) return; // StateVotersView loads its own.
     try {
       final r = await Future.wait([
         VoterOverviewData.booths(),
@@ -62,14 +59,9 @@ class _VotersTabState extends State<VotersTab> {
       ]);
       if (!mounted) return;
       final booths = r[0] as List<BoothOverview>;
-      final wards = r[1] as List<WardOverview>;
       setState(() {
         _booths = booths;
-        _wards = wards;
         _recent = r[2] as List<RecentUpdate>;
-        _demo = AppFeatures.voterOverviewSample && _isOffice
-            ? SampleOverview.build(real: booths, realWards: wards)
-            : null;
         _failed = false;
       });
     } catch (_) {
@@ -137,6 +129,8 @@ class _VotersTabState extends State<VotersTab> {
 
   @override
   Widget build(BuildContext context) {
+    // The State Committee sees Kerala, districts and constituencies first.
+    if (_isOffice) return const StateVotersView();
     final booths = _booths;
     final t = OverviewTotals(booths ?? const []);
     var step = 0;
@@ -149,7 +143,7 @@ class _VotersTabState extends State<VotersTab> {
         children: [
           OrgPageHeader(
             title: 'Voters',
-            subtitle: _isOffice ? 'Kerala · voter lists and house visits' : 'Your booths and house visits',
+            subtitle: 'Your booths and house visits',
             icon: Icons.how_to_vote_rounded,
             bottom: _HeaderBottom(t: booths == null ? null : t, onFind: _findVoter),
           ),
@@ -172,16 +166,12 @@ class _VotersTabState extends State<VotersTab> {
                     ),
                   )
                 else ...[
-                  if (_isOffice) ...[
-                    reveal(_mapSection(booths)),
-                    const SizedBox(height: 22),
-                  ],
                   reveal(OrgSectionTitle(
                     'Your booths',
                     trailing: booths.isEmpty
                         ? null
                         : TextButton(
-                            onPressed: () => _push(const VoterOverviewScreen(sample: false)),
+                            onPressed: () => _push(const VoterOverviewScreen()),
                             child: const Text('Full overview',
                                 style: TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w700)),
                           ),
@@ -200,7 +190,7 @@ class _VotersTabState extends State<VotersTab> {
                       ),
                   if (booths.length > 6)
                     TextButton(
-                      onPressed: () => _push(const VoterOverviewScreen(sample: false)),
+                      onPressed: () => _push(const VoterOverviewScreen()),
                       child: Text('See all ${booths.length} booths',
                           style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w700)),
                     ),
@@ -262,48 +252,6 @@ class _VotersTabState extends State<VotersTab> {
   List<BoothOverview> _myBooths(List<BoothOverview> all) {
     final l = [...all]..sort((a, b) => a.progress.compareTo(b.progress));
     return l.take(6).toList();
-  }
-
-  Widget _mapSection(List<BoothOverview> real) {
-    final sample = _sample && _demo != null;
-    final source = sample ? _demo!.booths : real;
-    final groups = <String, List<BoothOverview>>{};
-    final names = <String, String>{};
-    for (final b in source) {
-      final key = fieldMapKey(b.districtName);
-      groups.putIfAbsent(key, () => []).add(b);
-      names[key] = b.districtName ?? key;
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            const Expanded(child: OrgSectionTitle('Across Kerala')),
-            if (_demo != null) VoterDataSwitch(sample: sample, onChanged: (v) => setState(() => _sample = v)),
-          ],
-        ),
-        const SizedBox(height: 10),
-        if (sample) ...[
-          const VoterSampleBanner(),
-          const SizedBox(height: 10),
-        ],
-        VoterFieldMap(
-          key: ValueKey(sample),
-          sample: sample,
-          districts: {for (final e in groups.entries) e.key: OverviewTotals(e.value)},
-          names: names,
-          onOpen: (key) => _push(VoterOverviewScreen(startDistrict: key, sample: sample)),
-        ),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: () => _push(VoterOverviewScreen(sample: sample)),
-          icon: const Icon(Icons.insights_rounded),
-          label: const Text('Open the full overview'),
-          style: orgOutlinedButton,
-        ),
-      ],
-    );
   }
 }
 

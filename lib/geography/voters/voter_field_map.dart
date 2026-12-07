@@ -6,6 +6,7 @@ import '../../home/visitor/kerala_map_data.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import 'voter_data.dart';
+import 'voter_widgets.dart';
 
 /// What the map colours districts by.
 enum FieldMapMetric {
@@ -127,7 +128,7 @@ class _VoterFieldMapState extends State<VoterFieldMap> with SingleTickerProvider
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      widget.sample ? 'Sample figures · tap a district' : 'Districts with voter lists · tap one',
+                      'Field work by district · tap one',
                       style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 12, height: 1.3),
                     ),
                   ],
@@ -553,16 +554,4 @@ class _Lowest extends StatelessWidget {
 }
 
 /// Indian grouping: 1,23,456.
-String fieldNumber(int n) {
-  final s = n.toString();
-  if (s.length <= 3) return s;
-  final last3 = s.substring(s.length - 3);
-  var rest = s.substring(0, s.length - 3);
-  final parts = <String>[];
-  while (rest.length > 2) {
-    parts.insert(0, rest.substring(rest.length - 2));
-    rest = rest.substring(0, rest.length - 2);
-  }
-  if (rest.isNotEmpty) parts.insert(0, rest);
-  return '${parts.join(',')},$last3';
-}
+String fieldNumber(int n) => voterNum(n);
