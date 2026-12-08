@@ -179,6 +179,7 @@ _Pattern _compile(String source, String target) {
 
 const Map<String, String> _patterns = {
   ...geoPatterns,
+  '{0} views': '{0} കാഴ്ചകൾ',
   // Home & login
   'Added to {0} tasks.': '{0} ചുമതലകളിൽ ചേർത്തു.',
   '{0} meeting': '{0} യോഗം',
@@ -557,6 +558,14 @@ const Map<String, String> _patterns = {
 // ------------------------------------------------------------- exact strings
 
 const Map<String, String> _exact = {
+  // Videos (YouTube)
+  'Videos': 'വീഡിയോകൾ',
+  'Latest videos from the party’s YouTube channels.': 'പാർട്ടിയുടെ YouTube ചാനലുകളിലെ പുതിയ വീഡിയോകൾ.',
+  'Open channel': 'ചാനൽ തുറക്കുക',
+  'Open YouTube': 'YouTube തുറക്കുക',
+  'No videos yet.': 'വീഡിയോകൾ ഇതുവരെ ഇല്ല.',
+  'Could not load the videos.': 'വീഡിയോകൾ ലോഡ് ചെയ്യാനായില്ല.',
+  'Check the internet connection and try again.': 'ഇന്റർനെറ്റ് കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
   // Circular addressee lists
   'District, Area and Local': 'ജില്ലാ, ഏരിയ, ലോക്കൽ',
   'District and Area': 'ജില്ലാ, ഏരിയ',

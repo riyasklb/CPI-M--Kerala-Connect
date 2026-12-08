@@ -18,6 +18,7 @@ import 'home/public_pages.dart';
 import 'home/public_updates_screen.dart';
 import 'home/splash_screen.dart';
 import 'home/visitor/commitments_carousel.dart';
+import 'home/videos/videos_screen.dart';
 import 'home/visitor/explore_org_screen.dart';
 import 'home/visitor/get_involved_screen.dart';
 import 'home/visitor/news_feed_screen.dart';
@@ -370,6 +371,14 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                 ),
                 const SizedBox(height: 10),
                 const CommitmentsCarousel(),
+                const SizedBox(height: 21),
+                _buildSectionHeader(
+                  title: 'Videos',
+                  actionLabel: 'View All',
+                  onTap: () => openVideosScreen(context),
+                ),
+                const SizedBox(height: 10),
+                const HomeVideosStrip(),
                 const SizedBox(height: 21),
                 _buildSectionHeader(
                   title: 'Photo Gallery',
