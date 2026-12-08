@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
+import 'access/my_access.dart' show NewAccessNotice;
 import 'backend/backend.dart';
 import 'chat/chat_list_screen.dart';
 import 'geography/voters/voters_tab.dart';
@@ -188,6 +189,12 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
   void initState() {
     super.initState();
     Backend.arrivedCircular.addListener(_onCircularArrived);
+    // Someone gave this person access since they last looked: say who, once.
+    if (!OrgSession.instance.isGuest) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) NewAccessNotice.maybeShow(context);
+      });
+    }
   }
 
   @override

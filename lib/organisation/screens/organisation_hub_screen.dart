@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
+import '../../access/access_hub_screen.dart' show AccessService;
 import '../../app_features.dart';
 import '../../backend/backend.dart';
 import '../data/org_models.dart';
@@ -52,6 +53,18 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
     if (OrgRepository.instance.isStateOffice(OrgSession.instance.memberId)) {
       Backend.loadCircularDrafts();
     }
+    AccessService.canGive.addListener(_onAccess);
+    AccessService.refresh();
+  }
+
+  void _onAccess() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    AccessService.canGive.removeListener(_onAccess);
+    super.dispose();
   }
 
   @override
@@ -174,6 +187,13 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                               MaterialPageRoute<void>(builder: (_) => const MembershipScreen()),
                             ),
                           ),
+                          if (AccessService.canGive.value)
+                            _Action(
+                              icon: Icons.key_rounded,
+                              title: 'Access',
+                              subtitle: 'Who can do what',
+                              onTap: () => AccessService.open(context),
+                            ),
                           if (unit.level == OrgLevel.state)
                             _Action(
                               icon: Icons.account_tree_rounded,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 
+import '../../access/access_hub_screen.dart' show AccessService;
 import '../../access/my_access.dart';
 import 'package:flutter/services.dart';
 
@@ -149,6 +150,20 @@ class OrgProfileScreen extends StatelessWidget {
                     if (AppFeatures.meetings || AppFeatures.tasks || OrgSession.instance.receivesCirculars)
                       const SizedBox(height: 38),
                     const FadeSlideIn(index: 2, child: WhatICanDoCard()),
+                    ValueListenableBuilder<bool>(
+                      valueListenable: AccessService.canGive,
+                      builder: (context, canGive, _) => !canGive
+                          ? const SizedBox.shrink()
+                          : Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: OutlinedButton.icon(
+                                onPressed: () => AccessService.open(context),
+                                style: orgOutlinedButton,
+                                icon: const Icon(Icons.key_rounded),
+                                label: const Text('Manage access'),
+                              ),
+                            ),
+                    ),
                     if (seats.isNotEmpty) ...[
                       const FadeSlideIn(index: 2, child: OrgSectionTitle('Positions held')),
                       const SizedBox(height: 10),
