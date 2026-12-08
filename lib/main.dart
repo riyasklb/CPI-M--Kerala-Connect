@@ -234,10 +234,12 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
         // Voter lists and house visits, for people with booths or wards.
         if (GeoRepository.instance.hasAccess) 'Voters',
         if (AppFeatures.meetings) 'Meetings',
-        if (AppFeatures.tasks)
-          'Tasks'
-        else if (OrgSession.instance.receivesCirculars)
-          'Circulars',
+        // Secretaries keep Circulars here and reach Tasks from the Party tab;
+        // everyone else gets Tasks in this slot.
+        if (OrgSession.instance.receivesCirculars)
+          'Circulars'
+        else if (AppFeatures.tasks)
+          'Tasks',
         if (AppFeatures.chat) 'Chats',
       ];
 

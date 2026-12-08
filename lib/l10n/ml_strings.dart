@@ -138,9 +138,19 @@ class _Pattern {
 
 final RegExp _slot = RegExp(r'\{(#?\d+)\}');
 
-final List<_Pattern> _compiled = [
-  for (final e in _patterns.entries) _compile(e.key, e.value),
-];
+/// Most specific first: the pattern with the most fixed text wins, so
+/// 'Opened {#0} of {#1} circulars sent' is tried before 'Opened {0}'.
+/// Ties keep the order they are written in.
+final List<_Pattern> _compiled = () {
+  final entries = _patterns.entries.toList();
+  int fixed(String k) => k.replaceAll(_slot, '').length;
+  final order = List<int>.generate(entries.length, (i) => i)
+    ..sort((a, b) {
+      final byFixed = fixed(entries[b].key).compareTo(fixed(entries[a].key));
+      return byFixed != 0 ? byFixed : a.compareTo(b);
+    });
+  return [for (final i in order) _compile(entries[i].key, entries[i].value)];
+}();
 
 _Pattern _compile(String source, String target) {
   final names = <String>[];
@@ -370,33 +380,33 @@ const Map<String, String> _patterns = {
       'ഈ മൊബൈൽ നമ്പർ ഇതിനകം ഒരു അംഗത്തിന്റേതാണ് ({0}). അപേക്ഷകനോട് ചോദിക്കുക.',
   // ---- State circulars
   'Reply in {#0} days':
-      '{0} ദിവസത്തിനകം മറുപടി',
+      '{#0} ദിവസത്തിനകം മറുപടി',
   'Overdue by {#0} days':
-      '{0} ദിവസം വൈകി',
+      '{#0} ദിവസം വൈകി',
   'Edited · v{#0}':
-      'തിരുത്തി · പതിപ്പ് {0}',
+      'തിരുത്തി · പതിപ്പ് {#0}',
   'From the State Committee to {0}.':
       'സംസ്ഥാന കമ്മിറ്റിയിൽ നിന്ന് {0} സെക്രട്ടറിക്ക്.',
   'Reaches the secretaries of up to {#0} committees at once':
-      'ഒറ്റയടിക്ക് {0} വരെ കമ്മിറ്റികളുടെ സെക്രട്ടറിമാരിലേക്ക് എത്തും',
+      'ഒറ്റയടിക്ക് {#0} വരെ കമ്മിറ്റികളുടെ സെക്രട്ടറിമാരിലേക്ക് എത്തും',
   'It goes to the secretaries of {#0} committees now. You can edit it later; every version is kept.':
-      'ഇത് ഇപ്പോൾ {0} കമ്മിറ്റികളുടെ സെക്രട്ടറിമാർക്ക് ലഭിക്കും. പിന്നീട് തിരുത്താം; എല്ലാ പതിപ്പുകളും സൂക്ഷിക്കും.',
+      'ഇത് ഇപ്പോൾ {#0} കമ്മിറ്റികളുടെ സെക്രട്ടറിമാർക്ക് ലഭിക്കും. പിന്നീട് തിരുത്താം; എല്ലാ പതിപ്പുകളും സൂക്ഷിക്കും.',
   'Saved as version {#0}.':
-      'പതിപ്പ് {0} ആയി സൂക്ഷിച്ചു.',
+      'പതിപ്പ് {#0} ആയി സൂക്ഷിച്ചു.',
   'Circular sent to {#0} committees.':
-      'സർക്കുലർ {0} കമ്മിറ്റികൾക്ക് അയച്ചു.',
+      'സർക്കുലർ {#0} കമ്മിറ്റികൾക്ക് അയച്ചു.',
   'Editing {0}':
       '{0} തിരുത്തുന്നു',
   '{#0} words':
-      '{0} വാക്കുകൾ',
+      '{#0} വാക്കുകൾ',
   'Goes to {#0} committee secretaries.':
-      '{0} കമ്മിറ്റി സെക്രട്ടറിമാർക്ക് ലഭിക്കും.',
+      '{#0} കമ്മിറ്റി സെക്രട്ടറിമാർക്ക് ലഭിക്കും.',
   'Save version {#0}':
-      'പതിപ്പ് {0} സൂക്ഷിക്കുക',
+      'പതിപ്പ് {#0} സൂക്ഷിക്കുക',
   'Send to {#0} committees':
-      '{0} കമ്മിറ്റികൾക്ക് അയയ്ക്കുക',
+      '{#0} കമ്മിറ്റികൾക്ക് അയയ്ക്കുക',
   'Version {#0}':
-      'പതിപ്പ് {0}',
+      'പതിപ്പ് {#0}',
   'The secretaries of all {0} committees':
       'എല്ലാ {0} കമ്മിറ്റികളുടെയും സെക്രട്ടറിമാർക്ക്',
   'To: {0}':
@@ -404,15 +414,15 @@ const Map<String, String> _patterns = {
   'Please acknowledge and report action by {0}.':
       '{0}-നകം കൈപ്പറ്റൽ അറിയിക്കുകയും നടപടി റിപ്പോർട്ട് ചെയ്യുകയും ചെയ്യുക.',
   '{#0} of {#1} committees replied':
-      '{1} കമ്മിറ്റികളിൽ {0} എണ്ണം മറുപടി നൽകി',
+      '{#1} കമ്മിറ്റികളിൽ {#0} എണ്ണം മറുപടി നൽകി',
   'All {#0}':
-      'എല്ലാം {0}',
+      'എല്ലാം {#0}',
   'Not replied {#0}':
-      'മറുപടി ഇല്ല {0}',
+      'മറുപടി ഇല്ല {#0}',
   'Acknowledged {#0}':
-      'കൈപ്പറ്റി {0}',
+      'കൈപ്പറ്റി {#0}',
   'Acted on {#0}':
-      'നടപടി സ്വീകരിച്ചു {0}',
+      'നടപടി സ്വീകരിച്ചു {#0}',
   'Opened {0}':
       '{0}-ന് തുറന്നു',
   'Issued to {0}':
@@ -428,69 +438,69 @@ const Map<String, String> _patterns = {
   '{0} withdrew its reply':
       '{0} മറുപടി പിൻവലിച്ചു',
   'Hide version {#0}':
-      'പതിപ്പ് {0} മറയ്ക്കുക',
+      'പതിപ്പ് {#0} മറയ്ക്കുക',
   'Show version {#0}':
-      'പതിപ്പ് {0} കാണുക',
+      'പതിപ്പ് {#0} കാണുക',
   'Reply for {0}':
       '{0}-നു വേണ്ടി മറുപടി',
   // ---- Circulars one way (seen, due by)
   'Due in {#0} days':
-      '{0} ദിവസത്തിനകം',
+      '{#0} ദിവസത്തിനകം',
   'Was due {0}':
       '{0}-ന് ആയിരുന്നു',
   'Seen by {#0} of {#1} committees':
-      '{1} കമ്മിറ്റികളിൽ {0} എണ്ണം കണ്ടു',
+      '{#1} കമ്മിറ്റികളിൽ {#0} എണ്ണം കണ്ടു',
   'Due by {0}':
       '{0}-നകം പൂർത്തിയാക്കണം',
   'To be carried out by {0}.':
       '{0}-നകം നടപ്പാക്കണം.',
   'Seen {#0}':
-      'കണ്ടു {0}',
+      'കണ്ടു {#0}',
   'Not seen yet {#0}':
-      'കണ്ടിട്ടില്ല {0}',
+      'കണ്ടിട്ടില്ല {#0}',
   'Read {0}':
       'വായിച്ചത് {0}',
   '{#0} new':
-      '{0} പുതിയത്',
+      '{#0} പുതിയത്',
   // ---- Official committee counts
   '{#0} of these are set up in the app so far; the rest receive it once their secretary is added.':
-      'ഇവയിൽ {0} എണ്ണമാണ് ഇതുവരെ ആപ്പിൽ ചേർത്തിട്ടുള്ളത്; ബാക്കിയുള്ളവയ്ക്ക് അവയുടെ സെക്രട്ടറിയെ ചേർക്കുന്നതോടെ ലഭിക്കും.',
+      'ഇവയിൽ {#0} എണ്ണമാണ് ഇതുവരെ ആപ്പിൽ ചേർത്തിട്ടുള്ളത്; ബാക്കിയുള്ളവയ്ക്ക് അവയുടെ സെക്രട്ടറിയെ ചേർക്കുന്നതോടെ ലഭിക്കും.',
   // ---- Circular compose redesign
   'Still needed: {0}':
       'ഇനിയും വേണ്ടത്: {0}',
   'Already sent to {#0} committees. Who receives it cannot be changed.':
-      'ഇതിനകം {0} കമ്മിറ്റികൾക്ക് അയച്ചു. സ്വീകർത്താക്കളെ മാറ്റാനാവില്ല.',
+      'ഇതിനകം {#0} കമ്മിറ്റികൾക്ക് അയച്ചു. സ്വീകർത്താക്കളെ മാറ്റാനാവില്ല.',
   'Party count, {0} ({1})':
       'പാർട്ടിയുടെ കണക്ക്, {0} ({1})',
   'Only {#0} of these committees are set up in the app yet, so only they receive it now. The others get it once their secretary is added.':
-      'ഇവയിൽ {0} കമ്മിറ്റികൾ മാത്രമേ ഇതുവരെ ആപ്പിൽ ചേർത്തിട്ടുള്ളൂ; അവയ്ക്കാണ് ഇപ്പോൾ ലഭിക്കുക. മറ്റുള്ളവയ്ക്ക് അവയുടെ സെക്രട്ടറിയെ ചേർക്കുന്നതോടെ ലഭിക്കും.',
+      'ഇവയിൽ {#0} കമ്മിറ്റികൾ മാത്രമേ ഇതുവരെ ആപ്പിൽ ചേർത്തിട്ടുള്ളൂ; അവയ്ക്കാണ് ഇപ്പോൾ ലഭിക്കുക. മറ്റുള്ളവയ്ക്ക് അവയുടെ സെക്രട്ടറിയെ ചേർക്കുന്നതോടെ ലഭിക്കും.',
   '{#0} committee secretaries':
-      '{0} കമ്മിറ്റി സെക്രട്ടറിമാർ',
+      '{#0} കമ്മിറ്റി സെക്രട്ടറിമാർ',
   'Complete by {0}':
       '{0}-നകം പൂർത്തിയാക്കണം',
   '{#0} seen':
-      '{0} കണ്ടു',
+      '{#0} കണ്ടു',
   'delivered to {#0}':
-      '{0} കമ്മിറ്റികൾക്ക് ലഭിച്ചു',
+      '{#0} കമ്മിറ്റികൾക്ക് ലഭിച്ചു',
   '{#0} of {#1} have opened it':
-      '{1}-ൽ {0} പേർ തുറന്നു',
+      '{#1}-ൽ {#0} പേർ തുറന്നു',
   'Delivered to {#0} committees in the app':
-      'ആപ്പിലുള്ള {0} കമ്മിറ്റികൾക്ക് ലഭിച്ചു',
+      'ആപ്പിലുള്ള {#0} കമ്മിറ്റികൾക്ക് ലഭിച്ചു',
   // ---- Circular drafts, attachments, search, sharing, alerts
   '{#0} NEW CIRCULARS':
-      '{0} പുതിയ സർക്കുലറുകൾ',
+      '{#0} പുതിയ സർക്കുലറുകൾ',
   '+{#0} more':
-      '+{0} കൂടി',
+      '+{#0} കൂടി',
   'New circular: {0}':
       'പുതിയ സർക്കുലർ: {0}',
   '{#0} attachments':
-      '{0} ഫയലുകൾ',
+      '{#0} ഫയലുകൾ',
   'Attachments ({#0})':
-      'ഫയലുകൾ ({0})',
+      'ഫയലുകൾ ({#0})',
   '{#0} drafts not sent yet':
-      'അയയ്ക്കാത്ത {0} ഡ്രാഫ്റ്റുകൾ',
+      'അയയ്ക്കാത്ത {#0} ഡ്രാഫ്റ്റുകൾ',
   '{#0} files':
-      '{0} ഫയലുകൾ',
+      '{#0} ഫയലുകൾ',
   'No circular matches “{0}”.':
       '“{0}” എന്നതുമായി ചേരുന്ന സർക്കുലർ ഇല്ല.',
   // ---- Meetings switched off
@@ -498,32 +508,32 @@ const Map<String, String> _patterns = {
       '{0}-ലെ എല്ലാ കാര്യങ്ങളും നിങ്ങൾക്ക് കാണാം. സംസ്ഥാന സർക്കുലറുകൾ സ്വീകരിക്കുന്നതും അംഗങ്ങളുടെ രേഖകൾ സൂക്ഷിക്കുന്നതും സെക്രട്ടറിയാണ്.',
   // ---- Dashboard redesign
   '{#0} to contact':
-      '{0} പേരെ ബന്ധപ്പെടാം',
+      '{#0} പേരെ ബന്ധപ്പെടാം',
   '{#0} waiting for review':
-      '{0} പരിശോധനയ്ക്ക്',
+      '{#0} പരിശോധനയ്ക്ക്',
   'Reading by {0}':
       '{0} തിരിച്ചുള്ള വായന',
   'Party count, {0} ({1}) · {#2} set up in the app so far':
-      'പാർട്ടിയുടെ കണക്ക്, {0} ({1}) · ഇതുവരെ ആപ്പിൽ {2}',
+      'പാർട്ടിയുടെ കണക്ക്, {0} ({1}) · ഇതുവരെ ആപ്പിൽ {#2}',
   'Sent {0} · {1}':
       '{0} അയച്ചു · {1}',
   '{#0} of {#1} committees have opened it':
-      '{1} കമ്മിറ്റികളിൽ {0} എണ്ണം തുറന്നു',
+      '{#1} കമ്മിറ്റികളിൽ {#0} എണ്ണം തുറന്നു',
   '{#0} sent this year':
-      'ഈ വർഷം {0} അയച്ചു',
+      'ഈ വർഷം {#0} അയച്ചു',
   '{#0} still current':
-      '{0} നിലവിലുള്ളവ',
+      '{#0} നിലവിലുള്ളവ',
   '{#0} drafts waiting':
-      '{0} ഡ്രാഫ്റ്റുകൾ ബാക്കി',
+      '{#0} ഡ്രാഫ്റ്റുകൾ ബാക്കി',
   '{#0} new circulars':
-      '{0} പുതിയ സർക്കുലറുകൾ',
+      '{#0} പുതിയ സർക്കുലറുകൾ',
   '{#0} from the State Committee · {#1} still current':
-      'സംസ്ഥാന കമ്മിറ്റിയിൽ നിന്ന് {0} · {1} നിലവിലുള്ളവ',
+      'സംസ്ഥാന കമ്മിറ്റിയിൽ നിന്ന് {#0} · {#1} നിലവിലുള്ളവ',
   'Opened {#0} of {#1} circulars sent':
-      'അയച്ച {1}-ൽ {0} തുറന്നു',
+      'അയച്ച {#1}-ൽ {#0} തുറന്നു',
   // ---- Kerala reading map
   'Opened {#0} of {#1}':
-      '{1}-ൽ {0} തുറന്നു',
+      '{#1}-ൽ {#0} തുറന്നു',
   'Only {0}':
       '{0} മാത്രം',
   // ---- Compact counts and clearer labels
@@ -547,6 +557,11 @@ const Map<String, String> _patterns = {
 // ------------------------------------------------------------- exact strings
 
 const Map<String, String> _exact = {
+  // Circular addressee lists
+  'District, Area and Local': 'ജില്ലാ, ഏരിയ, ലോക്കൽ',
+  'District and Area': 'ജില്ലാ, ഏരിയ',
+  'Area and Local': 'ഏരിയ, ലോക്കൽ',
+  'District and Local': 'ജില്ലാ, ലോക്കൽ',
   ...geoExact,
   // ---- Brand
   'Visit Fort Kochi branches about the house-visit campaign': 'ഗൃഹസന്ദർശന പ്രചാരണത്തെക്കുറിച്ച് ഫോർട്ട് കൊച്ചി ബ്രാഞ്ചുകൾ സന്ദർശിക്കുക',

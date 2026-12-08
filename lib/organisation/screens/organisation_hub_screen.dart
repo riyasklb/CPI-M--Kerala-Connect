@@ -808,8 +808,16 @@ class _OfficeCircularCard extends StatelessWidget {
               const SizedBox(width: 6),
               if (c.isSample) ...[const SamplePill(), const SizedBox(width: 6)],
               if (c.isUrgent) const UrgentPill(),
-              const Spacer(),
-              Text(c.refNo, style: const TextStyle(color: Lux.goldDeep, fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.3)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  c.refNo,
+                  textAlign: TextAlign.right,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Lux.goldDeep, fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.3),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -1148,7 +1156,7 @@ class _ActionGrid extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: 10,
       crossAxisSpacing: 10,
-      childAspectRatio: 1.75,
+      childAspectRatio: 1.62,
       children: [for (final a in actions) _ActionTile(action: a)],
     );
   }

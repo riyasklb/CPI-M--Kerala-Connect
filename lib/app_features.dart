@@ -11,9 +11,9 @@ class AppFeatures {
   /// Hidden for now: the tables, rules and screens stay in place.
   static const bool meetings = false;
 
-  /// Action items from meetings, with the Tasks tab. Hidden for now: the
-  /// tables, rules and screens stay in place.
-  static const bool tasks = false;
+  /// Party work given to members (the Tasks tab, or Tasks in the Party tab
+  /// for secretaries). Tasks can be added without a meeting.
+  static const bool tasks = true;
 
   /// Committee and branch group chats and one-to-one messages.
   static const bool chat = true;
