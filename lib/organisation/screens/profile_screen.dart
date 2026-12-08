@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
+
+import '../../access/my_access.dart';
 import 'package:flutter/services.dart';
 
 import '../data/org_models.dart';
@@ -75,7 +77,7 @@ class OrgProfileScreen extends StatelessWidget {
                     Text(
                       session.isDataAdmin
                           ? 'Booths & wards · ${GeoRepository.instance.areaNames.join(', ')}'
-                          : '${CommitteeRole.secretary.labelAt(unit.level)}, ${unit.name}',
+                          : '${(session.isSecretary ? CommitteeRole.secretary : CommitteeRole.member).labelAt(unit.level)}, ${unit.name}',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 13),
                     ),
@@ -99,6 +101,9 @@ class OrgProfileScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // Only when there is something to count: with meetings and
+                    // tasks off, someone who gets no circulars has no tiles.
+                    if (AppFeatures.meetings || AppFeatures.tasks || OrgSession.instance.receivesCirculars)
                     FadeSlideIn(
                       index: 0,
                       child: SizedBox(
@@ -141,10 +146,13 @@ class OrgProfileScreen extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    const SizedBox(height: 22),
-                    const FadeSlideIn(index: 2, child: OrgSectionTitle('Positions held')),
-                    const SizedBox(height: 10),
+                    if (AppFeatures.meetings || AppFeatures.tasks || OrgSession.instance.receivesCirculars)
+                      const SizedBox(height: 38),
+                    const FadeSlideIn(index: 2, child: WhatICanDoCard()),
+                    if (seats.isNotEmpty) ...[
+                      const FadeSlideIn(index: 2, child: OrgSectionTitle('Positions held')),
+                      const SizedBox(height: 10),
+                    ],
                     for (var i = 0; i < seats.length; i++)
                       FadeSlideIn(
                         index: 3 + i,

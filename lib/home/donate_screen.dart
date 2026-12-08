@@ -16,6 +16,7 @@ class DonateScreen extends StatefulWidget {
 }
 
 enum _Fund {
+  
   party('Party fund', 'Day-to-day work', Icons.flag_rounded),
   relief('Relief fund', 'Floods & disasters', Icons.volunteer_activism_rounded),
   election('Election fund', 'Campaigns', Icons.how_to_vote_rounded);

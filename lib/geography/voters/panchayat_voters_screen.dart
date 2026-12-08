@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
+import '../../access/place_access_screen.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../../organisation/widgets/org_visuals.dart' show FadeSlideIn;
@@ -42,6 +43,10 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
 
   bool get _hasWardLists => _wards.any((w) => w.total > 0);
 
+  /// The signed-in person can give access here (State office, or a
+  /// coordinator whose area contains this panchayat).
+  bool _canManage = false;
+
   @override
   void initState() {
     super.initState();
@@ -50,9 +55,15 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
 
   Future<void> _load() async {
     try {
-      final r = await Future.wait([VoterOverviewData.booths(), VoterOverviewData.wards()]);
+      final id = widget.localBodyId;
+      final r = await Future.wait([
+        VoterOverviewData.booths(),
+        VoterOverviewData.wards(),
+        if (id != null && AccessPlace.isReal(id)) canManageAccessAt(AccessPlace.localBody(id, widget.name)),
+      ]);
       if (!mounted) return;
       setState(() {
+        _canManage = r.length > 2 && r[2] == true;
         _booths = [
           for (final b in r[0] as List<BoothOverview>)
             if (b.localBodyId == widget.localBodyId) b,
@@ -112,6 +123,7 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
               _Hero(
                 name: widget.name,
                 localBodyId: widget.localBodyId,
+                canManage: _canManage,
                 booths: booths,
                 t: booths == null ? null : t,
                 onSearch: booths == null || booths.isEmpty || _allScope == null ? null : () => _openAll(),
@@ -244,6 +256,7 @@ class _Hero extends StatelessWidget {
   const _Hero({
     required this.name,
     required this.localBodyId,
+    required this.canManage,
     required this.booths,
     required this.t,
     required this.onSearch,
@@ -251,6 +264,7 @@ class _Hero extends StatelessWidget {
 
   final String name;
   final String? localBodyId;
+  final bool canManage;
   final List<BoothOverview>? booths;
   final OverviewTotals? t;
   final VoidCallback? onSearch;
@@ -290,6 +304,30 @@ class _Hero extends StatelessWidget {
                 icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
               ),
               const Spacer(),
+              if (localBodyId != null && canManage)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Material(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.3))),
+                    child: InkWell(
+                      customBorder: const StadiumBorder(),
+                      onTap: () => PlaceAccessScreen.open(context, AccessPlace.localBody(localBodyId!, name)),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.admin_panel_settings_outlined, color: Colors.white, size: 15),
+                            SizedBox(width: 4),
+                            Text('Access',
+                                style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               if (lb != null || acs.isNotEmpty)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),

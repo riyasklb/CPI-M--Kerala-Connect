@@ -51,7 +51,8 @@ class GeoRepository extends ChangeNotifier {
   Future<void> load() async {
     final memberId = OrgSession.instance.memberId;
     final rows = await Future.wait([
-      _db.from('geo_admins').select().eq('active', true),
+      // Old geo_admins rows and the new access grants, in one shape.
+      _db.from('geo_roles').select().eq('active', true),
       _db.from('local_bodies').select(),
       _db.from('assembly_constituencies').select(),
       _db.from('local_body_constituencies').select('local_body_id, ac_id'),
@@ -88,7 +89,7 @@ class GeoRepository extends ChangeNotifier {
   /// Only the person's own roles, before the rest is loaded (used at login).
   Future<bool> hasRole(String memberId) async {
     final rows = await _db
-        .from('geo_admins')
+        .from('geo_roles')
         .select('id')
         .eq('member_id', memberId)
         .eq('active', true)
@@ -138,35 +139,31 @@ class GeoRepository extends ChangeNotifier {
 
   /// State office: give [memberId] a local body or constituency (or turn an
   /// old one back on).
+  /// Now creates a Voter admin grant (person + role + place); the old
+  /// geo_admins table is no longer written.
   Future<void> assignRole(String memberId, {String? localBodyId, String? acId, bool canVerify = false}) async {
-    final old = await _db
-        .from('geo_admins')
-        .select('id')
-        .eq('member_id', memberId)
-        .filter('local_body_id', localBodyId == null ? 'is' : 'eq', localBodyId)
-        .filter('ac_id', acId == null ? 'is' : 'eq', acId)
-        .limit(1);
-    if (old.isNotEmpty) {
-      await _db.from('geo_admins').update({'active': true, 'can_verify': canVerify}).eq('id', old.first['id'] as String);
-    } else {
-      await _db.from('geo_admins').insert({
-        'member_id': memberId,
-        'scope': localBodyId != null ? 'local_body' : 'assembly_constituency',
-        'local_body_id': localBodyId,
-        'ac_id': acId,
-        'can_verify': canVerify,
-      });
-    }
+    await _db.rpc('give_access', params: {
+      'p_member_id': memberId,
+      'p_role_code': 'voter_admin',
+      'p_place_type': localBodyId != null ? 'local_body' : 'assembly_constituency',
+      'p_place_id': localBodyId ?? acId,
+    });
     await load();
   }
 
   Future<void> setRoleCanVerify(GeoRole r, bool canVerify) async {
+    if (r.isGrant) throw UnsupportedError('Change this access from the Access screen.');
     await _db.from('geo_admins').update({'can_verify': canVerify}).eq('id', r.id);
     await load();
   }
 
   /// Takes the area away (kept in history, switched off).
   Future<void> removeRole(GeoRole r) async {
+    if (r.isGrant) {
+      await _db.rpc('remove_access', params: {'p_grant_id': r.id});
+      await load();
+      return;
+    }
     await _db.from('geo_admins').update({'active': false}).eq('id', r.id);
     await load();
   }

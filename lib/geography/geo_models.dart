@@ -249,7 +249,8 @@ class GeoRole {
         localBodyId = r['local_body_id'] as String?,
         acId = r['ac_id'] as String?,
         canVerify = r['can_verify'] as bool? ?? false,
-        active = r['active'] as bool? ?? true;
+        active = r['active'] as bool? ?? true,
+        isGrant = r['source'] == 'access_grants';
 
   final String id;
   final String memberId;
@@ -258,6 +259,10 @@ class GeoRole {
   final String? acId;
   final bool canVerify;
   final bool active;
+
+  /// From the new access grants (person + role + place) rather than the
+  /// old geo_admins table. Grants are changed in access_grants.
+  final bool isGrant;
 }
 
 /// Something waiting in the review list.

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart' hide Text;
 
+import '../../access/place_access_screen.dart';
+import '../geo_repository.dart';
+
 import '../../app_features.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/data/org_repository.dart';
@@ -293,6 +296,28 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
       ..sort((a, b) => a.number.compareTo(b.number));
   }
 
+  /// The real place behind the current constituency or local body, so the
+  /// State office can manage access there. Sample figures use ids like
+  /// "ac-47" or "lb-edappal": those are matched to the real place by
+  /// constituency number or local body name.
+  AccessPlace? get _accessPlace {
+    final id = _scope.id;
+    final geo = GeoRepository.instance;
+    if (_scope.level == _Level.ac) {
+      if (AccessPlace.isReal(id)) return AccessPlace.constituency(id!, _scope.name);
+      final n = int.tryParse((id ?? '').replaceFirst('ac-', ''));
+      final ac = geo.allConstituencies.where((a) => a.number == n).firstOrNull;
+      return ac == null ? null : AccessPlace.constituency(ac.id, '${ac.number} ${ac.name}');
+    }
+    if (_scope.level == _Level.localBody) {
+      if (AccessPlace.isReal(id)) return AccessPlace.localBody(id!, _scope.name);
+      final name = _scope.name.toLowerCase();
+      final lb = geo.allLocalBodies.where((l) => l.name.toLowerCase() == name).firstOrNull;
+      return lb == null ? null : AccessPlace.localBody(lb.id, lb.name);
+    }
+    return null;
+  }
+
   // ------------------------------------------------------------ build
 
   @override
@@ -370,6 +395,15 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
             )),
             icon: const Icon(Icons.groups_rounded),
             label: Text('All ${_scope.name} voters'),
+            style: orgOutlinedButton,
+          ),
+        ],
+        if (_isOffice && _accessPlace != null) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () => PlaceAccessScreen.open(context, _accessPlace!),
+            icon: const Icon(Icons.admin_panel_settings_outlined),
+            label: Text('Who has access to ${_scope.name}'),
             style: orgOutlinedButton,
           ),
         ],
