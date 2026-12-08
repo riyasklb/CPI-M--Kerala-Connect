@@ -27,6 +27,8 @@ class CircularsScreen extends StatefulWidget {
 
 class _CircularsScreenState extends State<CircularsScreen> {
   _Filter? _filter;
+  /// First day of the chosen month; null shows every month.
+  DateTime? _month;
   final _search = TextEditingController();
   String _query = '';
 
@@ -90,7 +92,18 @@ class _CircularsScreenState extends State<CircularsScreen> {
                 _Filter.closed => all.where((c) => !circularIsOpen(c)).toList(),
               };
           final filter = _filter ?? (all.any(isNew) ? _Filter.unread : _Filter.all);
-          final shown = apply(filter).where(_matches).toList();
+          bool inMonth(Circular c) =>
+              _month == null || (c.issuedAt.year == _month!.year && c.issuedAt.month == _month!.month);
+          final shown = apply(filter).where(inMonth).where(_matches).toList();
+
+          // Months that have circulars in the chosen list, newest first.
+          final monthCounts = <DateTime, int>{};
+          for (final c in apply(filter).where(_matches)) {
+            final k = DateTime(c.issuedAt.year, c.issuedAt.month);
+            monthCounts[k] = (monthCounts[k] ?? 0) + 1;
+          }
+          final months = {...monthCounts.keys, if (_month != null) _month!}.toList()
+            ..sort((a, b) => b.compareTo(a));
 
           // Header numbers.
           final List<(String, String, IconData)> stats;
@@ -106,7 +119,7 @@ class _CircularsScreenState extends State<CircularsScreen> {
             ];
           } else if (myUnit != null) {
             stats = [
-              ('${all.where(isNew).length}', 'New', Icons.fiber_new_rounded),
+              ('${all.where(isNew).length}', 'New', Icons.mark_email_unread_rounded),
               ('${all.where(circularIsOpen).length}', 'Current', Icons.schedule_rounded),
               ('${all.where((c) => c.isUrgent).length}', 'Urgent', Icons.bolt_rounded),
             ];
@@ -249,7 +262,7 @@ class _CircularsScreenState extends State<CircularsScreen> {
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Text(
-                                  '${apply(f).length}',
+                                  '${apply(f).where(inMonth).length}',
                                   style: TextStyle(
                                     color: on ? Lux.wine : Lux.crimson,
                                     fontSize: 11.5,
@@ -264,6 +277,17 @@ class _CircularsScreenState extends State<CircularsScreen> {
                     },
                   ),
                 ),
+                if (months.length > 1 || _month != null)
+                  _MonthStrip(
+                    months: months,
+                    counts: monthCounts,
+                    total: monthCounts.values.fold(0, (a, b) => a + b),
+                    selected: _month,
+                    onSelect: (m) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _month = m);
+                    },
+                  ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: shown.isEmpty
@@ -275,6 +299,8 @@ class _CircularsScreenState extends State<CircularsScreen> {
                                 ? 'No circular matches “${_query.trim()}”.'
                                 : filter == _Filter.unread
                                 ? 'All caught up. You have read every circular.'
+                                : _month != null
+                                ? 'No circulars in this month.'
                                 : office && all.isEmpty
                                     ? 'No circulars yet. Write the first one above.'
                                     : 'Nothing in this list.',
@@ -286,6 +312,87 @@ class _CircularsScreenState extends State<CircularsScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// Month-wise filter: "All months", then each month that has circulars.
+class _MonthStrip extends StatelessWidget {
+  const _MonthStrip({
+    required this.months,
+    required this.counts,
+    required this.total,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<DateTime> months;
+  final Map<DateTime, int> counts;
+  final int total;
+  final DateTime? selected;
+  final ValueChanged<DateTime?> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final thisYear = DateTime.now().year;
+    final items = <(DateTime?, String, int)>[
+      (null, 'All months', total),
+      for (final m in months)
+        (m, m.year == thisYear ? monthShort(m) : '${monthShort(m)} ${m.year}', counts[m] ?? 0),
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: SizedBox(
+        height: 34,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          itemCount: items.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 6),
+          itemBuilder: (context, i) {
+            final (m, label, n) = items[i];
+            final on = m == selected;
+            return GestureDetector(
+              onTap: () => onSelect(m),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: on ? Lux.crimson.withValues(alpha: 0.09) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(17),
+                  border: Border.all(color: on ? Lux.crimson.withValues(alpha: 0.55) : Lux.hairline),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (m == null) ...[
+                      Icon(Icons.calendar_month_rounded, size: 15, color: on ? Lux.crimson : OrgColors.muted),
+                      const SizedBox(width: 5),
+                    ],
+                    Text(
+                      label,
+                      style: TextStyle(
+                        color: on ? Lux.crimson : OrgColors.text,
+                        fontSize: 12.5,
+                        fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      '$n',
+                      style: TextStyle(
+                        color: on ? Lux.crimson : OrgColors.muted,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
       ),
     );
   }

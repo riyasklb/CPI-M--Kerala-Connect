@@ -378,7 +378,7 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
                       ? OutlinedButton(
                           onPressed: _saving || !_dirty ? null : _saveOnly,
                           style: orgOutlinedButton,
-                          child: const Text('Save'),
+                          child: const FittedBox(fit: BoxFit.scaleDown, child: Text('Save', maxLines: 1)),
                         )
                       : FilledButton(
                           onPressed: _saving || !_dirty ? null : _saveOnly,

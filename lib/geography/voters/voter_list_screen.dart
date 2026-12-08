@@ -6,6 +6,7 @@ import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../geo_repository.dart';
 import '../geo_ui.dart';
+import 'family_screens.dart';
 import 'voter_data.dart';
 import 'voter_update_screen.dart';
 import 'voter_widgets.dart';
@@ -382,8 +383,13 @@ class _FieldWorkCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            '${s.total} voters · ${s.men} men · ${s.women} women'
-            '${s.thirdGender > 0 ? ' · ${s.thirdGender} third gender' : ''} · ${s.households} families',
+            [
+              tr('${s.total} voters'),
+              tr('${s.men} men'),
+              tr('${s.women} women'),
+              if (s.thirdGender > 0) tr('${s.thirdGender} third gender'),
+              tr('${s.households} families'),
+            ].join(' · '),
             style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
           ),
           const SizedBox(height: 12),
@@ -723,7 +729,7 @@ class _FilterSheetState extends State<_FilterSheet> {
 
 // ---------------------------------------------------------------- families
 
-enum _FamilyView { all, notStarted, partly, done, visitAgain }
+enum _FamilyView { all, toCheck, checked, notStarted, partly, done, visitAgain }
 
 class _FamiliesTab extends StatefulWidget {
   const _FamiliesTab({required this.scope, required this.revision, required this.onChanged});
@@ -774,6 +780,8 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
 
   bool _shows(VoterHousehold h) => switch (_view) {
         _FamilyView.all => true,
+        _FamilyView.toCheck => !h.isChecked,
+        _FamilyView.checked => h.isChecked,
         _FamilyView.notStarted => h.updated == 0,
         _FamilyView.partly => h.updated > 0 && !h.allUpdated,
         _FamilyView.done => h.allUpdated,
@@ -781,10 +789,8 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
       };
 
   Future<void> _open(VoterHousehold h) async {
-    final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
-      builder: (_) => _FamilyScreen(scope: widget.scope, house: h),
-    ));
-    if (changed == true) {
+    final changed = await FamilyScreen.open(context, widget.scope, h);
+    if (changed) {
       _load();
       widget.onChanged();
     }
@@ -797,6 +803,7 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
     final shown = houses?.where(_shows).toList();
     final done = houses?.where((h) => h.allUpdated).length ?? 0;
     final started = houses?.where((h) => h.updated > 0).length ?? 0;
+    final checked = houses?.where((h) => h.isChecked).length ?? 0;
     return RefreshIndicator(
       color: OrgColors.brandRed,
       onRefresh: _load,
@@ -822,6 +829,23 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
                   const SizedBox(height: 4),
                   const Text('A family counts as done when every member is updated.',
                       style: TextStyle(color: OrgColors.muted, fontSize: 11.5)),
+                  const Divider(height: 22, color: OrgColors.line),
+                  Row(
+                    children: [
+                      const Icon(Icons.verified_rounded, size: 17, color: OrgColors.success),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text('$checked of ${houses.length} families checked by us',
+                            style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w700)),
+                      ),
+                      if (houses.length > checked)
+                        TextButton(
+                          onPressed: () => setState(() => _view = _FamilyView.toCheck),
+                          style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed, visualDensity: VisualDensity.compact),
+                          child: const Text('Check next'),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -843,6 +867,8 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
               children: [
                 for (final (view, label) in const [
                   (_FamilyView.all, 'All'),
+                  (_FamilyView.toCheck, 'To check'),
+                  (_FamilyView.checked, 'Checked'),
                   (_FamilyView.notStarted, 'Not visited'),
                   (_FamilyView.partly, 'Partly done'),
                   (_FamilyView.done, 'Done'),
@@ -855,8 +881,9 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
               ],
             ),
           ),
-          const GeoNote('Families are grouped from the house number and name on the roll. '
-              'It is a close guess, not an official household list.'),
+          const GeoNote('Families start as a guess from the house number and name on the roll. '
+              'Open a family to add people, move someone to another family, or mark it as correct. '
+              'Families checked by us stay as they are when a newer roll is loaded.'),
           const SizedBox(height: 4),
           if (_failed)
             OrgCard(onTap: _load, child: const EmptyHint(icon: Icons.cloud_off_rounded, message: 'Could not load. Tap to try again.'))
@@ -924,7 +951,35 @@ class _FamilyTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(h.label, style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w700)),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(h.label,
+                          style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w700)),
+                    ),
+                    if (h.isChecked) ...[
+                      const SizedBox(width: 6),
+                      const FamilyCheckPill(checked: true, compact: true),
+                    ],
+                  ],
+                ),
+                if (h.memberNames.isNotEmpty)
+                  Text(h.memberNames,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: OrgColors.text, fontSize: 12.5)),
+                if (h.keyName != null || h.influencerCount > 0) ...[
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 5,
+                    runSpacing: 4,
+                    children: [
+                      if (h.keyName != null) _Mini(color: const Color(0xFFB7832F), text: '★ ${h.keyName}'),
+                      if (h.influencerCount > 0)
+                        _Mini(color: OrgColors.brandRed, text: 'Can influence', count: h.influencerCount),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 2),
                 Text(
                   [
@@ -977,100 +1032,6 @@ class _Mini extends StatelessWidget {
           ],
         ),
       );
-}
-
-/// One family: its members and a button to update them one after another.
-class _FamilyScreen extends StatefulWidget {
-  const _FamilyScreen({required this.scope, required this.house});
-
-  final VoterScope scope;
-  final VoterHousehold house;
-
-  @override
-  State<_FamilyScreen> createState() => _FamilyScreenState();
-}
-
-class _FamilyScreenState extends State<_FamilyScreen> {
-  List<Voter>? _members;
-  bool _changed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final list = await VoterData.list(widget.scope, VoterFilter(householdId: widget.house.id));
-      if (mounted) setState(() => _members = list);
-    } catch (_) {
-      if (mounted) setState(() => _members = const []);
-    }
-  }
-
-  Future<void> _open(int i) async {
-    final m = _members;
-    if (m == null || m.isEmpty) return;
-    final changed = await VoterUpdateScreen.open(context, m, i, onSaved: (v) {
-      final at = _members!.indexWhere((x) => x.id == v.id);
-      if (at >= 0 && mounted) setState(() => _members![at] = v);
-    });
-    if (changed) _changed = true;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final m = _members;
-    final done = m?.where((v) => v.isUpdated).length ?? 0;
-    final firstOpen = m == null ? -1 : m.indexWhere((v) => !v.isUpdated);
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) Navigator.of(context).pop(_changed);
-      },
-      child: GeoPage(
-        title: widget.house.label,
-        children: [
-          OrgCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Booth ${widget.house.partNumber} · ${widget.house.members} voters at this house',
-                    style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
-                const SizedBox(height: 10),
-                UpdateProgress(done: done, total: m?.length ?? widget.house.members, compact: true),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: m == null || m.isEmpty ? null : () => _open(firstOpen < 0 ? 0 : firstOpen),
-                  style: orgFilledButton,
-                  icon: const Icon(Icons.how_to_reg_rounded),
-                  label: Text(firstOpen < 0 && m != null ? 'Review this family' : 'Update this family'),
-                ),
-                const SizedBox(height: 4),
-                const Text('Opens the first member not yet updated. Use "Save & next" for the rest.',
-                    style: TextStyle(color: OrgColors.muted, fontSize: 11.5)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (m == null)
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
-            )
-          else
-            for (var i = 0; i < m.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: VoterTile(voter: m[i], onTap: () => _open(i)),
-              ),
-          const GeoNote('Grouped from the house number and name on the roll. '
-              'A member who lives elsewhere can be marked on their own page.'),
-        ],
-      ),
-    );
-  }
 }
 
 /// Ward chosen, but no voter has a ward yet: explain and offer the booths.

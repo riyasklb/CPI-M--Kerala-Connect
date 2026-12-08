@@ -358,6 +358,7 @@ class VoterUpdate {
 class VoterHousehold {
   VoterHousehold.fromRow(Map<String, dynamic> r)
       : id = r['id'] as String,
+        partId = r['ac_part_id'] as String,
         partNumber = _i(r['part_number']),
         label = r['label_ml'] as String,
         houseNo = r['house_no'] as String?,
@@ -371,9 +372,17 @@ class VoterHousehold {
         withUs = _i(r['with_us']),
         undecided = _i(r['undecided']),
         against = _i(r['against']),
-        followUp = _i(r['follow_up']);
+        followUp = _i(r['follow_up']),
+        memberNames = r['member_names'] as String? ?? '',
+        checkedBy = r['checked_by_name'] as String?,
+        checkedAt = DateTime.tryParse(r['checked_at'] as String? ?? '')?.toLocal(),
+        tharavadId = r['tharavad_id'] as String?,
+        tharavadName = r['tharavad_name'] as String?,
+        keyName = r['key_name'] as String?,
+        influencerCount = _i(r['influencer_count']);
 
   final String id;
+  final String partId;
   final int partNumber;
   final String label;
   final String? houseNo;
@@ -389,7 +398,78 @@ class VoterHousehold {
   final int against;
   final int followUp;
 
+  /// The oldest few members, for recognising the family in a list.
+  final String memberNames;
+
+  /// Who checked or last changed this family by hand (null while it is
+  /// still the automatic guess from the roll).
+  final String? checkedBy;
+  final DateTime? checkedAt;
+
+  /// The tharavad this family is linked into, if any.
+  final String? tharavadId;
+  final String? tharavadName;
+
+  /// The member the family listens to.
+  final String? keyName;
+
+  /// People recorded as able to influence this family.
+  final int influencerCount;
+
   bool get allUpdated => updated >= members;
+
+  /// Grouped by our side, not guessed from the roll.
+  bool get isChecked => !isGuess;
+}
+
+/// Someone who may belong to a family: named as a member's relative on the
+/// roll, or living at a house with the same name.
+class FamilySuggestion {
+  FamilySuggestion.fromRow(Map<String, dynamic> r)
+      : id = r['id'] as String,
+        serial = _i(r['serial_no']),
+        name = r['name_ml'] as String,
+        relationType = r['relation_type'] as String?,
+        relationName = r['relation_name_ml'] as String?,
+        house = r['house_raw'] as String?,
+        age = r['age'] == null ? null : _i(r['age']),
+        gender = r['gender'] as String?,
+        familyId = r['household_id'] as String?,
+        familyLabel = r['household_label'] as String?,
+        familyMembers = _i(r['household_members']),
+        familyIsGuess = r['household_is_guess'] as bool? ?? true,
+        isRelative = r['reason'] == 'relative';
+
+  final String id;
+  final int serial;
+  final String name;
+  final String? relationType;
+  final String? relationName;
+  final String? house;
+  final int? age;
+  final String? gender;
+  final String? familyId;
+  final String? familyLabel;
+  final int familyMembers;
+  final bool familyIsGuess;
+
+  /// Named as a relative (otherwise only the house name matches).
+  final bool isRelative;
+
+  String get relationLabel => switch (relationType) {
+        'father' => 'Father',
+        'mother' => 'Mother',
+        'husband' => 'Husband',
+        'wife' => 'Wife',
+        _ => 'Relative',
+      };
+
+  String get genderShort => switch (gender) {
+        'male' => 'M',
+        'female' => 'F',
+        'third_gender' => 'TG',
+        _ => '',
+      };
 }
 
 class VoterSummary {
@@ -454,6 +534,25 @@ class VoterData {
     }) as List;
     return [for (final r in rows) VoterHousehold.fromRow((r as Map).cast<String, dynamic>())];
   }
+
+  // ------------------------------------------------------------ families
+
+  static Future<List<FamilySuggestion>> familySuggestions(String familyId) async {
+    final rows = await Backend.db.rpc('voter_family_suggestions', params: {'p_household_id': familyId}) as List;
+    return [for (final r in rows) FamilySuggestion.fromRow((r as Map).cast<String, dynamic>())];
+  }
+
+  /// Moves people into a family of the same booth. The family becomes ours.
+  static Future<void> familyMove(List<String> voterIds, String familyId) =>
+      Backend.db.rpc('voter_family_move', params: {'p_voter_ids': voterIds, 'p_household_id': familyId});
+
+  /// Starts a new family with these people. Returns its id.
+  static Future<String> familyNew(List<String> voterIds, {String? label}) async =>
+      await Backend.db.rpc('voter_family_new', params: {'p_voter_ids': voterIds, 'p_label': label}) as String;
+
+  /// Renames a family and marks it as checked.
+  static Future<void> familyUpdate(String familyId, {String? label}) =>
+      Backend.db.rpc('voter_family_update', params: {'p_household_id': familyId, 'p_label': label, 'p_checked': true});
 
   /// Saves our side's update. An empty update removes it, so the voter
   /// shows as not updated again.

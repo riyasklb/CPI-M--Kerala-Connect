@@ -376,7 +376,7 @@ const Map<String, String> _patterns = {
   'Edited · v{#0}':
       'തിരുത്തി · പതിപ്പ് {0}',
   'From the State Committee to {0}.':
-      'സംസ്ഥാന കമ്മിറ്റിയിൽ നിന്ന് {0}-ലേക്ക്.',
+      'സംസ്ഥാന കമ്മിറ്റിയിൽ നിന്ന് {0} സെക്രട്ടറിക്ക്.',
   'Reaches the secretaries of up to {#0} committees at once':
       'ഒറ്റയടിക്ക് {0} വരെ കമ്മിറ്റികളുടെ സെക്രട്ടറിമാരിലേക്ക് എത്തും',
   'It goes to the secretaries of {#0} committees now. You can edit it later; every version is kept.':
@@ -2310,6 +2310,10 @@ const Map<String, String> _exact = {
       'ഫയൽ',
   'Archive':
       'ആർക്കൈവ്',
+  'All months':
+      'എല്ലാ മാസവും',
+  'No circulars in this month.':
+      'ഈ മാസം സർക്കുലറുകളൊന്നുമില്ല.',
   'Search by subject, number or text':
       'വിഷയം, നമ്പർ അല്ലെങ്കിൽ വാചകം കൊണ്ട് തിരയുക',
   'Delete this draft?':

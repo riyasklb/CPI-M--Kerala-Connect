@@ -1599,7 +1599,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                 final isSelected = _selectedNavIndex == index;
                 final item = items[index];
                 return Expanded(
-                  child: GestureDetector(
+                  child: LayoutBuilder(builder: (context, slot) => GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () => setState(() => _selectedNavIndex = index),
                     child: SizedBox(
@@ -1612,8 +1612,11 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                         AnimatedContainer(
                           duration: const Duration(milliseconds: 240),
                           curve: Curves.easeOutCubic,
-                          width: 54,
                           height: 47,
+                          // Wide enough for the label (long Malayalam
+                          // labels), never wider than the tab's slot.
+                          constraints: BoxConstraints(minWidth: 54, maxWidth: slot.maxWidth - 2),
+                          padding: const EdgeInsets.symmetric(horizontal: 7),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(23),
                             gradient: isSelected
@@ -1675,10 +1678,11 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                               );
                               }),
                               const SizedBox(height: 2),
-                              Text(
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
                                 item.label,
                                 maxLines: 1,
-                                overflow: TextOverflow.visible,
                                 softWrap: false,
                                 style: TextStyle(
                                   color: isSelected
@@ -1688,6 +1692,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                                   fontWeight: FontWeight.w600,
                                   height: 1.1,
                                 ),
+                              ),
                               ),
                             ],
                           ),
@@ -1708,7 +1713,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                       ],
                     ),
                     ),
-                  ),
+                  )),
                 );
               }),
             ),

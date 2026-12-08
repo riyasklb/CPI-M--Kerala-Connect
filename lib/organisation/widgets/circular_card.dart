@@ -37,6 +37,12 @@ bool circularIsOpen(Circular c) => daysFromToday(c.dueBy) >= 0;
 /// "Due in 5 days", "Due today", "Was due 3 Dec".
 String circularDueText(Circular c) {
   final n = daysFromToday(c.dueBy);
+  if (AppLanguage.instance.isMalayalam) {
+    if (n > 1) return 'ഇനി $n ദിവസം';
+    if (n == 1) return 'നാളെ അവസാന ദിവസം';
+    if (n == 0) return 'ഇന്ന് അവസാന ദിവസം';
+    return 'അവസാനിച്ചു · ${formatDayMonth(c.dueBy)}';
+  }
   if (n > 1) return 'Due in $n days';
   if (n == 1) return 'Due tomorrow';
   if (n == 0) return 'Due today';
@@ -156,7 +162,7 @@ class CircularCategoryChip extends StatelessWidget {
           Icon(circularCategoryIcon(category), size: 13, color: color),
           const SizedBox(width: 4),
           Text(
-            category.label.toUpperCase(),
+            AppLanguage.instance.isMalayalam ? tr(category.label) : category.label.toUpperCase(),
             style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.6),
           ),
         ],
@@ -344,7 +350,7 @@ class CircularCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          c.body.replaceAll('\n', ' '),
+                          c.body.replaceAll(RegExp(r'\s+'), ' ').trim(),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: OrgColors.muted, fontSize: 13, height: 1.4),
