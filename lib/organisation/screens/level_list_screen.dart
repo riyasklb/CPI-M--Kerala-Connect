@@ -28,6 +28,10 @@ class _LevelListScreenState extends State<LevelListScreen> {
         .where((u) => OrgSession.instance.canSee(u.id))
         .where((u) => q.isEmpty || u.name.toLowerCase().contains(q))
         .toList();
+    // All under one committee (a local committee's branches): say so once.
+    final parents = {for (final u in units) u.parentId};
+    final repo = OrgRepository.instance;
+    final shared = parents.length == 1 && parents.first != null ? repo.unit(parents.first!) : null;
     return Scaffold(
       backgroundColor: OrgColors.background,
       appBar: AppBar(
@@ -47,7 +51,7 @@ class _LevelListScreenState extends State<LevelListScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            '${units.length} shown',
+            shared == null ? '${units.length} shown' : '${units.length} under ${shared.name}',
             style: const TextStyle(color: OrgColors.muted, fontSize: 13),
           ),
           const SizedBox(height: 10),
@@ -57,7 +61,7 @@ class _LevelListScreenState extends State<LevelListScreen> {
             for (final u in units)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: ChildUnitCard(unit: u, subtitle: unitPathLabel(u)),
+                child: ChildUnitCard(unit: u, subtitle: shared == null ? unitPathLabel(u) : null),
               ),
         ],
       ),

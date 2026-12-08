@@ -42,6 +42,9 @@ class OrganisationHubScreen extends StatefulWidget {
 }
 
 class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
+  /// Units listed on the tab before "See all".
+  static const _shownChildren = 6;
+
   @override
   void initState() {
     super.initState();
@@ -171,12 +174,13 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                               MaterialPageRoute<void>(builder: (_) => const MembershipScreen()),
                             ),
                           ),
-                          _Action(
-                            icon: Icons.account_tree_rounded,
-                            title: 'Committees',
-                            subtitle: children.isEmpty ? unit.name : 'Browse the structure',
-                            onTap: () => openCommittee(context, unit.id),
-                          ),
+                          if (unit.level == OrgLevel.state)
+                            _Action(
+                              icon: Icons.account_tree_rounded,
+                              title: 'Committees',
+                              subtitle: 'Browse the structure',
+                              onTap: () => openCommittee(context, unit.id),
+                            ),
                         ],
                       )),
                       if (AppFeatures.tasks) ...[
@@ -263,21 +267,44 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                         ],
                         reveal(_ReadingBoard(units: children)),
                       ],
-                      // The State office sees its committee in the header already.
-                      if (unit.level != OrgLevel.state) ...[
-                        const SizedBox(height: 24),
-                        reveal(const _SectionHead(eyebrow: 'Your committee', title: 'At a glance')),
-                        const SizedBox(height: 10),
-                        reveal(ChildUnitCard(unit: unit)),
-                      ],
+                      // Your committee is the card at the top (tap it to open).
+                      // Here: the units that report to it, once, and deeper
+                      // levels only for district and area committees.
                       if (children.isNotEmpty && unit.level != OrgLevel.state) ...[
-                        const SizedBox(height: 22),
-                        reveal(const _SectionHead(
-                          title: 'Structure',
-                          subtitle: 'Tap a level to see every unit at that level.',
+                        const SizedBox(height: 24),
+                        reveal(_SectionHead(
+                          eyebrow: 'Under ${unit.place}',
+                          title: unit.level.below!.plural,
+                          subtitle: children.length == 1
+                              ? '1 reports to this committee.'
+                              : '${children.length} report to this committee.',
+                          action: 'Open committee',
+                          onAction: () => openCommittee(context, unit.id),
                         )),
                         const SizedBox(height: 10),
-                        reveal(_StructureLadder(unit: unit, subtree: subtree)),
+                        for (final c in children.take(_shownChildren))
+                          reveal(Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: ChildUnitCard(unit: c),
+                          )),
+                        if (children.length > _shownChildren)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton(
+                              onPressed: () => openCommittee(context, unit.id),
+                              child: Text('See all ${children.length} ${unit.level.below!.plural.toLowerCase()}',
+                                  style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w700)),
+                            ),
+                          ),
+                        if (unit.level.index + 2 < OrgLevel.values.length) ...[
+                          const SizedBox(height: 14),
+                          reveal(const _SectionHead(
+                            title: 'Further down',
+                            subtitle: 'Every unit at each level below.',
+                          )),
+                          const SizedBox(height: 10),
+                          reveal(_StructureLadder(unit: unit, subtree: subtree)),
+                        ],
                       ],
                       if (AppFeatures.meetings && upcoming.isNotEmpty) ...[
                         const SizedBox(height: 24),
@@ -465,7 +492,35 @@ class _StrengthCard extends StatelessWidget {
     int countAt(OrgLevel l) =>
         isState ? PartyStrength.committeesAt(l) : subtree.where((u) => u.level == l).length;
     final members = repo.membershipOf(unit.id);
-    return Container(
+    Widget stat(String value, String label, IconData icon, VoidCallback onTap) => Expanded(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onTap,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 16, color: Lux.gold),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    value,
+                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, height: 1.1),
+                  ),
+                ),
+                Text(label, maxLines: 1, style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 11)),
+              ],
+            ),
+          ),
+        );
+    Widget divider() => Container(
+          width: 1,
+          margin: const EdgeInsets.symmetric(vertical: 10),
+          color: Colors.white.withValues(alpha: 0.12),
+        );
+    return GestureDetector(
+      onTap: isState ? null : () => openCommittee(context, unit.id),
+      child: Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
@@ -511,16 +566,24 @@ class _StrengthCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            isState ? 'KERALA AT A GLANCE' : unit.name.toUpperCase(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Lux.goldLight,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.6,
-                            ),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  isState ? 'KERALA AT A GLANCE' : unit.name.toUpperCase(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Lux.goldLight,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1.6,
+                                  ),
+                                ),
+                              ),
+                              if (!isState)
+                                const Icon(Icons.chevron_right_rounded, size: 16, color: Lux.goldLight),
+                            ],
                           ),
                           const SizedBox(height: 4),
                           Row(
@@ -597,50 +660,32 @@ class _StrengthCard extends StatelessWidget {
                   Expanded(
                     child: Row(
                       children: [
+                        if (!isState) ...[
+                          stat('${unit.seats.length}', 'In committee', Icons.groups_rounded,
+                              () => openCommittee(context, unit.id, tab: CommitteeTab.members)),
+                          divider(),
+                        ],
                         for (final (i, l) in levels.indexed) ...[
-                          if (i > 0)
-                            Container(
-                              width: 1,
-                              margin: const EdgeInsets.symmetric(vertical: 10),
-                              color: Colors.white.withValues(alpha: 0.12),
-                            ),
-                          Expanded(
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(12),
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(builder: (_) => LevelListScreen(level: l)),
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(l.icon, size: 16, color: Lux.gold),
-                                  const SizedBox(height: 4),
-                                  FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      compactCount(countAt(l)),
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w800,
-                                        height: 1.1,
-                                      ),
-                                    ),
-                                  ),
-                                  Text(
-                                    switch (l) {
-                                      OrgLevel.district => 'Districts',
-                                      OrgLevel.area => 'Areas',
-                                      OrgLevel.local => 'Locals',
-                                      OrgLevel.branch => 'Branches',
-                                      OrgLevel.state => 'State',
-                                    },
-                                    maxLines: 1,
-                                    style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 11),
-                                  ),
-                                ],
-                              ),
-                            ),
+                          if (i > 0) divider(),
+                          stat(
+                            compactCount(countAt(l)),
+                            switch (l) {
+                              OrgLevel.district => 'Districts',
+                              OrgLevel.area => 'Areas',
+                              OrgLevel.local => 'Locals',
+                              OrgLevel.branch => 'Branches',
+                              OrgLevel.state => 'State',
+                            },
+                            l.icon,
+                            () {
+                              if (l == unit.level.below && !isState) {
+                                openCommittee(context, unit.id);
+                              } else {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(builder: (_) => LevelListScreen(level: l)),
+                                );
+                              }
+                            },
                           ),
                         ],
                       ],
@@ -665,6 +710,7 @@ class _StrengthCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }
@@ -1601,7 +1647,7 @@ class _StructureLadder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final levels = OrgLevel.values.where((l) => l.index >= unit.level.index).toList();
+    final levels = OrgLevel.values.where((l) => l.index > unit.level.index + 1).toList();
     return OrgCard(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Column(
@@ -1619,15 +1665,9 @@ class _StructureLadder extends StatelessWidget {
               ),
             InkWell(
               borderRadius: BorderRadius.circular(12),
-              onTap: () {
-                if (levels[i] == unit.level) {
-                  openCommittee(context, unit.id);
-                } else {
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => LevelListScreen(level: levels[i]),
-                  ));
-                }
-              },
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => LevelListScreen(level: levels[i]),
+              )),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(

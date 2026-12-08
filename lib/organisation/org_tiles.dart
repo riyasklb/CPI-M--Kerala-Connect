@@ -12,11 +12,30 @@ import 'utils/org_format.dart';
 import 'widgets/circular_card.dart';
 import '../l10n/l10n.dart';
 
+/// Short names for a path of committees: "Kerala", then each place.
+/// A place that appears more than once (a district and its area committee
+/// both called Malappuram) gets its level, so it never reads
+/// "Malappuram › Malappuram".
+List<String> crumbLabels(List<OrgUnit> path) {
+  final seen = <String, int>{};
+  for (final u in path) {
+    seen[u.place] = (seen[u.place] ?? 0) + 1;
+  }
+  return [
+    for (final u in path)
+      u.level == OrgLevel.state
+          ? 'Kerala'
+          : (seen[u.place] ?? 0) > 1
+              ? '${u.place} ${u.level.short}'
+              : u.place,
+  ];
+}
+
 /// "Ernakulam › Kochi" for a unit (skips the State Committee and the unit).
 String? unitPathLabel(OrgUnit unit) {
   final path = OrgRepository.instance.pathTo(unit.id);
   if (path.length <= 2) return null;
-  return path.sublist(1, path.length - 1).map((u) => u.place).join(' › ');
+  return crumbLabels(path).sublist(1, path.length - 1).join(' › ');
 }
 
 /// A committee or branch in a list: secretary, size, units below, next meeting.

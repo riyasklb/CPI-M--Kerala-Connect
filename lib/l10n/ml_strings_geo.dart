@@ -404,6 +404,19 @@ const Map<String, String> geoExact = {
   'Ward lists are not added yet': 'വാർഡ് പട്ടിക ഇതുവരെ ചേർത്തിട്ടില്ല',
   'Ward-wise voters appear here once the ward roll is added. Until then, work booth by booth.': 'വാർഡ് പട്ടിക ചേർത്തുകഴിഞ്ഞാൽ വാർഡ് തിരിച്ചുള്ള വോട്ടർമാർ ഇവിടെ കാണാം. അതുവരെ ബൂത്ത് തിരിച്ച് പ്രവർത്തിക്കുക.',
   'Go to booths': 'ബൂത്തുകളിലേക്ക്',
+  'Your panchayats and house visits': 'നിങ്ങളുടെ പഞ്ചായത്തുകളും ഭവന സന്ദർശനങ്ങളും',
+  'visited': 'സന്ദർശിച്ചു',
+  'Start visiting': 'സന്ദർശനം തുടങ്ങുക',
+  'Every voter is updated.': 'എല്ലാ വോട്ടർമാരെയും അപ്‌ഡേറ്റ് ചെയ്തു.',
+  'No one marked yet. Workers mark this during house visits.': 'ഇതുവരെ ആരെയും അടയാളപ്പെടുത്തിയിട്ടില്ല. ഭവന സന്ദർശന സമയത്ത് പ്രവർത്തകർ അടയാളപ്പെടുത്തും.',
+  'Work lists': 'പ്രവർത്തന പട്ടികകൾ',
+  'Tap one to open those voters across the whole panchayat.': 'പഞ്ചായത്തിലെ ആ വോട്ടർമാരെ കാണാൻ ഒന്നിൽ തൊടുക.',
+  'Transport': 'വാഹനം',
+  'BOOTH': 'ബൂത്ത്',
+  'By booth': 'ബൂത്ത് തിരിച്ച്',
+  'By ward': 'വാർഡ് തിരിച്ച്',
+  'Upload the roll PDFs for this panchayat\'s booths. Voters load automatically.': 'ഈ പഞ്ചായത്തിലെ ബൂത്തുകളുടെ പട്ടിക PDF അപ്‌ലോഡ് ചെയ്യുക. വോട്ടർമാർ സ്വയം ചേരും.',
+  'Booths not yet in a panchayat': 'പഞ്ചായത്തിൽ ചേർക്കാത്ത ബൂത്തുകൾ',
 };
 
 const Map<String, String> geoPatterns = {
@@ -528,4 +541,13 @@ const Map<String, String> geoPatterns = {
   'By ward ({#0})': 'വാർഡ് തിരിച്ച് ({#0})',
   '{0} has {#1} wards. Ward-wise voters appear here once the ward roll is added. Until then, work booth by booth.': '{0}-ൽ {#1} വാർഡുകൾ. വാർഡ് പട്ടിക ചേർത്തുകഴിഞ്ഞാൽ വാർഡ് തിരിച്ചുള്ള വോട്ടർമാർ ഇവിടെ കാണാം. അതുവരെ ബൂത്ത് തിരിച്ച് പ്രവർത്തിക്കുക.',
   '{#0} more wards appear once their ward roll is added.': 'വാർഡ് പട്ടിക ചേർത്താൽ {#0} വാർഡുകൾ കൂടി കാണാം.',
+  'Find a voter in {0}': '{0}-ൽ വോട്ടറെ കണ്ടെത്തുക',
+  '{0} still to visit': '{0} പേരെ ഇനി സന്ദർശിക്കണം',
+  '{0} of {1} voters updated': '{1} വോട്ടർമാരിൽ {0} പേരെ അപ്‌ഡേറ്റ് ചെയ്തു',
+  '{0} marked': '{0} പേരെ അടയാളപ്പെടുത്തി',
+  '{0} families': '{0} കുടുംബങ്ങൾ',
+  '{0} with us': '{0} നമ്മോടൊപ്പം',
+  '{#0}% visited': '{#0}% സന്ദർശിച്ചു',
+  '{0} constituency': '{0} മണ്ഡലം',
+  'Only what workers saw or heard in person. {0} not marked yet.': 'പ്രവർത്തകർ നേരിട്ട് കണ്ടതും കേട്ടതും മാത്രം. {0} പേരെ ഇനിയും അടയാളപ്പെടുത്തിയിട്ടില്ല.',
 };

@@ -113,13 +113,12 @@ class _CommitteeHeader extends StatelessWidget {
 
   final OrgUnit unit;
 
-  static String _crumb(OrgUnit u) => u.level == OrgLevel.state ? 'Kerala' : u.place;
-
   @override
   Widget build(BuildContext context) {
     final repo = OrgRepository.instance;
     final path = repo.pathTo(unit.id);
     final ancestors = path.sublist(0, path.length - 1);
+    final crumbs = crumbLabels(path);
     final secretary = repo.secretaryOf(unit.id);
     final rate = repo.decisionRate(unit.id);
     final top = MediaQuery.paddingOf(context).top;
@@ -164,7 +163,7 @@ class _CommitteeHeader extends StatelessWidget {
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                             child: Text(
-                              _crumb(ancestors[i]),
+                              crumbs[i],
                               style: TextStyle(
                                 color: Colors.white.withValues(
                                   alpha: OrgSession.instance.canSee(ancestors[i].id)

@@ -8,7 +8,7 @@ import '../../organisation/org_ui.dart';
 import '../../organisation/widgets/org_visuals.dart' show FadeSlideIn;
 import '../../organisation/widgets/page_header.dart';
 import '../geo_repository.dart';
-import 'panchayat_voters_screen.dart';
+import 'panchayat_voters_screen.dart' show PanchayatVotersScreen, VoterRing;
 import 'roll_upload_screen.dart';
 import 'state_voters_view.dart';
 import 'voter_data.dart';
@@ -159,7 +159,7 @@ class _VotersTabState extends State<VotersTab> {
         children: [
           OrgPageHeader(
             title: 'Voters',
-            subtitle: 'Your booths and house visits',
+            subtitle: 'Your panchayats and house visits',
             icon: Icons.how_to_vote_rounded,
             bottom: _HeaderBottom(t: booths == null ? null : t, onFind: _findVoter),
           ),
@@ -255,7 +255,11 @@ class _HeaderBottom extends StatelessWidget {
             stat(t == null ? '–' : fieldNumber(t.total), 'Voters'),
             stat(t == null ? '–' : '${t.booths}', 'Booths'),
             stat(t == null ? '–' : '$pct%', 'Updated'),
-            stat(withUs == null ? '–' : '$withUs%', 'With us'),
+            // A percentage of a handful of marked voters misleads: show the count until 50 are marked.
+            stat(
+              withUs == null ? '–' : (t!.assessed < 50 ? voterNum(t.withUs) : '$withUs%'),
+              'With us',
+            ),
           ],
         ),
         if (t != null && t.total > 0) ...[
@@ -316,51 +320,92 @@ class _AreaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = area.t;
-    final ac = area.booths.isEmpty
-        ? null
-        : area.booths.map((b) => '${b.acNumber} ${b.acName}').toSet().join(', ');
+    final lb = GeoRepository.instance.localBody(area.localBodyId);
+    final ac = area.booths.map((b) => '${b.acNumber} ${b.acName}').toSet().join(', ');
+    final left = t.total - t.updated;
+    Widget stat(String value, String label) => Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(value, style: const TextStyle(color: OrgColors.text, fontSize: 17, fontWeight: FontWeight.w900)),
+              Text(label, style: const TextStyle(color: OrgColors.muted, fontSize: 11)),
+            ],
+          ),
+        );
     return OrgCard(
       onTap: onTap,
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: OrgColors.brandRed.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(14),
+              if (t.total > 0)
+                VoterRing(
+                  value: t.updated / t.total,
+                  label: '${voterPct(t.updated, t.total)}%',
+                  caption: tr('visited'),
+                  size: 64,
+                )
+              else
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: OrgColors.brandRed.withValues(alpha: 0.08)),
+                  child: const Icon(Icons.holiday_village_rounded, color: OrgColors.brandRed, size: 28),
                 ),
-                child: const Icon(Icons.holiday_village_rounded, color: OrgColors.brandRed),
-              ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(area.name,
-                        style: const TextStyle(color: OrgColors.text, fontSize: 17, fontWeight: FontWeight.w800)),
+                        style: const TextStyle(color: OrgColors.text, fontSize: 19, fontWeight: FontWeight.w900)),
                     Text(
-                      t.booths == 0
-                          ? tr('No voter list added yet')
-                          : [
-                              '${fieldNumber(t.total)} voters',
-                              '${t.booths} booths',
-                              if (ac != null) ac,
-                            ].join(' · '),
+                      [
+                        if (lb?.nameMl != null) lb!.nameMl!,
+                        if (ac.isNotEmpty) ac else if (lb != null) lb.bodyType,
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      t.total == 0
+                          ? tr('No voter list added yet')
+                          : left == 0
+                              ? tr('Every voter is updated.')
+                              : '${voterNum(left)} still to visit',
+                      style: TextStyle(
+                        color: t.total > 0 && left == 0 ? OrgColors.success : OrgColors.brandRed,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
+              Container(
+                width: 34,
+                height: 34,
+                decoration: const BoxDecoration(shape: BoxShape.circle, gradient: OrgColors.header),
+                child: const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 18),
+              ),
             ],
           ),
           if (t.total > 0) ...[
+            const SizedBox(height: 14),
+            const Divider(height: 1, color: OrgColors.line),
             const SizedBox(height: 12),
-            UpdateProgress(done: t.updated, total: t.total, compact: true),
+            Row(
+              children: [
+                stat(voterNum(t.total), 'Voters'),
+                stat(voterNum(t.households), 'Families'),
+                stat('${t.booths}', 'Booths'),
+                stat(voterNum(t.withUs), 'With us'),
+              ],
+            ),
           ],
         ],
       ),
