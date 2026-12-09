@@ -31,6 +31,11 @@ import 'task_list_screen.dart';
 import '../../l10n/l10n.dart';
 import '../../geography/geo_repository.dart';
 import '../../home/visitor/explore_org_screen.dart' show ExploreOrganisationScreen;
+import 'share_kit_screen.dart';
+import 'local_issues_screen.dart';
+import 'study_library_screen.dart';
+import 'polls_screen.dart';
+import 'birthdays_screen.dart';
 
 /// Personal dashboard for whoever is signed in (see [OrgSession]): their
 /// committee at a glance, the circulars, quick ways in, and which units
@@ -74,8 +79,17 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: ListenableBuilder(
-        listenable: Listenable.merge([repo, session, GeoRepository.instance]),
+        listenable: Listenable.merge([repo, session, GeoRepository.instance, MemberIssues.instance, Polls.instance]),
         builder: (context, _) {
+          // Secretaries: count members' open local issues for the tile.
+          final issues = MemberIssues.instance..forgetIfOtherUser();
+          if (session.isSecretary && !issues.loaded && !issues.loading) {
+            WidgetsBinding.instance.addPostFrameCallback((_) => issues.load());
+          }
+          final polls = Polls.instance..forgetIfOtherUser();
+          if (!polls.loaded && !polls.loading && !polls.failed) {
+            WidgetsBinding.instance.addPostFrameCallback((_) => polls.load());
+          }
           // Branch members get their own, simpler Party tab. Secretaries
           // and committee members get the dashboard; committee members
           // without the buttons that change things.
@@ -187,6 +201,38 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                               MaterialPageRoute<void>(builder: (_) => const MembershipScreen()),
                             ),
                           ),
+                          _Action(
+                            icon: Icons.forum_rounded,
+                            title: 'Local issues',
+                            subtitle: session.isSecretary && MemberIssues.instance.openToUs > 0
+                                ? '${MemberIssues.instance.openToUs} open from members'
+                                : 'Report a problem',
+                            highlight: session.isSecretary && MemberIssues.instance.openToUs > 0,
+                            badge: session.isSecretary ? MemberIssues.instance.openToUs : 0,
+                            onTap: () => openLocalIssues(context),
+                          ),
+                          _Action(
+                            icon: Icons.how_to_vote_rounded,
+                            title: 'Quick polls',
+                            subtitle: polls.waiting > 0
+                                ? '${polls.waiting} waiting for your vote'
+                                : session.isSecretary ? 'Ask your members' : 'Vote on questions',
+                            highlight: polls.waiting > 0,
+                            badge: polls.waiting,
+                            onTap: () => openPolls(context),
+                          ),
+                          _Action(
+                            icon: Icons.local_library_rounded,
+                            title: 'Party study',
+                            subtitle: 'Classes, documents, books',
+                            onTap: () => openStudyLibrary(context),
+                          ),
+                          _Action(
+                            icon: Icons.campaign_rounded,
+                            title: 'Posters & videos',
+                            subtitle: 'Share on social media',
+                            onTap: () => openShareKit(context),
+                          ),
                           if (AccessService.canGive.value)
                             _Action(
                               icon: Icons.key_rounded,
@@ -245,6 +291,7 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                         const SizedBox(height: 12),
                         reveal(_FollowNote(unitName: unit.name)),
                       ],
+                      const BirthdaysCard(padding: EdgeInsets.only(top: 20)),
                       if (!runsIt && AppFeatures.tasks) ...[
                         const SizedBox(height: 20),
                         reveal(OrgSectionTitle(

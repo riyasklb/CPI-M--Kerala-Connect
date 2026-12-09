@@ -15,6 +15,7 @@ import '../../l10n/language_picker.dart';
 import '../../l10n/l10n.dart';
 import '../../app_features.dart';
 import '../../geography/geo_repository.dart';
+import 'birthdays_screen.dart' show MyBirthdayRow;
 
 /// Profile of the logged-in member, with language and sign out.
 class OrgProfileScreen extends StatelessWidget {
@@ -189,6 +190,8 @@ class OrgProfileScreen extends StatelessWidget {
                             value: AppLanguage.instance.lang.label,
                             onTap: () => showLanguagePicker(context),
                           ),
+                          const Divider(height: 1, indent: 52, color: OrgColors.line),
+                          const MyBirthdayRow(),
                           const Divider(height: 1, indent: 52, color: OrgColors.line),
                           const _SettingRow(
                             icon: Icons.notifications_none_rounded,

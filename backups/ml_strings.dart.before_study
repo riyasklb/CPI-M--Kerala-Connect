@@ -1,0 +1,2642 @@
+// Malayalam translations, keyed by the English text shown in the app.
+//
+// How a string is translated (first match wins):
+//   1. [_exact]: the whole string.
+//   2. An English date such as "Jul 28, 2025".
+//   3. [_patterns]: strings with changing parts. `{0}`, `{1}` stand for any
+//      text and `{#0}`, `{#1}` for a number; the captured parts are
+//      translated too, so names and places inside a sentence change as well.
+//   4. Several lines, or parts joined by " · ", are translated one by one.
+//   5. [_words]: names and places made of known words ("K. P. Anil",
+//      "Fort Kochi").
+// Anything else is shown in English.
+//
+// To add a translation, add the English text exactly as it appears on
+// screen. Keep Malayalam short where space is tight (tabs, buttons, cards).
+
+import 'ml_strings_geo.dart';
+
+String translateToMalayalam(String text) {
+  if (text.isEmpty) return text;
+  final cached = _cache[text];
+  if (cached != null) return cached;
+  final result = _translate(text, 0);
+  if (_cache.length > 5000) _cache.clear();
+  _cache[text] = result;
+  return result;
+}
+
+final Map<String, String> _cache = {};
+
+String _translate(String s, int depth) {
+  final exact = _exact[s] ?? _lowerExact[s];
+  if (exact != null) return exact;
+  if (s.trim().isEmpty) return s;
+
+  final date = _englishDate(s);
+  if (date != null) return date;
+
+  if (depth < 4) {
+    for (final p in _compiled) {
+      if (p.hint.isNotEmpty && !s.contains(p.hint)) continue;
+      final m = p.regex.firstMatch(s);
+      if (m == null) continue;
+      final out = p.fill(m, depth);
+      if (out != s) return out;
+    }
+  }
+
+  if (s.contains('\n')) {
+    return s.split('\n').map((l) => _translate(l, depth + 1)).join('\n');
+  }
+  if (s.contains(' · ')) {
+    return s.split(' · ').map((l) => _translate(l, depth + 1)).join(' · ');
+  }
+  if (s.contains(' • ')) {
+    return s.split(' • ').map((l) => _translate(l, depth + 1)).join(' • ');
+  }
+  if (s.contains(', ')) {
+    final parts = s.split(', ');
+    final done = parts.map((l) => _translate(l, depth + 1)).toList();
+    var changed = true;
+    for (var i = 0; i < parts.length; i++) {
+      if (done[i] == parts[i] && !_isNumber(parts[i])) changed = false;
+    }
+    if (changed) return done.join(', ');
+  }
+  return _byWords(s) ?? s;
+}
+
+final RegExp _numberRe = RegExp(r'^[0-9][0-9,.]*%?$');
+bool _isNumber(String s) => _numberRe.hasMatch(s);
+
+/// "K. P. Anil", "Fort Kochi", "Amaravathi, Ward 2": every word known.
+String? _byWords(String s) {
+  final words = s.split(' ');
+  var translatedAny = false;
+  final out = <String>[];
+  for (final w in words) {
+    if (w.isEmpty || _isNumber(w)) {
+      out.add(w);
+      continue;
+    }
+    var core = w;
+    var tail = '';
+    if (core.endsWith(',') || core.endsWith(';')) {
+      tail = core.substring(core.length - 1);
+      core = core.substring(0, core.length - 1);
+    }
+    final t = _words[core] ?? _exact[core];
+    if (t == null) return null;
+    translatedAny = true;
+    out.add('$t$tail');
+  }
+  return translatedAny ? out.join(' ') : null;
+}
+
+const Map<String, String> _monthIndex = {
+  'Jan': 'ജനു', 'Feb': 'ഫെബ്രു', 'Mar': 'മാർച്ച്', 'Apr': 'ഏപ്രിൽ',
+  'May': 'മേയ്', 'Jun': 'ജൂൺ', 'Jul': 'ജൂലൈ', 'Aug': 'ഓഗ',
+  'Sep': 'സെപ്റ്റ', 'Oct': 'ഒക്ടോ', 'Nov': 'നവം', 'Dec': 'ഡിസം',
+};
+
+final RegExp _dateRe = RegExp(
+    r'^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}), (\d{4})$');
+
+String? _englishDate(String s) {
+  final m = _dateRe.firstMatch(s);
+  if (m == null) return null;
+  return '${m.group(2)} ${_monthIndex[m.group(1)]} ${m.group(3)}';
+}
+
+final Map<String, String> _lowerExact = {
+  for (final e in _exact.entries)
+    if (e.key.toLowerCase() != e.key) e.key.toLowerCase(): e.value,
+};
+
+class _Pattern {
+  _Pattern(this.regex, this.names, this.target, this.hint);
+
+  final RegExp regex;
+  final List<String> names;
+  final String target;
+
+  /// Longest fixed part, to skip patterns quickly.
+  final String hint;
+
+  String fill(RegExpMatch m, int depth) {
+    var out = target;
+    for (var i = 0; i < names.length; i++) {
+      final value = m.group(i + 1) ?? '';
+      final name = names[i];
+      final shown = name.startsWith('#') ? value : _translate(value, depth + 1);
+      out = out.replaceAll('{$name}', shown);
+    }
+    return out;
+  }
+}
+
+final RegExp _slot = RegExp(r'\{(#?\d+)\}');
+
+/// Most specific first: the pattern with the most fixed text wins, so
+/// 'Opened {#0} of {#1} circulars sent' is tried before 'Opened {0}'.
+/// Ties keep the order they are written in.
+final List<_Pattern> _compiled = () {
+  final entries = _patterns.entries.toList();
+  int fixed(String k) => k.replaceAll(_slot, '').length;
+  final order = List<int>.generate(entries.length, (i) => i)
+    ..sort((a, b) {
+      final byFixed = fixed(entries[b].key).compareTo(fixed(entries[a].key));
+      return byFixed != 0 ? byFixed : a.compareTo(b);
+    });
+  return [for (final i in order) _compile(entries[i].key, entries[i].value)];
+}();
+
+_Pattern _compile(String source, String target) {
+  final names = <String>[];
+  final buf = StringBuffer('^');
+  var last = 0;
+  var hint = '';
+  for (final m in _slot.allMatches(source)) {
+    final literal = source.substring(last, m.start);
+    if (literal.length > hint.length) hint = literal;
+    buf.write(RegExp.escape(literal));
+    final name = m.group(1)!;
+    names.add(name);
+    buf.write(name.startsWith('#') ? r'([0-9][0-9,.]*(?:%|K|L|Cr)?)' : r'(.+?)');
+    last = m.end;
+  }
+  final tail = source.substring(last);
+  if (tail.length > hint.length) hint = tail;
+  buf
+    ..write(RegExp.escape(tail))
+    ..write(r'$');
+  return _Pattern(RegExp(buf.toString(), dotAll: true), names, target, hint.trim());
+}
+
+// ---------------------------------------------------------------- patterns
+// Specific patterns first; the general ones at the end.
+
+const Map<String, String> _patterns = {
+  ...geoPatterns,
+  '{#0} voters': '{#0} വോട്ടർമാർ',
+  '{#0} different house names': '{#0} വ്യത്യസ്ത വീട്ടുപേരുകൾ',
+  'In {#0} booths': '{#0} ബൂത്തുകളിൽ',
+  'Goes to {0}': '{0}-ലേക്ക് പോകും',
+  'Your reports go to {0}': 'നിങ്ങളുടെ പരാതികൾ {0}-ലേക്ക് പോകും',
+  '{#0} open from members': 'അംഗങ്ങളുടെ {#0} പരാതികൾ ബാക്കി',
+  '{0} views': '{0} കാഴ്ചകൾ',
+  // Home & login
+  'Added to {0} tasks.': '{0} ചുമതലകളിൽ ചേർത്തു.',
+  '{0} meeting': '{0} യോഗം',
+  'Demo: no SMS is sent yet. Enter code {0}.':
+      'ഡെമോ: ഇപ്പോൾ SMS അയയ്ക്കുന്നില്ല. {0} എന്ന കോഡ് നൽകുക.',
+  'Welcome, {0}.': 'സ്വാഗതം, {0}.',
+  'Resend OTP in {#0}s': '{#0} സെക്കൻഡിനകം വീണ്ടും അയയ്ക്കാം',
+  'Copied: {0}': 'പകർത്തി: {0}',
+  '{0} • {#0} min read': '{0} • {#0} മിനിറ്റ് വായന',
+  '{#0} min read': '{#0} മിനിറ്റ് വായന',
+  'Read more on {0}': '{0}-ൽ കൂടുതൽ വായിക്കുക',
+  'Add {#0} photos': '{#0} ചിത്രങ്ങൾ ചേർക്കുക',
+
+  // Donate
+  'In the live app this step opens {0} to pay ₹{1} to the {2}, and then shows your receipt. No money has been taken.':
+      'ആപ്പ് പൂർണ്ണമായി പ്രവർത്തനക്ഷമമാകുമ്പോൾ, {2}-ലേക്ക് ₹{1} അടയ്ക്കാൻ ഈ ഘട്ടത്തിൽ {0} തുറക്കും; തുടർന്ന് രസീത് കാണിക്കും. പണമൊന്നും ഈടാക്കിയിട്ടില്ല.',
+  'Donate ₹{0}': '₹{0} സംഭാവന നൽകുക',
+
+  // Public pages & volunteering
+  'Sent to {0}. They will contact you.': '{0}-ലേക്ക് അയച്ചു. അവർ നിങ്ങളെ ബന്ധപ്പെടും.',
+  'Thank you, {0}!': 'നന്ദി, {0}!',
+  'Your offer has gone to {0}. Someone from the branch will call you on {1}.':
+      'നിങ്ങളുടെ താൽപര്യം {0}-ലേക്ക് അയച്ചു. ബ്രാഞ്ചിൽ നിന്ന് ഒരാൾ {1} എന്ന നമ്പറിൽ വിളിക്കും.',
+  'What we stand for · {#0}/{#1}': 'ഞങ്ങളുടെ നിലപാടുകൾ · {#0}/{#1}',
+
+  // Voter help
+  'You’re 17+. Apply now with Form 6 — your name can be added from the {0} qualifying date.':
+      'നിങ്ങൾക്ക് 17 വയസ്സ് കഴിഞ്ഞു. ഇപ്പോൾ ഫോം 6 വഴി അപേക്ഷിക്കാം — {0} എന്ന യോഗ്യതാ തീയതി മുതൽ പേര് ചേർക്കും.',
+  'You can apply in advance from {0} (your 17th birthday), and be added from the {1} qualifying date.':
+      '{0} (17-ാം ജന്മദിനം) മുതൽ മുൻകൂട്ടി അപേക്ഷിക്കാം; {1} എന്ന യോഗ്യതാ തീയതി മുതൽ പേര് ചേർക്കും.',
+  'Form {0}': 'ഫോം {0}',
+
+  // Organisation: membership & volunteers
+  'Nothing waiting in {0}.': '{0}-ൽ ഒന്നും കാത്തിരിക്കുന്നില്ല.',
+  '{#0} waiting in the branches under {0}.': '{0}-ന് കീഴിലെ ബ്രാഞ്ചുകളിൽ {#0} എണ്ണം കാത്തിരിക്കുന്നു.',
+  'No new volunteers in {0}.': '{0}-ൽ പുതിയ സന്നദ്ധ പ്രവർത്തകരില്ല.',
+  '{#0} new volunteer to call back.': '{#0} പുതിയ സന്നദ്ധ പ്രവർത്തകനെ തിരികെ വിളിക്കാനുണ്ട്.',
+  '{#0} new volunteers to call back.': '{#0} പുതിയ സന്നദ്ധ പ്രവർത്തകരെ തിരികെ വിളിക്കാനുണ്ട്.',
+  'No open issues in {0}.': '{0}-ൽ തീർപ്പാകാത്ത പരാതികളില്ല.',
+  '{#0} unread': '{#0} വായിക്കാത്തവ',
+  'Only {0} or the {1} secretary can update this task.': '{0}-നോ {1} സെക്രട്ടറിക്കോ മാത്രമേ ഈ ചുമതല പുതുക്കാനാകൂ.',
+  'Only the secretary of {0} can reply for it.': '{0}-ന്റെ സെക്രട്ടറിക്ക് മാത്രമേ ഇതിന് മറുപടി നൽകാനാകൂ.',
+  '{#0} open issue to follow up.': '{#0} പരാതിയിൽ തുടർനടപടി വേണം.',
+  '{#0} open issues to follow up.': '{#0} പരാതികളിൽ തുടർനടപടി വേണം.',
+  'It has gone to {0}. The branch secretary will contact you on {1}.':
+      'അപേക്ഷ {0}-ലേക്ക് അയച്ചു. ബ്രാഞ്ച് സെക്രട്ടറി {1} എന്ന നമ്പറിൽ ബന്ധപ്പെടും.',
+  'Approve {0}?': '{0}-നെ അംഗീകരിക്കണോ?',
+  'Decline {0}?': '{0}-ന്റെ അപേക്ഷ നിരസിക്കണോ?',
+  '{0} approved.': '{0}-നെ അംഗീകരിച്ചു.',
+  '{0} marked as not approved.': '{0}-ന്റെ അപേക്ഷ അംഗീകരിച്ചില്ല.',
+  'No applications waiting in {0}.': '{0}-ൽ അപേക്ഷകളൊന്നും കാത്തിരിക്കുന്നില്ല.',
+  '{#0} yrs': '{#0} വയസ്സ്',
+  'Recommended: {0}': 'ശുപാർശ: {0}',
+  'Call {0} (demo)': '{0} വിളിക്കുക (ഡെമോ)',
+  'Renewed for {#0}': '{#0}-ലേക്ക് പുതുക്കി',
+  'Renew for {#0}': '{#0}-ലേക്ക് പുതുക്കുക',
+
+  // Organisation: tiles & lists
+  'Secretary: {0}': 'സെക്രട്ടറി: {0}',
+  'Meets {0}': '{0} യോഗം',
+  'All {#0} decisions done': 'എല്ലാ {#0} തീരുമാനങ്ങളും നടപ്പാക്കി',
+  '{#0} of {#1} decisions done': '{#1}-ൽ {#0} തീരുമാനങ്ങൾ നടപ്പാക്കി',
+  '{#0} of {#1} tasks completed': '{#1}-ൽ {#0} ചുമതലകൾ പൂർത്തിയായി',
+  '{#0} of {#1} replied': '{#1}-ൽ {#0} മറുപടി നൽകി',
+  '{#0} of {#1} done': '{#1}-ൽ {#0} പൂർത്തിയായി',
+  '{#0}/{#1} replied': '{#1}-ൽ {#0} മറുപടി',
+  'Mark as {0}': '{0} എന്ന് രേഖപ്പെടുത്തുക',
+  'Overdue': 'വൈകിയവ',
+  'Due {0}': 'അവസാന തീയതി {0}',
+  'due {0}': 'അവസാന തീയതി {0}',
+  'Decided at the {0} meeting': '{0}-ലെ യോഗത്തിൽ തീരുമാനിച്ചത്',
+  'Passed on from {0}': '{0}-ൽ നിന്ന് കൈമാറിയത്',
+  'Passed down to {#0} more units': '{#0} ഘടകങ്ങളിലേക്ക് കൂടി കൈമാറി',
+  'Passed on to {#0} {0}.': '{#0} {0}-ലേക്ക് കൈമാറി.',
+  'Passed on to {#0} {0}': '{#0} {0}-ലേക്ക് കൈമാറി',
+  'Pass on to {0}': '{0}-ലേക്ക് കൈമാറുക',
+  'Circular from {0}': '{0}-ൽ നിന്നുള്ള സർക്കുലർ',
+  'Circular sent to {#0} {0}.': 'സർക്കുലർ {#0} {0}-ലേക്ക് അയച്ചു.',
+  'Reminder sent to {#0} {0} (demo).': '{#0} {0}-ലേക്ക് ഓർമ്മപ്പെടുത്തൽ അയച്ചു (ഡെമോ).',
+  'Remind {#0} {0}': '{#0} {0}-നെ ഓർമ്മിപ്പിക്കുക',
+  'Issued {0}': '{0} പുറപ്പെടുവിച്ചു',
+  'Reply by {0}': '{0}-നകം മറുപടി',
+  'Replied {0}': '{0} മറുപടി നൽകി',
+  'Goes to all {#0} {0} under this committee': 'ഈ കമ്മിറ്റിക്ക് കീഴിലെ എല്ലാ {#0} {0}-ലേക്കും പോകും',
+  'Follow up: {0}': 'തുടർനടപടി: {0}',
+  'Minutes saved. {#0} decision was sent to members as tasks.':
+      'മിനിട്സ് സേവ് ചെയ്തു. {#0} തീരുമാനം ചുമതലയായി അംഗത്തിന് അയച്ചു.',
+  'Minutes saved. {#0} decisions were sent to members as tasks.':
+      'മിനിട്സ് സേവ് ചെയ്തു. {#0} തീരുമാനങ്ങൾ ചുമതലകളായി അംഗങ്ങൾക്ക് അയച്ചു.',
+  'Meeting scheduled for {0}.': '{0}-ന് യോഗം നിശ്ചയിച്ചു.',
+  'Showing {0}': '{0} കാണിക്കുന്നു',
+  'No {0} added yet': '{0} ഇതുവരെ ചേർത്തിട്ടില്ല',
+  '{#0} {0} reports to this committee': '{#0} {0} ഈ കമ്മിറ്റിക്ക് കീഴിൽ',
+  '{#0} {0} report to this committee': '{#0} {0} ഈ കമ്മിറ്റിക്ക് കീഴിൽ',
+  '{#0} members in this branch': 'ഈ ബ്രാഞ്ചിൽ {#0} അംഗങ്ങൾ',
+  '{#0} members on this committee': 'ഈ കമ്മിറ്റിയിൽ {#0} അംഗങ്ങൾ',
+  'Also {0}': 'കൂടാതെ {0}',
+  'since {0}': '{0} മുതൽ',
+  'Member since {0}': '{0} മുതൽ അംഗം',
+  'Party member since {0}': '{0} മുതൽ പാർട്ടി അംഗം',
+  'In {0} and the units below it.': '{0}-ലും താഴെയുള്ള ഘടകങ്ങളിലും.',
+  'Contact {#0}': '{#0} പേർ',
+  '{#0} to review': '{#0} അപേക്ഷകൾ',
+  '{0} under you': '{0} നിങ്ങൾക്ക് കീഴിൽ',
+  'Search within {0}': '{0}-ൽ തിരയുക',
+  'Across {#0} units in {0}': '{0}-ലെ {#0} ഘടകങ്ങളിലായി',
+  'Now viewing as {0}, member of {1}': '{1} അംഗം {0} ആയി കാണുന്നു',
+  'You can follow everything in {0}. The secretary schedules meetings, records minutes and replies to circulars; you update the tasks given to you.':
+      '{0}-ലെ എല്ലാ കാര്യങ്ങളും നിങ്ങൾക്ക് കാണാം. യോഗം നിശ്ചയിക്കുന്നതും മിനിട്സ് രേഖപ്പെടുത്തുന്നതും സർക്കുലറുകൾക്ക് മറുപടി നൽകുന്നതും സെക്രട്ടറിയാണ്; നിങ്ങൾക്ക് നൽകിയ ചുമതലകൾ നിങ്ങൾ പുതുക്കുക.',
+  'Now viewing as {0}, {1}': '{0} ({1}) ആയി കാണുന്നു',
+  'Call {0}': '{0}-നെ വിളിക്കുക',
+  'WhatsApp {0}': '{0}-ന് WhatsApp',
+  'With real member records this will call {0} from your phone. Sample members have no phone numbers.':
+      'യഥാർത്ഥ അംഗ വിവരങ്ങൾ ചേർത്താൽ ഇവിടെ നിന്ന് {0}-നെ ഫോണിൽ വിളിക്കാം. മാതൃകാ അംഗങ്ങൾക്ക് ഫോൺ നമ്പറില്ല.',
+  'With real member records this will open a WhatsApp chat with {0}. Sample members have no phone numbers.':
+      'യഥാർത്ഥ അംഗ വിവരങ്ങൾ ചേർത്താൽ ഇവിടെ നിന്ന് {0}-മായി WhatsApp ചാറ്റ് തുറക്കാം. മാതൃകാ അംഗങ്ങൾക്ക് ഫോൺ നമ്പറില്ല.',
+  'With real member records this will start a text message to {0}. Sample members have no phone numbers.':
+      'യഥാർത്ഥ അംഗ വിവരങ്ങൾ ചേർത്താൽ ഇവിടെ നിന്ന് {0}-ന് SMS അയയ്ക്കാം. മാതൃകാ അംഗങ്ങൾക്ക് ഫോൺ നമ്പറില്ല.',
+
+  // Sample organisation data
+  'Kerala State Committee': 'കേരള സംസ്ഥാന കമ്മിറ്റി',
+  '{0} District Committee office': '{0} ജില്ലാ കമ്മിറ്റി ഓഫീസ്',
+  '{0} Area Committee office': '{0} ഏരിയ കമ്മിറ്റി ഓഫീസ്',
+  '{0} Local Committee office': '{0} ലോക്കൽ കമ്മിറ്റി ഓഫീസ്',
+  '{0} District Committee': '{0} ജില്ലാ കമ്മിറ്റി',
+  '{0} Area Committee': '{0} ഏരിയ കമ്മിറ്റി',
+  '{0} Local Committee': '{0} ലോക്കൽ കമ്മിറ്റി',
+  '{0} Branch': '{0} ബ്രാഞ്ച്',
+  'Community hall, {0}': 'കമ്മ്യൂണിറ്റി ഹാൾ, {0}',
+  'Branch members of {0}': '{0} ബ്രാഞ്ച് അംഗങ്ങൾ',
+  'Two members of {0} branch': '{0} ബ്രാഞ്ചിലെ രണ്ട് അംഗങ്ങൾ',
+  'Public issue from {0}: {1}': '{0} അറിയിച്ച പൊതുപ്രശ്നം: {1}',
+
+  // Counts (general, keep last)
+  '{#0} members': '{#0} അംഗങ്ങൾ',
+  '{#0} people': '{#0} പേർ',
+  '{#0} open': '{#0} ബാക്കി',
+  '{#0} overdue': '{#0} വൈകി',
+  '{#0} taken': '{#0} എടുത്തു',
+  '{#0} shown': '{#0} എണ്ണം',
+  '{#0} coming up': '{#0} വരാനിരിക്കുന്നു',
+  '{#0} awaiting reply': '{#0} മറുപടി കാത്തിരിക്കുന്നു',
+  '{#0} unit': '{#0} ഘടകം',
+  '{#0} units': '{#0} ഘടകങ്ങൾ',
+  '{#0} decision': '{#0} തീരുമാനം',
+  '{#0} decisions': '{#0} തീരുമാനങ്ങൾ',
+  '{#0} / {#1}': '{#0} / {#1}',
+  'No. {0}': 'നമ്പർ {0}',
+  'Sent {0}': '{0} അയച്ചു',
+  '{0} {#0}': '{0} {#0}',
+  '{#0} {0}': '{#0} {0}',
+  // ---- Explore the party (visitors)
+  '{#0} districts':
+      '{#0} ജില്ലകൾ',
+  '{#0} area committees':
+      '{#0} ഏരിയ കമ്മിറ്റികൾ',
+  '{0} ({#0})':
+      '{0} ({#0})',
+  '{#0} lakh':
+      '{#0} ലക്ഷം',
+  // ---- Branch picker
+  '{#0} branches':
+      '{#0} ബ്രാഞ്ചുകൾ',
+  // ---- District tiles
+  '{#0} areas':
+      '{#0} ഏരിയകൾ',
+  // ---- Kerala map
+  'District Secretary · {0}':
+      'ജില്ലാ സെക്രട്ടറി · {0}',
+  // ---- Public forms: issue, volunteer, donate
+  'Your report has gone to {0}. A party worker will call you on +91 {#0}.':
+      'നിങ്ങളുടെ റിപ്പോർട്ട് {0}-ലേക്ക് അയച്ചു. ഒരു പാർട്ടി പ്രവർത്തകൻ +91 {#0} എന്ന നമ്പറിൽ നിങ്ങളെ വിളിക്കും.',
+  'Your offer has gone to {0}. Someone from the branch will call you on +91 {#0}.':
+      'നിങ്ങളുടെ താൽപ്പര്യം {0}-ലേക്ക് അയച്ചു. ബ്രാഞ്ചിൽ നിന്ന് ഒരാൾ +91 {#0} എന്ന നമ്പറിൽ വിളിക്കും.',
+  // ---- Member records: add, edit, transfer, status, positions
+  '{0} added to the rolls.':
+      '{0} പട്ടികയിൽ ചേർത്തു.',
+  'Transfer {0}?':
+      '{0}-നെ മാറ്റണോ?',
+  'Position on {0}':
+      '{0}-ലെ സ്ഥാനം',
+  'Take off {0}':
+      '{0}-ൽ നിന്ന് ഒഴിവാക്കുക',
+  'Add to {0}':
+      '{0}-ൽ ചേർക്കുക',
+  'Now in {0}':
+      'ഇപ്പോൾ {0}-ൽ',
+  'No mobile number on record for {0}.':
+      '{0}-ന്റെ മൊബൈൽ നമ്പർ രേഖയിലില്ല.',
+  'Member since {#0}':
+      '{#0} മുതൽ അംഗം',
+  'since {#0}':
+      '{#0} മുതൽ',
+  '{0} approved and added to the branch.':
+      '{0}-ന്റെ അപേക്ഷ അംഗീകരിച്ച് ബ്രാഞ്ചിൽ ചേർത്തു.',
+  '{0}’s membership renewed.':
+      '{0}-ന്റെ അംഗത്വം പുതുക്കി.',
+  'This mobile number already belongs to a member ({0}). Check with the applicant.':
+      'ഈ മൊബൈൽ നമ്പർ ഇതിനകം ഒരു അംഗത്തിന്റേതാണ് ({0}). അപേക്ഷകനോട് ചോദിക്കുക.',
+  // ---- State circulars
+  'Reply in {#0} days':
+      '{#0} ദിവസത്തിനകം മറുപടി',
+  'Overdue by {#0} days':
+      '{#0} ദിവസം വൈകി',
+  'Edited · v{#0}':
+      'തിരുത്തി · പതിപ്പ് {#0}',
+  'From the State Committee to {0}.':
+      'സംസ്ഥാന കമ്മിറ്റിയിൽ നിന്ന് {0} സെക്രട്ടറിക്ക്.',
+  'Reaches the secretaries of up to {#0} committees at once':
+      'ഒറ്റയടിക്ക് {#0} വരെ കമ്മിറ്റികളുടെ സെക്രട്ടറിമാരിലേക്ക് എത്തും',
+  'It goes to the secretaries of {#0} committees now. You can edit it later; every version is kept.':
+      'ഇത് ഇപ്പോൾ {#0} കമ്മിറ്റികളുടെ സെക്രട്ടറിമാർക്ക് ലഭിക്കും. പിന്നീട് തിരുത്താം; എല്ലാ പതിപ്പുകളും സൂക്ഷിക്കും.',
+  'Saved as version {#0}.':
+      'പതിപ്പ് {#0} ആയി സൂക്ഷിച്ചു.',
+  'Circular sent to {#0} committees.':
+      'സർക്കുലർ {#0} കമ്മിറ്റികൾക്ക് അയച്ചു.',
+  'Editing {0}':
+      '{0} തിരുത്തുന്നു',
+  '{#0} words':
+      '{#0} വാക്കുകൾ',
+  'Goes to {#0} committee secretaries.':
+      '{#0} കമ്മിറ്റി സെക്രട്ടറിമാർക്ക് ലഭിക്കും.',
+  'Save version {#0}':
+      'പതിപ്പ് {#0} സൂക്ഷിക്കുക',
+  'Send to {#0} committees':
+      '{#0} കമ്മിറ്റികൾക്ക് അയയ്ക്കുക',
+  'Version {#0}':
+      'പതിപ്പ് {#0}',
+  'The secretaries of all {0} committees':
+      'എല്ലാ {0} കമ്മിറ്റികളുടെയും സെക്രട്ടറിമാർക്ക്',
+  'To: {0}':
+      'സ്വീകർത്താക്കൾ: {0}',
+  'Please acknowledge and report action by {0}.':
+      '{0}-നകം കൈപ്പറ്റൽ അറിയിക്കുകയും നടപടി റിപ്പോർട്ട് ചെയ്യുകയും ചെയ്യുക.',
+  '{#0} of {#1} committees replied':
+      '{#1} കമ്മിറ്റികളിൽ {#0} എണ്ണം മറുപടി നൽകി',
+  'All {#0}':
+      'എല്ലാം {#0}',
+  'Not replied {#0}':
+      'മറുപടി ഇല്ല {#0}',
+  'Acknowledged {#0}':
+      'കൈപ്പറ്റി {#0}',
+  'Acted on {#0}':
+      'നടപടി സ്വീകരിച്ചു {#0}',
+  'Opened {0}':
+      '{0}-ന് തുറന്നു',
+  'Issued to {0}':
+      '{0}-ലേക്ക് അയച്ചു',
+  'Edited: {0}':
+      'തിരുത്തി: {0}',
+  '{0} opened it':
+      '{0} തുറന്നു',
+  '{0} acknowledged':
+      '{0} കൈപ്പറ്റൽ അറിയിച്ചു',
+  '{0} acted on it':
+      '{0} നടപടി സ്വീകരിച്ചു',
+  '{0} withdrew its reply':
+      '{0} മറുപടി പിൻവലിച്ചു',
+  'Hide version {#0}':
+      'പതിപ്പ് {#0} മറയ്ക്കുക',
+  'Show version {#0}':
+      'പതിപ്പ് {#0} കാണുക',
+  'Reply for {0}':
+      '{0}-നു വേണ്ടി മറുപടി',
+  // ---- Circulars one way (seen, due by)
+  'Due in {#0} days':
+      '{#0} ദിവസത്തിനകം',
+  'Was due {0}':
+      '{0}-ന് ആയിരുന്നു',
+  'Seen by {#0} of {#1} committees':
+      '{#1} കമ്മിറ്റികളിൽ {#0} എണ്ണം കണ്ടു',
+  'Due by {0}':
+      '{0}-നകം പൂർത്തിയാക്കണം',
+  'To be carried out by {0}.':
+      '{0}-നകം നടപ്പാക്കണം.',
+  'Seen {#0}':
+      'കണ്ടു {#0}',
+  'Not seen yet {#0}':
+      'കണ്ടിട്ടില്ല {#0}',
+  'Read {0}':
+      'വായിച്ചത് {0}',
+  '{#0} new':
+      '{#0} പുതിയത്',
+  // ---- Official committee counts
+  '{#0} of these are set up in the app so far; the rest receive it once their secretary is added.':
+      'ഇവയിൽ {#0} എണ്ണമാണ് ഇതുവരെ ആപ്പിൽ ചേർത്തിട്ടുള്ളത്; ബാക്കിയുള്ളവയ്ക്ക് അവയുടെ സെക്രട്ടറിയെ ചേർക്കുന്നതോടെ ലഭിക്കും.',
+  // ---- Circular compose redesign
+  'Still needed: {0}':
+      'ഇനിയും വേണ്ടത്: {0}',
+  'Already sent to {#0} committees. Who receives it cannot be changed.':
+      'ഇതിനകം {#0} കമ്മിറ്റികൾക്ക് അയച്ചു. സ്വീകർത്താക്കളെ മാറ്റാനാവില്ല.',
+  'Party count, {0} ({1})':
+      'പാർട്ടിയുടെ കണക്ക്, {0} ({1})',
+  'Only {#0} of these committees are set up in the app yet, so only they receive it now. The others get it once their secretary is added.':
+      'ഇവയിൽ {#0} കമ്മിറ്റികൾ മാത്രമേ ഇതുവരെ ആപ്പിൽ ചേർത്തിട്ടുള്ളൂ; അവയ്ക്കാണ് ഇപ്പോൾ ലഭിക്കുക. മറ്റുള്ളവയ്ക്ക് അവയുടെ സെക്രട്ടറിയെ ചേർക്കുന്നതോടെ ലഭിക്കും.',
+  '{#0} committee secretaries':
+      '{#0} കമ്മിറ്റി സെക്രട്ടറിമാർ',
+  'Complete by {0}':
+      '{0}-നകം പൂർത്തിയാക്കണം',
+  '{#0} seen':
+      '{#0} കണ്ടു',
+  'delivered to {#0}':
+      '{#0} കമ്മിറ്റികൾക്ക് ലഭിച്ചു',
+  '{#0} of {#1} have opened it':
+      '{#1}-ൽ {#0} പേർ തുറന്നു',
+  'Delivered to {#0} committees in the app':
+      'ആപ്പിലുള്ള {#0} കമ്മിറ്റികൾക്ക് ലഭിച്ചു',
+  // ---- Circular drafts, attachments, search, sharing, alerts
+  '{#0} NEW CIRCULARS':
+      '{#0} പുതിയ സർക്കുലറുകൾ',
+  '+{#0} more':
+      '+{#0} കൂടി',
+  'New circular: {0}':
+      'പുതിയ സർക്കുലർ: {0}',
+  '{#0} attachments':
+      '{#0} ഫയലുകൾ',
+  'Attachments ({#0})':
+      'ഫയലുകൾ ({#0})',
+  '{#0} drafts not sent yet':
+      'അയയ്ക്കാത്ത {#0} ഡ്രാഫ്റ്റുകൾ',
+  '{#0} files':
+      '{#0} ഫയലുകൾ',
+  'No circular matches “{0}”.':
+      '“{0}” എന്നതുമായി ചേരുന്ന സർക്കുലർ ഇല്ല.',
+  // ---- Meetings switched off
+  'You can follow everything in {0}. The secretary receives the State circulars and keeps the member records.':
+      '{0}-ലെ എല്ലാ കാര്യങ്ങളും നിങ്ങൾക്ക് കാണാം. സംസ്ഥാന സർക്കുലറുകൾ സ്വീകരിക്കുന്നതും അംഗങ്ങളുടെ രേഖകൾ സൂക്ഷിക്കുന്നതും സെക്രട്ടറിയാണ്.',
+  // ---- Dashboard redesign
+  '{#0} to contact':
+      '{#0} പേരെ ബന്ധപ്പെടാം',
+  '{#0} waiting for review':
+      '{#0} പരിശോധനയ്ക്ക്',
+  'Reading by {0}':
+      '{0} തിരിച്ചുള്ള വായന',
+  'Party count, {0} ({1}) · {#2} set up in the app so far':
+      'പാർട്ടിയുടെ കണക്ക്, {0} ({1}) · ഇതുവരെ ആപ്പിൽ {#2}',
+  'Sent {0} · {1}':
+      '{0} അയച്ചു · {1}',
+  '{#0} of {#1} committees have opened it':
+      '{#1} കമ്മിറ്റികളിൽ {#0} എണ്ണം തുറന്നു',
+  '{#0} sent this year':
+      'ഈ വർഷം {#0} അയച്ചു',
+  '{#0} still current':
+      '{#0} നിലവിലുള്ളവ',
+  '{#0} drafts waiting':
+      '{#0} ഡ്രാഫ്റ്റുകൾ ബാക്കി',
+  '{#0} new circulars':
+      '{#0} പുതിയ സർക്കുലറുകൾ',
+  '{#0} from the State Committee · {#1} still current':
+      'സംസ്ഥാന കമ്മിറ്റിയിൽ നിന്ന് {#0} · {#1} നിലവിലുള്ളവ',
+  'Opened {#0} of {#1} circulars sent':
+      'അയച്ച {#1}-ൽ {#0} തുറന്നു',
+  // ---- Kerala reading map
+  'Opened {#0} of {#1}':
+      '{#1}-ൽ {#0} തുറന്നു',
+  'Only {0}':
+      '{0} മാത്രം',
+  // ---- Compact counts and clearer labels
+  'Sent in {#0}':
+      '{#0}-ൽ അയച്ചത്',
+  'Reaches up to {#0} committee secretaries at once':
+      'ഒറ്റയടിക്ക് {#0} വരെ കമ്മിറ്റി സെക്രട്ടറിമാരിലെത്തും',
+  'Party figures · {0}':
+      'പാർട്ടി കണക്ക് · {0}',
+  '{#0} opened circulars':
+      '{#0} സർക്കുലറുകൾ തുറന്നു',
+  // ---- Premium Party and Circulars screens
+  '{#0} of {#1} committees':
+      '{#1}-ൽ {#0} കമ്മിറ്റികൾ',
+  '{#0} still to open it':
+      '{#0} എണ്ണം ഇനിയും തുറക്കാനുണ്ട്',
+  'Show all {#0}':
+      'എല്ലാ {#0}-ഉം കാണിക്കുക',
+};
+
+// ------------------------------------------------------------- exact strings
+
+const Map<String, String> _exact = {
+  // Crowded houses
+  'Crowded houses': 'തിരക്കുള്ള വീടുകൾ',
+  'Many voters on one house number': 'ഒരേ വീട്ടുനമ്പറിൽ നിരവധി വോട്ടർമാർ',
+  'House numbers with many voters': 'നിരവധി വോട്ടർമാരുള്ള വീട്ടുനമ്പറുകൾ',
+  'A big joint family is normal. Many voters under different house names on one number is worth a visit: the number may be wrong, or some may not live there.': 'വലിയ കൂട്ടുകുടുംബം സാധാരണമാണ്. ഒരേ നമ്പറിൽ വ്യത്യസ്ത വീട്ടുപേരുകളിൽ നിരവധി വോട്ടർമാരുണ്ടെങ്കിൽ നേരിട്ട് പോയി നോക്കണം: നമ്പർ തെറ്റാകാം, ചിലർ അവിടെ താമസിക്കുന്നില്ലായിരിക്കാം.',
+  'Voters without a house number (0/ or blank) are not counted here.': 'വീട്ടുനമ്പർ ഇല്ലാത്തവരെ (0/ അല്ലെങ്കിൽ ശൂന്യം) ഇവിടെ എണ്ണുന്നില്ല.',
+  'At least': 'കുറഞ്ഞത്',
+  'No house number has this many voters.': 'ഇത്രയും വോട്ടർമാരുള്ള വീട്ടുനമ്പർ ഇല്ല.',
+  'house numbers': 'വീട്ടുനമ്പറുകൾ',
+  'with different house names': 'വ്യത്യസ്ത വീട്ടുപേരുകളോടെ',
+  // Possible duplicate voters
+  'Possible duplicates': 'ഇരട്ടിപ്പ് സാധ്യത',
+  'Same name, relative and age listed twice': 'ഒരേ പേര്, ബന്ധു, പ്രായം രണ്ടിടത്ത്',
+  'How they are found': 'എങ്ങനെ കണ്ടെത്തുന്നു',
+  'Same voter ID (EPIC) listed twice: almost surely a duplicate.': 'ഒരേ വോട്ടർ ഐഡി (EPIC) രണ്ടുതവണ: മിക്കവാറും ഇരട്ടിപ്പ് തന്നെ.',
+  'Same name, same relative, same gender, age a year apart or less.': 'ഒരേ പേര്, ഒരേ ബന്ധു, ഒരേ ലിംഗം, പ്രായവ്യത്യാസം ഒരു വർഷമോ അതിൽ കുറവോ.',
+  'Two people can share a name. Check each one on the ground before filing an objection (Form 7).': 'രണ്ടുപേർക്ക് ഒരേ പേര് ഉണ്ടാകാം. ആക്ഷേപം (ഫോം 7) നൽകുന്നതിന് മുമ്പ് ഓരോരുത്തരെയും നേരിട്ട് പരിശോധിക്കുക.',
+  'No possible duplicates found in this roll.': 'ഈ പട്ടികയിൽ ഇരട്ടിപ്പ് സാധ്യത കണ്ടെത്തിയില്ല.',
+  'to check': 'പരിശോധിക്കാൻ',
+  'same voter ID': 'ഒരേ വോട്ടർ ഐഡി',
+  'Same voter ID': 'ഒരേ വോട്ടർ ഐഡി',
+  'Same name, same house': 'ഒരേ പേര്, ഒരേ വീട്',
+  'Same name, different place': 'ഒരേ പേര്, വേറെ സ്ഥലം',
+  'Same booth': 'ഒരേ ബൂത്ത്',
+  // Local issues (members)
+  'Report a problem': 'പ്രശ്നം അറിയിക്കുക',
+  'Local issues': 'പ്രാദേശിക പ്രശ്നങ്ങൾ',
+  'Report a problem in your area': 'നിങ്ങളുടെ പ്രദേശത്തെ പ്രശ്നം അറിയിക്കുക',
+  'Tell the party about a problem in your area. The committee follows it up and replies here.': 'നിങ്ങളുടെ പ്രദേശത്തെ പ്രശ്നം പാർട്ടിയെ അറിയിക്കുക. കമ്മിറ്റി ഇടപെട്ട് ഇവിടെ മറുപടി നൽകും.',
+  'Reported to us': 'ഞങ്ങൾക്ക് ലഭിച്ചവ',
+  'My reports': 'എന്റെ പരാതികൾ',
+  'No issues reported to your committee yet.': 'നിങ്ങളുടെ കമ്മിറ്റിക്ക് ഇതുവരെ പ്രശ്നങ്ങളൊന്നും ലഭിച്ചിട്ടില്ല.',
+  'When members report a problem in their area, it appears here.': 'അംഗങ്ങൾ അവരുടെ പ്രദേശത്തെ പ്രശ്നങ്ങൾ അറിയിക്കുമ്പോൾ അത് ഇവിടെ കാണാം.',
+  'You have not reported any issue yet.': 'നിങ്ങൾ ഇതുവരെ ഒരു പ്രശ്നവും അറിയിച്ചിട്ടില്ല.',
+  'Tap "Report an issue" to tell the committee about a problem in your area.': 'പ്രദേശത്തെ പ്രശ്നം കമ്മിറ്റിയെ അറിയിക്കാൻ "പ്രശ്നം അറിയിക്കുക" അമർത്തുക.',
+  'Reply from the committee': 'കമ്മിറ്റിയുടെ മറുപടി',
+  'Reply to the member': 'അംഗത്തിന് മറുപടി',
+  'What is being done?': 'എന്ത് നടപടിയാണ് എടുക്കുന്നത്?',
+  'Send reply': 'മറുപടി അയയ്ക്കുക',
+  'Reply sent.': 'മറുപടി അയച്ചു.',
+  'Edit reply': 'മറുപടി തിരുത്തുക',
+  'Welfare & pension': 'ക്ഷേമം, പെൻഷൻ',
+  'Where? (optional)': 'എവിടെ? (ആവശ്യമെങ്കിൽ)',
+  'Ward, road, landmark': 'വാർഡ്, റോഡ്, അടയാളം',
+  'What is the problem?': 'എന്താണ് പ്രശ്നം?',
+  'Who is affected, since when': 'ആരെയാണ് ബാധിക്കുന്നത്, എന്നുമുതൽ',
+  'Describe the problem in a few words.': 'പ്രശ്നം കുറച്ച് വാക്കുകളിൽ എഴുതുക.',
+  'Send to the committee': 'കമ്മിറ്റിക്ക് അയയ്ക്കുക',
+  'The committee will follow it up.': 'കമ്മിറ്റി തുടർനടപടി സ്വീകരിക്കും.',
+  'Could not send. Check your connection and try again.': 'അയയ്ക്കാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  // Posters & videos (share kit)
+  'Posters & videos': 'പോസ്റ്ററുകളും വീഡിയോകളും',
+  'Share on social media': 'സോഷ്യൽ മീഡിയയിൽ പങ്കിടാം',
+  'Share the party’s posters and videos on WhatsApp, Facebook and Instagram.': 'പാർട്ടിയുടെ പോസ്റ്ററുകളും വീഡിയോകളും WhatsApp, Facebook, Instagram എന്നിവയിൽ പങ്കിടുക.',
+  'Poster': 'പോസ്റ്റർ',
+  'Posters': 'പോസ്റ്ററുകൾ',
+  'Video': 'വീഡിയോ',
+  'Watch': 'കാണുക',
+  'Add for sharing': 'പങ്കിടാൻ ചേർക്കുക',
+  'Choose the poster': 'പോസ്റ്റർ തിരഞ്ഞെടുക്കുക',
+  'Choose the poster picture.': 'പോസ്റ്റർ ചിത്രം തിരഞ്ഞെടുക്കുക.',
+  'Cover picture (optional)': 'കവർ ചിത്രം (ആവശ്യമെങ്കിൽ)',
+  'Without one, the YouTube picture is used.': 'ഇല്ലെങ്കിൽ YouTube ചിത്രം ഉപയോഗിക്കും.',
+  'Video link': 'വീഡിയോ ലിങ്ക്',
+  'Paste the video link.': 'വീഡിയോ ലിങ്ക് ചേർക്കുക.',
+  'Write a title.': 'തലക്കെട്ട് എഴുതുക.',
+  'Text to send with it (optional)': 'ഒപ്പം അയയ്ക്കേണ്ട വാചകം (ആവശ്യമെങ്കിൽ)',
+  'Message, hashtags…': 'സന്ദേശം, ഹാഷ്ടാഗുകൾ…',
+  'Show to members': 'അംഗങ്ങൾക്ക് കാണിക്കുക',
+  'Hide from members': 'അംഗങ്ങളിൽ നിന്ന് മറയ്ക്കുക',
+  'Hidden from members.': 'അംഗങ്ങളിൽ നിന്ന് മറച്ചു.',
+  'Now shown to members.': 'ഇപ്പോൾ അംഗങ്ങൾക്ക് കാണാം.',
+  'Post for members': 'അംഗങ്ങൾക്കായി പോസ്റ്റ് ചെയ്യുക',
+  'Posted for members.': 'അംഗങ്ങൾക്കായി പോസ്റ്റ് ചെയ്തു.',
+  'Nothing to share yet.': 'പങ്കിടാൻ ഇതുവരെ ഒന്നുമില്ല.',
+  'Posters and videos from the party will appear here.': 'പാർട്ടിയുടെ പോസ്റ്ററുകളും വീഡിയോകളും ഇവിടെ വരും.',
+  'Tap Add to post a poster or a video for members to share.': 'അംഗങ്ങൾക്ക് പങ്കിടാൻ പോസ്റ്ററോ വീഡിയോയോ ചേർക്കാൻ "ചേർക്കുക" അമർത്തുക.',
+  'Remove this poster?': 'ഈ പോസ്റ്റർ നീക്കണോ?',
+  'Remove this video?': 'ഈ വീഡിയോ നീക്കണോ?',
+  'Removed.': 'നീക്കി.',
+  'Text copied': 'വാചകം പകർത്തി',
+  'Text copied.': 'വാചകം പകർത്തി.',
+  'Paste it into your post if it does not appear.': 'പോസ്റ്റിൽ വന്നില്ലെങ്കിൽ പേസ്റ്റ് ചെയ്യുക.',
+  'Could not load.': 'ലോഡ് ചെയ്യാനായില്ല.',
+  'Could not save': 'സേവ് ചെയ്യാനായില്ല',
+  'Could not share': 'പങ്കിടാനായില്ല',
+  // Videos (YouTube)
+  'Videos': 'വീഡിയോകൾ',
+  'Latest videos from the party’s YouTube channels.': 'പാർട്ടിയുടെ YouTube ചാനലുകളിലെ പുതിയ വീഡിയോകൾ.',
+  'Open channel': 'ചാനൽ തുറക്കുക',
+  'Open YouTube': 'YouTube തുറക്കുക',
+  'No videos yet.': 'വീഡിയോകൾ ഇതുവരെ ഇല്ല.',
+  'Could not load the videos.': 'വീഡിയോകൾ ലോഡ് ചെയ്യാനായില്ല.',
+  'Check the internet connection and try again.': 'ഇന്റർനെറ്റ് കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  // Circular addressee lists
+  'District, Area and Local': 'ജില്ലാ, ഏരിയ, ലോക്കൽ',
+  'District and Area': 'ജില്ലാ, ഏരിയ',
+  'Area and Local': 'ഏരിയ, ലോക്കൽ',
+  'District and Local': 'ജില്ലാ, ലോക്കൽ',
+  ...geoExact,
+  // ---- Brand
+  'Visit Fort Kochi branches about the house-visit campaign': 'ഗൃഹസന്ദർശന പ്രചാരണത്തെക്കുറിച്ച് ഫോർട്ട് കൊച്ചി ബ്രാഞ്ചുകൾ സന്ദർശിക്കുക',
+  'Collect membership renewal figures from Palluruthy': 'പള്ളുരുത്തിയിൽ നിന്ന് അംഗത്വം പുതുക്കൽ കണക്കുകൾ ശേഖരിക്കുക',
+  'Committee member': 'കമ്മിറ്റി അംഗം',
+  'View only': 'കാണാൻ മാത്രം',
+  'The committee secretary replies to circulars on behalf of the committee.': 'കമ്മിറ്റിക്കു വേണ്ടി സർക്കുലറുകൾക്ക് കമ്മിറ്റി സെക്രട്ടറി മറുപടി നൽകും.',
+  'Each secretary sees their own committee and every unit below it, and nothing above. A committee member sees the same but only follows it. A branch member sees only their own branch.': 'ഓരോ സെക്രട്ടറിക്കും സ്വന്തം കമ്മിറ്റിയും താഴെയുള്ള എല്ലാ ഘടകങ്ങളും കാണാം; മുകളിലുള്ളവ കാണാനാവില്ല. കമ്മിറ്റി അംഗത്തിന് ഇവയെല്ലാം കാണാം, മാറ്റം വരുത്താനാവില്ല. ബ്രാഞ്ച് അംഗത്തിന് സ്വന്തം ബ്രാഞ്ച് മാത്രം.',
+  'Demo numbers: 9000000001 to 9000000005 (secretaries, State down to branch), 9000000006 (branch member) and 9000000007 (Kochi Area Committee member).': 'ഡെമോ നമ്പറുകൾ: 9000000001 മുതൽ 9000000005 വരെ (സംസ്ഥാനം മുതൽ ബ്രാഞ്ച് വരെയുള്ള സെക്രട്ടറിമാർ), 9000000006 (ബ്രാഞ്ച് അംഗം), 9000000007 (കൊച്ചി ഏരിയ കമ്മിറ്റി അംഗം).',
+  'Today': 'ഇന്ന്',
+  'Tomorrow': 'നാളെ',
+  'Yesterday': 'ഇന്നലെ',
+  'health': 'സ്കോർ',
+  'Language · ഭാഷ': 'ഭാഷ · Language',
+  'CPI(M) Kerala': 'സി.പി.ഐ(എം) കേരളം',
+  'CPI(M)': 'സി.പി.ഐ(എം)',
+  'COMMUNIST PARTY OF INDIA\n(MARXIST)': 'കമ്മ്യൂണിസ്റ്റ് പാർട്ടി ഓഫ് ഇന്ത്യ\n(മാർക്സിസ്റ്റ്)',
+  'COMMUNIST PARTY\nOF INDIA (MARXIST)': 'കമ്മ്യൂണിസ്റ്റ് പാർട്ടി\nഓഫ് ഇന്ത്യ (മാർക്സിസ്റ്റ്)',
+  'CPI(M) MEMBERSHIP': 'സി.പി.ഐ(എം) അംഗത്വം',
+
+  // ---- Home
+  'Latest News': 'പുതിയ വാർത്തകൾ',
+  'View All': 'എല്ലാം',
+  'Upcoming Events': 'വരുന്ന പരിപാടികൾ',
+  'View Calendar': 'കലണ്ടർ',
+  'What We Stand For': 'ഞങ്ങളുടെ നിലപാടുകൾ',
+  'What we stand for': 'ഞങ്ങളുടെ നിലപാടുകൾ',
+  'Read': 'വായിക്കുക',
+  'Photo Gallery': 'ഫോട്ടോ ഗാലറി',
+  'Together\nfor a Democratic,\nSocialist Kerala': 'ഒരു ജനാധിപത്യ,\nസോഷ്യലിസ്റ്റ്\nകേരളത്തിനായി',
+  'People • Progress • Equality': 'ജനങ്ങൾ • പുരോഗതി • സമത്വം',
+  'Updates': 'വാർത്തകൾ',
+  'News & Media': 'മാധ്യമങ്ങൾ',
+  'Events': 'പരിപാടികൾ',
+  'Programmes': 'കലണ്ടർ',
+  'Public\nServices': 'പൊതു\nസേവനങ്ങൾ',
+  'Report an Issue': 'പരാതി നൽകുക',
+  'Membership': 'അംഗത്വം',
+  'Join / Renew': 'ചേരുക / പുതുക്കുക',
+  'Sign in': 'ലോഗിൻ',
+  'Circulars': 'സർക്കുലറുകൾ',
+  'Donate': 'സംഭാവന',
+  'Know More': 'കൂടുതൽ അറിയാം',
+  'View': 'കാണുക',
+  'No meetings scheduled yet': 'യോഗങ്ങൾ നിശ്ചയിച്ചിട്ടില്ല',
+  'Schedule': 'നിശ്ചയിക്കുക',
+  'Home': 'ഹോം',
+  'News': 'വാർത്ത',
+  'Join': 'ചേരൂ',
+  'Voter': 'വോട്ടർ',
+  'Party': 'പാർട്ടി',
+  'Meetings': 'യോഗങ്ങൾ',
+  'Tasks': 'ചുമതലകൾ',
+
+  // ---- Donate
+  'Party fund': 'പാർട്ടി ഫണ്ട്',
+  'Relief fund': 'ദുരിതാശ്വാസ ഫണ്ട്',
+  'Election fund': 'തിരഞ്ഞെടുപ്പ് ഫണ്ട്',
+  'Card': 'കാർഡ്',
+  'Net banking': 'നെറ്റ് ബാങ്കിങ്',
+  'Enter an amount of ₹10 or more': 'കുറഞ്ഞത് ₹10 നൽകുക',
+  'Enter your name': 'പേര് നൽകുക',
+  'Enter a 10-digit mobile number': '10 അക്ക മൊബൈൽ നമ്പർ നൽകുക',
+  'PAN looks like ABCDE1234F': 'PAN ഈ രൂപത്തിലാണ്: ABCDE1234F',
+  'Please confirm to continue': 'തുടരാൻ ദയവായി സ്ഥിരീകരിക്കുക',
+  'Please complete the highlighted fields.': 'അടയാളപ്പെടുത്തിയ ഭാഗങ്ങൾ പൂരിപ്പിക്കുക.',
+  'Payment not connected yet': 'പണമടയ്ക്കൽ ഇതുവരെ ബന്ധിപ്പിച്ചിട്ടില്ല',
+  'OK': 'ശരി',
+  'Back': 'തിരികെ',
+  'Support the Party’s work among the people of Kerala.':
+      'കേരളത്തിലെ ജനങ്ങൾക്കിടയിലുള്ള പാർട്ടി പ്രവർത്തനങ്ങളെ പിന്തുണയ്ക്കൂ.',
+  'Contribute to': 'സംഭാവന ഏതിലേക്ക്',
+  'Amount': 'തുക',
+  'Other': 'മറ്റ് തുക',
+  'Amount in ₹': 'തുക (₹)',
+  'Your details': 'നിങ്ങളുടെ വിവരങ്ങൾ',
+  'Full name': 'മുഴുവൻ പേര്',
+  'Mobile number': 'മൊബൈൽ നമ്പർ',
+  'Email for receipt (optional)': 'രസീതിനുള്ള ഇമെയിൽ (നിർബന്ധമില്ല)',
+  'PAN (optional)': 'PAN (നിർബന്ധമില്ല)',
+  'Needed for a tax-deduction receipt': 'നികുതിയിളവ് രസീതിന് ആവശ്യമാണ്',
+  'Pay with': 'പണമടയ്ക്കുന്ന രീതി',
+  'I am a citizen of India and this contribution is from my own funds.':
+      'ഞാൻ ഇന്ത്യൻ പൗരനാണ്; ഈ സംഭാവന എന്റെ സ്വന്തം പണത്തിൽ നിന്നാണ്.',
+
+  // ---- News & public pages
+  'Party News': 'പാർട്ടി വാർത്ത',
+  'State Committee': 'സംസ്ഥാന കമ്മിറ്റി',
+  'Statement': 'പ്രസ്താവന',
+  'People’s welfare remains our commitment: CPI(M)':
+      'ജനക്ഷേമം തന്നെയാണ് ഞങ്ങളുടെ പ്രതിബദ്ധത: സി.പി.ഐ(എം)',
+  'Public outreach campaign expands across all 14 districts':
+      'ജനസമ്പർക്ക പ്രചാരണം 14 ജില്ലകളിലേക്കും വ്യാപിക്കുന്നു',
+  'Strengthening local self-governance and cooperative sector':
+      'തദ്ദേശ സ്വയംഭരണവും സഹകരണ മേഖലയും ശക്തിപ്പെടുത്തുന്നു',
+  'Public meeting on local development': 'പ്രാദേശിക വികസനത്തെക്കുറിച്ച് പൊതുയോഗം',
+  'Town Hall, Ernakulam': 'ടൗൺ ഹാൾ, എറണാകുളം',
+  'An open meeting on local body development plans. Everyone is welcome to attend and raise questions.':
+      'തദ്ദേശ സ്ഥാപനങ്ങളുടെ വികസന പദ്ധതികളെക്കുറിച്ചുള്ള തുറന്ന യോഗം. എല്ലാവർക്കും പങ്കെടുക്കാം, ചോദ്യങ്ങൾ ഉന്നയിക്കാം.',
+  'Blood donation camp': 'രക്തദാന ക്യാമ്പ്',
+  'Voluntary blood donation camp with the district blood bank. Donors should be 18 or older and in good health.':
+      'ജില്ലാ ബ്ലഡ് ബാങ്കുമായി ചേർന്ന് സന്നദ്ധ രക്തദാന ക്യാമ്പ്. ദാതാക്കൾക്ക് 18 വയസ്സ് പൂർത്തിയായിരിക്കണം, നല്ല ആരോഗ്യവും വേണം.',
+  'Study class: The Constitution of India': 'പഠന ക്ലാസ്: ഇന്ത്യൻ ഭരണഘടന',
+  'An introductory study class on the Constitution of India, open to students and the public.':
+      'ഇന്ത്യൻ ഭരണഘടനയെക്കുറിച്ചുള്ള ആമുഖ പഠന ക്ലാസ്. വിദ്യാർത്ഥികൾക്കും പൊതുജനങ്ങൾക്കും പങ്കെടുക്കാം.',
+  'Describe the issue in a sentence or two': 'പ്രശ്നം ഒന്നോ രണ്ടോ വാചകത്തിൽ വിവരിക്കുക',
+  'Choose the branch for your area': 'നിങ്ങളുടെ പ്രദേശത്തെ ബ്രാഞ്ച് തിരഞ്ഞെടുക്കുക',
+  'Report an issue': 'പരാതി അറിയിക്കുക',
+  'Tell the local branch about a problem in your area: roads, water, ration, pensions or anything else. A party worker will follow up.':
+      'റോഡ്, കുടിവെള്ളം, റേഷൻ, പെൻഷൻ തുടങ്ങി നിങ്ങളുടെ പ്രദേശത്തെ ഏത് പ്രശ്നവും പ്രാദേശിക ബ്രാഞ്ചിനെ അറിയിക്കൂ. ഒരു പാർട്ടി പ്രവർത്തകൻ തുടർനടപടി സ്വീകരിക്കും.',
+  'What is the issue?': 'എന്താണ് പ്രശ്നം?',
+  'Describe it and where it is': 'പ്രശ്നവും സ്ഥലവും വിവരിക്കുക',
+  'Your area (branch)': 'നിങ്ങളുടെ പ്രദേശം (ബ്രാഞ്ച്)',
+  'Choose the branch near you': 'അടുത്തുള്ള ബ്രാഞ്ച് തിരഞ്ഞെടുക്കുക',
+  'Your name': 'നിങ്ങളുടെ പേര്',
+  'Your name and number are shared only with the branch, to follow up on this issue.':
+      'ഈ പ്രശ്നത്തിൽ തുടർനടപടിക്കായി മാത്രം നിങ്ങളുടെ പേരും നമ്പറും ബ്രാഞ്ചുമായി പങ്കിടും.',
+  'Send to branch': 'ബ്രാഞ്ചിലേക്ക് അയയ്ക്കുക',
+  'The full story will appear here once the app is connected to the party news feed.':
+      'ആപ്പ് പാർട്ടി വാർത്താ ഫീഡുമായി ബന്ധിപ്പിച്ചാൽ മുഴുവൻ വാർത്തയും ഇവിടെ കാണാം.',
+  'Organised by': 'സംഘാടകർ',
+  'About': 'വിവരം',
+  'Venue': 'സ്ഥലം',
+
+  // ---- Login
+  'Enter your 10-digit mobile number': 'നിങ്ങളുടെ 10 അക്ക മൊബൈൽ നമ്പർ നൽകുക',
+  'That code is not right. Try again.': 'കോഡ് തെറ്റാണ്. വീണ്ടും ശ്രമിക്കുക.',
+  'Number not registered': 'നമ്പർ രജിസ്റ്റർ ചെയ്തിട്ടില്ല',
+  'Only party members registered with a branch can log in. You can apply for membership, or explore the app as a visitor.':
+      'ബ്രാഞ്ചിൽ രജിസ്റ്റർ ചെയ്ത പാർട്ടി അംഗങ്ങൾക്ക് മാത്രമേ ലോഗിൻ ചെയ്യാനാകൂ. അംഗത്വത്തിന് അപേക്ഷിക്കാം, അല്ലെങ്കിൽ സന്ദർശകനായി ആപ്പ് കണ്ടുനോക്കാം.',
+  'Demo numbers: 9000000001 to 9000000005 (secretaries, State down to branch) and 9000000006 (branch member).':
+      'ഡെമോ നമ്പറുകൾ: 9000000001 മുതൽ 9000000005 വരെ (സംസ്ഥാനം മുതൽ ബ്രാഞ്ച് വരെയുള്ള സെക്രട്ടറിമാർ), 9000000006 (ബ്രാഞ്ച് അംഗം).',
+  'Apply for membership': 'അംഗത്വത്തിന് അപേക്ഷിക്കുക',
+  'Close': 'അടയ്ക്കുക',
+  'Welcome Back': 'വീണ്ടും സ്വാഗതം',
+  'Login to continue your journey\nwith CPI(M)': 'സി.പി.ഐ(എം)-നൊപ്പമുള്ള യാത്ര\nതുടരാൻ ലോഗിൻ ചെയ്യുക',
+  'Mobile Number': 'മൊബൈൽ നമ്പർ',
+  'Sent': 'അയച്ചു',
+  'Get OTP': 'OTP നേടുക',
+  'Enter OTP': 'OTP നൽകുക',
+  'Hide code': 'കോഡ് മറയ്ക്കുക',
+  'Show code': 'കോഡ് കാണിക്കുക',
+  'We will send a 6-digit code': '6 അക്ക കോഡ് അയയ്ക്കും',
+  'Resend OTP': 'OTP വീണ്ടും അയയ്ക്കുക',
+  'Skip for now': 'ഇപ്പോൾ ഒഴിവാക്കുക',
+  'Not a member yet?': 'ഇതുവരെ അംഗമല്ലേ?',
+  'Apply Now': 'അപേക്ഷിക്കൂ',
+  'Login': 'ലോഗിൻ',
+  'For party members': 'പാർട്ടി അംഗങ്ങൾക്ക്',
+  'Sign in with your registered mobile number to see your committee, meetings and tasks.':
+      'കമ്മിറ്റിയും യോഗങ്ങളും ചുമതലകളും കാണാൻ രജിസ്റ്റർ ചെയ്ത മൊബൈൽ നമ്പർ ഉപയോഗിച്ച് ലോഗിൻ ചെയ്യുക.',
+  'Not a member yet? Apply': 'ഇതുവരെ അംഗമല്ലേ? അപേക്ഷിക്കൂ',
+
+  // ---- Join tab
+  'Get involved': 'പങ്കാളിയാകൂ',
+  'Be part of the\nmovement': 'ഈ പ്രസ്ഥാനത്തിന്റെ\nഭാഗമാകൂ',
+  'Join the party, give your time in your area, or support our work.':
+      'പാർട്ടിയിൽ ചേരൂ, നിങ്ങളുടെ പ്രദേശത്ത് സമയം നൽകൂ, അല്ലെങ്കിൽ ഞങ്ങളുടെ പ്രവർത്തനങ്ങളെ പിന്തുണയ്ക്കൂ.',
+  'Choose how you’d like to help': 'എങ്ങനെ സഹായിക്കാമെന്ന് തിരഞ്ഞെടുക്കൂ',
+  'Become a member': 'അംഗമാകൂ',
+  'Apply online. Your local branch will contact you.': 'ഓൺലൈനായി അപേക്ഷിക്കൂ. പ്രാദേശിക ബ്രാഞ്ച് നിങ്ങളെ ബന്ധപ്പെടും.',
+  'Apply now': 'അപേക്ഷിക്കൂ',
+  'Volunteer': 'സന്നദ്ധസേവനം',
+  'Relief work, blood camps, campaigns — give an hour or a weekend.':
+      'ദുരിതാശ്വാസം, രക്തദാന ക്യാമ്പ്, പ്രചാരണം — ഒരു മണിക്കൂറോ ഒരു വാരാന്ത്യമോ നൽകൂ.',
+  'Sign up': 'പേര് നൽകൂ',
+  'Party, relief or election fund': 'പാർട്ടി, ദുരിതാശ്വാസ, തിരഞ്ഞെടുപ്പ് ഫണ്ട്',
+  'Roads, water, ration — tell your branch': 'റോഡ്, വെള്ളം, റേഷൻ — ബ്രാഞ്ചിനെ അറിയിക്കൂ',
+  'What happens after you apply': 'അപേക്ഷിച്ച ശേഷം',
+  'You apply': 'നിങ്ങൾ അപേക്ഷിക്കുന്നു',
+  'Fill a short form with your branch and contact.': 'ബ്രാഞ്ചും ഫോൺ നമ്പറും ചേർത്ത് ചെറിയ ഫോം പൂരിപ്പിക്കൂ.',
+  'Your branch calls you': 'ബ്രാഞ്ച് നിങ്ങളെ വിളിക്കും',
+  'The branch secretary gets in touch.': 'ബ്രാഞ്ച് സെക്രട്ടറി ബന്ധപ്പെടും.',
+  'Meet the branch': 'ബ്രാഞ്ചുമായി കൂടിക്കാഴ്ച',
+  'Attend a branch meeting in your area.': 'നിങ്ങളുടെ പ്രദേശത്തെ ബ്രാഞ്ച് യോഗത്തിൽ പങ്കെടുക്കൂ.',
+  'Decision': 'തീരുമാനം',
+  'The branch shares its decision with you.': 'ബ്രാഞ്ച് തീരുമാനം നിങ്ങളെ അറിയിക്കും.',
+  'Already a member?': 'ഇതിനകം അംഗമാണോ?',
+  'Log in with your registered mobile number.': 'രജിസ്റ്റർ ചെയ്ത മൊബൈൽ നമ്പർ ഉപയോഗിച്ച് ലോഗിൻ ചെയ്യൂ.',
+
+  // ---- News tab
+  'Central Committee': 'കേന്ദ്ര കമ്മിറ്റി',
+  'Central Committee Meeting 16 – 18 Jan 2026': 'കേന്ദ്ര കമ്മിറ്റി യോഗം, 2026 ജനുവരി 16 – 18',
+  'National': 'ദേശീയം',
+  'Statements': 'പ്രസ്താവനകൾ',
+  'CPI(M) begins massive 50,000-strong march from Charoti to Palghar in Maharashtra':
+      'മഹാരാഷ്ട്രയിൽ ചാരോട്ടി മുതൽ പാൽഘർ വരെ 50,000 പേരുടെ ബഹുജന മാർച്ചിന് സി.പി.ഐ(എം) തുടക്കമിട്ടു',
+  'Solidarity': 'ഐക്യദാർഢ്യം',
+  'Left parties observe June 17 as National Day of Solidarity with Palestine':
+      'ജൂൺ 17 പലസ്തീൻ ഐക്യദാർഢ്യ ദേശീയ ദിനമായി ഇടതുപാർട്ടികൾ ആചരിച്ചു',
+  'Thousands voice opposition to the implementation of the Citizenship Amendment Act in Kollam':
+      'പൗരത്വ ഭേദഗതി നിയമം നടപ്പാക്കുന്നതിനെതിരെ കൊല്ലത്ത് ആയിരങ്ങളുടെ പ്രതിഷേധം',
+  'All': 'എല്ലാം',
+  'News & updates': 'വാർത്തകൾ',
+  'What’s happening': 'പുതിയ വിശേഷങ്ങൾ',
+  'Party news from Kerala and across India, in one place.':
+      'കേരളത്തിലെയും രാജ്യത്തെയും പാർട്ടി വാർത്തകൾ ഒരിടത്ത്.',
+  'Top story': 'പ്രധാന വാർത്ത',
+  'Latest': 'ഏറ്റവും പുതിയത്',
+  'Programmes you can attend': 'പങ്കെടുക്കാവുന്ന പരിപാടികൾ',
+  'See all': 'എല്ലാം',
+  'More updates on cpim.org': 'cpim.org-ൽ കൂടുതൽ വാർത്തകൾ',
+  'Visit': 'തുറക്കുക',
+
+  // ---- Voter tab
+  'Voter help': 'വോട്ടർ സഹായം',
+  'Every vote counts.\nMake sure yours does.': 'ഓരോ വോട്ടും വിലപ്പെട്ടത്.\nനിങ്ങളുടേത് ഉറപ്പാക്കൂ.',
+  'Check your name, register or fix your details using the Election Commission’s official services.':
+      'തിരഞ്ഞെടുപ്പ് കമ്മീഷന്റെ ഔദ്യോഗിക സേവനങ്ങളിലൂടെ പേര് പരിശോധിക്കാം, രജിസ്റ്റർ ചെയ്യാം, വിവരങ്ങൾ തിരുത്താം.',
+  'Can I register?': 'എനിക്ക് രജിസ്റ്റർ ചെയ്യാമോ?',
+  'What do you need to do?': 'നിങ്ങൾക്ക് എന്താണ് ചെയ്യേണ്ടത്?',
+  'New voter': 'പുതിയ വോട്ടർ',
+  'First time on the roll': 'ആദ്യമായി പട്ടികയിൽ ചേരാൻ',
+  'Moved or need a correction': 'താമസം മാറിയോ തിരുത്തലോ',
+  'Address, name, photo, replacement card': 'വിലാസം, പേര്, ഫോട്ടോ, പുതിയ കാർഡ്',
+  'Download e-EPIC': 'e-EPIC ഡൗൺലോഡ്',
+  'Digital voter ID': 'ഡിജിറ്റൽ വോട്ടർ ഐഡി',
+  'Save your card as a PDF': 'കാർഡ് PDF ആയി സൂക്ഷിക്കാം',
+  'Living abroad': 'വിദേശത്ത് താമസം',
+  'Overseas Indian voters': 'പ്രവാസി ഇന്ത്യൻ വോട്ടർമാർ',
+  'Add Aadhaar': 'ആധാർ ചേർക്കുക',
+  'For existing voters': 'നിലവിലുള്ള വോട്ടർമാർക്ക്',
+  'Remove a name': 'പേര് നീക്കം ചെയ്യാൻ',
+  'Death, shifted out or an objection': 'മരണം, താമസം മാറൽ, അല്ലെങ്കിൽ ആക്ഷേപം',
+  'Panchayat & municipality elections': 'പഞ്ചായത്ത്, നഗരസഭ തിരഞ്ഞെടുപ്പുകൾ',
+  'A separate voter list': 'പ്രത്യേക വോട്ടർ പട്ടിക',
+  'Local body elections in Kerala use a roll kept by the State Election Commission. Check and register for it separately at sec.kerala.gov.in.':
+      'കേരളത്തിലെ തദ്ദേശ തിരഞ്ഞെടുപ്പുകൾക്ക് സംസ്ഥാന തിരഞ്ഞെടുപ്പ് കമ്മീഷൻ തയ്യാറാക്കുന്ന പ്രത്യേക പട്ടികയാണ്. sec.kerala.gov.in-ൽ പ്രത്യേകം പരിശോധിച്ച് രജിസ്റ്റർ ചെയ്യുക.',
+  'Need help?': 'സഹായം വേണോ?',
+  'Call 1950': '1950-ൽ വിളിക്കുക',
+  'National voter helpline of the Election Commission': 'തിരഞ്ഞെടുപ്പ് കമ്മീഷന്റെ ദേശീയ വോട്ടർ ഹെൽപ്‌ലൈൻ',
+  'Talk to your BLO': 'BLO-യുമായി സംസാരിക്കൂ',
+  'Book a call with your Booth Level Officer on the voters portal':
+      'വോട്ടേഴ്സ് പോർട്ടലിൽ ബൂത്ത് ലെവൽ ഓഫീസറുമായി കോൾ ബുക്ക് ചെയ്യാം',
+  'Voter Helpline app': 'വോട്ടർ ഹെൽപ്‌ലൈൻ ആപ്പ്',
+  'The Election Commission’s official app — search the app store':
+      'തിരഞ്ഞെടുപ്പ് കമ്മീഷന്റെ ഔദ്യോഗിക ആപ്പ് — ആപ്പ് സ്റ്റോറിൽ തിരയുക',
+  'Search “Voter Helpline” in the Play Store or App Store.':
+      'Play Store-ലോ App Store-ലോ “Voter Helpline” എന്ന് തിരയുക.',
+  'Chief Electoral Officer, Kerala': 'മുഖ്യ തിരഞ്ഞെടുപ്പ് ഓഫീസർ, കേരളം',
+  'Schedules, roll revisions and notices for Kerala': 'കേരളത്തിലെ സമയക്രമം, പട്ടിക പുതുക്കൽ, അറിയിപ്പുകൾ',
+  'For information only. Applications are made on the official Election Commission portals; the party does not collect or submit them.':
+      'വിവരത്തിനു മാത്രം. അപേക്ഷകൾ തിരഞ്ഞെടുപ്പ് കമ്മീഷന്റെ ഔദ്യോഗിക പോർട്ടലുകളിലാണ് നൽകേണ്ടത്; പാർട്ടി അവ ശേഖരിക്കുകയോ സമർപ്പിക്കുകയോ ചെയ്യുന്നില്ല.',
+  'Is your name on the voter list?': 'നിങ്ങളുടെ പേര് വോട്ടർ പട്ടികയിലുണ്ടോ?',
+  'Search by your details, EPIC number or mobile.': 'വിവരങ്ങൾ, EPIC നമ്പർ, മൊബൈൽ എന്നിവ ഉപയോഗിച്ച് തിരയാം.',
+  'Search the electoral roll': 'വോട്ടർ പട്ടികയിൽ തിരയുക',
+  'Your date of birth': 'നിങ്ങളുടെ ജനനത്തീയതി',
+  'You can register now': 'ഇപ്പോൾ രജിസ്റ്റർ ചെയ്യാം',
+  'You are 18 or older. If your name is not on the roll yet, apply with Form 6.':
+      'നിങ്ങൾക്ക് 18 വയസ്സ് പൂർത്തിയായി. പട്ടികയിൽ പേരില്ലെങ്കിൽ ഫോം 6 വഴി അപേക്ഷിക്കുക.',
+  'You can apply in advance': 'മുൻകൂട്ടി അപേക്ഷിക്കാം',
+  'Not yet': 'ഇപ്പോൾ ആയിട്ടില്ല',
+  'Indian citizens can register from 18. There are four qualifying dates a year — 1 Jan, 1 Apr, 1 Jul and 1 Oct — and you can apply in advance from 17.':
+      '18 വയസ്സ് മുതൽ ഇന്ത്യൻ പൗരന്മാർക്ക് രജിസ്റ്റർ ചെയ്യാം. വർഷത്തിൽ നാല് യോഗ്യതാ തീയതികളുണ്ട് — ജനുവരി 1, ഏപ്രിൽ 1, ജൂലൈ 1, ഒക്ടോബർ 1. 17 വയസ്സ് മുതൽ മുൻകൂട്ടി അപേക്ഷിക്കാം.',
+  'Date of birth': 'ജനനത്തീയതി',
+  'Choose your date of birth': 'ജനനത്തീയതി തിരഞ്ഞെടുക്കുക',
+
+  // ---- Volunteer
+  'House visits': 'ഗൃഹസന്ദർശനം',
+  'Campaigns': 'പ്രചാരണം',
+  'Relief work': 'ദുരിതാശ്വാസം',
+  'Blood donation': 'രക്തദാനം',
+  'Social media': 'സോഷ്യൽ മീഡിയ',
+  'Office & data': 'ഓഫീസ് & ഡാറ്റ',
+  'Cultural events': 'സാംസ്കാരിക പരിപാടികൾ',
+  'Study classes': 'പഠന ക്ലാസുകൾ',
+  'Weekends': 'വാരാന്ത്യങ്ങൾ',
+  'Weekday evenings': 'പ്രവൃത്തിദിന വൈകുന്നേരങ്ങൾ',
+  'During emergencies': 'അടിയന്തര സാഹചര്യങ്ങളിൽ',
+  'Flexible': 'എപ്പോഴും',
+  'Enter your age': 'പ്രായം നൽകുക',
+  'Volunteers must be 16 or older': 'സന്നദ്ധ പ്രവർത്തകർക്ക് 16 വയസ്സ് പൂർത്തിയായിരിക്കണം',
+  'Pick at least one way to help': 'കുറഞ്ഞത് ഒന്ന് തിരഞ്ഞെടുക്കുക',
+  'Give your time to your community. You don’t need to be a party member to volunteer.':
+      'നിങ്ങളുടെ സമൂഹത്തിനായി സമയം നൽകൂ. സന്നദ്ധസേവനത്തിന് പാർട്ടി അംഗമാകേണ്ടതില്ല.',
+  'About you': 'നിങ്ങളെക്കുറിച്ച്',
+  'Mobile': 'മൊബൈൽ',
+  'Age': 'പ്രായം',
+  'Nearest branch': 'അടുത്തുള്ള ബ്രാഞ്ച്',
+  'Choose your branch': 'ബ്രാഞ്ച് തിരഞ്ഞെടുക്കുക',
+  'How would you like to help?': 'എങ്ങനെ സഹായിക്കാം?',
+  'When are you free?': 'എപ്പോഴാണ് സമയം?',
+  'Anything else? (optional)': 'മറ്റെന്തെങ്കിലും? (നിർബന്ധമില്ല)',
+  'Languages, a vehicle, first-aid training…': 'ഭാഷകൾ, വാഹനം, പ്രഥമശുശ്രൂഷ പരിശീലനം…',
+  'I agree that the branch may call or message me about volunteering. My details are used only for this.':
+      'സന്നദ്ധസേവനത്തെക്കുറിച്ച് ബ്രാഞ്ച് എന്നെ വിളിക്കുന്നതിനോ സന്ദേശം അയയ്ക്കുന്നതിനോ ഞാൻ സമ്മതിക്കുന്നു. എന്റെ വിവരങ്ങൾ ഇതിന് മാത്രം ഉപയോഗിക്കും.',
+  'Send to my branch': 'എന്റെ ബ്രാഞ്ചിലേക്ക് അയയ്ക്കുക',
+
+  // ---- What we stand for
+  'Our goal': 'ഞങ്ങളുടെ ലക്ഷ്യം',
+  'People’s Democracy and socialist transformation, through the unity of all patriotic and democratic forces with the worker–peasant alliance at its core.':
+      'തൊഴിലാളി–കർഷക സഖ്യത്തെ കാതലാക്കി, എല്ലാ ദേശാഭിമാന ജനാധിപത്യ ശക്തികളുടെയും ഐക്യത്തിലൂടെ ജനകീയ ജനാധിപത്യവും സോഷ്യലിസ്റ്റ് പരിവർത്തനവും.',
+  'Work, food & welfare': 'തൊഴിൽ, ഭക്ഷണം, ക്ഷേമം',
+  'Right to work and freedom from hunger; a comprehensive public distribution system; free, high-quality education and health; a living wage; workers’ right to bargain and strike; full civil liberties.':
+      'തൊഴിലിനുള്ള അവകാശവും പട്ടിണിയിൽ നിന്നുള്ള മോചനവും; സമഗ്ര പൊതുവിതരണ സംവിധാനം; സൗജന്യവും ഉന്നത നിലവാരമുള്ളതുമായ വിദ്യാഭ്യാസവും ആരോഗ്യവും; ജീവിക്കാനാവശ്യമായ വേതനം; കൂട്ടായ വിലപേശലിനും പണിമുടക്കിനുമുള്ള തൊഴിലാളികളുടെ അവകാശം; പൂർണ്ണ പൗരാവകാശങ്ങൾ.',
+  'Land & economy': 'ഭൂമിയും സമ്പദ്‌വ്യവസ്ഥയും',
+  'Radical land reform and modern agriculture; public ownership of key sectors; ending corporate monopolies; foreign investment only in selected sectors for technology; highly progressive taxation.':
+      'സമൂലമായ ഭൂപരിഷ്കരണവും ആധുനിക കൃഷിയും; പ്രധാന മേഖലകളിൽ പൊതു ഉടമസ്ഥത; കോർപ്പറേറ്റ് കുത്തകകൾ അവസാനിപ്പിക്കൽ; സാങ്കേതികവിദ്യയ്ക്കായി തിരഞ്ഞെടുത്ത മേഖലകളിൽ മാത്രം വിദേശ നിക്ഷേപം; ഉയർന്ന പുരോഗമന നികുതി സമ്പ്രദായം.',
+  'Equality & dignity': 'സമത്വവും അന്തസ്സും',
+  'Annihilation of caste; equality for women and for all religions, sexualities, languages and nationalities; dignity for the disabled; a secular state and an ecological civilisation.':
+      'ജാതി ഉന്മൂലനം; സ്ത്രീകൾക്കും എല്ലാ മതങ്ങൾക്കും ലൈംഗികതകൾക്കും ഭാഷകൾക്കും ദേശീയതകൾക്കും തുല്യത; ഭിന്നശേഷിക്കാർക്ക് അന്തസ്സ്; മതനിരപേക്ഷ രാഷ്ട്രവും പാരിസ്ഥിതിക നാഗരികതയും.',
+  'Peace & solidarity': 'സമാധാനവും ഐക്യദാർഢ്യവും',
+  'Struggle against US-led imperialism; proletarian internationalism; South–South cooperation; friendly relations with neighbours; universal nuclear disarmament.':
+      'അമേരിക്കൻ നേതൃത്വത്തിലുള്ള സാമ്രാജ്യത്വത്തിനെതിരായ പോരാട്ടം; തൊഴിലാളിവർഗ അന്താരാഷ്ട്രീയത; ദക്ഷിണ–ദക്ഷിണ സഹകരണം; അയൽരാജ്യങ്ങളുമായി സൗഹൃദം; സാർവത്രിക ആണവ നിരായുധീകരണം.',
+
+  // ---- Organisation: levels, roles, statuses
+  'State': 'സംസ്ഥാനം',
+  'District': 'ജില്ല',
+  'District Committee': 'ജില്ലാ കമ്മിറ്റി',
+  'District Committees': 'ജില്ലാ കമ്മിറ്റികൾ',
+  'Area': 'ഏരിയ',
+  'Area Committee': 'ഏരിയ കമ്മിറ്റി',
+  'Area Committees': 'ഏരിയ കമ്മിറ്റികൾ',
+  'Local': 'ലോക്കൽ',
+  'Local Committee': 'ലോക്കൽ കമ്മിറ്റി',
+  'Local Committees': 'ലോക്കൽ കമ്മിറ്റികൾ',
+  'Local committee': 'ലോക്കൽ കമ്മിറ്റി',
+  'Branch': 'ബ്രാഞ്ച്',
+  'Branches': 'ബ്രാഞ്ചുകൾ',
+  'Secretary': 'സെക്രട്ടറി',
+  'Branch Secretary': 'ബ്രാഞ്ച് സെക്രട്ടറി',
+  'Secretariat': 'സെക്രട്ടേറിയറ്റ്',
+  'Secretariat Member': 'സെക്രട്ടേറിയറ്റ് അംഗം',
+  'Branch Member': 'ബ്രാഞ്ച് അംഗം',
+  'Committee Member': 'കമ്മിറ്റി അംഗം',
+  'Open': 'ബാക്കി',
+  'In progress': 'നടന്നുവരുന്നു',
+  'Done': 'പൂർത്തിയായി',
+  'Pending': 'ബാക്കി',
+  'Acknowledged': 'കൈപ്പറ്റി',
+  'Acted on': 'നടപടിയെടുത്തു',
+  'New membership': 'പുതിയ അംഗത്വം',
+  'Renewal': 'പുതുക്കൽ',
+  'Waiting for review': 'പരിശോധന കാത്തിരിക്കുന്നു',
+  'Approved': 'അംഗീകരിച്ചു',
+  'Not approved': 'അംഗീകരിച്ചില്ല',
+  'Healthy': 'മികച്ചത്',
+  'Needs attention': 'ശ്രദ്ധ വേണം',
+  'Lagging': 'പിന്നിൽ',
+  'AKG Centre, Thiruvananthapuram': 'എ.കെ.ജി സെന്റർ, തിരുവനന്തപുരം',
+  'To be announced': 'പിന്നീട് അറിയിക്കും',
+  'Agenda to be circulated': 'അജണ്ട പിന്നീട് നൽകും',
+
+  // ---- Organisation: tiles
+  'Minutes recorded': 'മിനിട്സ് രേഖപ്പെടുത്തി',
+  'Decision done': 'തീരുമാനം നടപ്പാക്കി',
+  'Decision not done yet': 'തീരുമാനം ഇതുവരെ നടപ്പാക്കിയില്ല',
+  'Awaiting minutes': 'മിനിട്സ് ബാക്കി',
+  'Urgent': 'അടിയന്തരം',
+  'Your reply: ': 'നിങ്ങളുടെ മറുപടി: ',
+
+  // ---- Organisation: forms
+  'Give the meeting a title.': 'യോഗത്തിന് ഒരു പേര് നൽകുക.',
+  'Schedule a meeting': 'യോഗം നിശ്ചയിക്കുക',
+  'Title': 'തലക്കെട്ട്',
+  'Date': 'തീയതി',
+  'Time': 'സമയം',
+  'Agenda': 'അജണ്ട',
+  'One item per line': 'ഓരോ വരിയിലും ഒരു വിഷയം',
+  'Schedule meeting': 'യോഗം നിശ്ചയിക്കുക',
+  'Describe the task.': 'ചുമതല വിവരിക്കുക.',
+  'Record a decision': 'തീരുമാനം രേഖപ്പെടുത്തുക',
+  'Add a task': 'ചുമതല ചേർക്കുക',
+  'What needs to be done?': 'എന്താണ് ചെയ്യേണ്ടത്?',
+  'Responsible': 'ചുമതല ആർക്ക്',
+  'Due date': 'അവസാന തീയതി',
+  'Save decision': 'തീരുമാനം സേവ് ചെയ്യുക',
+  'Add task': 'ചുമതല ചേർക്കുക',
+  'Add a subject and a message.': 'വിഷയവും സന്ദേശവും ചേർക്കുക.',
+  'Issue a circular': 'സർക്കുലർ അയയ്ക്കുക',
+  'Subject': 'വിഷയം',
+  'Message': 'സന്ദേശം',
+  'What should the committees do?': 'കമ്മിറ്റികൾ എന്ത് ചെയ്യണം?',
+  'Normal': 'സാധാരണ',
+  'Reply by': 'മറുപടി നൽകേണ്ട തീയതി',
+  'Send circular': 'സർക്കുലർ അയയ്ക്കുക',
+  'Note': 'കുറിപ്പ്',
+  'Cancel': 'റദ്ദാക്കുക',
+  'Save': 'സേവ് ചെയ്യുക',
+
+  // ---- Organisation: search, lists
+  'Nothing here.': 'ഇവിടെ ഒന്നുമില്ല.',
+  'Search committees or members': 'കമ്മിറ്റികളോ അംഗങ്ങളെയോ തിരയുക',
+  'Clear': 'മായ്ക്കുക',
+  'Type at least 2 letters, for example "Kochi" or "Anil".':
+      'കുറഞ്ഞത് 2 അക്ഷരങ്ങൾ ടൈപ്പ് ചെയ്യുക, ഉദാ: "Kochi", "Anil".',
+  'No matches.': 'ഒന്നും കണ്ടെത്തിയില്ല.',
+  'Committees': 'കമ്മിറ്റികൾ',
+  'Members': 'അംഗങ്ങൾ',
+  'Filter by name': 'പേര് ഉപയോഗിച്ച് തിരയുക',
+  'No committees match.': 'ഇതുമായി യോജിക്കുന്ന കമ്മിറ്റികളില്ല.',
+
+  // ---- Membership
+  'Join the Party or renew your membership through your local branch.':
+      'പ്രാദേശിക ബ്രാഞ്ച് വഴി പാർട്ടിയിൽ ചേരാം, അംഗത്വം പുതുക്കാം.',
+  'Send an application to the branch where you live or work.':
+      'താമസിക്കുന്നതോ ജോലി ചെയ്യുന്നതോ ആയ സ്ഥലത്തെ ബ്രാഞ്ചിലേക്ക് അപേക്ഷ അയയ്ക്കൂ.',
+  'Renew membership': 'അംഗത്വം പുതുക്കുക',
+  'Existing members: renew for this year with your membership number.':
+      'നിലവിലെ അംഗങ്ങൾ: അംഗത്വ നമ്പർ ഉപയോഗിച്ച് ഈ വർഷത്തേക്ക് പുതുക്കൂ.',
+  'Applications to review': 'പരിശോധിക്കേണ്ട അപേക്ഷകൾ',
+  'Volunteer offers': 'സന്നദ്ധസേവന താൽപര്യങ്ങൾ',
+  'How it works': 'എങ്ങനെ',
+  'Apply through a branch': 'ബ്രാഞ്ച് വഴി അപേക്ഷിക്കുക',
+  'Choose the branch nearest to where you live or work.':
+      'താമസസ്ഥലത്തിനോ ജോലിസ്ഥലത്തിനോ അടുത്തുള്ള ബ്രാഞ്ച് തിരഞ്ഞെടുക്കുക.',
+  'The branch reviews it': 'ബ്രാഞ്ച് പരിശോധിക്കും',
+  'The branch secretary contacts you and the branch decides.':
+      'ബ്രാഞ്ച് സെക്രട്ടറി ബന്ധപ്പെടും; ബ്രാഞ്ച് തീരുമാനമെടുക്കും.',
+  'Candidate membership': 'കാൻഡിഡേറ്റ് അംഗത്വം',
+  'Approved applicants first become candidate members, then full members.':
+      'അംഗീകരിക്കപ്പെടുന്നവർ ആദ്യം കാൻഡിഡേറ്റ് അംഗങ്ങളും പിന്നീട് പൂർണ്ണ അംഗങ്ങളുമാകും.',
+  'Enter your full name': 'മുഴുവൻ പേര് നൽകുക',
+  'You must be 18 or older': '18 വയസ്സ് പൂർത്തിയായിരിക്കണം',
+  'Enter your locality or ward': 'സ്ഥലമോ വാർഡോ നൽകുക',
+  'Choose a branch': 'ബ്രാഞ്ച് തിരഞ്ഞെടുക്കുക',
+  'Enter your membership number': 'അംഗത്വ നമ്പർ നൽകുക',
+  'Occupation': 'തൊഴിൽ',
+  'Locality / ward': 'സ്ഥലം / വാർഡ്',
+  'Recommended by (optional)': 'ശുപാർശ ചെയ്തത് (നിർബന്ധമില്ല)',
+  'Party members who know you': 'നിങ്ങളെ അറിയുന്ന പാർട്ടി അംഗങ്ങൾ',
+  'Membership number': 'അംഗത്വ നമ്പർ',
+  'I accept the Party Programme and Constitution and will work in a Party unit.':
+      'പാർട്ടി പരിപാടിയും ഭരണഘടനയും ഞാൻ അംഗീകരിക്കുന്നു; ഒരു പാർട്ടി ഘടകത്തിൽ പ്രവർത്തിക്കും.',
+  'I agree that my details are shared with the branch and the committees above it, only to process this application.':
+      'ഈ അപേക്ഷ പരിഗണിക്കാൻ മാത്രമായി എന്റെ വിവരങ്ങൾ ബ്രാഞ്ചുമായും മേൽകമ്മിറ്റികളുമായും പങ്കിടുന്നതിന് ഞാൻ സമ്മതിക്കുന്നു.',
+  'Send application': 'അപേക്ഷ അയയ്ക്കുക',
+  'Send renewal': 'പുതുക്കൽ അയയ്ക്കുക',
+  'Search by branch, local committee or area': 'ബ്രാഞ്ച്, ലോക്കൽ കമ്മിറ്റി, ഏരിയ എന്നിവ ഉപയോഗിച്ച് തിരയുക',
+  'Search': 'തിരയുക',
+  'No branch found.': 'ബ്രാഞ്ച് കണ്ടെത്തിയില്ല.',
+  'Application sent': 'അപേക്ഷ അയച്ചു',
+  'Renewal sent': 'പുതുക്കൽ അപേക്ഷ അയച്ചു',
+  'They will be added as a candidate member of the branch.': 'ബ്രാഞ്ചിൽ കാൻഡിഡേറ്റ് അംഗമായി ചേർക്കും.',
+  'Their membership will be renewed for this year.': 'ഈ വർഷത്തേക്ക് അംഗത്വം പുതുക്കും.',
+  'The application will be marked as not approved.': 'അപേക്ഷ അംഗീകരിച്ചില്ല എന്ന് രേഖപ്പെടുത്തും.',
+  'Approve': 'അംഗീകരിക്കുക',
+  'Decline': 'നിരസിക്കുക',
+  'Membership applications': 'അംഗത്വ അപേക്ഷകൾ',
+  'To review': 'പരിശോധിക്കാൻ',
+  'Decided': 'തീരുമാനിച്ചവ',
+  'No decisions yet.': 'തീരുമാനങ്ങൾ ഒന്നുമില്ല.',
+  'No volunteer offers yet. They appear here when someone signs up from the app.':
+      'സന്നദ്ധസേവന താൽപര്യങ്ങൾ ഇതുവരെയില്ല. ആപ്പിൽ ആരെങ്കിലും പേര് നൽകുമ്പോൾ ഇവിടെ കാണാം.',
+  'Contacted': 'ബന്ധപ്പെട്ടു',
+  'Undo': 'പഴയപടി',
+  'Mark contacted': 'ബന്ധപ്പെട്ടു',
+
+  // ---- Profile
+  'Meetings attended': 'പങ്കെടുത്ത യോഗങ്ങൾ',
+  'Tasks on you': 'നിങ്ങളുടെ ചുമതലകൾ',
+  'Circulars answered': 'മറുപടി നൽകിയ സർക്കുലറുകൾ',
+  'Switch role': 'റോൾ മാറുക',
+  'See the app as a secretary at another level (demo)': 'മറ്റൊരു തലത്തിലെ സെക്രട്ടറിയായി ആപ്പ് കാണുക (ഡെമോ)',
+  'Positions held': 'വഹിക്കുന്ന സ്ഥാനങ്ങൾ',
+  'Settings': 'ക്രമീകരണങ്ങൾ',
+  'Language': 'ഭാഷ',
+  'Notifications': 'അറിയിപ്പുകൾ',
+  'Circulars, meetings': 'സർക്കുലറുകൾ, യോഗങ്ങൾ',
+  'Meetings, tasks': 'യോഗങ്ങൾ, ചുമതലകൾ',
+  'Privacy': 'സ്വകാര്യത',
+  'Phone numbers hidden': 'ഫോൺ നമ്പറുകൾ മറച്ചിരിക്കുന്നു',
+  'Signing out is turned off in the demo.': 'ഡെമോയിൽ സൈൻ ഔട്ട് ലഭ്യമല്ല.',
+  'Sign out': 'സൈൻ ഔട്ട്',
+  'Sample data for demonstration. All names are fictional.': 'പ്രദർശനത്തിനുള്ള മാതൃകാ വിവരങ്ങൾ. എല്ലാ പേരുകളും സാങ്കൽപ്പികം.',
+
+  // ---- Meetings
+  'Minutes saved.': 'മിനിട്സ് സേവ് ചെയ്തു.',
+  'The secretary records the minutes after the meeting. Decisions will appear here.':
+      'യോഗത്തിനു ശേഷം സെക്രട്ടറി മിനിട്സ് രേഖപ്പെടുത്തും. തീരുമാനങ്ങൾ ഇവിടെ കാണാം.',
+  'Summary': 'സംഗ്രഹം',
+  'Decisions & follow-up': 'തീരുമാനങ്ങളും തുടർനടപടിയും',
+  'Add': 'ചേർക്കുക',
+  'No decisions recorded for this meeting.': 'ഈ യോഗത്തിൽ തീരുമാനങ്ങൾ രേഖപ്പെടുത്തിയിട്ടില്ല.',
+  'Each decision is listed under its agenda item above.': 'ഓരോ തീരുമാനവും മുകളിൽ അതത് അജണ്ടയ്ക്ക് കീഴിൽ കാണാം.',
+  'Other decisions are listed under their agenda items above.': 'മറ്റ് തീരുമാനങ്ങൾ മുകളിൽ അതത് അജണ്ടകൾക്ക് കീഴിൽ കാണാം.',
+  'Scheduled': 'നിശ്ചയിച്ചു',
+  'Minutes': 'മിനിട്സ്',
+  'Recorded': 'രേഖപ്പെടുത്തി',
+  'Decisions': 'തീരുമാനങ്ങൾ',
+  'Follow-up': 'തുടർനടപടി',
+  'Record what was discussed and the decisions taken. Each decision goes to the member responsible as a task.':
+      'ചർച്ച ചെയ്തതും എടുത്ത തീരുമാനങ്ങളും രേഖപ്പെടുത്തുക. ഓരോ തീരുമാനവും ചുമതലയായി ബന്ധപ്പെട്ട അംഗത്തിന് പോകും.',
+  'After the meeting, record the minutes here. Decisions become tasks for the members responsible.':
+      'യോഗത്തിനു ശേഷം മിനിട്സ് ഇവിടെ രേഖപ്പെടുത്തുക. തീരുമാനങ്ങൾ ബന്ധപ്പെട്ട അംഗങ്ങളുടെ ചുമതലകളാകും.',
+  'Record minutes & decisions': 'മിനിട്സും തീരുമാനങ്ങളും രേഖപ്പെടുത്തുക',
+  'Record minutes': 'മിനിട്സ് രേഖപ്പെടുത്തുക',
+  'This week': 'ഈ ആഴ്ച',
+  'Later': 'പിന്നീട്',
+  'Upcoming': 'വരാനിരിക്കുന്നവ',
+  'Held': 'നടന്നവ',
+  'Schedule a branch meeting': 'ബ്രാഞ്ച് യോഗം നിശ്ചയിക്കുക',
+  'Schedule a committee meeting': 'കമ്മിറ്റി യോഗം നിശ്ചയിക്കുക',
+  'Show all': 'എല്ലാം കാണിക്കുക',
+  'No meetings held yet.': 'യോഗങ്ങൾ ഒന്നും നടന്നിട്ടില്ല.',
+  'No meetings coming up.': 'വരാനിരിക്കുന്ന യോഗങ്ങളില്ല.',
+  'No meetings on this day.': 'ഈ ദിവസം യോഗങ്ങളില്ല.',
+  'No meetings scheduled.': 'യോഗങ്ങൾ നിശ്ചയിച്ചിട്ടില്ല.',
+  'Describe each decision, or remove the empty ones.': 'ഓരോ തീരുമാനവും വിവരിക്കുക, അല്ലെങ്കിൽ ശൂന്യമായവ നീക്കുക.',
+  'Meeting held. Minutes to be added.': 'യോഗം നടന്നു. മിനിട്സ് ചേർക്കാനുണ്ട്.',
+  'Discard these minutes?': 'ഈ മിനിട്സ് ഉപേക്ഷിക്കണോ?',
+  'What you have written will not be saved.': 'എഴുതിയത് സേവ് ചെയ്യപ്പെടില്ല.',
+  'Keep writing': 'എഴുത്ത് തുടരുക',
+  'Discard': 'ഉപേക്ഷിക്കുക',
+  'Note what was discussed under each agenda item and the decisions taken. Each decision goes to the person responsible as a task.':
+      'ഓരോ അജണ്ടയിലും ചർച്ച ചെയ്തതും എടുത്ത തീരുമാനങ്ങളും രേഖപ്പെടുത്തുക. ഓരോ തീരുമാനവും ചുമതലയായി ബന്ധപ്പെട്ടയാൾക്ക് പോകും.',
+  'Other decisions': 'മറ്റ് തീരുമാനങ്ങൾ',
+  'Anything decided outside the agenda.': 'അജണ്ടയ്ക്ക് പുറത്ത് തീരുമാനിച്ചവ.',
+  'Add decision': 'തീരുമാനം ചേർക്കുക',
+  'Summary (optional)': 'സംഗ്രഹം (നിർബന്ധമില്ല)',
+  'Anything else to record about the meeting': 'യോഗത്തെക്കുറിച്ച് രേഖപ്പെടുത്താൻ മറ്റെന്തെങ്കിലും',
+  'Save minutes': 'മിനിട്സ് സേവ് ചെയ്യുക',
+  'Remove decision': 'തീരുമാനം നീക്കുക',
+  'What was decided?': 'എന്താണ് തീരുമാനിച്ചത്?',
+  'Describe the decision': 'തീരുമാനം വിവരിക്കുക',
+  'Discussion': 'ചർച്ച',
+  'What was discussed?': 'എന്താണ് ചർച്ച ചെയ്തത്?',
+
+  // ---- Circulars
+  'From State': 'സംസ്ഥാനത്ത് നിന്ന്',
+  'Awaiting replies': 'മറുപടി കാത്തിരിക്കുന്നവ',
+  'Nothing in this list.': 'ഈ പട്ടികയിൽ ഒന്നുമില്ല.',
+  'Your committee’s reply': 'നിങ്ങളുടെ കമ്മിറ്റിയുടെ മറുപടി',
+  'URGENT': 'അടിയന്തരം',
+  'Mark as acted on': 'നടപടിയെടുത്തതായി രേഖപ്പെടുത്തുക',
+  'What was done? (optional)': 'എന്ത് ചെയ്തു? (നിർബന്ധമില്ല)',
+  'Your branch secretary replies to circulars on behalf of the branch.':
+      'ബ്രാഞ്ചിനു വേണ്ടി സർക്കുലറുകൾക്ക് ബ്രാഞ്ച് സെക്രട്ടറി മറുപടി നൽകും.',
+  'Acknowledged.': 'കൈപ്പറ്റി.',
+  'Acknowledge': 'കൈപ്പറ്റി',
+  'Passed on': 'കൈമാറി',
+  'No reply yet': 'മറുപടി ഇതുവരെയില്ല',
+  'Received': 'ലഭിച്ചവ',
+  'No circulars received.': 'സർക്കുലറുകൾ ലഭിച്ചിട്ടില്ല.',
+  'No circulars sent yet.': 'സർക്കുലറുകൾ അയച്ചിട്ടില്ല.',
+  'Passed on to the units below.': 'താഴെയുള്ള ഘടകങ്ങളിലേക്ക് കൈമാറി.',
+  'committee': 'കമ്മിറ്റി',
+  'committees': 'കമ്മിറ്റികൾ',
+
+  // ---- Member home & committee
+  'Your branch': 'നിങ്ങളുടെ ബ്രാഞ്ച്',
+  'No branch meetings yet.': 'ബ്രാഞ്ച് യോഗങ്ങൾ ഇതുവരെ ഇല്ല.',
+  'LATEST MINUTES': 'പുതിയ മിനിട്സ്',
+  'My tasks': 'എന്റെ ചുമതലകൾ',
+  'Nothing assigned to you right now.': 'ഇപ്പോൾ നിങ്ങൾക്ക് ചുമതലകളൊന്നുമില്ല.',
+  'Circulars to your branch': 'ബ്രാഞ്ചിനുള്ള സർക്കുലറുകൾ',
+  'Branch members': 'ബ്രാഞ്ച് അംഗങ്ങൾ',
+  'Members see their own branch only. Secretaries run meetings, tasks and circulars.':
+      'അംഗങ്ങൾക്ക് സ്വന്തം ബ്രാഞ്ച് മാത്രമേ കാണാനാകൂ. യോഗങ്ങളും ചുമതലകളും സർക്കുലറുകളും സെക്രട്ടറിമാരാണ് കൈകാര്യം ചെയ്യുന്നത്.',
+  'Hello,': 'നമസ്കാരം,',
+  'Switch': 'മാറുക',
+  'Member since': 'അംഗമായത്',
+  'Structure': 'ഘടന',
+  'YOUR COMMITTEE': 'നിങ്ങളുടെ കമ്മിറ്റി',
+  'In committee': 'കമ്മിറ്റിയിൽ',
+  'Open tasks': 'ബാക്കി ചുമതലകൾ',
+  'Units under this committee will appear here once they are added.':
+      'ഈ കമ്മിറ്റിക്ക് കീഴിലെ ഘടകങ്ങൾ ചേർത്താൽ ഇവിടെ കാണാം.',
+  'Branch secretary': 'ബ്രാഞ്ച് സെക്രട്ടറി',
+  'Committee members': 'കമ്മിറ്റി അംഗങ്ങൾ',
+  'Task added.': 'ചുമതല ചേർത്തു.',
+  'Tap the circle on a task to move it to the next status.': 'അടുത്ത ഘട്ടത്തിലേക്ക് മാറ്റാൻ ചുമതലയിലെ വൃത്തത്തിൽ തൊടുക.',
+
+  // ---- Organisation hub
+  'Replies awaited': 'മറുപടി കാത്തിരിക്കുന്നു',
+  'Circulars to answer': 'മറുപടി ബാക്കി',
+  'Overdue tasks': 'വൈകിയ ചുമതലകൾ',
+  'Overdue below you': 'താഴെ വൈകിയവ',
+  'Apply': 'അപേക്ഷിക്കുക',
+  'renew': 'പുതുക്കുക',
+  'Your committee': 'നിങ്ങളുടെ കമ്മിറ്റി',
+  'Weakest first': 'ദുർബലമായവ ആദ്യം',
+  'Health combines meeting decisions carried out, replies to circulars and tasks done on time.':
+      'നടപ്പാക്കിയ യോഗതീരുമാനങ്ങൾ, സർക്കുലറുകൾക്കുള്ള മറുപടി, സമയത്ത് പൂർത്തിയാക്കിയ ചുമതലകൾ എന്നിവ ചേർന്നതാണ് ആരോഗ്യ സൂചിക.',
+  'View all': 'എല്ലാം കാണുക',
+  'Tap a level to see every unit at that level.': 'ആ തലത്തിലെ എല്ലാ ഘടകങ്ങളും കാണാൻ ഒരു തലത്തിൽ തൊടുക.',
+  'Coming up': 'വരാനിരിക്കുന്നത്',
+  'Good morning': 'സുപ്രഭാതം',
+  'Good afternoon': 'നമസ്കാരം',
+  'Good evening': 'ശുഭസായാഹ്നം',
+  'Good morning,': 'സുപ്രഭാതം,',
+  'Good afternoon,': 'നമസ്കാരം,',
+  'Good evening,': 'ശുഭസായാഹ്നം,',
+  'Search the organisation': 'സംഘടനയിൽ തിരയുക',
+  'Organisation health': 'സംഘടനാ ആരോഗ്യം',
+  'Branch health': 'ബ്രാഞ്ച് ആരോഗ്യം',
+  'Replies': 'മറുപടികൾ',
+  'Tasks on time': 'സമയത്ത്',
+  'NEXT MEETING': 'അടുത്ത യോഗം',
+  'Highest body in the state': 'സംസ്ഥാനത്തെ ഉന്നത ഘടകം',
+  'One for each district': 'ഓരോ ജില്ലയ്ക്കും ഒന്ന്',
+  'Guide the local committees': 'ലോക്കൽ കമ്മിറ്റികളെ നയിക്കുന്നു',
+  'Guide the branches': 'ബ്രാഞ്ചുകളെ നയിക്കുന്നു',
+  'Primary units of the party': 'പാർട്ടിയുടെ പ്രാഥമിക ഘടകങ്ങൾ',
+
+  // ---- Tasks
+  'Mine': 'എന്റേത്',
+  'Committee': 'കമ്മിറ്റി',
+  'Add a task for your branch': 'ബ്രാഞ്ചിന് ചുമതല ചേർക്കുക',
+  'Add a task for your committee': 'കമ്മിറ്റിക്ക് ചുമതല ചേർക്കുക',
+  'Your committee has no open tasks.': 'കമ്മിറ്റിക്ക് ബാക്കി ചുമതലകളില്ല.',
+  'Nothing overdue. Well done.': 'വൈകിയതൊന്നുമില്ല. നന്നായി!',
+  'No completed tasks yet.': 'പൂർത്തിയായ ചുമതലകൾ ഇതുവരെയില്ല.',
+  'Tap the circle on your own task to update it.': 'സ്വന്തം ചുമതല പുതുക്കാൻ അതിലെ വൃത്തത്തിൽ തൊടുക.',
+  'Contact members': 'അംഗങ്ങളെ ബന്ധപ്പെടുക',
+  'Search by name, committee or occupation': 'പേര്, കമ്മിറ്റി, തൊഴിൽ എന്നിവ ഉപയോഗിച്ച് തിരയുക',
+  'No one matches your search.': 'തിരഞ്ഞതുമായി യോജിക്കുന്ന ആരുമില്ല.',
+
+  // ---- Contact sheet & role switcher
+  'Call': 'വിളിക്കുക',
+  'View the app as…': 'ആപ്പ് ഇങ്ങനെ കാണുക…',
+  'Each secretary sees their own committee and every unit below it, and nothing above. A branch member sees only their own branch.':
+      'ഓരോ സെക്രട്ടറിക്കും സ്വന്തം കമ്മിറ്റിയും താഴെയുള്ള എല്ലാ ഘടകങ്ങളും കാണാം; മുകളിലുള്ളവ കാണാനാവില്ല. ബ്രാഞ്ച് അംഗത്തിന് സ്വന്തം ബ്രാഞ്ച് മാത്രം.',
+  'Not signed in': 'ലോഗിൻ ചെയ്തിട്ടില്ല',
+  'Secretaries': 'സെക്രട്ടറിമാർ',
+  'Party member': 'പാർട്ടി അംഗം',
+  'Member view': 'അംഗത്തിന്റെ കാഴ്ച',
+  'Signed out. Now viewing as a public visitor.': 'സൈൻ ഔട്ട് ചെയ്തു. ഇപ്പോൾ സന്ദർശകനായി കാണുന്നു.',
+  'Public visitor': 'സന്ദർശകൻ',
+  'News, programmes, donate and apply for membership': 'വാർത്ത, പരിപാടികൾ, സംഭാവന, അംഗത്വ അപേക്ഷ',
+
+  // ---- Level names in lower case (inside sentences)
+  'district committee': 'ജില്ലാ കമ്മിറ്റി',
+  'area committee': 'ഏരിയ കമ്മിറ്റി',
+  'local committee': 'ലോക്കൽ കമ്മിറ്റി',
+  'branch': 'ബ്രാഞ്ച്',
+
+  // ---- Sample organisation content
+  'Collect membership fees from houses in Ward 2': 'വാർഡ് 2-ലെ വീടുകളിൽ നിന്ന് അംഗത്വ ഫീസ് പിരിക്കുക',
+  'Local committee member': 'ലോക്കൽ കമ്മിറ്റി അംഗം',
+  'Membership renewal: send district reports': 'അംഗത്വം പുതുക്കൽ: ജില്ലാ റിപ്പോർട്ടുകൾ അയയ്ക്കുക',
+  'All district committees should complete membership renewal in their areas and send a consolidated report with area-wise figures, new members enrolled, and members not renewed with reasons.':
+      'എല്ലാ ജില്ലാ കമ്മിറ്റികളും അവരുടെ പ്രദേശങ്ങളിലെ അംഗത്വം പുതുക്കൽ പൂർത്തിയാക്കി, ഏരിയ തിരിച്ചുള്ള കണക്കുകളും പുതുതായി ചേർന്ന അംഗങ്ങളും പുതുക്കാത്തവരും കാരണങ്ങളും ഉൾപ്പെടുത്തിയ ഏകീകൃത റിപ്പോർട്ട് അയയ്ക്കണം.',
+  'Area-wise figures compiled and sent.': 'ഏരിയ തിരിച്ചുള്ള കണക്കുകൾ തയ്യാറാക്കി അയച്ചു.',
+  'Passed on to area committees.': 'ഏരിയ കമ്മിറ്റികളിലേക്ക് കൈമാറി.',
+  'Passed on to local committees.': 'ലോക്കൽ കമ്മിറ്റികളിലേക്ക് കൈമാറി.',
+  'Membership registers verified.': 'അംഗത്വ രജിസ്റ്ററുകൾ പരിശോധിച്ചു.',
+  'Local body elections: form ward-level booth committees': 'തദ്ദേശ തിരഞ്ഞെടുപ്പ്: വാർഡ് തല ബൂത്ത് കമ്മിറ്റികൾ രൂപീകരിക്കുക',
+  'Booth committees must be formed in every ward before the end of the month. District committees should confirm the schedule for each area and report any ward where a committee cannot be formed.':
+      'മാസാവസാനത്തിന് മുമ്പ് എല്ലാ വാർഡുകളിലും ബൂത്ത് കമ്മിറ്റികൾ രൂപീകരിക്കണം. ജില്ലാ കമ്മിറ്റികൾ ഓരോ ഏരിയയുടെയും സമയക്രമം ഉറപ്പാക്കുകയും കമ്മിറ്റി രൂപീകരിക്കാനാകാത്ത വാർഡുകൾ അറിയിക്കുകയും വേണം.',
+  'Monsoon relief: coordinate volunteer teams': 'മഴക്കാല ദുരിതാശ്വാസം: സന്നദ്ധ സംഘങ്ങളെ ഏകോപിപ്പിക്കുക',
+  'Districts should set up volunteer teams for relief camps, work with local bodies, and report the number of volunteers deployed.':
+      'ജില്ലകൾ ദുരിതാശ്വാസ ക്യാമ്പുകൾക്കായി സന്നദ്ധ സംഘങ്ങൾ രൂപീകരിക്കുകയും തദ്ദേശ സ്ഥാപനങ്ങളുമായി സഹകരിക്കുകയും നിയോഗിച്ച സന്നദ്ധ പ്രവർത്തകരുടെ എണ്ണം അറിയിക്കുകയും വേണം.',
+  'Volunteer teams deployed.': 'സന്നദ്ധ സംഘങ്ങളെ നിയോഗിച്ചു.',
+  'District cadre convention: confirm delegates': 'ജില്ലാ കേഡർ കൺവെൻഷൻ: പ്രതിനിധികളെ ഉറപ്പാക്കുക',
+  'Each area committee should confirm the names of its delegates for the district cadre convention.':
+      'ജില്ലാ കേഡർ കൺവെൻഷനിലേക്കുള്ള പ്രതിനിധികളുടെ പേരുകൾ ഓരോ ഏരിയ കമ്മിറ്റിയും ഉറപ്പാക്കണം.',
+  'Delegate list sent.': 'പ്രതിനിധി പട്ടിക അയച്ചു.',
+  'The secretary presented the report. Members discussed each agenda item and the committee agreed on the follow-up tasks listed below.':
+      'സെക്രട്ടറി റിപ്പോർട്ട് അവതരിപ്പിച്ചു. ഓരോ അജണ്ടയും അംഗങ്ങൾ ചർച്ച ചെയ്തു; താഴെ ചേർത്ത തുടർചുമതലകൾ കമ്മിറ്റി അംഗീകരിച്ചു.',
+  'Report on the political situation': 'രാഷ്ട്രീയ സ്ഥിതിയെക്കുറിച്ചുള്ള റിപ്പോർട്ട്',
+  'Review of district committee reports': 'ജില്ലാ കമ്മിറ്റി റിപ്പോർട്ടുകളുടെ അവലോകനം',
+  'Membership renewal progress': 'അംഗത്വം പുതുക്കലിന്റെ പുരോഗതി',
+  'Preparations for local body elections': 'തദ്ദേശ തിരഞ്ഞെടുപ്പ് ഒരുക്കങ്ങൾ',
+  'Campaign and outreach plan for the quarter': 'ഈ പാദത്തിലെ പ്രചാരണ, ജനസമ്പർക്ക പദ്ധതി',
+  'Report from the State Committee meeting': 'സംസ്ഥാന കമ്മിറ്റി യോഗ റിപ്പോർട്ട്',
+  'Area-wise membership renewal review': 'ഏരിയ തിരിച്ചുള്ള അംഗത്വം പുതുക്കൽ അവലോകനം',
+  'Organising the district cadre convention': 'ജില്ലാ കേഡർ കൺവെൻഷൻ സംഘാടനം',
+  'Review of elected representatives’ work': 'ജനപ്രതിനിധികളുടെ പ്രവർത്തന അവലോകനം',
+  'Fund collection status': 'ഫണ്ട് പിരിവിന്റെ സ്ഥിതി',
+  'Report from the District Committee': 'ജില്ലാ കമ്മിറ്റി റിപ്പോർട്ട്',
+  'Local committee reports': 'ലോക്കൽ കമ്മിറ്റി റിപ്പോർട്ടുകൾ',
+  'House-visit campaign schedule': 'ഗൃഹസന്ദർശന പ്രചാരണ സമയക്രമം',
+  'Issues raised by the public': 'പൊതുജനങ്ങൾ ഉന്നയിച്ച പ്രശ്നങ്ങൾ',
+  'Mass organisation activities': 'ബഹുജന സംഘടനാ പ്രവർത്തനങ്ങൾ',
+  'Report from the Area Committee': 'ഏരിയ കമ്മിറ്റി റിപ്പോർട്ട്',
+  'Branch meeting reports': 'ബ്രാഞ്ച് യോഗ റിപ്പോർട്ടുകൾ',
+  'Ward-level public issues': 'വാർഡ് തല പൊതുപ്രശ്നങ്ങൾ',
+  'Membership fee collection': 'അംഗത്വ ഫീസ് പിരിവ്',
+  'Upcoming programmes': 'വരാനിരിക്കുന്ന പരിപാടികൾ',
+  'Report from the Local Committee': 'ലോക്കൽ കമ്മിറ്റി റിപ്പോർട്ട്',
+  'House visits in the ward': 'വാർഡിലെ ഗൃഹസന്ദർശനം',
+  'Local issues to take up': 'ഏറ്റെടുക്കേണ്ട പ്രാദേശിക പ്രശ്നങ്ങൾ',
+  'Study class': 'പഠന ക്ലാസ്',
+  'Consolidate district-wise membership renewal report': 'ജില്ല തിരിച്ചുള്ള അംഗത്വം പുതുക്കൽ റിപ്പോർട്ട് ഏകീകരിക്കുക',
+  'Circulate campaign guidelines to district committees': 'പ്രചാരണ മാർഗനിർദേശങ്ങൾ ജില്ലാ കമ്മിറ്റികൾക്ക് നൽകുക',
+  'Finalise the state convention schedule': 'സംസ്ഥാന കൺവെൻഷൻ സമയക്രമം അന്തിമമാക്കുക',
+  'Collect area-wise membership renewal figures': 'ഏരിയ തിരിച്ചുള്ള അംഗത്വം പുതുക്കൽ കണക്കുകൾ ശേഖരിക്കുക',
+  'Organise the district cadre convention': 'ജില്ലാ കേഡർ കൺവെൻഷൻ സംഘടിപ്പിക്കുക',
+  'Send the monthly report to the State Committee': 'പ്രതിമാസ റിപ്പോർട്ട് സംസ്ഥാന കമ്മിറ്റിക്ക് അയയ്ക്കുക',
+  'Verify local committee membership registers': 'ലോക്കൽ കമ്മിറ്റി അംഗത്വ രജിസ്റ്ററുകൾ പരിശോധിക്കുക',
+  'Prepare the house-visit campaign schedule': 'ഗൃഹസന്ദർശന പ്രചാരണ സമയക്രമം തയ്യാറാക്കുക',
+  'Send the monthly report to the District Committee': 'പ്രതിമാസ റിപ്പോർട്ട് ജില്ലാ കമ്മിറ്റിക്ക് അയയ്ക്കുക',
+  'Collect branch reports for the Area Committee': 'ഏരിയ കമ്മിറ്റിക്കായി ബ്രാഞ്ച് റിപ്പോർട്ടുകൾ ശേഖരിക്കുക',
+  'Book a venue for the general body meeting': 'ജനറൽ ബോഡി യോഗത്തിന് സ്ഥലം ബുക്ക് ചെയ്യുക',
+  'Follow up on ward-level public complaints': 'വാർഡ് തല പൊതു പരാതികളിൽ തുടർനടപടി',
+  'Collect membership fees': 'അംഗത്വ ഫീസ് പിരിക്കുക',
+  'Complete house visits in the ward': 'വാർഡിലെ ഗൃഹസന്ദർശനം പൂർത്തിയാക്കുക',
+  'Distribute party publications': 'പാർട്ടി പ്രസിദ്ധീകരണങ്ങൾ വിതരണം ചെയ്യുക',
+
+  // ---- Occupations
+  'Farmer': 'കർഷകൻ',
+  'Advocate': 'അഭിഭാഷകൻ',
+  'Trade union worker': 'ട്രേഡ് യൂണിയൻ പ്രവർത്തകൻ',
+  'Coir worker': 'കയർ തൊഴിലാളി',
+  'Engineer': 'എഞ്ചിനീയർ',
+  'Shop owner': 'കടയുടമ',
+  'Retired government employee': 'വിരമിച്ച സർക്കാർ ജീവനക്കാരൻ',
+  'Cashew worker': 'കശുവണ്ടി തൊഴിലാളി',
+  'Auto-rickshaw driver': 'ഓട്ടോറിക്ഷ ഡ്രൈവർ',
+  'Doctor': 'ഡോക്ടർ',
+  'Journalist': 'മാധ്യമപ്രവർത്തകൻ',
+  'Cooperative bank employee': 'സഹകരണ ബാങ്ക് ജീവനക്കാരൻ',
+  'Nurse': 'നഴ്സ്',
+  'Fish worker': 'മത്സ്യത്തൊഴിലാളി',
+  'Teacher': 'അധ്യാപിക',
+  'Student': 'വിദ്യാർത്ഥി',
+  // Server connection, login and sign out
+  'Connecting…': 'ബന്ധിപ്പിക്കുന്നു…',
+  'Communist Party of India (Marxist)': 'കമ്മ്യൂണിസ്റ്റ് പാർട്ടി ഓഫ് ഇന്ത്യ (മാർക്സിസ്റ്റ്)',
+  'Could not connect. Check your internet connection and try again.':
+      'ബന്ധിപ്പിക്കാനായില്ല. ഇന്റർനെറ്റ് കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  'Try again': 'വീണ്ടും ശ്രമിക്കുക',
+  'Profile': 'പ്രൊഫൈൽ',
+  'Sign out?': 'സൈൻ ഔട്ട് ചെയ്യണോ?',
+  'You will need your mobile number and a new code to log in again.':
+      'വീണ്ടും ലോഗിൻ ചെയ്യാൻ മൊബൈൽ നമ്പറും പുതിയ കോഡും വേണം.',
+  'Signed out.': 'സൈൻ ഔട്ട് ചെയ്തു.',
+  'Code sent by SMS. Test numbers use 123456.':
+      'കോഡ് SMS ആയി അയച്ചു. ടെസ്റ്റ് നമ്പറുകൾക്ക് 123456.',
+  'Enter the 6-digit code': '6 അക്ക കോഡ് നൽകുക',
+  'Phone login is not switched on yet. Please try again later.':
+      'ഫോൺ ലോഗിൻ ഇതുവരെ ഓണാക്കിയിട്ടില്ല. പിന്നീട് ശ്രമിക്കുക.',
+  'Too many tries. Wait a minute and try again.':
+      'ഒരുപാട് ശ്രമങ്ങൾ. ഒരു മിനിറ്റ് കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക.',
+  'Could not send a code to this number. Check the number and try again.':
+      'ഈ നമ്പറിലേക്ക് കോഡ് അയക്കാനായില്ല. നമ്പർ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  'No internet connection. Check your connection and try again.':
+      'ഇന്റർനെറ്റ് കണക്ഷനില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  'You cannot make this change. Showing the saved version.':
+      'ഈ മാറ്റം വരുത്താൻ നിങ്ങൾക്ക് അനുവാദമില്ല. സേവ് ചെയ്ത പതിപ്പ് കാണിക്കുന്നു.',
+  'Could not save. Check your connection; showing the saved version.':
+      'സേവ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിക്കുക; സേവ് ചെയ്ത പതിപ്പ് കാണിക്കുന്നു.',
+  // Issues from the public
+  'Issues from the public': 'പൊതുജന പരാതികൾ',
+  'No issues reported yet. They appear here when someone uses "Report an issue" in the app.':
+      'ഇതുവരെ പരാതികളില്ല. ആപ്പിലെ "പരാതി അറിയിക്കുക" വഴി ആരെങ്കിലും അയക്കുമ്പോൾ ഇവിടെ കാണാം.',
+  'New': 'പുതിയത്',
+  'Resolved': 'പരിഹരിച്ചു',
+  'Start work': 'നടപടി തുടങ്ങുക',
+  'Mark resolved': 'പരിഹരിച്ചതായി അടയാളപ്പെടുത്തുക',
+  'Reopen': 'വീണ്ടും തുറക്കുക',
+  // Chat
+  'Chats': 'ചാറ്റുകൾ',
+  'Your committee groups and messages': 'നിങ്ങളുടെ കമ്മിറ്റി ഗ്രൂപ്പുകളും സന്ദേശങ്ങളും',
+  'Search chats': 'ചാറ്റുകൾ തിരയുക',
+  'No chats yet. Tap + to message someone.': 'ഇതുവരെ ചാറ്റുകളില്ല. സന്ദേശം അയക്കാൻ + അമർത്തുക.',
+  'No chats match your search.': 'തിരഞ്ഞതുമായി പൊരുത്തപ്പെടുന്ന ചാറ്റുകളില്ല.',
+  'New chat': 'പുതിയ ചാറ്റ്',
+  'No messages yet': 'ഇതുവരെ സന്ദേശങ്ങളില്ല',
+  'Say hello': 'ഹലോ പറയൂ',
+  'This message was deleted': 'ഈ സന്ദേശം നീക്കം ചെയ്തു',
+  'Photo': 'ഫോട്ടോ',
+  'You': 'നിങ്ങൾ',
+  'Search by name or committee': 'പേരോ കമ്മിറ്റിയോ ഉപയോഗിച്ച് തിരയുക',
+  'Could not open the chat. Check your connection and try again.': 'ചാറ്റ് തുറക്കാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  'Send a photo': 'ഫോട്ടോ അയക്കുക',
+  'Photo library': 'ഫോട്ടോ ലൈബ്രറി',
+  'Camera': 'ക്യാമറ',
+  'Could not open the photos. Allow access in Settings.': 'ഫോട്ടോകൾ തുറക്കാനായില്ല. സെറ്റിംഗ്സിൽ അനുമതി നൽകുക.',
+  'Try sending again': 'വീണ്ടും അയക്കാൻ ശ്രമിക്കുക',
+  'Reply': 'മറുപടി',
+  'Copy text': 'വാചകം പകർത്തുക',
+  'Delete for everyone': 'എല്ലാവർക്കുമായി നീക്കം ചെയ്യുക',
+  'Copied.': 'പകർത്തി.',
+  'Could not delete. Check your connection.': 'നീക്കം ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിക്കുക.',
+  'No messages yet. Say hello to the committee.': 'ഇതുവരെ സന്ദേശങ്ങളില്ല. കമ്മിറ്റിക്ക് ഹലോ പറയൂ.',
+  'No messages yet. Say hello.': 'ഇതുവരെ സന്ദേശങ്ങളില്ല. ഹലോ പറയൂ.',
+  'You deleted this message': 'നിങ്ങൾ ഈ സന്ദേശം നീക്കം ചെയ്തു',
+  'Earlier message': 'മുമ്പത്തെ സന്ദേശം',
+  'Cancel reply': 'മറുപടി റദ്ദാക്കുക',
+  'Send': 'അയക്കുക',
+  'Add a caption': 'അടിക്കുറിപ്പ് ചേർക്കുക',
+  'Group': 'ഗ്രൂപ്പ്',
+
+  // ---- Public news, programmes & photos (posted by secretaries)
+  'Photos': 'ചിത്രങ്ങൾ',
+  'Post news': 'വാർത്ത നൽകുക',
+  'Add programme': 'പരിപാടി ചേർക്കുക',
+  'Add photos': 'ചിത്രങ്ങൾ ചേർക്കുക',
+  'Hidden': 'മറച്ചത്',
+  'No news yet.': 'ഇതുവരെ വാർത്തകളില്ല.',
+  'Nothing here yet.': 'ഇവിടെ ഇതുവരെ ഒന്നുമില്ല.',
+  'No programmes coming up.': 'വരാനിരിക്കുന്ന പരിപാടികളില്ല.',
+  'No photos yet.': 'ഇതുവരെ ചിത്രങ്ങളില്ല.',
+  'Could not load. Check your connection.': 'ലോഡ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിക്കുക.',
+  'Could not load the news.': 'വാർത്തകൾ ലോഡ് ചെയ്യാനായില്ല.',
+  'Held recently': 'അടുത്തിടെ നടന്നവ',
+  'This story has been removed.': 'ഈ വാർത്ത നീക്കം ചെയ്തു.',
+  'This programme has been removed.': 'ഈ പരിപാടി നീക്കം ചെയ്തു.',
+  'Hidden: only your committee’s secretary can see this.':
+      'മറച്ചത്: നിങ്ങളുടെ കമ്മിറ്റി സെക്രട്ടറിക്ക് മാത്രമേ ഇത് കാണാനാകൂ.',
+  'More': 'കൂടുതൽ',
+  'Remove photo': 'ചിത്രം നീക്കുക',
+  'Remove this photo from the gallery?': 'ഈ ചിത്രം ഗാലറിയിൽ നിന്ന് നീക്കണോ?',
+  'This cannot be undone.': 'ഇത് തിരിച്ചെടുക്കാനാവില്ല.',
+  'Remove': 'നീക്കുക',
+  'News post': 'വാർത്ത',
+  'Edit': 'തിരുത്തുക',
+  'Hide from the public': 'പൊതുജനങ്ങളിൽ നിന്ന് മറയ്ക്കുക',
+  'Show to the public': 'പൊതുജനങ്ങൾക്ക് കാണിക്കുക',
+  'Hidden from the public.': 'പൊതുജനങ്ങളിൽ നിന്ന് മറച്ചു.',
+  'Now shown to the public.': 'ഇപ്പോൾ പൊതുജനങ്ങൾക്ക് കാണാം.',
+  'Remove this news post?': 'ഈ വാർത്ത നീക്കണോ?',
+  'Programme': 'പരിപാടി',
+  'Remove this programme?': 'ഈ പരിപാടി നീക്കണോ?',
+  'Add a photo': 'ചിത്രം ചേർക്കുക',
+  'Add a photo (optional)': 'ചിത്രം ചേർക്കുക (ആവശ്യമെങ്കിൽ)',
+  'Edit news': 'വാർത്ത തിരുത്തുക',
+  'Post': 'പ്രസിദ്ധീകരിക്കുക',
+  'Save as hidden': 'മറച്ച് സൂക്ഷിക്കുക',
+  'Section': 'വിഭാഗം',
+  'Label': 'ലേബൽ',
+  'Campaign': 'പ്രചാരണം',
+  'Announcement': 'അറിയിപ്പ്',
+  'Local News': 'പ്രാദേശിക വാർത്ത',
+  'Headline': 'തലക്കെട്ട്',
+  'Story': 'വാർത്ത',
+  'Leave a blank line between paragraphs': 'ഖണ്ഡികകൾക്കിടയിൽ ഒരു വരി ഒഴിച്ചിടുക',
+  'Headline in Malayalam (optional)': 'മലയാളത്തിൽ തലക്കെട്ട് (ആവശ്യമെങ്കിൽ)',
+  'Story in Malayalam (optional)': 'മലയാളത്തിൽ വാർത്ത (ആവശ്യമെങ്കിൽ)',
+  'If left empty, the English story is shown': 'ഒഴിച്ചിട്ടാൽ ഇംഗ്ലീഷ് വാർത്ത കാണിക്കും',
+  'Link (optional)': 'ലിങ്ക് (ആവശ്യമെങ്കിൽ)',
+  'Turn off to save it without publishing': 'പ്രസിദ്ധീകരിക്കാതെ സൂക്ഷിക്കാൻ ഓഫ് ചെയ്യുക',
+  'Write a headline in English.': 'ഇംഗ്ലീഷിൽ തലക്കെട്ട് എഴുതുക.',
+  'This does not look like a web address.': 'ഇത് ശരിയായ വെബ് വിലാസമല്ലെന്ന് തോന്നുന്നു.',
+  'Write the story, or add a link to it.': 'വാർത്ത എഴുതുക, അല്ലെങ്കിൽ അതിന്റെ ലിങ്ക് ചേർക്കുക.',
+  'Posted.': 'പ്രസിദ്ധീകരിച്ചു.',
+  'Saved as hidden.': 'മറച്ച് സൂക്ഷിച്ചു.',
+  'Saved.': 'സൂക്ഷിച്ചു.',
+  'Could not upload the photo. Check your connection and try again.':
+      'ചിത്രം അപ്‌ലോഡ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  'Could not upload the photos. Check your connection and try again.':
+      'ചിത്രങ്ങൾ അപ്‌ലോഡ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  'Add a programme': 'പരിപാടി ചേർക്കുക',
+  'Edit programme': 'പരിപാടി തിരുത്തുക',
+  'Name of the programme': 'പരിപാടിയുടെ പേര്',
+  'Who it is for, what will happen': 'ആർക്കുവേണ്ടി, എന്തൊക്കെ നടക്കും',
+  'Name in Malayalam (optional)': 'മലയാളത്തിൽ പേര് (ആവശ്യമെങ്കിൽ)',
+  'Venue in Malayalam (optional)': 'മലയാളത്തിൽ സ്ഥലം (ആവശ്യമെങ്കിൽ)',
+  'About, in Malayalam (optional)': 'വിവരണം മലയാളത്തിൽ (ആവശ്യമെങ്കിൽ)',
+  'Give the programme a name in English.': 'പരിപാടിക്ക് ഇംഗ്ലീഷിൽ ഒരു പേര് നൽകുക.',
+  'Where will it be held?': 'എവിടെ വെച്ചാണ് നടക്കുക?',
+  'Programme added.': 'പരിപാടി ചേർത്തു.',
+  'Caption (optional)': 'അടിക്കുറിപ്പ് (ആവശ്യമെങ്കിൽ)',
+  'Caption in Malayalam (optional)': 'മലയാളത്തിൽ അടിക്കുറിപ്പ് (ആവശ്യമെങ്കിൽ)',
+  'Add 1 photo': '1 ചിത്രം ചേർക്കുക',
+  'Added to the gallery.': 'ഗാലറിയിൽ ചേർത്തു.',
+
+  // ---- Visitor entry & welcome
+  'Explore as a visitor': 'സന്ദർശകനായി കാണുക',
+  'News, programmes and voter help. No login needed.':
+      'വാർത്തകൾ, പരിപാടികൾ, വോട്ടർ സഹായം. ലോഗിൻ വേണ്ട.',
+  'Welcome': 'സ്വാഗതം',
+  'See what the party is doing across Kerala, find programmes near you, and get involved.':
+      'കേരളമാകെ പാർട്ടി എന്തു ചെയ്യുന്നുവെന്ന് അറിയാം, അടുത്തുള്ള പരിപാടികൾ കണ്ടെത്താം, ഒപ്പം ചേരാം.',
+  'Latest news': 'പുതിയ വാർത്തകൾ',
+  'Events & programmes': 'പരിപാടികൾ',
+  'Tap to continue': 'തുടരാൻ തൊടുക',
+  // ---- Login polish
+  'We will send a 6-digit code. No password needed.':
+      '6 അക്ക കോഡ് അയയ്ക്കും. പാസ്‌വേഡ് വേണ്ട.',
+  'Change': 'മാറ്റുക',
+  'News, programmes and voter help as a visitor': 'സന്ദർശകനായി വാർത്തകൾ, പരിപാടികൾ, വോട്ടർ സഹായം',
+  'Apply to join through your local branch': 'നിങ്ങളുടെ ബ്രാഞ്ച് വഴി അംഗത്വത്തിന് അപേക്ഷിക്കാം',
+  'Explore': 'കണ്ടുനോക്കാം',
+  'Latest news and public programmes, no login': 'പുതിയ വാർത്തകളും പൊതുപരിപാടികളും, ലോഗിൻ വേണ്ട',
+  // ---- Explore the party (visitors)
+  'Our organisation':
+      'ഞങ്ങളുടെ സംഘടന',
+  'Explore the party':
+      'പാർട്ടിയെ അറിയാം',
+  'How the CPI(M) is organised, from the Party Congress to your local branch.':
+      'പാർട്ടി കോൺഗ്രസ് മുതൽ നിങ്ങളുടെ ബ്രാഞ്ച് വരെ സി.പി.ഐ(എം) എങ്ങനെ സംഘടിപ്പിച്ചിരിക്കുന്നു.',
+  'Founded':
+      'രൂപീകരണം',
+  'Members in India':
+      'ഇന്ത്യയിലെ അംഗങ്ങൾ',
+  'District committees in Kerala':
+      'കേരളത്തിലെ ജില്ലാ കമ്മിറ്റികൾ',
+  'Find your committee or branch':
+      'നിങ്ങളുടെ കമ്മിറ്റിയോ ബ്രാഞ്ചോ കണ്ടെത്തുക',
+  'Place, committee or branch':
+      'സ്ഥലം, കമ്മിറ്റി അല്ലെങ്കിൽ ബ്രാഞ്ച്',
+  'Type a place, such as Kochi or Kannur, to find its committee.':
+      'കമ്മിറ്റി കണ്ടെത്താൻ കൊച്ചി, കണ്ണൂർ പോലെ ഒരു സ്ഥലപ്പേര് ടൈപ്പ് ചെയ്യുക.',
+  'Nothing found.':
+      'ഒന്നും കണ്ടെത്തിയില്ല.',
+  'Committees in Kerala':
+      'കേരളത്തിലെ കമ്മിറ്റികൾ',
+  'How the party is organised':
+      'പാർട്ടിയുടെ സംഘടനാ ഘടന',
+  'Leadership':
+      'നേതൃത്വം',
+  'Full list':
+      'പൂർണ്ണ പട്ടിക',
+  'Party offices':
+      'പാർട്ടി ഓഫീസുകൾ',
+  'Central Committee, New Delhi':
+      'കേന്ദ്ര കമ്മിറ്റി, ന്യൂഡൽഹി',
+  'A. K. Gopalan Bhawan':
+      'എ.കെ. ഗോപാലൻ ഭവൻ',
+  'AKG Centre':
+      'എ.കെ.ജി സെന്റർ',
+  'Our journey':
+      'ഞങ്ങളുടെ യാത്ര',
+  'Read more':
+      'കൂടുതൽ വായിക്കാം',
+  '1 area committee':
+      '1 ഏരിയ കമ്മിറ്റി',
+  'Office':
+      'ഓഫീസ്',
+  'Office details will appear here once the committee adds them.':
+      'കമ്മിറ്റി ചേർത്തുകഴിഞ്ഞാൽ ഓഫീസ് വിവരങ്ങൾ ഇവിടെ കാണാം.',
+  'Under this committee':
+      'ഈ കമ്മിറ്റിക്ക് കീഴിൽ',
+  'Get involved here':
+      'ഇവിടെ പങ്കാളിയാകൂ',
+  'Every level is elected from below; decisions flow from above.':
+      'എല്ലാ തലവും താഴെനിന്ന് തിരഞ്ഞെടുക്കപ്പെടുന്നു; തീരുമാനങ്ങൾ മുകളിൽനിന്ന് താഴേക്ക്.',
+  'Democratic centralism':
+      'ജനാധിപത്യ കേന്ദ്രീകരണം',
+  'Committees are elected from below and decide together. The minority carries out the majority decision.':
+      'കമ്മിറ്റികൾ താഴെനിന്ന് തിരഞ്ഞെടുക്കപ്പെടുകയും കൂട്ടായി തീരുമാനിക്കുകയും ചെയ്യുന്നു. ഭൂരിപക്ഷ തീരുമാനം ന്യൂനപക്ഷവും നടപ്പാക്കുന്നു.',
+  'Who can join':
+      'ആർക്കൊക്കെ ചേരാം',
+  'Anyone in India aged 18 or over who accepts the Programme, recommended by two members. New members serve a year as candidates.':
+      'പരിപാടി അംഗീകരിക്കുന്ന, 18 വയസ്സ് തികഞ്ഞ ഇന്ത്യയിലെ ആർക്കും രണ്ട് അംഗങ്ങളുടെ ശുപാർശയോടെ ചേരാം. പുതിയ അംഗങ്ങൾ ഒരു വർഷം കാൻഡിഡേറ്റ് അംഗങ്ങളായിരിക്കും.',
+  'Party Congress':
+      'പാർട്ടി കോൺഗ്രസ്',
+  'Supreme body · every 3 years':
+      'പരമോന്നത ഘടകം · മൂന്ന് വർഷത്തിലൊരിക്കൽ',
+  'Delegates from every state meet, ordinarily every three years. The Congress reviews the work done, sets the party’s political line, can revise the Programme and Constitution, and elects the Central Committee by secret ballot.':
+      'എല്ലാ സംസ്ഥാനങ്ങളിൽനിന്നുമുള്ള പ്രതിനിധികൾ സാധാരണ മൂന്ന് വർഷത്തിലൊരിക്കൽ ചേരുന്നു. പ്രവർത്തനം അവലോകനം ചെയ്യുന്നു, രാഷ്ട്രീയ നിലപാട് തീരുമാനിക്കുന്നു, പരിപാടിയും ഭരണഘടനയും ഭേദഗതി ചെയ്യാം, രഹസ്യ ബാലറ്റിലൂടെ കേന്ദ്ര കമ്മിറ്റിയെ തിരഞ്ഞെടുക്കുന്നു.',
+  'Highest body between Congresses':
+      'കോൺഗ്രസുകൾക്കിടയിലെ ഉന്നത ഘടകം',
+  'Elected by the Party Congress, it leads the party between Congresses and normally meets at least once every three months.':
+      'പാർട്ടി കോൺഗ്രസ് തിരഞ്ഞെടുക്കുന്ന കേന്ദ്ര കമ്മിറ്റി രണ്ട് കോൺഗ്രസുകൾക്കിടയിൽ പാർട്ടിയെ നയിക്കുന്നു; സാധാരണ മൂന്ന് മാസത്തിലൊരിക്കലെങ്കിലും ചേരുന്നു.',
+  'Polit Bureau & General Secretary':
+      'പോളിറ്റ് ബ്യൂറോയും ജനറൽ സെക്രട്ടറിയും',
+  'Leads day to day nationally':
+      'ദേശീയതലത്തിൽ ദൈനംദിന നേതൃത്വം',
+  'The Central Committee elects the Polit Bureau, headed by the General Secretary, from among its members. It carries on the party’s work between Central Committee meetings, with a Secretariat for daily work.':
+      'ജനറൽ സെക്രട്ടറി നയിക്കുന്ന പോളിറ്റ് ബ്യൂറോയെ കേന്ദ്ര കമ്മിറ്റി അതിലെ അംഗങ്ങളിൽനിന്ന് തിരഞ്ഞെടുക്കുന്നു. കേന്ദ്ര കമ്മിറ്റി യോഗങ്ങൾക്കിടയിൽ പാർട്ടി പ്രവർത്തനം നടത്തുന്നു; ദൈനംദിന കാര്യങ്ങൾക്ക് സെക്രട്ടേറിയറ്റുണ്ട്.',
+  'Kerala · AKG Centre':
+      'കേരളം · എ.കെ.ജി സെന്റർ',
+  'Elected by the State Conference, which also sends delegates to the Party Congress. The State Committee and its Secretariat lead the party across Kerala.':
+      'സംസ്ഥാന സമ്മേളനം തിരഞ്ഞെടുക്കുന്നു; പാർട്ടി കോൺഗ്രസിലേക്കുള്ള പ്രതിനിധികളെയും സമ്മേളനം തിരഞ്ഞെടുക്കുന്നു. സംസ്ഥാന കമ്മിറ്റിയും സെക്രട്ടേറിയറ്റും കേരളമാകെ പാർട്ടിയെ നയിക്കുന്നു.',
+  '14 in Kerala':
+      'കേരളത്തിൽ 14',
+  'Each district elects its committee at a District Conference, the highest body at district level.':
+      'ജില്ലാതലത്തിലെ ഉന്നത ഘടകമായ ജില്ലാ സമ്മേളനത്തിൽ ഓരോ ജില്ലയും കമ്മിറ്റിയെ തിരഞ്ഞെടുക്കുന്നു.',
+  'Area & Local Committees':
+      'ഏരിയ, ലോക്കൽ കമ്മിറ്റികൾ',
+  'Elected by delegate conferences':
+      'പ്രതിനിധി സമ്മേളനങ്ങൾ തിരഞ്ഞെടുക്കുന്നു',
+  'Set up by the State Committee where needed, these committees connect the districts with the branches and are elected by conferences of delegates.':
+      'ആവശ്യമുള്ളിടത്ത് സംസ്ഥാന കമ്മിറ്റി രൂപീകരിക്കുന്ന ഈ കമ്മിറ്റികൾ ജില്ലകളെ ബ്രാഞ്ചുകളുമായി ബന്ധിപ്പിക്കുന്നു; പ്രതിനിധി സമ്മേളനങ്ങൾ ഇവയെ തിരഞ്ഞെടുക്കുന്നു.',
+  'Primary unit · up to 15 members':
+      'പ്രാഥമിക ഘടകം · പരമാവധി 15 അംഗങ്ങൾ',
+  'The base of the party, organised by locality or workplace. A branch has no more than 15 members and elects its own secretary.':
+      'പ്രദേശം അല്ലെങ്കിൽ തൊഴിലിടം അടിസ്ഥാനമാക്കി സംഘടിപ്പിക്കുന്ന പാർട്ടിയുടെ അടിത്തറ. ഒരു ബ്രാഞ്ചിൽ 15-ൽ കൂടുതൽ അംഗങ്ങളില്ല; സ്വന്തം സെക്രട്ടറിയെ തിരഞ്ഞെടുക്കുന്നു.',
+  'The State Committee leads the party in Kerala between State Conferences. It is elected by the State Conference, which also chooses delegates to the Party Congress.':
+      'സംസ്ഥാന സമ്മേളനങ്ങൾക്കിടയിൽ കേരളത്തിൽ പാർട്ടിയെ നയിക്കുന്നത് സംസ്ഥാന കമ്മിറ്റിയാണ്. സംസ്ഥാന സമ്മേളനം ഇതിനെ തിരഞ്ഞെടുക്കുന്നു; പാർട്ടി കോൺഗ്രസ് പ്രതിനിധികളെയും.',
+  'A District Committee leads the party across its district. It is elected by the District Conference, the highest body at that level.':
+      'ജില്ലയിലാകെ പാർട്ടിയെ നയിക്കുന്നത് ജില്ലാ കമ്മിറ്റിയാണ്. ആ തലത്തിലെ ഉന്നത ഘടകമായ ജില്ലാ സമ്മേളനം ഇതിനെ തിരഞ്ഞെടുക്കുന്നു.',
+  'An Area Committee links the District Committee with the local committees and branches in its area. It is elected by a conference of delegates.':
+      'ജില്ലാ കമ്മിറ്റിയെ പ്രദേശത്തെ ലോക്കൽ കമ്മിറ്റികളും ബ്രാഞ്ചുകളുമായി ബന്ധിപ്പിക്കുന്നത് ഏരിയ കമ്മിറ്റിയാണ്. പ്രതിനിധി സമ്മേളനം ഇതിനെ തിരഞ്ഞെടുക്കുന്നു.',
+  'A Local Committee guides the branches in its locality and is elected by a conference of their delegates.':
+      'പ്രദേശത്തെ ബ്രാഞ്ചുകളെ നയിക്കുന്നത് ലോക്കൽ കമ്മിറ്റിയാണ്; അവയുടെ പ്രതിനിധി സമ്മേളനം ഇതിനെ തിരഞ്ഞെടുക്കുന്നു.',
+  'The branch is the party’s primary unit, organised in a locality or workplace. Members meet here, take up local issues and elect their branch secretary.':
+      'പ്രദേശത്തോ തൊഴിലിടത്തോ സംഘടിപ്പിക്കുന്ന പാർട്ടിയുടെ പ്രാഥമിക ഘടകമാണ് ബ്രാഞ്ച്. അംഗങ്ങൾ ഇവിടെ ചേരുന്നു, പ്രാദേശിക പ്രശ്നങ്ങൾ ഏറ്റെടുക്കുന്നു, ബ്രാഞ്ച് സെക്രട്ടറിയെ തിരഞ്ഞെടുക്കുന്നു.',
+  'The communist movement in India begins':
+      'ഇന്ത്യയിൽ കമ്മ്യൂണിസ്റ്റ് പ്രസ്ഥാനത്തിന്റെ തുടക്കം',
+  'The undivided Communist Party of India is founded. The CPI(M) traces its heritage to it.':
+      'അവിഭക്ത കമ്മ്യൂണിസ്റ്റ് പാർട്ടി ഓഫ് ഇന്ത്യ രൂപീകൃതമായി. സി.പി.ഐ(എം)-ന്റെ പാരമ്പര്യം ഇവിടെനിന്നാണ്.',
+  'Kerala’s first elected government':
+      'കേരളത്തിലെ ആദ്യ തിരഞ്ഞെടുക്കപ്പെട്ട സർക്കാർ',
+  'Kerala elects a communist-led government under E. M. S. Namboodiripad, among the first anywhere to come to power through the ballot.':
+      'ഇ.എം.എസ്. നമ്പൂതിരിപ്പാടിന്റെ നേതൃത്വത്തിൽ കേരളം കമ്മ്യൂണിസ്റ്റ് സർക്കാരിനെ തിരഞ്ഞെടുത്തു; ബാലറ്റിലൂടെ അധികാരത്തിലെത്തിയ ലോകത്തിലെ ആദ്യ കമ്മ്യൂണിസ്റ്റ് സർക്കാരുകളിലൊന്ന്.',
+  'The CPI(M) is formed':
+      'സി.പി.ഐ(എം) രൂപീകരണം',
+  'Founded at the Seventh Congress of the Communist Party of India in Calcutta, with about 1.19 lakh members.':
+      'കൽക്കട്ടയിൽ നടന്ന കമ്മ്യൂണിസ്റ്റ് പാർട്ടി ഓഫ് ഇന്ത്യയുടെ ഏഴാം കോൺഗ്രസിൽ ഏകദേശം 1.19 ലക്ഷം അംഗങ്ങളുമായി രൂപീകൃതമായി.',
+  'Left Front in West Bengal':
+      'പശ്ചിമ ബംഗാളിൽ ഇടതുമുന്നണി',
+  'The Left Front begins 34 years of government in West Bengal.':
+      'പശ്ചിമ ബംഗാളിൽ ഇടതുമുന്നണിയുടെ 34 വർഷത്തെ ഭരണം ആരംഭിച്ചു.',
+  'Kerala re-elects the LDF':
+      'കേരളം എൽ.ഡി.എഫിനെ വീണ്ടും തിരഞ്ഞെടുത്തു',
+  'The Left Democratic Front wins a second term in a row, the first time in decades a Kerala government is re-elected.':
+      'പതിറ്റാണ്ടുകൾക്കുശേഷം ആദ്യമായി ഒരു സർക്കാരിന് തുടർഭരണം; ഇടതുപക്ഷ ജനാധിപത്യ മുന്നണിക്ക് തുടർച്ചയായ രണ്ടാം വിജയം.',
+  '24th Party Congress, Madurai':
+      '24-ാം പാർട്ടി കോൺഗ്രസ്, മധുര',
+  'The Congress elects a new Central Committee, with M. A. Baby as General Secretary.':
+      'പുതിയ കേന്ദ്ര കമ്മിറ്റിയെ തിരഞ്ഞെടുത്തു; എം.എ. ബേബി ജനറൽ സെക്രട്ടറി.',
+  'About the CPI(M)':
+      'സി.പി.ഐ(എം)-നെക്കുറിച്ച്',
+  'Party Programme':
+      'പാർട്ടി പരിപാടി',
+  'Party Constitution':
+      'പാർട്ടി ഭരണഘടന',
+  'CPI(M) Kerala website':
+      'സി.പി.ഐ(എം) കേരളം വെബ്സൈറ്റ്',
+  'Website':
+      'വെബ്സൈറ്റ്',
+  'Email':
+      'ഇമെയിൽ',
+  'Map':
+      'മാപ്പ്',
+  'Kerala':
+      'കേരളം',
+  // ---- Home: explore banner
+  'Structure, committees, leaders and offices':
+      'ഘടന, കമ്മിറ്റികൾ, നേതൃത്വം, ഓഫീസുകൾ',
+  // ---- Membership form polish
+  'Your application goes to the branch you choose. Someone from the branch will call you.':
+      'നിങ്ങളുടെ അപേക്ഷ തിരഞ്ഞെടുക്കുന്ന ബ്രാഞ്ചിലേക്ക് പോകും. ബ്രാഞ്ചിൽ നിന്ന് ഒരാൾ നിങ്ങളെ വിളിക്കും.',
+  'Your renewal goes to your branch for confirmation.':
+      'നിങ്ങളുടെ പുതുക്കൽ സ്ഥിരീകരണത്തിനായി ബ്രാഞ്ചിലേക്ക് പോകും.',
+  'As you would like the branch to know you':
+      'ബ്രാഞ്ച് നിങ്ങളെ അറിയേണ്ടതുപോലെ',
+  'The branch nearest to where you live or work':
+      'നിങ്ങൾ താമസിക്കുന്നതിനോ ജോലി ചെയ്യുന്നതിനോ അടുത്തുള്ള ബ്രാഞ്ച്',
+  'Confirm':
+      'സ്ഥിരീകരിക്കുക',
+  // ---- Branch picker
+  'The one nearest to where you live or work':
+      'താമസിക്കുന്നതിനോ ജോലി ചെയ്യുന്നതിനോ ഏറ്റവും അടുത്തുള്ളത്',
+  'Branch, place or area':
+      'ബ്രാഞ്ച്, സ്ഥലം അല്ലെങ്കിൽ ഏരിയ',
+  'All districts':
+      'എല്ലാ ജില്ലകളും',
+  '1 branch':
+      '1 ബ്രാഞ്ച്',
+  'No branch found':
+      'ബ്രാഞ്ച് കണ്ടെത്തിയില്ല',
+  'Try the name of your area or local committee.':
+      'നിങ്ങളുടെ ഏരിയയുടെയോ ലോക്കൽ കമ്മിറ്റിയുടെയോ പേര് നൽകി നോക്കൂ.',
+  // ---- News tab and Kerala info
+  'Press releases':
+      'വാർത്താക്കുറിപ്പുകൾ',
+  'Press release':
+      'വാർത്താക്കുറിപ്പ്',
+  'Secretary’s page':
+      'സെക്രട്ടറിയുടെ പേജ്',
+  'Secretary\'s page':
+      'സെക്രട്ടറിയുടെ പേജ്',
+  'From the State Committee, the State Secretary and the party across India.':
+      'സംസ്ഥാന കമ്മിറ്റി, സംസ്ഥാന സെക്രട്ടറി, രാജ്യമാകെയുള്ള പാർട്ടി എന്നിവയിൽ നിന്ന്.',
+  'From the State Secretary':
+      'സംസ്ഥാന സെക്രട്ടറിയിൽ നിന്ന്',
+  'State Secretary':
+      'സംസ്ഥാന സെക്രട്ടറി',
+  'All press releases on cpimkerala.org':
+      'എല്ലാ വാർത്താക്കുറിപ്പുകളും cpimkerala.org-ൽ',
+  'The Secretary’s page on cpimkerala.org':
+      'സെക്രട്ടറിയുടെ പേജ് cpimkerala.org-ൽ',
+  'More on cpimkerala.org':
+      'കൂടുതൽ cpimkerala.org-ൽ',
+  'CPI(M) State Committee':
+      'സി.പി.ഐ(എം) സംസ്ഥാന കമ്മിറ്റി',
+  'Photos & videos':
+      'ചിത്രങ്ങളും വീഡിയോകളും',
+  'Photo gallery':
+      'ഫോട്ടോ ഗാലറി',
+  'Video gallery':
+      'വീഡിയോ ഗാലറി',
+  'Albums on cpimkerala.org':
+      'cpimkerala.org-ലെ ആൽബങ്ങൾ',
+  'Speeches and press meets':
+      'പ്രസംഗങ്ങളും വാർത്താസമ്മേളനങ്ങളും',
+  'Follow CPI(M) Kerala':
+      'സി.പി.ഐ(എം) കേരളത്തെ പിന്തുടരൂ',
+  'Read the party press':
+      'പാർട്ടി പ്രസിദ്ധീകരണങ്ങൾ വായിക്കാം',
+  'Daily newspaper':
+      'ദിനപത്രം',
+  'Weekly':
+      'വാരിക',
+  'Theoretical journal':
+      'സൈദ്ധാന്തിക മാസിക',
+  'English weekly':
+      'ഇംഗ്ലീഷ് വാരിക',
+  'Quarterly':
+      'ത്രൈമാസിക',
+  'Deshabhimani':
+      'ദേശാഭിമാനി',
+  'Chintha':
+      'ചിന്ത',
+  'Marxist Samvadam':
+      'മാർക്സിസ്റ്റ് സംവാദം',
+  'Roots in Kerala':
+      'കേരളത്തിലെ വേരുകൾ',
+  'The communist movement in Kerala grew out of the early 20th-century social reform movements led by figures such as Sree Narayana Guru and Ayyankali, the spread of modern education, and the struggle against colonial rule.':
+      'ശ്രീനാരായണ ഗുരു, അയ്യങ്കാളി തുടങ്ങിയവർ നയിച്ച 20-ാം നൂറ്റാണ്ടിന്റെ തുടക്കത്തിലെ സാമൂഹിക പരിഷ്കരണ പ്രസ്ഥാനങ്ങളിൽ നിന്നും ആധുനിക വിദ്യാഭ്യാസത്തിന്റെ വ്യാപനത്തിൽ നിന്നും കൊളോണിയൽ ഭരണത്തിനെതിരായ പോരാട്ടത്തിൽ നിന്നുമാണ് കേരളത്തിലെ കമ്മ്യൂണിസ്റ്റ് പ്രസ്ഥാനം വളർന്നത്.',
+  'Social reform movements':
+      'സാമൂഹിക പരിഷ്കരണ പ്രസ്ഥാനങ്ങൾ',
+  'Modern education':
+      'ആധുനിക വിദ്യാഭ്യാസം',
+  'Freedom struggle':
+      'സ്വാതന്ത്ര്യസമരം',
+  'Remembering our martyrs':
+      'രക്തസാക്ഷികളെ ഓർക്കുന്നു',
+  'Full list on cpimkerala.org':
+      'പൂർണ്ണ പട്ടിക cpimkerala.org-ൽ',
+  // ---- Leadership, documents and albums
+  'Who leads the party in Kerala, and how to reach your district office.':
+      'കേരളത്തിൽ പാർട്ടിയെ നയിക്കുന്നവർ, നിങ്ങളുടെ ജില്ലാ ഓഫീസുമായി ബന്ധപ്പെടാനുള്ള വഴി.',
+  'District secretaries':
+      'ജില്ലാ സെക്രട്ടറിമാർ',
+  'State Secretariat':
+      'സംസ്ഥാന സെക്രട്ടേറിയറ്റ്',
+  'Polit Bureau':
+      'പൊളിറ്റ് ബ്യൂറോ',
+  'Control Commission':
+      'കൺട്രോൾ കമ്മീഷൻ',
+  'Leadership on cpimkerala.org':
+      'cpimkerala.org-ൽ നേതൃത്വം',
+  'In public office':
+      'പൊതുപദവിയിൽ',
+  'Manifesto':
+      'പ്രകടനപത്രിക',
+  'Progress report':
+      'പുരോഗതി റിപ്പോർട്ട്',
+  'Resolution':
+      'പ്രമേയം',
+  'Vision':
+      'കാഴ്ചപ്പാട്',
+  'Election':
+      'തെരഞ്ഞെടുപ്പ്',
+  'Party documents':
+      'പാർട്ടി രേഖകൾ',
+  'All documents on cpimkerala.org':
+      'എല്ലാ രേഖകളും cpimkerala.org-ൽ',
+  'Find your district office':
+      'നിങ്ങളുടെ ജില്ലാ ഓഫീസ് കണ്ടെത്തുക',
+  '14 district secretaries, office addresses and phone numbers':
+      '14 ജില്ലാ സെക്രട്ടറിമാർ, ഓഫീസ് വിലാസങ്ങൾ, ഫോൺ നമ്പറുകൾ',
+  'Recent albums':
+      'സമീപകാല ആൽബങ്ങൾ',
+  // ---- Leader profiles and photos
+  'State Control Commission':
+      'സംസ്ഥാന കൺട്രോൾ കമ്മീഷൻ',
+  'Polit Bureau member':
+      'പൊളിറ്റ് ബ്യൂറോ അംഗം',
+  'Central Committee member':
+      'കേന്ദ്ര കമ്മിറ്റി അംഗം',
+  'Secretariat member':
+      'സെക്രട്ടേറിയറ്റ് അംഗം',
+  'Commission member':
+      'കമ്മീഷൻ അംഗം',
+  'Member':
+      'അംഗം',
+  'Facebook':
+      'ഫേസ്ബുക്ക്',
+  'X (Twitter)':
+      'എക്സ് (ട്വിറ്റർ)',
+  'Change official photo':
+      'ഔദ്യോഗിക ഫോട്ടോ മാറ്റുക',
+  'Add official photo':
+      'ഔദ്യോഗിക ഫോട്ടോ ചേർക്കുക',
+  'Use a photo the party has the right to publish. It shows everywhere this leader appears.':
+      'പ്രസിദ്ധീകരിക്കാൻ പാർട്ടിക്ക് അവകാശമുള്ള ഫോട്ടോ ഉപയോഗിക്കുക. ഈ നേതാവ് കാണിക്കുന്ന എല്ലായിടത്തും ഇത് വരും.',
+  'Photo updated.':
+      'ഫോട്ടോ മാറ്റി.',
+  'Could not save the photo. Please try again.':
+      'ഫോട്ടോ സേവ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കുക.',
+  // ---- District identities
+  'The capital':
+      'തലസ്ഥാനം',
+  'Cashew & coast':
+      'കശുവണ്ടിയും കടലോരവും',
+  'Rivers & forests':
+      'പുഴകളും കാടുകളും',
+  'Backwaters':
+      'കായൽനാട്',
+  'Letters & latex':
+      'അക്ഷരവും റബ്ബറും',
+  'High ranges':
+      'ഹൈറേഞ്ച്',
+  'Port city':
+      'തുറമുഖ നഗരം',
+  'Cultural capital':
+      'സാംസ്കാരിക തലസ്ഥാനം',
+  'Rice bowl':
+      'നെല്ലറ',
+  'Football heartland':
+      'ഫുട്ബോളിന്റെ നാട്',
+  'Malabar coast':
+      'മലബാർ തീരം',
+  'Coffee hills':
+      'കാപ്പിമലകൾ',
+  'Looms & Theyyam':
+      'തറിയും തെയ്യവും',
+  'Forts & coast':
+      'കോട്ടകളും കടലോരവും',
+  'Call the district office':
+      'ജില്ലാ ഓഫീസിലേക്ക് വിളിക്കുക',
+  // ---- District tiles
+  '1 area':
+      '1 ഏരിയ',
+  // ---- Kerala map
+  'EXPLORE BY DISTRICT':
+      'ജില്ല തിരിച്ച് അറിയാം',
+  'district committees':
+      'ജില്ലാ കമ്മിറ്റികൾ',
+  'Tap a district on the map to meet its secretary and reach the office.':
+      'സെക്രട്ടറിയെ അറിയാനും ഓഫീസുമായി ബന്ധപ്പെടാനും മാപ്പിൽ ഒരു ജില്ല തൊടുക.',
+  'Tap the map':
+      'മാപ്പിൽ തൊടുക',
+  'Map: DataMeet (CC BY 2.5)':
+      'മാപ്പ്: DataMeet (CC BY 2.5)',
+  'District Secretary':
+      'ജില്ലാ സെക്രട്ടറി',
+  // ---- Public forms: issue, volunteer, donate
+  'Roads':
+      'റോഡുകൾ',
+  'Drinking water':
+      'കുടിവെള്ളം',
+  'Electricity':
+      'വൈദ്യുതി',
+  'Ration':
+      'റേഷൻ',
+  'Pension':
+      'പെൻഷൻ',
+  'Health':
+      'ആരോഗ്യം',
+  'Waste':
+      'മാലിന്യം',
+  'Tell us what needs fixing':
+      'പരിഹരിക്കേണ്ടത് ഞങ്ങളോട് പറയൂ',
+  'Roads, water, ration, pensions or anything else in your area. Your local branch will follow up.':
+      'റോഡ്, വെള്ളം, റേഷൻ, പെൻഷൻ അല്ലെങ്കിൽ നിങ്ങളുടെ പ്രദേശത്തെ മറ്റെന്തും. നിങ്ങളുടെ ബ്രാഞ്ച് തുടർനടപടി എടുക്കും.',
+  'What is it about?':
+      'എന്തിനെക്കുറിച്ചാണ്?',
+  'Pick the closest one':
+      'ഏറ്റവും അടുത്തത് തിരഞ്ഞെടുക്കുക',
+  'Pick what the issue is about':
+      'പ്രശ്നം എന്തിനെക്കുറിച്ചാണെന്ന് തിരഞ്ഞെടുക്കുക',
+  'Describe the problem':
+      'പ്രശ്നം വിവരിക്കുക',
+  'What is wrong, since when, and who it affects':
+      'എന്താണ് പ്രശ്നം, എന്നുമുതൽ, ആരെയൊക്കെ ബാധിക്കുന്നു',
+  'e.g. No piped water in ward 7 for two weeks':
+      'ഉദാ: വാർഡ് 7-ൽ രണ്ടാഴ്ചയായി പൈപ്പ് വെള്ളമില്ല',
+  'Where exactly? (optional)':
+      'കൃത്യമായി എവിടെ? (നിർബന്ധമല്ല)',
+  'Landmark, ward or house name':
+      'അടയാളം, വാർഡ് അല്ലെങ്കിൽ വീട്ടുപേര്',
+  'Your area':
+      'നിങ്ങളുടെ പ്രദേശം',
+  'The report goes to this branch':
+      'റിപ്പോർട്ട് ഈ ബ്രാഞ്ചിലേക്ക് പോകും',
+  'Your contact':
+      'നിങ്ങളുടെ ബന്ധപ്പെടൽ വിവരം',
+  'So a party worker can call you back':
+      'പാർട്ടി പ്രവർത്തകന് തിരികെ വിളിക്കാൻ',
+  'I agree that my name and number are shared with the branch, only to follow up on this issue.':
+      'ഈ പ്രശ്നത്തിന്റെ തുടർനടപടിക്കു മാത്രമായി എന്റെ പേരും നമ്പറും ബ്രാഞ്ചുമായി പങ്കിടുന്നതിന് ഞാൻ സമ്മതിക്കുന്നു.',
+  'Issue sent':
+      'പ്രശ്നം അയച്ചു',
+  'What happens next':
+      'ഇനി എന്ത് സംഭവിക്കും',
+  'The branch secretary reads your report.':
+      'ബ്രാഞ്ച് സെക്രട്ടറി നിങ്ങളുടെ റിപ്പോർട്ട് വായിക്കും.',
+  'A party worker calls you to understand the problem.':
+      'പ്രശ്നം മനസ്സിലാക്കാൻ ഒരു പാർട്ടി പ്രവർത്തകൻ നിങ്ങളെ വിളിക്കും.',
+  'The branch takes it up with the panchayat, municipality or the office concerned.':
+      'ബ്രാഞ്ച് ഇത് പഞ്ചായത്ത്, മുനിസിപ്പാലിറ്റി അല്ലെങ്കിൽ ബന്ധപ്പെട്ട ഓഫീസിൽ ഉന്നയിക്കും.',
+  'Give your time to your community':
+      'നിങ്ങളുടെ സമയം സമൂഹത്തിനായി നൽകൂ',
+  'You don’t need to be a party member to volunteer. Your offer goes to the branch you choose.':
+      'സന്നദ്ധസേവനത്തിന് പാർട്ടി അംഗമാകേണ്ടതില്ല. നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന ബ്രാഞ്ചിലേക്ക് നിങ്ങളുടെ താൽപ്പര്യം പോകും.',
+  'Pick all that apply':
+      'ബാധകമായവയെല്ലാം തിരഞ്ഞെടുക്കുക',
+  'The branch secretary sees your offer.':
+      'ബ്രാഞ്ച് സെക്രട്ടറി നിങ്ങളുടെ താൽപ്പര്യം കാണും.',
+  'They call you to talk about what you would like to do.':
+      'നിങ്ങൾ എന്തു ചെയ്യാൻ ആഗ്രഹിക്കുന്നു എന്ന് സംസാരിക്കാൻ അവർ വിളിക്കും.',
+  'You are added to the next programme or relief work that needs you.':
+      'നിങ്ങളെ ആവശ്യമുള്ള അടുത്ത പരിപാടിയിലോ ദുരിതാശ്വാസ പ്രവർത്തനത്തിലോ ഉൾപ്പെടുത്തും.',
+  'Day-to-day work':
+      'ദൈനംദിന പ്രവർത്തനം',
+  'Floods & disasters':
+      'പ്രളയവും ദുരന്തങ്ങളും',
+  'GPay, PhonePe, Paytm':
+      'GPay, PhonePe, Paytm',
+  'Debit or credit':
+      'ഡെബിറ്റ് അല്ലെങ്കിൽ ക്രെഡിറ്റ്',
+  'All major banks':
+      'എല്ലാ പ്രധാന ബാങ്കുകളും',
+  'For your receipt':
+      'നിങ്ങളുടെ രസീതിനായി',
+  'PAN':
+      'പാൻ',
+  'Address':
+      'വിലാസം',
+  'to the party fund':
+      'പാർട്ടി ഫണ്ടിലേക്ക്',
+  'to the relief fund':
+      'ദുരിതാശ്വാസ ഫണ്ടിലേക്ക്',
+  'to the election fund':
+      'തെരഞ്ഞെടുപ്പ് ഫണ്ടിലേക്ക്',
+  'PAN is needed for contributions above ₹20,000':
+      '₹20,000-ന് മുകളിലുള്ള സംഭാവനകൾക്ക് പാൻ ആവശ്യമാണ്',
+  'Address is needed for contributions above ₹20,000':
+      '₹20,000-ന് മുകളിലുള്ള സംഭാവനകൾക്ക് വിലാസം ആവശ്യമാണ്',
+  'Check the email address':
+      'ഇമെയിൽ വിലാസം പരിശോധിക്കുക',
+  'Contributions above ₹20,000 are reported to the Election Commission with your name and address, so we need your PAN and address below.':
+      '₹20,000-ന് മുകളിലുള്ള സംഭാവനകൾ നിങ്ങളുടെ പേരും വിലാസവും സഹിതം തെരഞ്ഞെടുപ്പ് കമ്മീഷനെ അറിയിക്കണം, അതിനാൽ താഴെ പാനും വിലാസവും വേണം.',
+  'With your PAN on the receipt you can claim a tax deduction under Section 80GGC (old tax regime only).':
+      'രസീതിൽ പാൻ ഉണ്ടെങ്കിൽ സെക്ഷൻ 80GGC പ്രകാരം നികുതിയിളവ് അവകാശപ്പെടാം (പഴയ നികുതി സമ്പ്രദായത്തിൽ മാത്രം).',
+  'No cash: every contribution goes through a bank':
+      'പണമായി സ്വീകരിക്കില്ല: എല്ലാ സംഭാവനയും ബാങ്ക് വഴി',
+  'Review your contribution':
+      'നിങ്ങളുടെ സംഭാവന പരിശോധിക്കുക',
+  'Receipt to':
+      'രസീത് അയയ്ക്കുന്നത്',
+  'Name':
+      'പേര്',
+  'Online payment is not connected yet, so no money is taken. Once the party’s payment gateway is set up, this step opens your payment app and then shows your receipt.':
+      'ഓൺലൈൻ പേയ്മെന്റ് ഇതുവരെ ബന്ധിപ്പിച്ചിട്ടില്ല, അതിനാൽ പണം എടുക്കുന്നില്ല. പാർട്ടിയുടെ പേയ്മെന്റ് സംവിധാനം സജ്ജമായാൽ ഈ ഘട്ടം നിങ്ങളുടെ പേയ്മെന്റ് ആപ്പ് തുറക്കുകയും തുടർന്ന് രസീത് കാണിക്കുകയും ചെയ്യും.',
+  'Bank & UPI only':
+      'ബാങ്കും UPI-യും മാത്രം',
+  'Indian citizens':
+      'ഇന്ത്യൻ പൗരന്മാർ',
+  'Tax benefit (80GGC)':
+      'നികുതിയിളവ് (80GGC)',
+  // ---- Issue category
+  'Water':
+      'വെള്ളം',
+  // ---- Member records: add, edit, transfer, status, positions
+  'Saving…':
+      'സേവ് ചെയ്യുന്നു…',
+  'Add a member':
+      'അംഗത്തെ ചേർക്കുക',
+  'Edit details':
+      'വിവരങ്ങൾ തിരുത്തുക',
+  'Put a party member on the rolls of a branch':
+      'ഒരു പാർട്ടി അംഗത്തെ ബ്രാഞ്ചിന്റെ പട്ടികയിൽ ചേർക്കുക',
+  'Membership no. (optional)':
+      'അംഗത്വ നമ്പർ (നിർബന്ധമല്ല)',
+  'Choose the branch':
+      'ബ്രാഞ്ച് തിരഞ്ഞെടുക്കുക',
+  'The member can sign in to the app with this mobile number.':
+      'ഈ മൊബൈൽ നമ്പർ ഉപയോഗിച്ച് അംഗത്തിന് ആപ്പിൽ ലോഗിൻ ചെയ്യാം.',
+  'Add member':
+      'അംഗത്തെ ചേർക്കുക',
+  'Enter the member’s name':
+      'അംഗത്തിന്റെ പേര് നൽകുക',
+  'Enter a year like 2018':
+      '2018 പോലെ ഒരു വർഷം നൽകുക',
+  'Details saved.':
+      'വിവരങ്ങൾ സേവ് ചെയ്തു.',
+  'Transfer':
+      'മാറ്റുക',
+  'Membership status':
+      'അംഗത്വ നില',
+  'A member in good standing.':
+      'സജീവ അംഗം.',
+  'Did not renew. Leaves every committee; can rejoin later.':
+      'പുതുക്കിയില്ല. എല്ലാ കമ്മിറ്റികളിൽ നിന്നും ഒഴിവാകും; പിന്നീട് വീണ്ടും ചേരാം.',
+  'Passed away. The record is kept.':
+      'അന്തരിച്ചു. രേഖ സൂക്ഷിക്കും.',
+  'Removed from the party by a decision. The record is kept.':
+      'തീരുമാനപ്രകാരം പാർട്ടിയിൽ നിന്ന് നീക്കി. രേഖ സൂക്ഷിക്കും.',
+  'Active':
+      'സജീവം',
+  'Lapsed':
+      'പുതുക്കാത്തത്',
+  'Deceased':
+      'അന്തരിച്ചു',
+  'Removed':
+      'നീക്കി',
+  'Note (optional)':
+      'കുറിപ്പ് (നിർബന്ധമല്ല)',
+  'e.g. Did not renew for 2026':
+      'ഉദാ: 2026-ൽ പുതുക്കിയില്ല',
+  'They will be taken off every committee, including their branch.':
+      'ബ്രാഞ്ച് ഉൾപ്പെടെ എല്ലാ കമ്മിറ്റികളിൽ നിന്നും ഒഴിവാക്കും.',
+  'Save status':
+      'നില സേവ് ചെയ്യുക',
+  'The current secretary stays on as a member':
+      'ഇപ്പോഴത്തെ സെക്രട്ടറി അംഗമായി തുടരും',
+  'Save position':
+      'സ്ഥാനം സേവ് ചെയ്യുക',
+  'Members whose branch is in this area':
+      'ഈ പ്രദേശത്തെ ബ്രാഞ്ചുകളിലെ അംഗങ്ങൾ',
+  'Search by name or number':
+      'പേരോ നമ്പറോ ഉപയോഗിച്ച് തിരയുക',
+  'Add to committee':
+      'കമ്മിറ്റിയിൽ ചേർക്കുക',
+  'Membership no.':
+      'അംഗത്വ നമ്പർ',
+  'Keep the record':
+      'രേഖ പുതുക്കുക',
+  'Name, mobile, occupation, membership no.':
+      'പേര്, മൊബൈൽ, തൊഴിൽ, അംഗത്വ നമ്പർ',
+  'Transfer to another branch':
+      'മറ്റൊരു ബ്രാഞ്ചിലേക്ക് മാറ്റുക',
+  'Number copied.':
+      'നമ്പർ പകർത്തി.',
+  'Not on this committee':
+      'ഈ കമ്മിറ്റിയിൽ ഇല്ല',
+  'Could not open WhatsApp on this phone.':
+      'ഈ ഫോണിൽ WhatsApp തുറക്കാനായില്ല.',
+  'This device cannot make calls.':
+      'ഈ ഉപകരണത്തിൽ നിന്ന് വിളിക്കാനാവില്ല.',
+  'This device cannot send messages.':
+      'ഈ ഉപകരണത്തിൽ നിന്ന് സന്ദേശം അയയ്ക്കാനാവില്ല.',
+  'Office-bearers':
+      'ഭാരവാഹികൾ',
+  'Former members':
+      'മുൻ അംഗങ്ങൾ',
+  'No one is on the rolls here yet.':
+      'ഇവിടെ ഇതുവരെ ആരും പട്ടികയിൽ ഇല്ല.',
+  'They will be added to the rolls of the branch they applied to.':
+      'അപേക്ഷിച്ച ബ്രാഞ്ചിന്റെ പട്ടികയിൽ അവരെ ചേർക്കും.',
+  'You can only make changes in your own area.':
+      'നിങ്ങളുടെ പ്രദേശത്തിനുള്ളിൽ മാത്രമേ മാറ്റങ്ങൾ വരുത്താനാകൂ.',
+  'Choose a branch.':
+      'ഒരു ബ്രാഞ്ച് തിരഞ്ഞെടുക്കുക.',
+  'Enter the member\'s name.':
+      'അംഗത്തിന്റെ പേര് നൽകുക.',
+  'Enter a 10-digit mobile number.':
+      '10 അക്ക മൊബൈൽ നമ്പർ നൽകുക.',
+  'A member with this mobile number is already on the rolls.':
+      'ഈ മൊബൈൽ നമ്പറുള്ള ഒരു അംഗം ഇതിനകം പട്ടികയിലുണ്ട്.',
+  'This membership number is already in use.':
+      'ഈ അംഗത്വ നമ്പർ ഇതിനകം ഉപയോഗത്തിലുണ്ട്.',
+  'You can only change members in your own area.':
+      'നിങ്ങളുടെ പ്രദേശത്തെ അംഗങ്ങളെ മാത്രമേ മാറ്റാനാകൂ.',
+  'Another member already has this mobile number.':
+      'മറ്റൊരു അംഗത്തിന് ഇതിനകം ഈ മൊബൈൽ നമ്പറുണ്ട്.',
+  'You can only transfer members in your own area.':
+      'നിങ്ങളുടെ പ്രദേശത്തെ അംഗങ്ങളെ മാത്രമേ മാറ്റാനാകൂ.',
+  'The member is already in this branch.':
+      'അംഗം ഇതിനകം ഈ ബ്രാഞ്ചിലാണ്.',
+  'You cannot change your own membership status.':
+      'സ്വന്തം അംഗത്വ നില മാറ്റാനാവില്ല.',
+  'Only active members can hold a position.':
+      'സജീവ അംഗങ്ങൾക്ക് മാത്രമേ സ്ഥാനം വഹിക്കാനാകൂ.',
+  'The committee above records a change of secretary here.':
+      'ഇവിടത്തെ സെക്രട്ടറി മാറ്റം മേൽക്കമ്മിറ്റിയാണ് രേഖപ്പെടുത്തുന്നത്.',
+  'This is the member\'s own branch. Transfer them or change their status instead.':
+      'ഇത് അംഗത്തിന്റെ സ്വന്തം ബ്രാഞ്ചാണ്. പകരം മാറ്റുകയോ നില മാറ്റുകയോ ചെയ്യുക.',
+  'Application not found.':
+      'അപേക്ഷ കണ്ടെത്തിയില്ല.',
+  'This application has already been decided.':
+      'ഈ അപേക്ഷയിൽ ഇതിനകം തീരുമാനമെടുത്തു.',
+  'Could not save. Please try again.':
+      'സേവ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കുക.',
+  'Could not save. Check your connection and try again.':
+      'സേവ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  // ---- State circulars
+  'Reply by tomorrow':
+      'നാളെക്കകം മറുപടി',
+  'Reply by today':
+      'ഇന്നു തന്നെ മറുപടി',
+  'Overdue by 1 day':
+      'ഒരു ദിവസം വൈകി',
+  'Opened':
+      'തുറന്നു',
+  'Not opened':
+      'തുറന്നിട്ടില്ല',
+  'To answer':
+      'മറുപടി നൽകാനുള്ളവ',
+  'Answered':
+      'മറുപടി നൽകിയവ',
+  'Closed':
+      'അവസാനിച്ചവ',
+  'Issued this year':
+      'ഈ വർഷം അയച്ചവ',
+  'Replied (open)':
+      'മറുപടി ലഭിച്ചവ (തുറന്നവ)',
+  'Overdue replies':
+      'വൈകിയ മറുപടികൾ',
+  'From the State Committee to every committee secretary.':
+      'സംസ്ഥാന കമ്മിറ്റിയിൽ നിന്ന് എല്ലാ കമ്മിറ്റി സെക്രട്ടറിമാർക്കും.',
+  'All caught up. Nothing waiting for your reply.':
+      'എല്ലാം പൂർത്തിയായി. മറുപടി നൽകാൻ ഒന്നും ബാക്കിയില്ല.',
+  'No circulars yet. Write the first one above.':
+      'ഇതുവരെ സർക്കുലറുകളില്ല. ആദ്യത്തേത് മുകളിൽ എഴുതുക.',
+  'STATE OFFICE':
+      'സംസ്ഥാന ഓഫീസ്',
+  'KERALA STATE COMMITTEE':
+      'കേരള സംസ്ഥാന കമ്മിറ്റി',
+  'Write a circular':
+      'സർക്കുലർ എഴുതുക',
+  'Give the circular a subject':
+      'സർക്കുലറിന് ഒരു വിഷയം നൽകുക',
+  'Write the circular (at least a sentence or two)':
+      'സർക്കുലർ എഴുതുക (കുറഞ്ഞത് ഒന്നോ രണ്ടോ വാക്യം)',
+  'Choose who receives it':
+      'ആർക്കൊക്കെ ലഭിക്കണമെന്ന് തിരഞ്ഞെടുക്കുക',
+  'Say briefly what you changed':
+      'എന്ത് മാറ്റി എന്ന് ചുരുക്കി എഴുതുക',
+  'Send this circular?':
+      'ഈ സർക്കുലർ അയയ്ക്കണോ?',
+  '3 days':
+      '3 ദിവസം',
+  '1 week':
+      '1 ആഴ്ച',
+  '2 weeks':
+      '2 ആഴ്ച',
+  '1 month':
+      '1 മാസം',
+  'Edit circular':
+      'സർക്കുലർ തിരുത്തുക',
+  'New circular':
+      'പുതിയ സർക്കുലർ',
+  'From the State Committee':
+      'സംസ്ഥാന കമ്മിറ്റിയിൽ നിന്ന്',
+  'Committees see the new text straight away. The earlier version stays in the history.':
+      'കമ്മിറ്റികൾക്ക് പുതിയ വാചകം ഉടൻ കാണാം. പഴയ പതിപ്പ് ചരിത്രത്തിൽ സൂക്ഷിക്കും.',
+  'Goes to the secretary of every committee you choose. You can edit it later; every version is kept.':
+      'നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന ഓരോ കമ്മിറ്റിയുടെയും സെക്രട്ടറിക്ക് ലഭിക്കും. പിന്നീട് തിരുത്താം; എല്ലാ പതിപ്പുകളും സൂക്ഷിക്കും.',
+  'Kind of circular':
+      'സർക്കുലറിന്റെ തരം',
+  'The circular':
+      'സർക്കുലർ',
+  'e.g. Membership renewal drive 2027':
+      'ഉദാ: അംഗത്വ പുതുക്കൽ കാമ്പയിൻ 2027',
+  'Text of the circular':
+      'സർക്കുലറിന്റെ വാചകം',
+  'What each committee must do, by when, and how to report back.':
+      'ഓരോ കമ്മിറ്റിയും എന്ത് ചെയ്യണം, എപ്പോഴേക്ക്, എങ്ങനെ റിപ്പോർട്ട് ചെയ്യണം.',
+  'Committees acknowledge or report action by this date':
+      'ഈ തീയതിക്കകം കമ്മിറ്റികൾ കൈപ്പറ്റൽ അറിയിക്കുകയോ നടപടി റിപ്പോർട്ട് ചെയ്യുകയോ വേണം',
+  'Pick a date':
+      'തീയതി തിരഞ്ഞെടുക്കുക',
+  'Mark as urgent':
+      'അടിയന്തരമായി അടയാളപ്പെടുത്തുക',
+  'Shown first and in red to every secretary':
+      'എല്ലാ സെക്രട്ടറിമാർക്കും ആദ്യം, ചുവപ്പിൽ കാണിക്കും',
+  'Send to':
+      'അയയ്ക്കേണ്ടത്',
+  'The secretary of each committee replies for it':
+      'ഓരോ കമ്മിറ്റിക്കും വേണ്ടി അതിന്റെ സെക്രട്ടറി മറുപടി നൽകും',
+  'Choose at least one level.':
+      'കുറഞ്ഞത് ഒരു തലം തിരഞ്ഞെടുക്കുക.',
+  'What changed?':
+      'എന്താണ് മാറ്റിയത്?',
+  'Shown to every committee with the new version':
+      'പുതിയ പതിപ്പിനൊപ്പം എല്ലാ കമ്മിറ്റികൾക്കും കാണിക്കും',
+  'Change note':
+      'മാറ്റത്തെക്കുറിച്ചുള്ള കുറിപ്പ്',
+  'e.g. Extended the deadline by a week':
+      'ഉദാ: അവസാന തീയതി ഒരാഴ്ച നീട്ടി',
+  'Circular':
+      'സർക്കുലർ',
+  'Responses':
+      'മറുപടികൾ',
+  'History':
+      'ചരിത്രം',
+  'Comrades,':
+      'സഖാക്കളേ,',
+  'With comradely greetings,':
+      'അഭിവാദ്യങ്ങളോടെ,',
+  'Find a committee':
+      'കമ്മിറ്റി തിരയുക',
+  'No committees in this list.':
+      'ഈ പട്ടികയിൽ കമ്മിറ്റികളില്ല.',
+  'Call the secretary':
+      'സെക്രട്ടറിയെ വിളിക്കുക',
+  'Could not load the history. Check your connection.':
+      'ചരിത്രം ലോഡ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിക്കുക.',
+  'Everything':
+      'എല്ലാം',
+  'Issued & edits':
+      'അയച്ചതും തിരുത്തലുകളും',
+  'Edited':
+      'തിരുത്തി',
+  'Report action taken':
+      'സ്വീകരിച്ച നടപടി റിപ്പോർട്ട് ചെയ്യുക',
+  'Change the note':
+      'കുറിപ്പ് മാറ്റുക',
+  'Withdraw the reply':
+      'മറുപടി പിൻവലിക്കുക',
+  'Reported as acted on.':
+      'നടപടി സ്വീകരിച്ചതായി റിപ്പോർട്ട് ചെയ്തു.',
+  'Reply withdrawn.':
+      'മറുപടി പിൻവലിച്ചു.',
+  'Optional: e.g. Will discuss at the committee meeting on Friday':
+      'ഐച്ഛികം: ഉദാ: വെള്ളിയാഴ്ചത്തെ കമ്മിറ്റി യോഗത്തിൽ ചർച്ച ചെയ്യും',
+  'What did your committee do? e.g. Held the camp in all 12 branches':
+      'നിങ്ങളുടെ കമ്മിറ്റി എന്ത് ചെയ്തു? ഉദാ: 12 ബ്രാഞ്ചുകളിലും ക്യാമ്പ് നടത്തി',
+  'Send report':
+      'റിപ്പോർട്ട് അയയ്ക്കുക',
+  'Optional: why':
+      'ഐച്ഛികം: കാരണം',
+  'Withdraw':
+      'പിൻവലിക്കുക',
+  'Note to the State office':
+      'സംസ്ഥാന ഓഫീസിനുള്ള കുറിപ്പ്',
+  'Your reply is recorded in the circular’s history with your name and the time.':
+      'നിങ്ങളുടെ മറുപടി പേരും സമയവും സഹിതം സർക്കുലറിന്റെ ചരിത്രത്തിൽ രേഖപ്പെടുത്തും.',
+  'Meetings ahead':
+      'വരാനിരിക്കുന്ന യോഗങ്ങൾ',
+  'Past reply date':
+      'മറുപടി തീയതി കഴിഞ്ഞവ',
+  'Directive':
+      'നിർദ്ദേശം',
+  'Instructions to carry out':
+      'നടപ്പാക്കേണ്ട നിർദ്ദേശങ്ങൾ',
+  'A drive or protest to organise':
+      'സംഘടിപ്പിക്കേണ്ട കാമ്പയിനോ പ്രക്ഷോഭമോ',
+  'An event or meeting to hold':
+      'നടത്തേണ്ട പരിപാടിയോ യോഗമോ',
+  'Information':
+      'അറിയിപ്പ്',
+  'For the committee to know':
+      'കമ്മിറ്റിയുടെ അറിവിലേക്ക്',
+  // ---- Circulars one way (seen, due by)
+  'Due tomorrow':
+      'നാളെ വരെ',
+  'Due today':
+      'ഇന്ന് വരെ',
+  'Seen':
+      'കണ്ടു',
+  'Not seen yet':
+      'ഇതുവരെ കണ്ടിട്ടില്ല',
+  'Seen by':
+      'കണ്ടവർ',
+  'Current':
+      'നിലവിലുള്ളവ',
+  'Past':
+      'കഴിഞ്ഞവ',
+  'Seen (current)':
+      'കണ്ടത് (നിലവിലുള്ളവ)',
+  'All caught up. You have read every circular.':
+      'എല്ലാം വായിച്ചു. എല്ലാ സർക്കുലറുകളും നിങ്ങൾ വായിച്ചു.',
+  'Due by':
+      'പൂർത്തിയാക്കേണ്ട തീയതി',
+  'When committees should have carried it out':
+      'കമ്മിറ്റികൾ ഇത് നടപ്പാക്കേണ്ട തീയതി',
+  'The secretary of each committee receives it':
+      'ഓരോ കമ്മിറ്റിയുടെയും സെക്രട്ടറിക്ക് ലഭിക്കും',
+  'New circulars':
+      'പുതിയ സർക്കുലറുകൾ',
+  'Current circulars':
+      'നിലവിലുള്ള സർക്കുലറുകൾ',
+  'Circulars read':
+      'വായിച്ച സർക്കുലറുകൾ',
+  'Health combines meeting decisions carried out, circulars read and tasks done on time.':
+      'നടപ്പാക്കിയ യോഗ തീരുമാനങ്ങൾ, വായിച്ച സർക്കുലറുകൾ, സമയത്ത് തീർത്ത ചുമതലകൾ എന്നിവ ചേർന്നതാണ് ആരോഗ്യ സൂചിക.',
+  // ---- Circular history
+  'State office':
+      'സംസ്ഥാന ഓഫീസ്',
+  // ---- Official committee counts
+  'Circular sent.':
+      'സർക്കുലർ അയച്ചു.',
+  'Committee numbers as reported at the 24th State Conference, Kollam, March 2025.':
+      'കമ്മിറ്റികളുടെ എണ്ണം: 2025 മാർച്ചിൽ കൊല്ലത്ത് നടന്ന 24-ാം സംസ്ഥാന സമ്മേളനത്തിലെ കണക്ക്.',
+  // ---- Circular compose redesign
+  'Who receives it':
+      'ആർക്കൊക്കെ ലഭിക്കും',
+  'The secretary of each committee gets it in the app':
+      'ഓരോ കമ്മിറ്റിയുടെയും സെക്രട്ടറിക്ക് ആപ്പിൽ ലഭിക്കും',
+  'Clear all':
+      'എല്ലാം ഒഴിവാക്കുക',
+  'Select every level':
+      'എല്ലാ തലങ്ങളും തിരഞ്ഞെടുക്കുക',
+  'committee secretaries':
+      'കമ്മിറ്റി സെക്രട്ടറിമാർ',
+  'Write it':
+      'എഴുതുക',
+  'Complete by':
+      'പൂർത്തിയാക്കേണ്ട തീയതി',
+  'What each committee must do, by when, and anything they should know.':
+      'ഓരോ കമ്മിറ്റിയും എന്ത് ചെയ്യണം, എപ്പോഴേക്ക്, അറിയേണ്ട മറ്റു കാര്യങ്ങൾ.',
+  'Committees see this note with the new version':
+      'പുതിയ പതിപ്പിനൊപ്പം കമ്മിറ്റികൾ ഈ കുറിപ്പ് കാണും',
+  'e.g. Extended the due date by a week':
+      'ഉദാ: അവസാന തീയതി ഒരാഴ്ച നീട്ടി',
+  'Committees see the new text as soon as you save. The earlier version stays in the history.':
+      'സേവ് ചെയ്താലുടൻ കമ്മിറ്റികൾക്ക് പുതിയ വാചകം കാണാം. പഴയ പതിപ്പ് ചരിത്രത്തിൽ സൂക്ഷിക്കും.',
+  'One circular goes to every committee secretary you choose. Opening it marks it seen; nobody needs to reply.':
+      'നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന എല്ലാ കമ്മിറ്റി സെക്രട്ടറിമാർക്കും സർക്കുലർ ലഭിക്കും. തുറക്കുമ്പോൾ കണ്ടതായി രേഖപ്പെടുത്തും; മറുപടി ആവശ്യമില്ല.',
+  'Review and send':
+      'പരിശോധിച്ച് അയയ്ക്കുക',
+  'Review changes':
+      'മാറ്റങ്ങൾ പരിശോധിക്കുക',
+  'Check before sending':
+      'അയയ്ക്കുന്നതിന് മുമ്പ് പരിശോധിക്കുക',
+  'This is how secretaries will see it.':
+      'സെക്രട്ടറിമാർ ഇങ്ങനെയാണ് ഇത് കാണുക.',
+  'Save these changes?':
+      'ഈ മാറ്റങ്ങൾ സേവ് ചെയ്യണോ?',
+  'Committees see the new version straight away.':
+      'കമ്മിറ്റികൾക്ക് പുതിയ പതിപ്പ് ഉടൻ കാണാം.',
+  'Keep editing':
+      'തിരുത്തൽ തുടരുക',
+  'Send now':
+      'ഇപ്പോൾ അയയ്ക്കുക',
+  // ---- Circular stats
+  'Seen so far':
+      'ഇതുവരെ കണ്ടത്',
+  'Committees yet to see':
+      'ഇനിയും കാണാത്ത കമ്മിറ്റികൾ',
+  // ---- Circular drafts, attachments, search, sharing, alerts
+  'NEW CIRCULAR':
+      'പുതിയ സർക്കുലർ',
+  'Could not open the file. Check your connection.':
+      'ഫയൽ തുറക്കാനായില്ല. കണക്ഷൻ പരിശോധിക്കുക.',
+  'Uploading…':
+      'അപ്‌ലോഡ് ചെയ്യുന്നു…',
+  'Share':
+      'പങ്കിടുക',
+  'Share this circular':
+      'ഈ സർക്കുലർ പങ്കിടുക',
+  'Sends the text. Attached files stay in the app.':
+      'വാചകം മാത്രം അയയ്ക്കും. ഫയലുകൾ ആപ്പിൽ തന്നെ.',
+  'WhatsApp':
+      'വാട്സ്ആപ്പ്',
+  'Choose a chat or group':
+      'ചാറ്റോ ഗ്രൂപ്പോ തിരഞ്ഞെടുക്കുക',
+  'Other apps':
+      'മറ്റ് ആപ്പുകൾ',
+  'Messages, email, Telegram…':
+      'മെസേജ്, ഇമെയിൽ, ടെലഗ്രാം…',
+  'Circular text copied.':
+      'സർക്കുലറിന്റെ വാചകം പകർത്തി.',
+  'WhatsApp is not installed on this phone.':
+      'ഈ ഫോണിൽ വാട്സ്ആപ്പ് ഇല്ല.',
+  'Draft':
+      'ഡ്രാഫ്റ്റ്',
+  'Save draft':
+      'ഡ്രാഫ്റ്റ് സേവ് ചെയ്യുക',
+  'Saved':
+      'സേവ് ചെയ്തു',
+  'Draft saved. Find it under Drafts on the Circulars screen.':
+      'ഡ്രാഫ്റ്റ് സേവ് ചെയ്തു. സർക്കുലറുകൾ സ്ക്രീനിലെ ഡ്രാഫ്റ്റുകളിൽ കാണാം.',
+  'Discard your changes?':
+      'മാറ്റങ്ങൾ ഉപേക്ഷിക്കണോ?',
+  'The circular stays as it was.':
+      'സർക്കുലർ പഴയതുപോലെ തുടരും.',
+  'Save as a draft?':
+      'ഡ്രാഫ്റ്റായി സേവ് ചെയ്യണോ?',
+  'You can finish and send it later from the Circulars screen.':
+      'പിന്നീട് സർക്കുലറുകൾ സ്ക്രീനിൽ നിന്ന് പൂർത്തിയാക്കി അയയ്ക്കാം.',
+  'Attach at most 5 files.':
+      'പരമാവധി 5 ഫയലുകൾ ചേർക്കാം.',
+  'That file is larger than 10 MB.':
+      'ആ ഫയൽ 10 MB-യിൽ കൂടുതലാണ്.',
+  'Wait for the files to finish uploading.':
+      'ഫയലുകൾ അപ്‌ലോഡ് ആകുന്നതുവരെ കാത്തിരിക്കുക.',
+  'Attachments (optional)':
+      'ഫയലുകൾ (ആവശ്യമെങ്കിൽ)',
+  'PDF or photo, up to 10 MB each. Secretaries open them from the circular.':
+      'PDF അല്ലെങ്കിൽ ഫോട്ടോ, ഓരോന്നും 10 MB വരെ. സെക്രട്ടറിമാർ സർക്കുലറിൽ നിന്ന് തുറക്കും.',
+  'Add PDF':
+      'PDF ചേർക്കുക',
+  'Add photo':
+      'ഫോട്ടോ ചേർക്കുക',
+  '1 attachment':
+      '1 ഫയൽ',
+  'Attachment':
+      'ഫയൽ',
+  'Archive':
+      'ആർക്കൈവ്',
+  'All months':
+      'എല്ലാ മാസവും',
+  'No circulars in this month.':
+      'ഈ മാസം സർക്കുലറുകളൊന്നുമില്ല.',
+  'Search by subject, number or text':
+      'വിഷയം, നമ്പർ അല്ലെങ്കിൽ വാചകം കൊണ്ട് തിരയുക',
+  'Delete this draft?':
+      'ഈ ഡ്രാഫ്റ്റ് ഡിലീറ്റ് ചെയ്യണോ?',
+  'Untitled draft':
+      'പേരില്ലാത്ത ഡ്രാഫ്റ്റ്',
+  'Delete':
+      'ഡിലീറ്റ് ചെയ്യുക',
+  'Draft deleted.':
+      'ഡ്രാഫ്റ്റ് ഡിലീറ്റ് ചെയ്തു.',
+  'Delete draft':
+      'ഡ്രാഫ്റ്റ് ഡിലീറ്റ് ചെയ്യുക',
+  '1 draft not sent yet':
+      'അയയ്ക്കാത്ത 1 ഡ്രാഫ്റ്റ്',
+  '1 file':
+      '1 ഫയൽ',
+  'Could not save the draft. Please try again.':
+      'ഡ്രാഫ്റ്റ് സേവ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കുക.',
+  'Could not save the draft. Check your connection and try again.':
+      'ഡ്രാഫ്റ്റ് സേവ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  'Could not delete the draft. Check your connection and try again.':
+      'ഡ്രാഫ്റ്റ് ഡിലീറ്റ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  'Could not upload the file. Please try again.':
+      'ഫയൽ അപ്‌ലോഡ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കുക.',
+  'Could not upload the file. Check your connection and try again.':
+      'ഫയൽ അപ്‌ലോഡ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  // ---- Circular stats
+  'Yet to see':
+      'കാണാനുള്ളവ',
+  // ---- Meetings switched off
+  'No programmes announced yet':
+      'ഇതുവരെ പരിപാടികൾ പ്രഖ്യാപിച്ചിട്ടില്ല',
+  'Members see their own branch only. The branch secretary receives the State circulars.':
+      'അംഗങ്ങൾക്ക് സ്വന്തം ബ്രാഞ്ച് മാത്രമേ കാണാനാകൂ. ബ്രാഞ്ച് സെക്രട്ടറിക്കാണ് സംസ്ഥാന സർക്കുലറുകൾ ലഭിക്കുക.',
+  'Sign in with your registered mobile number to see your committee and the State circulars.':
+      'നിങ്ങളുടെ കമ്മിറ്റിയും സംസ്ഥാന സർക്കുലറുകളും കാണാൻ രജിസ്റ്റർ ചെയ്ത മൊബൈൽ നമ്പർ ഉപയോഗിച്ച് സൈൻ ഇൻ ചെയ്യുക.',
+  'Health shows the share of circulars read.':
+      'വായിച്ച സർക്കുലറുകളുടെ അനുപാതമാണ് ആരോഗ്യ സൂചിക കാണിക്കുന്നത്.',
+  // ---- Dashboard redesign
+  'KERALA AT A GLANCE':
+      'കേരളം ഒറ്റനോട്ടത്തിൽ',
+  'members':
+      'അംഗങ്ങൾ',
+  'Districts':
+      'ജില്ലകൾ',
+  'Areas':
+      'ഏരിയകൾ',
+  'Locals':
+      'ലോക്കലുകൾ',
+  'Your branch is the party’s primary unit.':
+      'നിങ്ങളുടെ ബ്രാഞ്ചാണ് പാർട്ടിയുടെ അടിസ്ഥാന ഘടകം.',
+  'Search committees and members':
+      'കമ്മിറ്റികളും അംഗങ്ങളും തിരയുക',
+  'All circulars':
+      'എല്ലാ സർക്കുലറുകളും',
+  'Quick actions':
+      'വേഗത്തിൽ ചെയ്യാൻ',
+  'To every secretary':
+      'എല്ലാ സെക്രട്ടറിമാർക്കും',
+  'All read':
+      'എല്ലാം വായിച്ചു',
+  '1 new':
+      '1 പുതിയത്',
+  'Join · renew':
+      'ചേരുക · പുതുക്കുക',
+  'Browse the structure':
+      'ഘടന കാണുക',
+  'State circulars opened by the committees in each. Lowest first.':
+      'ഓരോന്നിലെയും കമ്മിറ്റികൾ തുറന്ന സംസ്ഥാന സർക്കുലറുകൾ. കുറഞ്ഞത് ആദ്യം.',
+  'No circulars yet':
+      'ഇതുവരെ സർക്കുലറുകളില്ല',
+  'Write the first one. Every committee secretary you choose gets it in the app.':
+      'ആദ്യത്തേത് എഴുതുക. നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന എല്ലാ കമ്മിറ്റി സെക്രട്ടറിമാർക്കും ആപ്പിൽ ലഭിക്കും.',
+  'LATEST':
+      'ഏറ്റവും പുതിയത്',
+  'Seen by all':
+      'എല്ലാവരും കണ്ടു',
+  'See who hasn’t':
+      'കാണാത്തവർ',
+  'Write new':
+      'പുതിയത് എഴുതുക',
+  '1 draft waiting':
+      '1 ഡ്രാഫ്റ്റ് ബാക്കി',
+  '1 new circular':
+      '1 പുതിയ സർക്കുലർ',
+  'No circulars for your committee yet. New ones from the State Committee appear here.':
+      'നിങ്ങളുടെ കമ്മിറ്റിക്ക് ഇതുവരെ സർക്കുലറുകളില്ല. സംസ്ഥാന കമ്മിറ്റിയുടെ പുതിയവ ഇവിടെ കാണാം.',
+  'No circulars sent here yet':
+      'ഇവിടേക്ക് ഇതുവരെ സർക്കുലറുകൾ അയച്ചിട്ടില്ല',
+  // ---- Kerala reading map
+  'Circulars opened across Kerala':
+      'കേരളത്തിലുടനീളം തുറന്ന സർക്കുലറുകൾ',
+  'Every State circular so far, by district':
+      'ഇതുവരെയുള്ള എല്ലാ സംസ്ഥാന സർക്കുലറുകളും, ജില്ല തിരിച്ച്',
+  'Where it has been opened':
+      'എവിടെയൊക്കെ തുറന്നു',
+  'Committees in each district that opened this circular':
+      'ഓരോ ജില്ലയിലും ഈ സർക്കുലർ തുറന്ന കമ്മിറ്റികൾ',
+  'OPENED':
+      'തുറന്നത്',
+  '75% or more':
+      '75% അല്ലെങ്കിൽ കൂടുതൽ',
+  '40 to 74%':
+      '40 മുതൽ 74% വരെ',
+  'Under 40%':
+      '40%-ൽ താഴെ',
+  'Nothing sent':
+      'ഒന്നും അയച്ചിട്ടില്ല',
+  'Tap a district':
+      'ഒരു ജില്ലയിൽ തൊടുക',
+  'Open district':
+      'ജില്ല തുറക്കുക',
+  'Nothing sent here yet':
+      'ഇവിടേക്ക് ഇതുവരെ ഒന്നും അയച്ചിട്ടില്ല',
+  // ---- Sample circulars and committee header
+  'SAMPLE':
+      'മാതൃക',
+  'Sample circular, made up to show how the app works. It is not a directive of the State Committee and was not issued or signed by anyone.':
+      'ആപ്പ് എങ്ങനെ പ്രവർത്തിക്കുന്നു എന്ന് കാണിക്കാനുള്ള മാതൃകാ സർക്കുലർ. ഇത് സംസ്ഥാന കമ്മിറ്റിയുടെ നിർദ്ദേശമല്ല; ആരും പുറപ്പെടുവിക്കുകയോ ഒപ്പിടുകയോ ചെയ്തിട്ടില്ല.',
+  'Sample – not signed':
+      'മാതൃക – ഒപ്പില്ല',
+  // ---- Top toasts
+  'NEW CIRCULAR · STATE COMMITTEE':
+      'പുതിയ സർക്കുലർ · സംസ്ഥാന കമ്മിറ്റി',
+  'URGENT CIRCULAR · STATE COMMITTEE':
+      'അടിയന്തര സർക്കുലർ · സംസ്ഥാന കമ്മിറ്റി',
+  'Not saved':
+      'സേവ് ആയില്ല',
+  'Signed in':
+      'സൈൻ ഇൻ ചെയ്തു',
+  // ---- Compact counts and clearer labels
+  'Not opened yet':
+      'ഇതുവരെ തുറന്നിട്ടില്ല',
+  // ---- Premium Party and Circulars screens
+  'Shortcuts':
+      'എളുപ്പവഴികൾ',
+  'Across Kerala':
+      'കേരളമാകെ',
+  'Below you':
+      'താഴെയുള്ളവ',
+  'At a glance':
+      'ഒറ്റനോട്ടത്തിൽ',
+  'Opened by':
+      'തുറന്നത്',
+  'Every committee has opened it':
+      'എല്ലാ കമ്മിറ്റികളും തുറന്നു',
+  'Lowest first · worth a call':
+      'കുറവുള്ളവ ആദ്യം · ഒന്നു വിളിക്കാം',
+  'All, lowest first':
+      'എല്ലാം, കുറവുള്ളവ ആദ്യം',
+  'Show fewer':
+      'കുറച്ച് കാണിക്കുക',
+  'From the State Committee to every secretary.':
+      'സംസ്ഥാന കമ്മിറ്റിയിൽ നിന്ന് എല്ലാ സെക്രട്ടറിമാർക്കും.',
+};
+
+// ------------------------------------------------- names and places (by word)
+
+const Map<String, String> _words = {
+  // Initials
+  'K.': 'കെ.', 'P.': 'പി.', 'M.': 'എം.', 'C.': 'സി.', 'T.': 'ടി.',
+  'V.': 'വി.', 'A.': 'എ.', 'N.': 'എൻ.', 'S.': 'എസ്.', 'E.': 'ഇ.',
+  'R.': 'ആർ.', 'B.': 'ബി.', 'G.': 'ജി.', 'J.': 'ജെ.', 'U.': 'യു.',
+
+  // Places
+  'Kerala': 'കേരളം',
+  'Thiruvananthapuram': 'തിരുവനന്തപുരം', 'City': 'സിറ്റി',
+  'Neyyattinkara': 'നെയ്യാറ്റിൻകര', 'Attingal': 'ആറ്റിങ്ങൽ',
+  'Nedumangad': 'നെടുമങ്ങാട്', 'Kollam': 'കൊല്ലം',
+  'Karunagappally': 'കരുനാഗപ്പള്ളി', 'Punalur': 'പുനലൂർ',
+  'Pathanamthitta': 'പത്തനംതിട്ട', 'Thiruvalla': 'തിരുവല്ല', 'Adoor': 'അടൂർ',
+  'Alappuzha': 'ആലപ്പുഴ', 'Cherthala': 'ചേർത്തല', 'Kayamkulam': 'കായംകുളം',
+  'Kottayam': 'കോട്ടയം', 'Changanassery': 'ചങ്ങനാശ്ശേരി', 'Pala': 'പാലാ',
+  'Idukki': 'ഇടുക്കി', 'Thodupuzha': 'തൊടുപുഴ', 'Kattappana': 'കട്ടപ്പന',
+  'Munnar': 'മൂന്നാർ', 'Ernakulam': 'എറണാകുളം', 'Kochi': 'കൊച്ചി',
+  'Kalamassery': 'കളമശ്ശേരി', 'Aluva': 'ആലുവ', 'Tripunithura': 'തൃപ്പൂണിത്തുറ',
+  'Thrissur': 'തൃശ്ശൂർ', 'Chalakudy': 'ചാലക്കുടി', 'Kodungallur': 'കൊടുങ്ങല്ലൂർ',
+  'Palakkad': 'പാലക്കാട്', 'Ottapalam': 'ഒറ്റപ്പാലം', 'Chittur': 'ചിറ്റൂർ',
+  'Malappuram': 'മലപ്പുറം', 'Manjeri': 'മഞ്ചേരി', 'Tirur': 'തിരൂർ',
+  'Kozhikode': 'കോഴിക്കോട്', 'Vadakara': 'വടകര', 'Koyilandy': 'കൊയിലാണ്ടി',
+  'Wayanad': 'വയനാട്', 'Kalpetta': 'കൽപ്പറ്റ', 'Mananthavady': 'മാനന്തവാടി',
+  'Sulthan': 'സുൽത്താൻ', 'Bathery': 'ബത്തേരി', 'Kannur': 'കണ്ണൂർ',
+  'Thalassery': 'തലശ്ശേരി', 'Payyanur': 'പയ്യന്നൂർ', 'Kasaragod': 'കാസർകോട്',
+  'Kanhangad': 'കാഞ്ഞങ്ങാട്', 'Nileshwar': 'നീലേശ്വരം', 'Fort': 'ഫോർട്ട്',
+  'Mattancherry': 'മട്ടാഞ്ചേരി', 'Palluruthy': 'പള്ളുരുത്തി',
+  'Thoppumpady': 'തോപ്പുംപടി', 'Pettah': 'പേട്ട', 'Kowdiar': 'കവടിയാർ',
+  'Amaravathi': 'അമരാവതി', 'Beach': 'ബീച്ച്', 'Road': 'റോഡ്',
+  'Bazaar': 'ബസാർ', 'Chakkamadam': 'ചക്കാമാടം', 'Vanchiyoor': 'വഞ്ചിയൂർ',
+  'North': 'നോർത്ത്', 'South': 'സൗത്ത്', 'Veli': 'വേളി', 'Ward': 'വാർഡ്',
+
+  // Given names
+  'Anil': 'അനിൽ', 'Bindu': 'ബിന്ദു', 'Sureshan': 'സുരേശൻ', 'Lekha': 'ലേഖ',
+  'Vinod': 'വിനോദ്', 'Sreeja': 'ശ്രീജ', 'Manoj': 'മനോജ്', 'Deepa': 'ദീപ',
+  'Pradeep': 'പ്രദീപ്', 'Ambika': 'അംബിക', 'Sajeev': 'സജീവ്', 'Reshmi': 'രശ്മി',
+  'Gopakumar': 'ഗോപകുമാർ', 'Nisha': 'നിഷ', 'Bijoy': 'ബിജോയ്', 'Sindhu': 'സിന്ധു',
+  'Harikumar': 'ഹരികുമാർ', 'Anjana': 'അഞ്ജന', 'Shibu': 'ഷിബു',
+  'Prasanna': 'പ്രസന്ന', 'Jayan': 'ജയൻ', 'Latha': 'ലത', 'Faisal': 'ഫൈസൽ',
+  'Jaseena': 'ജസീന', 'Shaji': 'ഷാജി', 'Mini': 'മിനി', 'Sudheesh': 'സുധീഷ്',
+  'Beena': 'ബീന', 'Ajith': 'അജിത്', 'Remya': 'രമ്യ', 'Santhosh': 'സന്തോഷ്',
+  'Divya': 'ദിവ്യ', 'Unnikrishnan': 'ഉണ്ണികൃഷ്ണൻ', 'Sabitha': 'സബിത',
+  'Anoop': 'അനൂപ്', 'Smitha': 'സ്മിത', 'Sujith': 'സുജിത്', 'Preetha': 'പ്രീത',
+  'Vineeth': 'വിനീത്', 'Jisha': 'ജിഷ', 'Salim': 'സലിം', 'Rasheeda': 'റഷീദ',
+  'Shinoj': 'ഷിനോജ്', 'Maya': 'മായ', 'Dileep': 'ദിലീപ്', 'Saritha': 'സരിത',
+  'Rejith': 'രജിത്', 'Bincy': 'ബിൻസി', 'Midhun': 'മിഥുൻ', 'Athira': 'ആതിര',
+  'Sanal': 'സനൽ', 'Jyothi': 'ജ്യോതി', 'Nizar': 'നിസാർ', 'Sumayya': 'സുമയ്യ',
+  'Jomon': 'ജോമോൻ', 'Neethu': 'നീതു', 'Shalini': 'ശാലിനി', 'Arun': 'അരുൺ',
+  'Haridas': 'ഹരിദാസ്', 'Sobhana': 'ശോഭന', 'Aswathy': 'അശ്വതി',
+  'Rahul': 'രാഹുൽ', 'Sherin': 'ഷെറിൻ', 'Thomas': 'തോമസ്', 'Nikhil': 'നിഖിൽ',
+  'Raj': 'രാജ്',
+};

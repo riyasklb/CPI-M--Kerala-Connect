@@ -33,6 +33,7 @@ import 'organisation/screens/circulars_screen.dart';
 import 'organisation/screens/meetings_screen.dart';
 import 'organisation/screens/membership_screen.dart';
 import 'organisation/screens/organisation_hub_screen.dart';
+import 'organisation/screens/polls_screen.dart' show OpenPollBanner;
 import 'organisation/screens/tasks_screen.dart';
 import 'organisation/utils/org_format.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -336,6 +337,8 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                 _buildHeroWithQuickActions(context),
                 if (_session.receivesCirculars)
                   const NewCircularBanner(padding: EdgeInsets.fromLTRB(16.5, 18, 16.5, 0)),
+                if (!_isGuest && _session.memberId != null)
+                  const OpenPollBanner(padding: EdgeInsets.fromLTRB(16.5, 14, 16.5, 0)),
                 const SizedBox(height: 22),
                 _buildSectionHeader(
                   title: 'Latest News',

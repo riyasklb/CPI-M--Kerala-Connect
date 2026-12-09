@@ -1,0 +1,1 @@
+-- See polls_and_birthdays; my_polls and upcoming_birthdays redefined to count committee members (seats) too. Applied from the Supabase tool.

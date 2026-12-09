@@ -10,6 +10,11 @@ import '../widgets/member_sheet.dart';
 import '../widgets/org_visuals.dart';
 import '../widgets/account_actions.dart';
 import 'membership_screen.dart';
+import 'local_issues_screen.dart';
+import 'share_kit_screen.dart';
+import 'study_library_screen.dart';
+import 'polls_screen.dart';
+import 'birthdays_screen.dart';
 import '../../l10n/l10n.dart';
 import '../../app_features.dart';
 
@@ -110,6 +115,55 @@ class MemberHomeScreen extends StatelessWidget {
                         ],
                       ),
                     )),
+                    const SizedBox(height: 22),
+                    reveal(const OrgSectionTitle('Quick actions')),
+                    const SizedBox(height: 10),
+                    reveal(Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _Shortcut(
+                            icon: Icons.forum_rounded,
+                            title: 'Local issues',
+                            subtitle: 'Report a problem in your area',
+                            onTap: () => openLocalIssues(context),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _Shortcut(
+                            icon: Icons.campaign_rounded,
+                            title: 'Posters & videos',
+                            subtitle: 'Share on social media',
+                            onTap: () => openShareKit(context),
+                          ),
+                        ),
+                      ],
+                    )),
+                    const SizedBox(height: 10),
+                    reveal(Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _Shortcut(
+                            icon: Icons.local_library_rounded,
+                            title: 'Party study',
+                            subtitle: 'Classes, documents, books',
+                            onTap: () => openStudyLibrary(context),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _Shortcut(
+                            icon: Icons.how_to_vote_rounded,
+                            title: 'Quick polls',
+                            subtitle: 'Vote on your committee\'s questions',
+                            onTap: () => openPolls(context),
+                          ),
+                        ),
+                      ],
+                    )),
+                    const BirthdaysCard(padding: EdgeInsets.only(top: 22)),
                     if (AppFeatures.meetings) ...[
                     const SizedBox(height: 22),
                     reveal(const OrgSectionTitle('Meetings')),
@@ -514,6 +568,61 @@ class _PersonRow extends StatelessWidget {
             icon: const Icon(Icons.chat_rounded, color: Color(0xFF1FA855), size: 21),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// A square shortcut on the member's Party tab.
+class _Shortcut extends StatelessWidget {
+  const _Shortcut({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: OrgColors.cardTop,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 118),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: OrgColors.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: OrgColors.brandRed.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: OrgColors.brandRed, size: 20),
+              ),
+              const SizedBox(height: 10),
+              Text(title,
+                  style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(subtitle, style: const TextStyle(color: OrgColors.muted, fontSize: 12, height: 1.3)),
+            ],
+          ),
+        ),
       ),
     );
   }
