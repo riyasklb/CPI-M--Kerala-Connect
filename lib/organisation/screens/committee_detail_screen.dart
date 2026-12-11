@@ -326,13 +326,6 @@ class _CommitteeHeader extends StatelessWidget {
                         value: compactCount(repo.membershipOf(unit.id)),
                         label: 'Members',
                       ),
-                      if (OrgSession.instance.receivesCirculars && repo.subtreeHealth(unit.id).replies != null) ...[
-                        const SizedBox(width: 8),
-                        _HeaderStat(
-                          value: '${(repo.subtreeHealth(unit.id).replies! * 100).round()}%',
-                          label: 'Circulars read',
-                        ),
-                      ],
                     ],
                     if (AppFeatures.meetings) ...[
                       const SizedBox(width: 8),
@@ -928,7 +921,6 @@ class _CircularsTab extends StatelessWidget {
     final sent = repo.circularsFrom(unit.id);
     final canIssue = repo.childrenOf(unit.id).isNotEmpty;
     final isMine = unit.parentId == null && repo.isStateOffice(OrgSession.instance.memberId);
-    final pending = repo.pendingCircularsFor(unit.id);
     return ListView(
       padding: _tabPadding(context),
       children: [
@@ -942,12 +934,7 @@ class _CircularsTab extends StatelessWidget {
           const SizedBox(height: 20),
         ],
         if (unit.parentId != null) ...[
-          OrgSectionTitle(
-            'Received',
-            trailing: pending > 0
-                ? TextPill(text: '$pending new', color: OrgColors.warning)
-                : null,
-          ),
+          const OrgSectionTitle('Received'),
           const SizedBox(height: 10),
           if (received.isEmpty)
             const EmptyHint(icon: Icons.inbox_rounded, message: 'No circulars received.')

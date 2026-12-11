@@ -10,23 +10,18 @@ import '../org_ui.dart';
 import '../utils/org_format.dart';
 import '../widgets/circular_card.dart';
 import '../widgets/circular_extras.dart';
-import '../widgets/kerala_reading_map.dart';
 import '../widgets/member_sheet.dart';
 import 'circular_compose_screen.dart';
 import '../../l10n/l10n.dart';
 
-/// One circular: the letter itself, which committees have seen it (for the
-/// State office), and its full history: every edit and every opening.
-/// Circulars go one way; opening one marks it seen for the reader's
-/// committee.
+/// One circular: the letter itself and its history (when it was issued
+/// and every edit). Circulars go one way: nothing is recorded about who
+/// has opened them.
 class CircularDetailScreen extends StatefulWidget {
-  const CircularDetailScreen({super.key, required this.circularId, this.viewingUnitId, this.startOnSeenBy = false});
+  const CircularDetailScreen({super.key, required this.circularId, this.viewingUnitId});
 
   final String circularId;
   final String? viewingUnitId;
-
-  /// Open on "Seen by" (State office) rather than the letter.
-  final bool startOnSeenBy;
 
   @override
   State<CircularDetailScreen> createState() => _CircularDetailScreenState();
@@ -41,14 +36,7 @@ class _CircularDetailScreenState extends State<CircularDetailScreen> with Single
   void initState() {
     super.initState();
     _history = Backend.loadCircularHistory(widget.circularId);
-    // Opening it counts as read for the secretary's committee.
-    final repo = OrgRepository.instance;
-    final c = repo.circular(widget.circularId);
-    final mine = circularMyUnit(c);
-    if (mine != null && !c.responseOf(mine).isRead) {
-      Backend.markCircularRead(widget.circularId).then((_) => _reloadHistory());
-    }
-    _seenVersion = c.version;
+    _seenVersion = OrgRepository.instance.circular(widget.circularId).version;
   }
 
   @override
@@ -75,16 +63,8 @@ class _CircularDetailScreenState extends State<CircularDetailScreen> with Single
         }
         final session = OrgSession.instance;
         final office = repo.isStateOffice(session.memberId);
-        final showSeen = office || c.fromUnitId == session.unitId;
-        final tabNames = ['Circular', if (showSeen) 'Seen by', 'History'];
-        if (_tabs?.length != tabNames.length) {
-          _tabs?.dispose();
-          _tabs = TabController(
-            length: tabNames.length,
-            vsync: this,
-            initialIndex: widget.startOnSeenBy && showSeen ? 1 : 0,
-          );
-        }
+        const tabNames = ['Circular', 'History'];
+        _tabs ??= TabController(length: tabNames.length, vsync: this);
         final canEdit = office && c.fromUnitId == repo.root.id;
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: SystemUiOverlayStyle.light,
@@ -118,7 +98,6 @@ class _CircularDetailScreenState extends State<CircularDetailScreen> with Single
                         onShowHistory: () => _tabs?.animateTo(tabNames.length - 1),
                         history: _history,
                       ),
-                      if (showSeen) _SeenTab(circular: c, units: c.targetIds),
                       _HistoryTab(circular: c, history: _history),
                     ],
                   ),
@@ -553,291 +532,7 @@ class _LetterTab extends StatelessWidget {
   }
 }
 
-// ------------------------------------------------------------------ seen by
-
-enum _SeenFilter { all, seen, unseen }
-
-/// For the State office: which committees' secretaries have opened it.
-class _SeenTab extends StatefulWidget {
-  const _SeenTab({required this.circular, required this.units});
-
-  final Circular circular;
-  final List<String> units;
-
-  @override
-  State<_SeenTab> createState() => _SeenTabState();
-}
-
-class _SeenTabState extends State<_SeenTab> {
-  _SeenFilter _filter = _SeenFilter.all;
-  String _query = '';
-
-  /// A district picked on the map: only its committees are listed.
-  String? _district;
-
-  @override
-  Widget build(BuildContext context) {
-    final repo = OrgRepository.instance;
-    final c = widget.circular;
-    final units = [for (final id in widget.units) if (repo.hasUnit(id)) repo.unit(id)];
-    final t = circularTally(c, units: widget.units);
-    final pct = t.total == 0 ? 0 : (t.seen * 100 / t.total).round();
-    final levels = <OrgLevel>{for (final u in units) u.level}.toList()..sort((a, b) => a.index.compareTo(b.index));
-    bool matches(OrgUnit u) {
-      final seen = circularSeenBy(c, u.id);
-      final ok = switch (_filter) {
-        _SeenFilter.all => true,
-        _SeenFilter.seen => seen,
-        _SeenFilter.unseen => !seen,
-      };
-      final q = _query.trim().toLowerCase();
-      final inDistrict = _district == null || repo.isWithin(u.id, _district!);
-      return ok && inDistrict && (q.isEmpty || u.name.toLowerCase().contains(q) || u.place.toLowerCase().contains(q));
-    }
-    final readings = districtReadings(only: c);
-    final hasMap = readings.values.any((r) => r.total > 0);
-
-    // Not seen first, so the office knows whom to call.
-    final shown = units.where(matches).toList()
-      ..sort((a, b) {
-        final bySeen = (circularSeenBy(c, a.id) ? 1 : 0).compareTo(circularSeenBy(c, b.id) ? 1 : 0);
-        if (bySeen != 0) return bySeen;
-        final byLevel = a.level.index.compareTo(b.level.index);
-        return byLevel != 0 ? byLevel : a.name.compareTo(b.name);
-      });
-
-    return ListView(
-      padding: EdgeInsets.fromLTRB(16, 14, 16, 32 + MediaQuery.paddingOf(context).bottom),
-      children: [
-        if (hasMap) ...[
-          KeralaReadingMap(
-            readings: readings,
-            title: 'Where it has been opened',
-            subtitle: 'Committees in each district that opened this circular',
-            selected: _district,
-            onSelect: (id) => setState(() => _district = id),
-          ),
-          const SizedBox(height: 14),
-        ],
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: OrgColors.line.withValues(alpha: 0.8)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    '$pct%',
-                    style: const TextStyle(color: Color(0xFF1E8E4E), fontSize: 34, fontWeight: FontWeight.w800, height: 1),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 3),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${t.seen} of ${t.total} have opened it',
-                            style: const TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w700),
-                          ),
-                          Text(
-                            'Delivered to ${t.total} committees in the app',
-                            style: const TextStyle(color: OrgColors.muted, fontSize: 12),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              DeliveryBar(circular: c, units: widget.units, height: 12),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 12,
-                runSpacing: 6,
-                children: [
-                  for (final (i, (label, color)) in deliveryLegend.indexed)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          '${tr(label)} ${[t.seen, t.unseen][i]}',
-                          style: const TextStyle(color: OrgColors.muted, fontSize: 12),
-                        ),
-                      ],
-                    ),
-                ],
-              ),
-              if (levels.length > 1) ...[
-                const SizedBox(height: 14),
-                const Divider(height: 1, color: OrgColors.line),
-                const SizedBox(height: 10),
-                for (final l in levels)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    child: Builder(builder: (context) {
-                      final ids = [for (final u in units) if (u.level == l) u.id];
-                      final lt = circularTally(c, units: ids);
-                      return Row(
-                        children: [
-                          SizedBox(
-                            width: 118,
-                            child: Text(
-                              l.plural,
-                              style: const TextStyle(color: OrgColors.text, fontSize: 12.5, fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                          Expanded(child: DeliveryBar(circular: c, units: ids, height: 7)),
-                          SizedBox(
-                            width: 52,
-                            child: Text(
-                              '${lt.seen}/${lt.total}',
-                              textAlign: TextAlign.end,
-                              style: const TextStyle(color: OrgColors.muted, fontSize: 12, fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                        ],
-                      );
-                    }),
-                  ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        TextField(
-          onChanged: (v) => setState(() => _query = v),
-          decoration: orgInput('Find a committee', icon: Icons.search_rounded),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final f in _SeenFilter.values)
-              ChoiceChip(
-                label: Text(switch (f) {
-                  _SeenFilter.all => 'All ${units.length}',
-                  _SeenFilter.seen => 'Seen ${t.seen}',
-                  _SeenFilter.unseen => 'Not seen yet ${t.unseen}',
-                }),
-                selected: _filter == f,
-                showCheckmark: false,
-                onSelected: (_) => setState(() => _filter = f),
-                backgroundColor: Colors.white,
-                selectedColor: OrgColors.brandRed,
-                side: BorderSide(color: _filter == f ? OrgColors.brandRed : OrgColors.line),
-                labelStyle: TextStyle(
-                  color: _filter == f ? Colors.white : OrgColors.text,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        if (_district != null && repo.hasUnit(_district!))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: InputChip(
-                avatar: const Icon(Icons.place_rounded, size: 16, color: OrgColors.brandRed),
-                label: Text(
-                  tr('Only ${repo.unit(_district!).place}'),
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
-                ),
-                onDeleted: () => setState(() => _district = null),
-                backgroundColor: OrgColors.brandRed.withValues(alpha: 0.07),
-                side: BorderSide(color: OrgColors.brandRed.withValues(alpha: 0.3)),
-              ),
-            ),
-          ),
-        if (shown.isEmpty)
-          const EmptyHint(icon: Icons.search_off_rounded, message: 'No committees in this list.')
-        else
-          for (final u in shown)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _SeenRow(circular: c, unit: u),
-            ),
-      ],
-    );
-  }
-}
-
-class _SeenRow extends StatelessWidget {
-  const _SeenRow({required this.circular, required this.unit});
-
-  final Circular circular;
-  final OrgUnit unit;
-
-  @override
-  Widget build(BuildContext context) {
-    final repo = OrgRepository.instance;
-    final r = circular.responseOf(unit.id);
-    final seen = circularSeenBy(circular, unit.id);
-    final opened = r.readAt ?? r.at;
-    final secretary = repo.secretaryOf(unit.id);
-    return OrgCard(
-      onTap: OrgSession.instance.canSee(unit.id) ? () => openCommittee(context, unit.id) : null,
-      padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
-      child: Row(
-        children: [
-          if (secretary != null)
-            InitialsAvatar(member: secretary, size: 40)
-          else
-            LevelBadge(level: unit.level),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(unit.name, style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
-                Text(
-                  [
-                    if (secretary != null) secretary.name,
-                    if (seen && opened != null) 'Opened ${formatDayMonth(opened)}, ${formatTime(opened)}',
-                  ].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: OrgColors.muted, fontSize: 12),
-                ),
-                const SizedBox(height: 6),
-                SeenPill(seen: seen),
-              ],
-            ),
-          ),
-          if (secretary != null && secretary.localPhone.isNotEmpty && secretary.id != OrgSession.instance.memberId)
-            IconButton(
-              tooltip: tr('Call the secretary'),
-              onPressed: () => contactMember(context, secretary, ContactMethod.call),
-              style: IconButton.styleFrom(backgroundColor: OrgColors.brandRed.withValues(alpha: 0.08)),
-              icon: const Icon(Icons.call_rounded, color: OrgColors.brandRed, size: 19),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 // ------------------------------------------------------------------ history
-
-enum _HistoryFilter { all, changes, opened }
 
 class _HistoryTab extends StatefulWidget {
   const _HistoryTab({required this.circular, required this.history});
@@ -850,8 +545,6 @@ class _HistoryTab extends StatefulWidget {
 }
 
 class _HistoryTabState extends State<_HistoryTab> {
-  _HistoryFilter _filter = _HistoryFilter.all;
-
   @override
   Widget build(BuildContext context) {
     return FutureBuilder(
@@ -866,13 +559,7 @@ class _HistoryTabState extends State<_HistoryTab> {
         if (!snap.hasData) {
           return const Center(child: CircularProgressIndicator(color: OrgColors.brandRed, strokeWidth: 2.5));
         }
-        final (versions, allEvents) = snap.data!;
-        // Older circulars took replies; those entries are no longer shown.
-        final events = allEvents
-            .where((e) => e.kind == CircularEventKind.issued ||
-                e.kind == CircularEventKind.edited ||
-                e.kind == CircularEventKind.read)
-            .toList();
+        final (versions, events) = snap.data!;
         // The n-th edit (oldest first) replaced the n-th stored version.
         final edits = events.where((e) => e.kind == CircularEventKind.edited).toList().reversed.toList();
         CircularVersion? replacedBy(CircularEvent e) {
@@ -880,48 +567,11 @@ class _HistoryTabState extends State<_HistoryTab> {
           return i >= 0 && i < versions.length ? versions[i] : null;
         }
 
-        final shown = events.where((e) => switch (_filter) {
-              _HistoryFilter.all => true,
-              _HistoryFilter.changes => e.kind == CircularEventKind.issued || e.kind == CircularEventKind.edited,
-              _HistoryFilter.opened => e.kind == CircularEventKind.read,
-            }).toList();
-        int count(_HistoryFilter f) => events
-            .where((e) => switch (f) {
-                  _HistoryFilter.all => true,
-                  _HistoryFilter.changes => e.kind == CircularEventKind.issued || e.kind == CircularEventKind.edited,
-                  _HistoryFilter.opened => e.kind == CircularEventKind.read,
-                })
-            .length;
+        final shown = events;
 
         return ListView(
           padding: EdgeInsets.fromLTRB(16, 14, 16, 32 + MediaQuery.paddingOf(context).bottom),
           children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final f in _HistoryFilter.values)
-                  ChoiceChip(
-                    label: Text('${switch (f) {
-                      _HistoryFilter.all => tr('Everything'),
-                      _HistoryFilter.changes => tr('Issued & edits'),
-                      _HistoryFilter.opened => tr('Opened'),
-                    }} ${count(f)}'),
-                    selected: _filter == f,
-                    showCheckmark: false,
-                    onSelected: (_) => setState(() => _filter = f),
-                    backgroundColor: Colors.white,
-                    selectedColor: OrgColors.brandRed,
-                    side: BorderSide(color: _filter == f ? OrgColors.brandRed : OrgColors.line),
-                    labelStyle: TextStyle(
-                      color: _filter == f ? Colors.white : OrgColors.text,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
             if (shown.isEmpty)
               const EmptyHint(icon: Icons.history_rounded, message: 'Nothing here yet.')
             else
@@ -970,30 +620,19 @@ class _TimelineRowState extends State<_TimelineRow> {
   Widget build(BuildContext context) {
     final repo = OrgRepository.instance;
     final e = widget.event;
-    final unit = e.unitId != null && repo.hasUnit(e.unitId!) ? repo.unit(e.unitId!).name : null;
     // Someone outside the viewer's area shows by office, not by name.
     final who = widget.hideNames
         ? null
         : e.memberId != null && repo.knowsMember(e.memberId!)
         ? repo.member(e.memberId!).name
-        : e.kind == CircularEventKind.issued || e.kind == CircularEventKind.edited
-            ? 'State office'
-            : null;
+        : 'State office';
     final (icon, color, title) = switch (e.kind) {
-      CircularEventKind.issued => (Icons.send_rounded, OrgColors.brandRed, 'Issued to ${e.note}'),
+      CircularEventKind.issued => (Icons.send_rounded, OrgColors.brandRed, e.note.isEmpty ? 'Issued' : 'Issued to ${e.note}'),
       CircularEventKind.edited => (Icons.edit_rounded, circularGold, e.note.replaceFirst(RegExp(r':.*$'), '') == e.note
           ? 'Edited'
           : 'Edited: ${e.note.replaceFirst(RegExp(r'^Version \d+: '), '')}'),
-      CircularEventKind.read => (Icons.drafts_outlined, const Color(0xFF8A7F7F), '${unit ?? 'A committee'} opened it'),
-      CircularEventKind.acknowledged => (Icons.done_all_rounded, const Color(0xFF2563A8), '${unit ?? 'A committee'} acknowledged'),
-      CircularEventKind.actedOn => (Icons.task_alt_rounded, const Color(0xFF1E8E4E), '${unit ?? 'A committee'} acted on it'),
-      CircularEventKind.reopened => (Icons.undo_rounded, OrgColors.warning, '${unit ?? 'A committee'} withdrew its reply'),
     };
     final version = e.kind == CircularEventKind.edited ? RegExp(r'^Version (\d+)').firstMatch(e.note)?.group(1) : null;
-    final showNote = e.note.isNotEmpty &&
-        (e.kind == CircularEventKind.acknowledged ||
-            e.kind == CircularEventKind.actedOn ||
-            e.kind == CircularEventKind.reopened);
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1036,18 +675,6 @@ class _TimelineRowState extends State<_TimelineRow> {
                     ].join(' · '),
                     style: const TextStyle(color: OrgColors.muted, fontSize: 12),
                   ),
-                  if (showNote) ...[
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: OrgColors.line),
-                      ),
-                      child: Text('“${e.note}”', style: const TextStyle(color: OrgColors.text, fontSize: 12.5, height: 1.4)),
-                    ),
-                  ],
                   if (widget.replaced != null) ...[
                     const SizedBox(height: 6),
                     GestureDetector(
@@ -1115,10 +742,3 @@ class _TimelineRowState extends State<_TimelineRow> {
     );
   }
 }
-
-/// Opens a circular on its "Seen by" tab.
-void openCircularSeenBy(BuildContext context, String circularId) => Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => CircularDetailScreen(circularId: circularId, startOnSeenBy: true),
-      ),
-    );

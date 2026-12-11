@@ -563,20 +563,6 @@ class PickerField extends StatelessWidget {
   }
 }
 
-extension ResponseStatusStyle on ResponseStatus {
-  Color get color => switch (this) {
-        ResponseStatus.pending => OrgColors.warning,
-        ResponseStatus.acknowledged => OrgColors.info,
-        ResponseStatus.actedOn => OrgColors.success,
-      };
-
-  IconData get icon => switch (this) {
-        ResponseStatus.pending => Icons.hourglass_empty_rounded,
-        ResponseStatus.acknowledged => Icons.mark_email_read_rounded,
-        ResponseStatus.actedOn => Icons.task_alt_rounded,
-      };
-}
-
 final ButtonStyle orgOutlinedButton = OutlinedButton.styleFrom(
   foregroundColor: OrgColors.brandRed,
   backgroundColor: Colors.white,

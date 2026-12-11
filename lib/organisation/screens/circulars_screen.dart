@@ -14,10 +14,10 @@ import '../widgets/luxe.dart';
 import 'circular_compose_screen.dart';
 import '../../l10n/l10n.dart';
 
-enum _Filter { unread, all, open, urgent, closed }
+enum _Filter { all, open, urgent, closed }
 
-/// Circulars from the State Committee. The State office writes them and
-/// sees who has opened them; committee secretaries and members read them.
+/// Circulars from the State Committee. The State office writes and sends
+/// them; committee secretaries and members read them.
 class CircularsScreen extends StatefulWidget {
   const CircularsScreen({super.key});
 
@@ -54,7 +54,6 @@ class _CircularsScreenState extends State<CircularsScreen> {
   }
 
   static String _label(_Filter f) => switch (f) {
-        _Filter.unread => 'New',
         _Filter.all => 'All',
         _Filter.open => 'Current',
         _Filter.urgent => 'Urgent',
@@ -71,27 +70,20 @@ class _CircularsScreenState extends State<CircularsScreen> {
         listenable: Listenable.merge([repo, session]),
         builder: (context, _) {
           final office = repo.isStateOffice(session.memberId);
-          final myUnit = session.isSecretary && !office ? session.unitId : null;
           // State circulars only: every one for the State office, the ones
           // addressed to their own committee for everyone else.
           final all = repo
               .allCirculars()
               .where((c) => c.fromUnitId == repo.root.id && (office || c.targetIds.contains(session.unitId)))
               .toList();
-          bool isNew(Circular c) => myUnit != null && c.targetIds.contains(myUnit) && !circularSeenBy(c, myUnit);
-          final filters = office
-              ? const [_Filter.all, _Filter.open, _Filter.urgent, _Filter.closed]
-              : myUnit != null
-                  ? const [_Filter.unread, _Filter.all, _Filter.urgent, _Filter.closed]
-                  : const [_Filter.all, _Filter.open, _Filter.urgent];
+          const filters = [_Filter.all, _Filter.open, _Filter.urgent, _Filter.closed];
           List<Circular> apply(_Filter f) => switch (f) {
-                _Filter.unread => all.where(isNew).toList(),
                 _Filter.all => all,
                 _Filter.open => all.where(circularIsOpen).toList(),
                 _Filter.urgent => all.where((c) => c.isUrgent).toList(),
                 _Filter.closed => all.where((c) => !circularIsOpen(c)).toList(),
               };
-          final filter = _filter ?? (all.any(isNew) ? _Filter.unread : _Filter.all);
+          final filter = _filter ?? _Filter.all;
           bool inMonth(Circular c) =>
               _month == null || (c.issuedAt.year == _month!.year && c.issuedAt.month == _month!.month);
           final shown = apply(filter).where(inMonth).where(_matches).toList();
@@ -109,17 +101,8 @@ class _CircularsScreenState extends State<CircularsScreen> {
           final List<(String, String, IconData)> stats;
           if (office) {
             final thisYear = all.where((c) => c.issuedAt.year == DateTime.now().year).length;
-            final current = all.where(circularIsOpen).toList();
-            final sent = current.fold<int>(0, (s, c) => s + c.targetIds.length);
-            final seen = current.fold<int>(0, (s, c) => s + circularTally(c).seen);
             stats = [
               ('$thisYear', 'Sent in ${DateTime.now().year}', Icons.outbox_rounded),
-              (sent == 0 ? '–' : '${(seen * 100 / sent).round()}%', 'Opened', Icons.mark_email_read_rounded),
-              (compactCount(sent - seen), 'Not opened yet', Icons.mark_email_unread_rounded),
-            ];
-          } else if (myUnit != null) {
-            stats = [
-              ('${all.where(isNew).length}', 'New', Icons.mark_email_unread_rounded),
               ('${all.where(circularIsOpen).length}', 'Current', Icons.schedule_rounded),
               ('${all.where((c) => c.isUrgent).length}', 'Urgent', Icons.bolt_rounded),
             ];
@@ -166,7 +149,7 @@ class _CircularsScreenState extends State<CircularsScreen> {
             }
             rows.add(Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: CircularCard(circular: c, viewingUnitId: myUnit ?? session.unitId),
+              child: CircularCard(circular: c, viewingUnitId: session.unitId),
             ));
           }
 
@@ -294,11 +277,9 @@ class _CircularsScreenState extends State<CircularsScreen> {
                       ? Padding(
                           padding: const EdgeInsets.only(top: 40),
                           child: EmptyHint(
-                            icon: filter == _Filter.unread ? Icons.mark_email_read_rounded : Icons.inbox_rounded,
+                            icon: Icons.inbox_rounded,
                             message: _query.trim().isNotEmpty
                                 ? 'No circular matches “${_query.trim()}”.'
-                                : filter == _Filter.unread
-                                ? 'All caught up. You have read every circular.'
                                 : _month != null
                                 ? 'No circulars in this month.'
                                 : office && all.isEmpty

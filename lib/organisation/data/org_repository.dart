@@ -215,16 +215,10 @@ class OrgRepository extends ChangeNotifier {
   }
 
   UnitHealth healthOf(String unitId) {
-    final received = circularsTo(unitId);
     final tasks = actionsOf(unitId);
     return UnitHealth(
       // Each part only counts while its feature is switched on.
       decisions: AppFeatures.meetings ? decisionRate(unitId) : null,
-      // Share of circulars its secretary has opened; only while circulars
-      // are switched on.
-      replies: !AppFeatures.circulars || received.isEmpty
-          ? null
-          : received.where((c) => c.responseOf(unitId).isSeen).length / received.length,
       tasksOnTrack: !AppFeatures.tasks || tasks.isEmpty
           ? null
           : tasks.where((a) => !a.isOverdue).length / tasks.length,
@@ -241,7 +235,6 @@ class OrgRepository extends ChangeNotifier {
 
     return UnitHealth(
       decisions: average(all.map((h) => h.decisions)),
-      replies: average(all.map((h) => h.replies)),
       tasksOnTrack: average(all.map((h) => h.tasksOnTrack)),
     );
   }
@@ -413,13 +406,6 @@ class OrgRepository extends ChangeNotifier {
   /// Circulars the State has issued, newest first.
   List<Circular> stateCirculars() => circularsFrom(root.id);
 
-  int unreadCircularsFor(String unitId) =>
-      circularsTo(unitId).where((c) => !c.responseOf(unitId).isRead).length;
-
-  int pendingCircularsFor(String unitId) => circularsTo(unitId)
-      .where((c) => !c.responseOf(unitId).isSeen)
-      .length;
-
   /// The copy a unit passed on to the units below it, if any.
   Circular? forwardOf(String circularId, String unitId) => _circulars
       .where((c) => c.forwardedFromId == circularId && c.fromUnitId == unitId)
@@ -459,32 +445,11 @@ class OrgRepository extends ChangeNotifier {
     return circular;
   }
 
-  void respond(
-    String circularId,
-    String unitId,
-    ResponseStatus status, {
-    String note = '',
-  }) {
-    final response = CircularResponse(status: status, at: DateTime.now(), note: note);
-    circular(circularId).responses[unitId] = response;
-    notifyListeners();
-    Backend.saveReply(circularId, unitId, response);
-  }
-
   /// Passes a received circular on to every unit below [unitId].
   Circular forwardCircular(String circularId, String unitId) {
     final existing = forwardOf(circularId, unitId);
     if (existing != null) return existing;
     final original = circular(circularId);
-    if (original.responseOf(unitId).status == ResponseStatus.pending) {
-      final response = CircularResponse(
-        status: ResponseStatus.acknowledged,
-        at: DateTime.now(),
-        note: 'Passed on to the units below.',
-      );
-      original.responses[unitId] = response;
-      Backend.saveReply(circularId, unitId, response);
-    }
     return issueCircular(
       fromUnitId: unitId,
       title: original.title,

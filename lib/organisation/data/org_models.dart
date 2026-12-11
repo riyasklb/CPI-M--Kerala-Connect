@@ -264,32 +264,6 @@ enum CircularCategory {
       values.where((c) => c.name == v).firstOrNull ?? CircularCategory.directive;
 }
 
-enum ResponseStatus {
-  pending('Pending'),
-  acknowledged('Acknowledged'),
-  actedOn('Acted on');
-
-  const ResponseStatus(this.label);
-
-  final String label;
-}
-
-class CircularResponse {
-  const CircularResponse({required this.status, this.at, this.note = '', this.readAt});
-
-  final ResponseStatus status;
-  final DateTime? at;
-  final String note;
-
-  /// When the committee's secretary first opened it.
-  final DateTime? readAt;
-
-  bool get isRead => readAt != null || status != ResponseStatus.pending;
-
-  /// Its secretary has opened it (or replied, on older circulars).
-  bool get isSeen => readAt != null || status != ResponseStatus.pending;
-}
-
 /// A PDF or photo sent with a circular. [path] is in the private
 /// circular-files storage bucket.
 class CircularAttachment {
@@ -381,7 +355,7 @@ class CircularVersion {
   final String? editedBy;
 }
 
-enum CircularEventKind { issued, edited, read, acknowledged, actedOn, reopened }
+enum CircularEventKind { issued, edited }
 
 /// One step in a circular's history.
 class CircularEvent {
@@ -419,12 +393,7 @@ class Circular {
     this.createdBy,
     this.attachments = const [],
     this.isSample = false,
-    Map<String, CircularResponse>? responses,
-  }) : responses = responses ??
-            {
-              for (final t in targetIds)
-                t: const CircularResponse(status: ResponseStatus.pending),
-            };
+  });
 
   final String id;
   final String fromUnitId;
@@ -454,38 +423,23 @@ class Circular {
   final String? createdBy;
 
   bool get isEdited => version > 1;
-  final Map<String, CircularResponse> responses;
 
   bool get isUrgent => priority == CircularPriority.urgent;
-
-  CircularResponse responseOf(String unitId) =>
-      responses[unitId] ?? const CircularResponse(status: ResponseStatus.pending);
-
-  int count(ResponseStatus status) =>
-      targetIds.where((t) => responseOf(t).status == status).length;
-
-  int get respondedCount => targetIds.length - count(ResponseStatus.pending);
-
-  bool get isOverdue =>
-      daysFromToday(dueBy) < 0 && respondedCount < targetIds.length;
 }
 
 /// How well a committee is functioning, from 0 to 1 per part.
 class UnitHealth {
-  const UnitHealth({this.decisions, this.replies, this.tasksOnTrack});
+  const UnitHealth({this.decisions, this.tasksOnTrack});
 
   /// Share of meeting decisions that have been carried out.
   final double? decisions;
-
-  /// Share of received circulars that have been answered.
-  final double? replies;
 
   /// Share of tasks that are not overdue.
   final double? tasksOnTrack;
 
   /// 0-100: the average of the parts there is data for.
   int get score {
-    final parts = [decisions, replies, tasksOnTrack].whereType<double>().toList();
+    final parts = [decisions, tasksOnTrack].whereType<double>().toList();
     if (parts.isEmpty) return 0;
     return (parts.reduce((a, b) => a + b) / parts.length * 100).round();
   }

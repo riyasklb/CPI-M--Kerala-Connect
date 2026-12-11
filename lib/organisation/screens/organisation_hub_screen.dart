@@ -15,11 +15,9 @@ import '../utils/org_format.dart';
 import '../widgets/account_actions.dart';
 import '../widgets/circular_card.dart';
 import '../widgets/circular_extras.dart';
-import '../widgets/kerala_reading_map.dart';
 import '../widgets/luxe.dart';
 import '../widgets/org_visuals.dart';
 import 'circular_compose_screen.dart';
-import 'circular_detail_screen.dart' show openCircularSeenBy;
 import 'circulars_screen.dart';
 import 'committee_detail_screen.dart';
 import 'level_list_screen.dart';
@@ -38,8 +36,7 @@ import 'polls_screen.dart';
 import 'birthdays_screen.dart';
 
 /// Personal dashboard for whoever is signed in (see [OrgSession]): their
-/// committee at a glance, the circulars, quick ways in, and which units
-/// below are behind on reading circulars.
+/// committee at a glance, the circulars and quick ways in.
 class OrganisationHubScreen extends StatefulWidget {
   const OrganisationHubScreen({super.key});
 
@@ -137,8 +134,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
               padding: const EdgeInsets.only(bottom: 130),
               children: [
                 _DashboardHeader(unit: unit, subtree: subtree),
-                if (session.receivesCirculars)
-                  const NewCircularBanner(padding: EdgeInsets.fromLTRB(16, 16, 16, 0)),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
                   child: Column(
@@ -171,14 +166,9 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                                     onTap: () => openCircularCompose(context),
                                   )
                                 : _Action(
-                                    icon: Icons.mark_email_unread_rounded,
+                                    icon: Icons.mail_rounded,
                                     title: 'Circulars',
-                                    subtitle: switch (newCircularsForMe().length) {
-                                      0 => 'All read',
-                                      1 => '1 new',
-                                      final n => '$n new',
-                                    },
-                                    highlight: newCircularsForMe().isNotEmpty,
+                                    subtitle: 'From the State Committee',
                                     onTap: () => Navigator.of(context).push(
                                       MaterialPageRoute<void>(builder: (_) => const CircularsScreen()),
                                     ),
@@ -315,25 +305,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                       if (AppFeatures.meetings && next != null) ...[
                         const SizedBox(height: 16),
                         reveal(_NextMeetingCard(meeting: next)),
-                      ],
-                      if (session.receivesCirculars && children.isNotEmpty) ...[
-                        const SizedBox(height: 24),
-                        reveal(_SectionHead(
-                          eyebrow: unit.level == OrgLevel.state ? 'Across Kerala' : 'Below you',
-                          title: 'Reading by ${unit.level.below!.short.toLowerCase()}',
-                          subtitle: 'State circulars opened by the committees in each. Lowest first.',
-                        )),
-                        const SizedBox(height: 10),
-                        if (unit.level == OrgLevel.state) ...[
-                          reveal(KeralaReadingMap(
-                            readings: districtReadings(),
-                            title: 'Circulars opened across Kerala',
-                            subtitle: 'Every State circular so far, by district',
-                            onAction: (id) => openCommittee(context, id),
-                          )),
-                          const SizedBox(height: 12),
-                        ],
-                        reveal(_ReadingBoard(units: children)),
                       ],
                       // Your committee is the card at the top (tap it to open).
                       // Here: the units that report to it, once, and deeper
@@ -805,7 +776,7 @@ class _SectionHead extends StatelessWidget {
       );
 }
 
-/// State office: the latest circular and who has opened it.
+/// State office: the latest circular and how many committees it went to.
 class _OfficeCircularCard extends StatelessWidget {
   const _OfficeCircularCard();
 
@@ -831,7 +802,6 @@ class _OfficeCircularCard extends StatelessWidget {
       );
     }
     final c = state.first;
-    final t = circularTally(c);
     final current = state.where(circularIsOpen).length;
     return _CardShell(
       onTap: () => openCircular(context, c.id),
@@ -882,37 +852,20 @@ class _OfficeCircularCard extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               color: Lux.ivory,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(color: Lux.hairline),
             ),
             child: Row(
               children: [
-                LuxRing(value: t.total == 0 ? 0 : t.seen / t.total, size: 70),
-                const SizedBox(width: 14),
+                const Icon(Icons.send_rounded, color: OrgColors.success, size: 20),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Opened by',
-                        style: TextStyle(color: Lux.goldDeep, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${t.seen} of ${t.total} committees',
-                        style: const TextStyle(color: Lux.ink, fontSize: 15.5, fontWeight: FontWeight.w800),
-                      ),
-                      const SizedBox(height: 8),
-                      DeliveryBar(circular: c, height: 6),
-                      const SizedBox(height: 5),
-                      Text(
-                        t.unseen == 0 ? 'Every committee has opened it' : '${t.unseen} still to open it',
-                        style: const TextStyle(color: Lux.mutedInk, fontSize: 11.5),
-                      ),
-                    ],
+                  child: Text(
+                    'Sent to ${formatIndian(c.targetIds.length)} committees',
+                    style: const TextStyle(color: Lux.ink, fontSize: 14.5, fontWeight: FontWeight.w800),
                   ),
                 ),
               ],
@@ -923,9 +876,9 @@ class _OfficeCircularCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _CardButton(
-                  label: t.unseen == 0 ? 'Seen by all' : 'See who hasn’t',
-                  icon: Icons.groups_rounded,
-                  onTap: () => openCircularSeenBy(context, c.id),
+                  label: 'Open',
+                  icon: Icons.drafts_rounded,
+                  onTap: () => openCircular(context, c.id),
                 ),
               ),
               const SizedBox(width: 10),
@@ -978,7 +931,6 @@ class _MyCircularsCard extends StatelessWidget {
       for (final c in repo.allCirculars())
         if (c.fromUnitId == repo.root.id && c.targetIds.contains(unit.id)) c,
     ];
-    final fresh = newCircularsForMe();
     if (mine.isEmpty) {
       return const _CardShell(
         child: Row(
@@ -1006,13 +958,9 @@ class _MyCircularsCard extends StatelessWidget {
                 height: 40,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: (fresh.isEmpty ? const Color(0xFF1E8E4E) : OrgColors.brandRed).withValues(alpha: 0.1),
+                  color: OrgColors.brandRed.withValues(alpha: 0.1),
                 ),
-                child: Icon(
-                  fresh.isEmpty ? Icons.done_all_rounded : Icons.mark_email_unread_rounded,
-                  color: fresh.isEmpty ? const Color(0xFF1E8E4E) : OrgColors.brandRed,
-                  size: 20,
-                ),
+                child: const Icon(Icons.mail_rounded, color: OrgColors.brandRed, size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1020,15 +968,11 @@ class _MyCircularsCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      fresh.isEmpty
-                          ? 'All read'
-                          : fresh.length == 1
-                              ? '1 new circular'
-                              : '${fresh.length} new circulars',
+                      mine.length == 1 ? '1 circular' : '${mine.length} circulars',
                       style: const TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800),
                     ),
                     Text(
-                      '${mine.length} from the State Committee · ${mine.where(circularIsOpen).length} still current',
+                      'From the State Committee · ${mine.where(circularIsOpen).length} still current',
                       style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
                     ),
                   ],
@@ -1058,7 +1002,7 @@ class _MyCircularsCard extends StatelessWidget {
                             style: TextStyle(
                               color: OrgColors.text,
                               fontSize: 13.5,
-                              fontWeight: circularSeenBy(c, unit.id) ? FontWeight.w600 : FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           Text(
@@ -1068,14 +1012,7 @@ class _MyCircularsCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (!circularSeenBy(c, unit.id))
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(shape: BoxShape.circle, color: OrgColors.brandRed),
-                      )
-                    else
-                      const Icon(Icons.chevron_right_rounded, color: OrgColors.muted, size: 20),
+                    const Icon(Icons.chevron_right_rounded, color: OrgColors.muted, size: 20),
                   ],
                 ),
               ),
@@ -1279,163 +1216,6 @@ class _ActionTile extends StatelessWidget {
 }
 
 // ------------------------------------------------------------ reading board
-
-/// Each unit below: how many State circulars the committees in it have
-/// opened, lowest first, so the ones to call stand out. Shows the five
-/// lowest until asked for all.
-class _ReadingBoard extends StatefulWidget {
-  const _ReadingBoard({required this.units});
-
-  final List<OrgUnit> units;
-
-  @override
-  State<_ReadingBoard> createState() => _ReadingBoardState();
-}
-
-class _ReadingBoardState extends State<_ReadingBoard> {
-  static const int _few = 5;
-  bool _all = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final repo = OrgRepository.instance;
-    final state = [for (final c in repo.allCirculars()) if (c.fromUnitId == repo.root.id) c];
-    final rows = [
-      for (final u in widget.units)
-        () {
-          final ids = {for (final s in repo.subtreeOf(u.id)) s.id};
-          var delivered = 0, seen = 0;
-          for (final c in state) {
-            for (final t in c.targetIds) {
-              if (!ids.contains(t)) continue;
-              delivered++;
-              if (circularSeenBy(c, t)) seen++;
-            }
-          }
-          return (unit: u, delivered: delivered, seen: seen);
-        }(),
-    ]..sort((a, b) {
-        double r(int s, int d) => d == 0 ? 2 : s / d;
-        final byRate = r(a.seen, a.delivered).compareTo(r(b.seen, b.delivered));
-        return byRate != 0 ? byRate : a.unit.name.compareTo(b.unit.name);
-      });
-    final shown = _all || rows.length <= _few + 1 ? rows : rows.take(_few).toList();
-    return _CardShell(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.phone_in_talk_rounded, size: 16, color: Lux.goldDeep),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  _all ? 'All, lowest first' : 'Lowest first · worth a call',
-                  style: const TextStyle(color: Lux.goldDeep, fontSize: 12, fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          for (final (i, r) in shown.indexed) ...[
-            if (i > 0) const Divider(height: 1, color: Lux.hairline),
-            InkWell(
-              onTap: () => openCommittee(context, r.unit.id),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 26,
-                      height: 26,
-                      alignment: Alignment.center,
-                      margin: const EdgeInsets.only(right: 10),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: i < 3 && r.delivered > 0 ? Lux.crimson : Lux.ivory,
-                        border: Border.all(color: i < 3 && r.delivered > 0 ? Lux.gold : Lux.hairline),
-                      ),
-                      child: Text(
-                        '${i + 1}',
-                        style: TextStyle(
-                          color: i < 3 && r.delivered > 0 ? Lux.goldLight : Lux.mutedInk,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  r.unit.place.isNotEmpty ? r.unit.place : r.unit.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: Lux.ink, fontSize: 14, fontWeight: FontWeight.w700),
-                                ),
-                              ),
-                              Text(
-                                r.delivered == 0 ? '–' : '${(r.seen * 100 / r.delivered).round()}%',
-                                style: TextStyle(
-                                  color: r.delivered == 0 ? Lux.mutedInk : _rateColor(r.seen / r.delivered),
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: LinearProgressIndicator(
-                              value: r.delivered == 0 ? 0 : r.seen / r.delivered,
-                              minHeight: 5,
-                              backgroundColor: const Color(0xFFF1E6D6),
-                              color: r.delivered == 0 ? Lux.hairline : _rateColor(r.seen / r.delivered),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            r.delivered == 0
-                                ? 'No circulars sent here yet'
-                                : 'Opened ${r.seen} of ${r.delivered} circulars sent',
-                            style: const TextStyle(color: Lux.mutedInk, fontSize: 11.5),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    const Icon(Icons.chevron_right_rounded, color: Lux.goldDeep),
-                  ],
-                ),
-              ),
-            ),
-          ],
-          if (rows.length > _few + 1) ...[
-            const SizedBox(height: 4),
-            _CardButton(
-              label: _all ? 'Show fewer' : 'Show all ${rows.length}',
-              icon: _all ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-              onTap: () => setState(() => _all = !_all),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  static Color _rateColor(double r) => r >= 0.75
-      ? const Color(0xFF1E8E4E)
-      : r >= 0.4
-          ? OrgColors.warning
-          : OrgColors.brandRed;
-}
-
-// ------------------------------------------------------------- kept pieces
 
 /// Tells a committee member what they can and cannot do here.
 class _FollowNote extends StatelessWidget {

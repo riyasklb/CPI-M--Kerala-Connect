@@ -58,9 +58,6 @@ class ChildUnitCard extends StatelessWidget {
     // A secretary with a published photo is shown by face.
     final face = secretary != null && PublicContent.instance.photoForName(secretary.name) != null;
     final tagline = unit.level == OrgLevel.district ? districtIdentity(unit.id).tagline : '';
-    // Share of State circulars opened by the committees in this unit.
-    final read = AppFeatures.circulars ? repo.subtreeHealth(unit.id).replies : null;
-    final readPct = read == null ? null : (read * 100).round();
     return OrgCard(
       onTap: () => openCommittee(context, unit.id),
       padding: const EdgeInsets.all(12),
@@ -138,16 +135,6 @@ class ChildUnitCard extends StatelessWidget {
                         icon: below.icon,
                         text: '${kids.length} '
                             '${(kids.length == 1 ? below.title : below.plural).toLowerCase()}',
-                      ),
-                    if (readPct != null)
-                      MetaText(
-                        icon: Icons.mark_email_read_rounded,
-                        text: '$readPct% opened circulars',
-                        color: readPct >= 70
-                            ? OrgColors.success
-                            : readPct >= 40
-                                ? const Color(0xFFC77C02)
-                                : OrgColors.brandRed,
                       ),
                     if (AppFeatures.meetings && next != null)
                       MetaText(

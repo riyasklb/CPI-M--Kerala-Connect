@@ -10,12 +10,10 @@ import 'luxe.dart';
 import '../../l10n/l10n.dart';
 
 // Shared pieces for State circulars: colours and icons per kind, the due
-// date line, the seen pill, the delivery bar and the list card. Circulars
-// go one way: the State sends, secretaries read. Opening one marks it seen.
+// date line and the list card. Circulars go one way: the State sends,
+// secretaries read. Nothing is tracked about who has opened them.
 
 const Color circularGold = Color(0xFFB7832F);
-const Color _seenColor = Color(0xFF1E8E4E);
-const Color _unseenColor = Color(0xFFE7C9C9);
 
 IconData circularCategoryIcon(CircularCategory c) => switch (c) {
       CircularCategory.directive => Icons.gavel_rounded,
@@ -49,96 +47,10 @@ String circularDueText(Circular c) {
   return 'Was due ${formatDayMonth(c.dueBy)}';
 }
 
-/// Which of the viewer's committees this circular is for, when they are its
-/// secretary (opening it marks it seen for that committee).
-String? circularMyUnit(Circular c) {
-  final s = OrgSession.instance;
-  return s.isSecretary && c.targetIds.contains(s.unitId) ? s.unitId : null;
-}
-
-/// The State office looks at delivery; so does whoever issued it.
+/// The State office sees how many it went to; so does whoever issued it.
 bool circularShowsDelivery(Circular c) {
   final s = OrgSession.instance;
   return OrgRepository.instance.isStateOffice(s.memberId) || c.fromUnitId == s.unitId;
-}
-
-/// Whether the secretary of [unitId] has opened it.
-bool circularSeenBy(Circular c, String unitId) {
-  final r = c.responseOf(unitId);
-  return r.isRead || r.status != ResponseStatus.pending;
-}
-
-/// Counts for the delivery bar.
-({int seen, int unseen, int total}) circularTally(Circular c, {Iterable<String>? units}) {
-  var seen = 0, unseen = 0;
-  for (final u in units ?? c.targetIds) {
-    circularSeenBy(c, u) ? seen++ : unseen++;
-  }
-  return (seen: seen, unseen: unseen, total: seen + unseen);
-}
-
-/// Green for committees whose secretary has opened it, pale for the rest.
-class DeliveryBar extends StatelessWidget {
-  const DeliveryBar({super.key, required this.circular, this.units, this.height = 8});
-
-  final Circular circular;
-  final Iterable<String>? units;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = circularTally(circular, units: units);
-    if (t.total == 0) return SizedBox(height: height);
-    Widget part(int n, Color color) =>
-        n == 0 ? const SizedBox.shrink() : Expanded(flex: n, child: Container(color: color));
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(height),
-      child: SizedBox(
-        height: height,
-        child: Row(
-          children: [
-            part(t.seen, _seenColor),
-            part(t.unseen, _unseenColor),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Colour key for the delivery bar.
-const List<(String, Color)> deliveryLegend = [
-  ('Seen', _seenColor),
-  ('Not seen yet', _unseenColor),
-];
-
-/// Whether a committee's secretary has opened it: Seen or Not seen yet.
-class SeenPill extends StatelessWidget {
-  const SeenPill({super.key, required this.seen});
-
-  final bool seen;
-
-  @override
-  Widget build(BuildContext context) {
-    final (label, color, icon) = seen
-        ? ('Seen', _seenColor, Icons.done_all_rounded)
-        : ('Not seen yet', OrgColors.muted, Icons.mark_email_unread_outlined);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: color),
-          const SizedBox(width: 4),
-          Text(label, style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w700)),
-        ],
-      ),
-    );
-  }
 }
 
 class CircularCategoryChip extends StatelessWidget {
@@ -253,7 +165,7 @@ class DueChip extends StatelessWidget {
 }
 
 /// A circular in a list: kind, number, title, a line of the text, the due
-/// date, and (for the State office) how many secretaries have seen it.
+/// date, and (for the State office) how many committees it was sent to.
 class CircularCard extends StatelessWidget {
   const CircularCard({super.key, required this.circular, this.viewingUnitId});
 
@@ -263,10 +175,7 @@ class CircularCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = circular;
-    final mine = circularMyUnit(c) ?? (c.targetIds.contains(viewingUnitId) ? viewingUnitId : null);
-    final unread = mine != null && circularMyUnit(c) != null && !circularSeenBy(c, mine);
     final delivery = circularShowsDelivery(c);
-    final t = circularTally(c);
     return Material(
       color: Lux.paper,
       borderRadius: BorderRadius.circular(20),
@@ -278,10 +187,7 @@ class CircularCard extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: unread ? OrgColors.brandRed.withValues(alpha: 0.45) : Lux.hairline,
-              width: unread ? 1.4 : 1.1,
-            ),
+            border: Border.all(color: Lux.hairline, width: 1.1),
             boxShadow: Lux.softShadow(),
           ),
           child: IntrinsicHeight(
@@ -328,25 +234,11 @@ class CircularCard extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 10),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (unread)
-                              Container(
-                                width: 8,
-                                height: 8,
-                                margin: const EdgeInsets.only(top: 7, right: 7),
-                                decoration: const BoxDecoration(shape: BoxShape.circle, color: OrgColors.brandRed),
-                              ),
-                            Expanded(
-                              child: Text(
-                                c.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: Lux.serif(size: 15.5, height: 1.4),
-                              ),
-                            ),
-                          ],
+                        Text(
+                          c.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Lux.serif(size: 15.5, height: 1.4),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -356,20 +248,16 @@ class CircularCard extends StatelessWidget {
                           style: const TextStyle(color: OrgColors.muted, fontSize: 13, height: 1.4),
                         ),
                         if (delivery && c.targetIds.isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          DeliveryBar(circular: c),
-                          const SizedBox(height: 6),
-                          Text.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(
-                                  text: tr('${formatIndian(t.seen)} seen'),
-                                  style: const TextStyle(color: OrgColors.text, fontWeight: FontWeight.w800),
-                                ),
-                                TextSpan(text: ' · ${tr('delivered to ${formatIndian(t.total)}')}'),
-                              ],
-                            ),
-                            style: const TextStyle(color: OrgColors.muted, fontSize: 12),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              const Icon(Icons.send_rounded, size: 13, color: OrgColors.success),
+                              const SizedBox(width: 5),
+                              Text(
+                                'Sent to ${formatIndian(c.targetIds.length)} committees',
+                                style: const TextStyle(color: OrgColors.text, fontSize: 12, fontWeight: FontWeight.w700),
+                              ),
+                            ],
                           ),
                         ],
                         const SizedBox(height: 10),

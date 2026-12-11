@@ -180,6 +180,12 @@ _Pattern _compile(String source, String target) {
 const Map<String, String> _patterns = {
   ...geoPatterns,
   // Quick polls & birthdays
+  'Sent to {0} committees': '{0} കമ്മിറ്റികൾക്ക് അയച്ചു',
+  '{#0} circulars': '{#0} സർക്കുലറുകൾ',
+  'From the State Committee · {#0} still current': 'സംസ്ഥാന കമ്മിറ്റിയിൽ നിന്ന് · {#0} എണ്ണം നിലവിലുണ്ട്',
+  'Circulars received': 'ലഭിച്ച സർക്കുലറുകൾ',
+  '1 circular': '1 സർക്കുലർ',
+  'Issued': 'അയച്ചു',
   '{#0} open to follow up': 'തുടർനടപടിക്ക് {#0} എണ്ണം',
   'Public issues': 'പൊതുജന പ്രശ്നങ്ങൾ',
   'Reported by the public': 'പൊതുജനങ്ങൾ അറിയിച്ചത്',

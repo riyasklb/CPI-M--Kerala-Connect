@@ -1,0 +1,523 @@
+import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../l10n/l10n.dart';
+
+import '../backend/backend.dart';
+import '../organisation/data/org_repository.dart';
+import '../organisation/data/org_session.dart';
+import 'geo_models.dart';
+
+/// Booths and wards for the signed-in person, plus what they may change.
+///
+/// Who may do what (the database checks the same rules):
+///   * State office: everything, everywhere.
+///   * Local body role (e.g. Nasar, Edappal): edits that local body's wards,
+///     SEC stations, booths and roll PDFs; suggests ward–booth links.
+///   * Constituency role (e.g. Arif, Thavanur): the same for every local body
+///     in the constituency and all its booths. With "can verify" they also
+///     mark records verified.
+class GeoRepository extends ChangeNotifier {
+  GeoRepository._();
+
+  static final GeoRepository instance = GeoRepository._();
+
+  static const String rollBucket = 'electoral-rolls';
+  static const String eciRollPortal = 'https://voters.eci.gov.in/download-eroll?stateCode=S11';
+
+  SupabaseClient get _db => Backend.db;
+
+  bool _loaded = false;
+  bool get loaded => _loaded;
+
+  List<GeoRole> _roles = const [];
+
+  /// Every active role this person may see (all of them for the State office).
+  List<GeoRole> _allRoles = const [];
+  Map<String, GeoLocalBody> _localBodies = const {};
+  Map<String, GeoConstituency> _acs = const {};
+  List<({String localBodyId, String acId})> _lbAcs = const [];
+  Map<String, GeoWard> _wards = const {};
+  Map<String, GeoStation> _stations = const {};
+  Map<String, GeoPart> _parts = const {};
+  List<GeoSection> _sections = const [];
+  Map<String, GeoMapping> _mappings = const {};
+  Map<String, GeoRollDoc> _rolls = const {};
+  Map<String, GeoSource> _sources = const {};
+
+  // ------------------------------------------------------------- loading
+
+  /// Reads everything this person may see. Safe to call again to refresh.
+  Future<void> load() async {
+    final memberId = OrgSession.instance.memberId;
+    final rows = await Future.wait([
+      // Old geo_admins rows and the new access grants, in one shape.
+      _db.from('geo_roles').select().eq('active', true),
+      _db.from('local_bodies').select(),
+      _db.from('assembly_constituencies').select(),
+      _db.from('local_body_constituencies').select('local_body_id, ac_id'),
+      _db.from('wards').select().eq('is_current', true).order('ward_number'),
+      _db.from('polling_stations').select().order('station_code'),
+      _db.from('ac_polling_parts').select().order('part_number'),
+      _db.from('ac_part_sections').select().order('section_number'),
+      _db.from('ward_polling_station_mappings').select(),
+      _db.from('electoral_roll_documents').select().order('created_at', ascending: false),
+      _db.from('data_sources').select().order('created_at'),
+    ]);
+    _allRoles = [for (final r in rows[0]) GeoRole.fromRow(r)];
+    _roles = [
+      for (final r in _allRoles)
+        if (memberId == null || r.memberId == memberId) r,
+    ];
+    _localBodies = {for (final r in rows[1]) r['id'] as String: GeoLocalBody.fromRow(r)};
+    _acs = {for (final r in rows[2]) r['id'] as String: GeoConstituency.fromRow(r)};
+    _lbAcs = [
+      for (final r in rows[3])
+        (localBodyId: r['local_body_id'] as String, acId: r['ac_id'] as String),
+    ];
+    _wards = {for (final r in rows[4]) r['id'] as String: GeoWard.fromRow(r)};
+    _stations = {for (final r in rows[5]) r['id'] as String: GeoStation.fromRow(r)};
+    _parts = {for (final r in rows[6]) r['id'] as String: GeoPart.fromRow(r)};
+    _sections = [for (final r in rows[7]) GeoSection.fromRow(r)];
+    _mappings = {for (final r in rows[8]) r['id'] as String: GeoMapping.fromRow(r)};
+    _rolls = {for (final r in rows[9]) r['id'] as String: GeoRollDoc.fromRow(r)};
+    _sources = {for (final r in rows[10]) r['id'] as String: GeoSource.fromRow(r)};
+    _loaded = true;
+    notifyListeners();
+  }
+
+  /// Only the person's own roles, before the rest is loaded (used at login).
+  Future<bool> hasRole(String memberId) async {
+    final rows = await _db
+        .from('geo_roles')
+        .select('id')
+        .eq('member_id', memberId)
+        .eq('active', true)
+        .limit(1);
+    return rows.isNotEmpty;
+  }
+
+  void clear() {
+    _loaded = false;
+    _roles = const [];
+    _allRoles = const [];
+    _localBodies = const {};
+    _acs = const {};
+    _lbAcs = const [];
+    _wards = const {};
+    _stations = const {};
+    _parts = const {};
+    _sections = const [];
+    _mappings = const {};
+    _rolls = const {};
+    _sources = const {};
+    notifyListeners();
+  }
+
+  // -------------------------------------------------------------- rights
+
+  bool get _isOffice => OrgRepository.instance.isStateOffice(OrgSession.instance.memberId);
+
+  List<GeoRole> get roles => _roles;
+
+  /// Someone's Booths & wards roles (the State office sees everyone's).
+  List<GeoRole> rolesOf(String memberId) => [for (final r in _allRoles) if (r.memberId == memberId) r];
+
+  /// Ids of everyone with a Booths & wards role.
+  Set<String> get roleHolders => {for (final r in _allRoles) r.memberId};
+
+  /// "Edappal (grama panchayat)" or "47 Thavanur".
+  String roleAreaName(GeoRole r) {
+    if (r.localBodyId != null) return localBody(r.localBodyId)?.name ?? tr('Local body');
+    final ac = constituency(r.acId);
+    return ac == null ? tr('Constituency') : '${ac.number} ${ac.name}';
+  }
+
+  /// All local bodies and constituencies, for giving someone an area.
+  List<GeoLocalBody> get allLocalBodies => _localBodies.values.toList()..sort((a, b) => a.name.compareTo(b.name));
+  List<GeoConstituency> get allConstituencies => _acs.values.toList()..sort((a, b) => a.number.compareTo(b.number));
+
+  /// State office: give [memberId] a local body or constituency (or turn an
+  /// old one back on).
+  /// Now creates a Voter admin grant (person + role + place); the old
+  /// geo_admins table is no longer written.
+  Future<void> assignRole(String memberId, {String? localBodyId, String? acId, bool canVerify = false}) async {
+    await _db.rpc('give_access', params: {
+      'p_member_id': memberId,
+      'p_role_code': 'voter_admin',
+      'p_place_type': localBodyId != null ? 'local_body' : 'assembly_constituency',
+      'p_place_id': localBodyId ?? acId,
+    });
+    await load();
+  }
+
+  Future<void> setRoleCanVerify(GeoRole r, bool canVerify) async {
+    if (r.isGrant) throw UnsupportedError('Change this access from the Access screen.');
+    await _db.from('geo_admins').update({'can_verify': canVerify}).eq('id', r.id);
+    await load();
+  }
+
+  /// Takes the area away (kept in history, switched off).
+  Future<void> removeRole(GeoRole r) async {
+    if (r.isGrant) {
+      await _db.rpc('remove_access', params: {'p_grant_id': r.id});
+      await load();
+      return;
+    }
+    await _db.from('geo_admins').update({'active': false}).eq('id', r.id);
+    await load();
+  }
+
+  /// Shows the Booths & wards screens at all.
+  bool get hasAccess => _roles.isNotEmpty || _isOffice;
+
+  /// May mark something verified somewhere.
+  bool get isVerifier => _isOffice || _roles.any((r) => r.canVerify);
+
+  Set<String> _acScope(bool verify) => _isOffice
+      ? _acs.keys.toSet()
+      : {
+          for (final r in _roles)
+            if (r.acId != null && (r.canVerify || !verify)) r.acId!,
+        };
+
+  Set<String> _lbScope(bool verify) {
+    if (_isOffice) return _localBodies.keys.toSet();
+    final acs = _acScope(verify);
+    return {
+      for (final r in _roles)
+        if (r.localBodyId != null && (r.canVerify || !verify)) r.localBodyId!,
+      for (final l in _lbAcs)
+        if (acs.contains(l.acId)) l.localBodyId,
+    };
+  }
+
+  bool canEditLocalBody(String id) => _lbScope(false).contains(id);
+  bool canVerifyLocalBody(String id) => _lbScope(true).contains(id);
+
+  bool _partIn(GeoPart p, bool verify) =>
+      _acScope(verify).contains(p.acId) ||
+      (p.localBodyId != null && _lbScope(verify).contains(p.localBodyId));
+
+  bool canEditPart(GeoPart p) => _partIn(p, false);
+  bool canVerifyPart(GeoPart p) => _partIn(p, true);
+
+  /// New booths can be added in a constituency role, or for a local body.
+  bool canAddBoothIn(String acId) => _acScope(false).contains(acId) || _lbScope(false).isNotEmpty;
+
+  bool canEditMapping(GeoMapping m) {
+    final w = _wards[m.wardId];
+    final p = _parts[m.partId];
+    return (w != null && canEditLocalBody(w.localBodyId)) || (p != null && canEditPart(p));
+  }
+
+  bool canVerifyMapping(GeoMapping m) {
+    final w = _wards[m.wardId];
+    final p = _parts[m.partId];
+    return (w != null && canVerifyLocalBody(w.localBodyId)) || (p != null && canVerifyPart(p));
+  }
+
+  /// "Edappal" or "Thavanur constituency": the areas this person looks after.
+  List<String> get areaNames {
+    if (_isOffice) return const ['All of Kerala'];
+    return [
+      for (final r in _roles)
+        if (r.localBodyId != null)
+          _localBodies[r.localBodyId]?.name ?? 'Local body'
+        else
+          '${_acs[r.acId]?.name ?? 'Assembly'} constituency',
+    ];
+  }
+
+  // ------------------------------------------------------------- reading
+
+  List<GeoLocalBody> get localBodiesInScope {
+    final scope = _lbScope(false);
+    return _localBodies.values.where((l) => scope.contains(l.id)).toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+  }
+
+  List<GeoConstituency> get constituenciesInScope {
+    final scope = _acScope(false);
+    final viaLocalBody = {
+      for (final l in _lbAcs)
+        if (_lbScope(false).contains(l.localBodyId)) l.acId,
+    };
+    return _acs.values
+        .where((a) => scope.contains(a.id) || viaLocalBody.contains(a.id))
+        .toList()
+      ..sort((a, b) => a.number.compareTo(b.number));
+  }
+
+  GeoLocalBody? localBody(String? id) => id == null ? null : _localBodies[id];
+  GeoConstituency? constituency(String? id) => id == null ? null : _acs[id];
+  GeoWard? ward(String id) => _wards[id];
+  GeoPart? part(String id) => _parts[id];
+  GeoSource? source(String? id) => id == null ? null : _sources[id];
+  List<GeoSource> get sources => _sources.values.toList();
+
+  List<GeoConstituency> constituenciesOf(String localBodyId) => [
+        for (final l in _lbAcs)
+          if (l.localBodyId == localBodyId && _acs[l.acId] != null) _acs[l.acId]!,
+      ];
+
+  List<GeoWard> wardsOf(String localBodyId) =>
+      _wards.values.where((w) => w.localBodyId == localBodyId).toList()
+        ..sort((a, b) => a.number.compareTo(b.number));
+
+  List<GeoStation> stationsOf(String wardId) =>
+      _stations.values.where((s) => s.wardId == wardId).toList()
+        ..sort((a, b) => a.code.compareTo(b.code));
+
+  int stationCountIn(String localBodyId) {
+    final ids = {for (final w in wardsOf(localBodyId)) w.id};
+    return _stations.values.where((s) => ids.contains(s.wardId)).length;
+  }
+
+  /// Booths this person may see: in their constituencies or local bodies.
+  List<GeoPart> boothsIn(String acId) {
+    final lbs = _lbScope(false);
+    final whole = _acScope(false).contains(acId);
+    return _parts.values
+        .where((p) => p.acId == acId && (whole || lbs.contains(p.localBodyId)))
+        .toList()
+      ..sort((a, b) => a.partNumber.compareTo(b.partNumber));
+  }
+
+  List<GeoPart> boothsOfLocalBody(String localBodyId) =>
+      _parts.values.where((p) => p.localBodyId == localBodyId).toList()
+        ..sort((a, b) => a.partNumber.compareTo(b.partNumber));
+
+  List<GeoSection> sectionsOf(String partId) =>
+      _sections.where((s) => s.partId == partId).toList()
+        ..sort((a, b) => a.number.compareTo(b.number));
+
+  List<GeoMapping> linksOfWard(String wardId) =>
+      _mappings.values.where((m) => m.wardId == wardId && m.status != GeoStatus.rejected).toList();
+
+  List<GeoMapping> linksOfBooth(String partId) =>
+      _mappings.values.where((m) => m.partId == partId && m.status != GeoStatus.rejected).toList();
+
+  /// Roll PDFs for a booth, newest first.
+  List<GeoRollDoc> rollsOf(String partId) =>
+      _rolls.values.where((r) => r.partId == partId).toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+  GeoRollDoc? latestRoll(String partId) => rollsOf(partId).firstOrNull;
+
+  /// Everything the person may verify that is not verified yet.
+  List<GeoReviewItem> get reviewQueue {
+    final out = <GeoReviewItem>[];
+    for (final w in _wards.values) {
+      if (w.status.needsReview && canVerifyLocalBody(w.localBodyId)) {
+        out.add(GeoReviewItem(
+          kind: GeoItemKind.ward,
+          id: w.id,
+          title: 'Ward ${w.number} · ${w.name}',
+          subtitle: _localBodies[w.localBodyId]?.name ?? '',
+          status: w.status,
+          wardId: w.id,
+        ));
+      }
+    }
+    for (final s in _stations.values) {
+      final w = _wards[s.wardId];
+      if (w != null && s.status.needsReview && canVerifyLocalBody(w.localBodyId)) {
+        out.add(GeoReviewItem(
+          kind: GeoItemKind.station,
+          id: s.id,
+          title: 'Polling station ${s.code} · ${w.name}',
+          subtitle: s.building ?? s.name,
+          status: s.status,
+          wardId: w.id,
+        ));
+      }
+    }
+    for (final p in _parts.values) {
+      if (p.status.needsReview && canVerifyPart(p)) {
+        out.add(GeoReviewItem(
+          kind: GeoItemKind.booth,
+          id: p.id,
+          title: 'Booth ${p.partNumber}',
+          subtitle: p.title,
+          status: p.status,
+          partId: p.id,
+        ));
+      }
+    }
+    for (final m in _mappings.values) {
+      final w = _wards[m.wardId];
+      final p = _parts[m.partId];
+      if (w != null && p != null && m.status.needsReview && canVerifyMapping(m)) {
+        out.add(GeoReviewItem(
+          kind: GeoItemKind.link,
+          id: m.id,
+          title: 'Ward ${w.number} ${w.name} ↔ Booth ${p.partNumber}',
+          subtitle: p.title,
+          status: m.status,
+          detail: m.evidence,
+          wardId: w.id,
+        ));
+      }
+    }
+    for (final r in _rolls.values) {
+      final p = _parts[r.partId];
+      if (p != null && r.status.needsReview && canVerifyPart(p)) {
+        out.add(GeoReviewItem(
+          kind: GeoItemKind.roll,
+          id: r.id,
+          title: 'Roll PDF · Booth ${p.partNumber}',
+          subtitle: '${r.rollType} · ${r.language}',
+          status: r.status,
+          partId: p.id,
+        ));
+      }
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------- writing
+  //
+  // Each change is saved, then everything is read again so the screens show
+  // what the database really holds. Errors go back to the screen.
+
+  static String _table(GeoItemKind kind) => switch (kind) {
+        GeoItemKind.ward => 'wards',
+        GeoItemKind.station => 'polling_stations',
+        GeoItemKind.booth => 'ac_polling_parts',
+        GeoItemKind.link => 'ward_polling_station_mappings',
+        GeoItemKind.roll => 'electoral_roll_documents',
+      };
+
+  /// Marks a record verified or rejected (verifiers), or back to not checked.
+  /// A ward–booth link needs the official source that confirms it.
+  Future<void> setStatus(GeoItemKind kind, String id, GeoStatus status, {String? sourceId}) async {
+    final values = <String, dynamic>{'status': status.db};
+    if (kind == GeoItemKind.link && sourceId != null) values['source_id'] = sourceId;
+    await _db.from(_table(kind)).update(values).eq('id', id);
+    await load();
+  }
+
+  /// Saves the ward's Malayalam name. Someone who cannot verify sends a
+  /// verified ward back for checking.
+  Future<void> setWardNameMl(GeoWard ward, String nameMl) async {
+    final values = <String, dynamic>{'ward_name_ml': nameMl.trim().isEmpty ? null : nameMl.trim()};
+    if (ward.status == GeoStatus.verified && !canVerifyLocalBody(ward.localBodyId)) {
+      values['status'] = GeoStatus.unverified.db;
+    }
+    await _db.from('wards').update(values).eq('id', ward.id);
+    await load();
+  }
+
+  /// Suggests that a ward's voters vote at a booth (or several booths).
+  Future<void> suggestLink(String wardId, String partId, String evidence) async {
+    await _db.from('ward_polling_station_mappings').upsert({
+      'ward_id': wardId,
+      'ac_part_id': partId,
+      'status': GeoStatus.candidate.db,
+      'evidence': evidence.trim(),
+    }, onConflict: 'ward_id,ac_part_id');
+    await load();
+  }
+
+  Future<void> addBooth({
+    required String acId,
+    required int partNumber,
+    required String nameMl,
+    String? nameEn,
+    String? localBodyId,
+  }) async {
+    await _db.from('ac_polling_parts').insert({
+      'ac_id': acId,
+      'part_number': partNumber,
+      'polling_station_number': partNumber,
+      'polling_station_name_ml': nameMl.trim(),
+      if (nameEn != null && nameEn.trim().isNotEmpty) 'polling_station_name_en': nameEn.trim(),
+      'local_body_id': localBodyId,
+      'status': GeoStatus.unverified.db,
+    });
+    await load();
+  }
+
+  /// Adds an official source (title and link) that a verifier can cite.
+  Future<String> addSource({required String title, required String publisher, String? url}) async {
+    final row = await _db
+        .from('data_sources')
+        .insert({
+          'code': 'APP_${DateTime.now().millisecondsSinceEpoch}',
+          'title': title.trim(),
+          'publisher': publisher.trim(),
+          if (url != null && url.trim().isNotEmpty) 'url': url.trim(),
+          'accessed_on': DateTime.now().toIso8601String().substring(0, 10),
+        })
+        .select('id')
+        .single();
+    await load();
+    return row['id'] as String;
+  }
+
+  /// Uploads an official roll PDF for a booth with its cover details and
+  /// totals. Returns true when it is an Election Commission roll for this
+  /// booth, which is then queued so its voters are added automatically.
+  Future<bool> addRoll({
+    required GeoPart part,
+    required Uint8List bytes,
+    required String fileName,
+    required int revisionYear,
+    required String rollType,
+    required String language,
+    int? male,
+    int? female,
+    int? thirdGender,
+    DateTime? publishedDate,
+  }) async {
+    final ac = _acs[part.acId];
+    final safeName = fileName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    final path = '${ac?.number ?? 'ac'}/${part.partNumber}/$safeName';
+    await _db.storage.from(rollBucket).uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(contentType: 'application/pdf'),
+        );
+    final total = (male == null && female == null && thirdGender == null)
+        ? null
+        : (male ?? 0) + (female ?? 0) + (thirdGender ?? 0);
+    await _db.from('electoral_roll_documents').insert({
+      'ac_part_id': part.id,
+      'revision_year': revisionYear,
+      'roll_type': rollType.trim(),
+      'language': language,
+      'with_images': true,
+      'file_name': fileName,
+      'storage_path': path,
+      'source_url': eciRollPortal,
+      'electors_male': male,
+      'electors_female': female,
+      'electors_third_gender': thirdGender,
+      'electors_total': total,
+      if (publishedDate != null) 'published_date': publishedDate.toIso8601String().substring(0, 10),
+      'status': GeoStatus.unverified.db,
+    });
+    // An Election Commission roll for this booth: queue it so the voters load too.
+    final named = RegExp(r'^\d{4}-EROLLGEN-S11-(\d+)-.*-(\d+)-W[IO]\.pdf$').firstMatch(fileName);
+    final queued =
+        named != null && int.parse(named.group(1)!) == ac?.number && int.parse(named.group(2)!) == part.partNumber;
+    if (queued) {
+      await _db.from('roll_import_jobs').insert({
+        'ac_number': ac!.number,
+        'part_number': part.partNumber,
+        'file_name': fileName,
+        'storage_path': path,
+      });
+    }
+    await load();
+    return queued;
+  }
+
+  /// A short-lived link to open an uploaded roll PDF.
+  Future<String?> rollLink(GeoRollDoc roll) async {
+    final path = roll.storagePath;
+    if (path == null) return roll.sourceUrl;
+    return _db.storage.from(rollBucket).createSignedUrl(path, 600);
+  }
+}

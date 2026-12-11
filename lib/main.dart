@@ -333,8 +333,6 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildHeroWithQuickActions(context),
-                if (_session.receivesCirculars)
-                  const NewCircularBanner(padding: EdgeInsets.fromLTRB(16.5, 18, 16.5, 0)),
                 if (!_isGuest && _session.memberId != null)
                   const OpenPollBanner(padding: EdgeInsets.fromLTRB(16.5, 14, 16.5, 0)),
                 const SizedBox(height: 22),
@@ -597,15 +595,12 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
           padding: EdgeInsets.only(top: heroTop + 248, left: 16.5, right: 16.5),
           child: Row(
             children: [
-              // Updates -> circulars (badge: circulars waiting for our reply)
+              // Updates -> circulars
               Expanded(
                 child: _QuickActionCard(
                   icon: Icons.newspaper_rounded,
                   title: 'Updates',
                   subtitle: 'News & Media',
-                  badge: _session.isSecretary && AppFeatures.circulars
-                      ? _repo.pendingCircularsFor(_session.unitId)
-                      : 0,
                   onTap: _isGuest
                       ? () => _goToTab(1)
                       : _session.receivesCirculars
@@ -699,7 +694,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
           ),
         ),
 
-        // Notification Bell with Red Unread Dot
+        // Notification bell
         Stack(
           clipBehavior: Clip.none,
           children: [
@@ -722,22 +717,6 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                     : Icons.notifications_none_rounded,
                 color: Colors.white,
                 size: 23,
-              ),
-            ),
-            if (AppFeatures.circulars &&
-                _session.isSecretary &&
-                _repo.pendingCircularsFor(_session.unitId) > 0)
-            Positioned(
-              right: 2,
-              top: 0,
-              child: Container(
-                width: 6.5,
-                height: 6.5,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFF2424),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFF6B0000), width: 1),
-                ),
               ),
             ),
           ],
@@ -1614,11 +1593,9 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Builder(builder: (context) {
-                                // Unread chat messages on the Chats tab;
-                                // new State circulars on the Circulars tab.
+                                // Unread chat messages on the Chats tab.
                                 final count = switch (item.label) {
                                   'Chats' => ChatService.instance.totalUnread,
-                                  'Circulars' => newCircularsForMe().length,
                                   _ => 0,
                                 };
                                 return Badge(

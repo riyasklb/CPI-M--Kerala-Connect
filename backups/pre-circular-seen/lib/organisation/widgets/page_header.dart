@@ -1,0 +1,108 @@
+import 'package:flutter/material.dart' hide Text;
+
+import '../data/org_models.dart';
+import '../data/org_session.dart';
+import '../org_ui.dart';
+import 'account_actions.dart';
+import '../../l10n/l10n.dart';
+
+/// "Ernakulam", "Kerala" etc. for the signed-in committee.
+String scopeName(OrgUnit unit) => unit.level == OrgLevel.state ? 'Kerala' : unit.place;
+
+/// Red header used by the Meetings, Tasks and Profile tabs, with a chip
+/// showing who the app is being viewed as.
+class OrgPageHeader extends StatelessWidget {
+  const OrgPageHeader({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    this.bottom,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Widget? bottom;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    final me = OrgSession.instance.me;
+    final below = bottom;
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        gradient: OrgColors.header,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+      ),
+      padding: EdgeInsets.fromLTRB(20, top + 12, 16, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.15),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+                ),
+                child: Icon(icon, color: Colors.white, size: 23),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.8),
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Material(
+                color: Colors.white.withValues(alpha: 0.14),
+                shape: StadiumBorder(
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.4)),
+                ),
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: () => openProfile(context),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        InitialsAvatar(member: me, size: 30, onDark: true),
+                        const SizedBox(width: 2),
+                        const Icon(Icons.chevron_right_rounded, color: Colors.white, size: 18),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (below != null) ...[const SizedBox(height: 18), below],
+        ],
+      ),
+    );
+  }
+}

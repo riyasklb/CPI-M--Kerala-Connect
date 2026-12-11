@@ -43,7 +43,6 @@ class OrgProfileScreen extends StatelessWidget {
           }
           final myOpen = repo.actionsAssignedTo(me.id).length;
           final received = repo.circularsTo(unit.id);
-          final answered = received.where((c) => c.responseOf(unit.id).isSeen).length;
           final top = MediaQuery.paddingOf(context).top;
 
           return ListView(
@@ -138,8 +137,8 @@ class OrgProfileScreen extends StatelessWidget {
                             if (OrgSession.instance.receivesCirculars)
                             Expanded(
                               child: _StatTile(
-                                value: received.isEmpty ? '–' : '$answered/${received.length}',
-                                label: 'Circulars read',
+                                value: '${received.length}',
+                                label: 'Circulars received',
                                 color: OrgColors.warning,
                                 icon: Icons.mark_email_read_rounded,
                               ),

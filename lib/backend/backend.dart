@@ -207,7 +207,7 @@ class Backend {
 
   static const String _circularColumns = 'id, from_unit_id, parent_id, subject, body, urgent, issued_at, due_by, '
       'ref_no, category, version, updated_at, created_by, attachments, is_sample';
-  static const String _targetColumns = 'circular_id, unit_id, status, note, responded_at, read_at';
+  static const String _targetColumns = 'circular_id, unit_id';
 
   static const String _unitColumns = 'id, parent_id, level, name, place, reported_membership, '
       'office_name, office_address, office_phone, office_email, office_website';
@@ -384,18 +384,6 @@ class Backend {
         agendaIndex: (r['agenda_index'] as num?)?.toInt(),
       );
 
-  static ResponseStatus _replyStatus(String s) => switch (s) {
-        'acknowledged' => ResponseStatus.acknowledged,
-        'acted_on' => ResponseStatus.actedOn,
-        _ => ResponseStatus.pending,
-      };
-
-  static String _replyStatusText(ResponseStatus s) => switch (s) {
-        ResponseStatus.pending => 'pending',
-        ResponseStatus.acknowledged => 'acknowledged',
-        ResponseStatus.actedOn => 'acted_on',
-      };
-
   static List<Circular> _circulars(
     List<Map<String, dynamic>> rows,
     List<Map<String, dynamic>> targetRows,
@@ -428,15 +416,6 @@ class Backend {
             createdBy: r['created_by'] as String?,
             attachments: CircularAttachment.listFrom(r['attachments']),
             isSample: r['is_sample'] == true,
-            responses: {
-              for (final t in own)
-                t['unit_id'] as String: CircularResponse(
-                  status: _replyStatus(t['status'] as String),
-                  at: t['responded_at'] == null ? null : _time(t['responded_at']),
-                  note: t['note'] as String? ?? '',
-                  readAt: t['read_at'] == null ? null : _time(t['read_at']),
-                ),
-            },
           );
         }(),
     ];
@@ -687,8 +666,8 @@ class Backend {
   static Timer? _circularReload;
   static final Set<String> _issuedWaiting = {};
 
-  /// Follows every issue, edit and opening the person may see, so lists,
-  /// counts and "seen by" stay current without pulling down to refresh.
+  /// Follows every issue and edit the person may see, so lists stay
+  /// current without pulling down to refresh.
   static void _watchCirculars() {
     if (!OrgSession.instance.receivesCirculars || _circularChannel != null) return;
     _circularChannel = db
@@ -739,25 +718,6 @@ class Backend {
     }
   }
 
-  static Future<void> respondCircular(String circularId, String unitId, ResponseStatus status, String note) =>
-      _memberAction<void>('respond_circular', {
-        'p_circular_id': circularId,
-        'p_unit_id': unitId,
-        'p_status': _replyStatusText(status),
-        'p_note': note,
-      });
-
-  /// Marks the circular read for the signed-in secretary's committee. Quiet:
-  /// no message if it fails.
-  static Future<void> markCircularRead(String circularId) async {
-    try {
-      await db.rpc('mark_circular_read', params: {'p_circular_id': circularId});
-      await _loadEverything();
-    } catch (error) {
-      debugPrint('Supabase: could not mark the circular read: $error');
-    }
-  }
-
   /// Earlier versions (oldest first) and every step, newest first.
   static Future<(List<CircularVersion>, List<CircularEvent>)> loadCircularHistory(String circularId) async {
     final results = await Future.wait([
@@ -770,17 +730,11 @@ class Backend {
           .from('circular_events')
           .select('kind, at, unit_id, member_id, note')
           .eq('circular_id', circularId)
+          .inFilter('kind', const ['issued', 'edited'])
           .order('at', ascending: false),
     ]);
     final [versions, events] = results;
-    CircularEventKind kind(String k) => switch (k) {
-          'issued' => CircularEventKind.issued,
-          'edited' => CircularEventKind.edited,
-          'read' => CircularEventKind.read,
-          'acknowledged' => CircularEventKind.acknowledged,
-          'acted_on' => CircularEventKind.actedOn,
-          _ => CircularEventKind.reopened,
-        };
+    CircularEventKind kind(String k) => k == 'edited' ? CircularEventKind.edited : CircularEventKind.issued;
     return (
       [
         for (final r in versions)
@@ -923,19 +877,6 @@ class Backend {
             for (final t in c.targetIds) {'circular_id': c.id, 'unit_id': t},
           ]);
         }
-      });
-
-  static void saveReply(String circularId, String unitId, CircularResponse r) =>
-      write('send the reply', () async {
-        await _update(
-          'circular_targets',
-          {
-            'status': _replyStatusText(r.status),
-            'note': r.note,
-            'responded_at': (r.at ?? DateTime.now()).toUtc().toIso8601String(),
-          },
-          {'circular_id': circularId, 'unit_id': unitId},
-        );
       });
 
   /// Only digits, as the database expects ("+91 98470 12345" -> "919847012345").
