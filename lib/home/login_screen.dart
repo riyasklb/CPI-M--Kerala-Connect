@@ -9,7 +9,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../backend/backend.dart';
 import '../organisation/data/org_session.dart';
 import '../organisation/org_ui.dart';
-import '../organisation/screens/membership_screen.dart';
 import '../l10n/language_picker.dart';
 import '../l10n/l10n.dart';
 import 'visitor/visitor_welcome.dart';
@@ -176,22 +175,13 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
         children: [
           const Text(
             'Only party members registered with a branch can log in. You can '
-            'apply for membership, or explore the app as a visitor.\n\n'
+            'explore the app as a visitor.\n\n'
             'Demo numbers: 9000000001 to 9000000005 (secretaries, State down '
             'to branch), 9000000006 (branch member) and 9000000007 (Kochi Area '
             'Committee member).',
             style: TextStyle(color: OrgColors.text, fontSize: 14, height: 1.45),
           ),
           const SizedBox(height: 18),
-          FilledButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              _apply();
-            },
-            style: orgFilledButton,
-            child: const Text('Apply for membership'),
-          ),
-          const SizedBox(height: 8),
           OutlinedButton(
             onPressed: () => Navigator.of(context).pop(),
             style: orgOutlinedButton,
@@ -219,9 +209,6 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
       onEnter: onSkip,
     );
   }
-
-  void _apply() => Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => const MembershipScreen()));
 
   @override
   Widget build(BuildContext context) {
@@ -373,17 +360,6 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                               nudge: true,
                               onTapDown: (d) => _visitorTap = d.globalPosition,
                               onTap: _busy ? null : _explore,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _ChoiceTile(
-                              icon: Icons.card_membership_rounded,
-                              title: 'Become a member',
-                              subtitle: 'Apply to join through your local branch',
-                              colors: const [Color(0xFFF2B233), Color(0xFFC27C0E)],
-                              accent: const Color(0xFFB0700A),
-                              onTap: _busy ? null : _apply,
                             ),
                           ),
                         ],

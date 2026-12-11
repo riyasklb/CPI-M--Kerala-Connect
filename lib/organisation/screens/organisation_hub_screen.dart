@@ -25,7 +25,7 @@ import 'committee_detail_screen.dart';
 import 'level_list_screen.dart';
 import 'member_home_screen.dart';
 import 'members_directory_screen.dart';
-import 'membership_screen.dart';
+import 'public_issues_screen.dart';
 import 'org_search_screen.dart';
 import 'task_list_screen.dart';
 import '../../l10n/l10n.dart';
@@ -116,7 +116,7 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
               .where((m) => inScope.contains(m.unitId) && daysFromToday(m.startsAt) >= 0)
               .toList();
           final next = upcoming.where((m) => m.unitId == unit.id).firstOrNull;
-          final toReview = runsIt ? repo.pendingApplicationsWithin(unit.id) : 0;
+          final fromPublic = runsIt ? repo.openIssuesWithin(unit.id) : 0;
 
           var step = 0;
           Widget reveal(Widget child) => FadeSlideIn(index: step++, child: child);
@@ -191,14 +191,15 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                               MaterialPageRoute<void>(builder: (_) => const MembersDirectoryScreen()),
                             ),
                           ),
-                          _Action(
-                            icon: Icons.how_to_reg_rounded,
-                            title: 'Membership',
-                            subtitle: toReview == 0 ? 'Join · renew' : '$toReview waiting for review',
-                            highlight: toReview > 0,
-                            badge: toReview,
+                          if (session.isSecretary)
+                            _Action(
+                            icon: Icons.report_problem_rounded,
+                            title: 'Public issues',
+                            subtitle: fromPublic == 0 ? 'Reported by the public' : '$fromPublic open to follow up',
+                            highlight: fromPublic > 0,
+                            badge: fromPublic,
                             onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(builder: (_) => const MembershipScreen()),
+                              MaterialPageRoute<void>(builder: (_) => const PublicIssuesScreen()),
                             ),
                           ),
                           _Action(

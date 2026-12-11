@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import '../../organisation/data/org_models.dart';
 import '../../organisation/data/org_repository.dart';
 import '../../organisation/org_ui.dart';
-import '../../organisation/screens/membership_screen.dart';
 import '../../l10n/l10n.dart';
 import '../public_content.dart';
 import 'district_identity.dart';
@@ -683,24 +682,6 @@ class CommitteeScreen extends StatelessWidget {
                   child: c.level == OrgLevel.district ? DistrictCard(unit: c) : _UnitRow(unit: c),
                 ),
             ],
-            const VisitorSectionTitle('Get involved here'),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(builder: (_) => const MembershipScreen()),
-                      ),
-                      style: orgFilledButton,
-                      icon: const Icon(Icons.card_membership_rounded),
-                      label: const Text('Become a member'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ],
         ),
       ),
@@ -992,10 +973,6 @@ class _PrinciplesRow extends StatelessWidget {
               Icons.badge_outlined,
               'Who can join',
               'Anyone in India aged 18 or over who accepts the Programme, recommended by two members. New members serve a year as candidates.',
-              action: 'Apply',
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const MembershipScreen()),
-              ),
             ),
           ],
         ),

@@ -180,6 +180,18 @@ _Pattern _compile(String source, String target) {
 const Map<String, String> _patterns = {
   ...geoPatterns,
   // Quick polls & birthdays
+  '{#0} open to follow up': 'തുടർനടപടിക്ക് {#0} എണ്ണം',
+  'Public issues': 'പൊതുജന പ്രശ്നങ്ങൾ',
+  'Reported by the public': 'പൊതുജനങ്ങൾ അറിയിച്ചത്',
+  'Tell your local branch about a problem in your area.': 'നിങ്ങളുടെ പ്രദേശത്തെ പ്രശ്നം പ്രാദേശിക ബ്രാഞ്ചിനെ അറിയിക്കുക.',
+  'Something wrong in your area?': 'നിങ്ങളുടെ പ്രദേശത്ത് എന്തെങ്കിലും പ്രശ്നമുണ്ടോ?',
+  'Report': 'അറിയിക്കുക',
+  '{#0} to follow up': '{#0} എണ്ണം തുടർനടപടിക്ക്',
+  'From the public': 'പൊതുജനങ്ങളിൽ നിന്ന്',
+  'Volunteers · issues': 'സന്നദ്ധപ്രവർത്തകർ · പ്രശ്നങ്ങൾ',
+  'Volunteer offers and issues sent by people in your area.': 'നിങ്ങളുടെ പ്രദേശത്തെ ആളുകൾ അയച്ച സന്നദ്ധസേവന വാഗ്ദാനങ്ങളും പ്രശ്നങ്ങളും.',
+  'Active member': 'സജീവ അംഗം',
+  'Give your time in your area, or tell your branch about a local problem.': 'നിങ്ങളുടെ പ്രദേശത്ത് സമയം നൽകുക, അല്ലെങ്കിൽ ഒരു പ്രാദേശിക പ്രശ്നം ബ്രാഞ്ചിനെ അറിയിക്കുക.',
   '1 vote': '1 വോട്ട്',
   'turns {#0}': '{#0} വയസ്സ് തികയുന്നു',
   '{#0} votes': '{#0} വോട്ടുകൾ',
@@ -868,8 +880,8 @@ const Map<String, String> _exact = {
   'Enter your 10-digit mobile number': 'നിങ്ങളുടെ 10 അക്ക മൊബൈൽ നമ്പർ നൽകുക',
   'That code is not right. Try again.': 'കോഡ് തെറ്റാണ്. വീണ്ടും ശ്രമിക്കുക.',
   'Number not registered': 'നമ്പർ രജിസ്റ്റർ ചെയ്തിട്ടില്ല',
-  'Only party members registered with a branch can log in. You can apply for membership, or explore the app as a visitor.':
-      'ബ്രാഞ്ചിൽ രജിസ്റ്റർ ചെയ്ത പാർട്ടി അംഗങ്ങൾക്ക് മാത്രമേ ലോഗിൻ ചെയ്യാനാകൂ. അംഗത്വത്തിന് അപേക്ഷിക്കാം, അല്ലെങ്കിൽ സന്ദർശകനായി ആപ്പ് കണ്ടുനോക്കാം.',
+  'Only party members registered with a branch can log in. You can explore the app as a visitor.':
+      'ബ്രാഞ്ചിൽ രജിസ്റ്റർ ചെയ്ത പാർട്ടി അംഗങ്ങൾക്ക് മാത്രമേ ലോഗിൻ ചെയ്യാനാകൂ. സന്ദർശകനായി ആപ്പ് കണ്ടുനോക്കാം.',
   'Demo numbers: 9000000001 to 9000000005 (secretaries, State down to branch) and 9000000006 (branch member).':
       'ഡെമോ നമ്പറുകൾ: 9000000001 മുതൽ 9000000005 വരെ (സംസ്ഥാനം മുതൽ ബ്രാഞ്ച് വരെയുള്ള സെക്രട്ടറിമാർ), 9000000006 (ബ്രാഞ്ച് അംഗം).',
   'Apply for membership': 'അംഗത്വത്തിന് അപേക്ഷിക്കുക',

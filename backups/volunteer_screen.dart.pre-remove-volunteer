@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import '../../organisation/data/org_repository.dart';
 import '../../organisation/org_tiles.dart';
 import '../../organisation/org_ui.dart';
-import '../../organisation/screens/membership_screen.dart';
+import '../../organisation/widgets/branch_picker.dart';
 import '../../organisation/widgets/form_widgets.dart';
 import '../../l10n/l10n.dart';
 

@@ -1,18 +1,13 @@
 import 'package:flutter/material.dart' hide Text;
 
-import '../../organisation/data/org_models.dart';
 import '../../organisation/org_ui.dart';
-import '../../organisation/screens/membership_screen.dart';
-import '../donate_screen.dart';
 import '../login_screen.dart';
 import '../public_pages.dart';
 import 'commitments_carousel.dart';
 import 'visitor_widgets.dart';
-import 'volunteer_screen.dart';
 import '../../l10n/l10n.dart';
 
-/// Join tab for visitors: become a member, volunteer, donate or report an
-/// issue, each as a large photo card.
+/// Join tab for visitors: report an issue to the local branch.
 class GetInvolvedScreen extends StatelessWidget {
   const GetInvolvedScreen({super.key});
 
@@ -31,74 +26,27 @@ class GetInvolvedScreen extends StatelessWidget {
             image: 'assets/images/join_header.jpg',
             eyebrow: 'Get involved',
             title: 'Be part of the\nmovement',
-            subtitle: 'Join the party, give your time in your area, or support '
-                'our work.',
+            subtitle: 'Tell your local branch about a problem in your area.',
             height: 250,
           ),
           const VisitorSectionTitle('What we stand for'),
           const CommitmentsCarousel(),
           const SizedBox(height: 4),
-          const VisitorSectionTitle('Choose how you’d like to help'),
+          const VisitorSectionTitle('Something wrong in your area?'),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(
               children: [
                 _PhotoActionCard(
-                  image: 'assets/images/login_crowd.jpg',
-                  icon: Icons.badge_rounded,
-                  title: 'Become a member',
-                  subtitle: 'Apply online. Your local branch will contact you.',
-                  cta: 'Apply now',
-                  onTap: () => _push(
-                    context,
-                    const MembershipApplicationScreen(kind: ApplicationKind.join),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _PhotoActionCard(
                   image: 'assets/images/hero_rally_sunrise.jpg',
-                  icon: Icons.volunteer_activism_rounded,
-                  title: 'Volunteer',
-                  subtitle: 'Relief work, blood camps, campaigns — give an '
-                      'hour or a weekend.',
-                  cta: 'Sign up',
-                  onTap: () => _push(context, const VolunteerScreen()),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _TileAction(
-                        icon: Icons.favorite_rounded,
-                        title: 'Donate',
-                        subtitle: 'Party, relief or election fund',
-                        dark: true,
-                        onTap: () => _push(context, const DonateScreen()),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _TileAction(
-                        icon: Icons.report_problem_rounded,
-                        title: 'Report an issue',
-                        subtitle: 'Roads, water, ration — tell your branch',
-                        onTap: () => _push(context, const PublicIssueScreen()),
-                      ),
-                    ),
-                  ],
+                  icon: Icons.report_problem_rounded,
+                  title: 'Report an issue',
+                  subtitle: 'Roads, water, ration — tell your branch',
+                  cta: 'Report',
+                  onTap: () => _push(context, const PublicIssueScreen()),
                 ),
               ],
             ),
-          ),
-          const VisitorSectionTitle('What happens after you apply'),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: _Timeline(steps: [
-              (Icons.edit_note_rounded, 'You apply', 'Fill a short form with your branch and contact.'),
-              (Icons.phone_in_talk_rounded, 'Your branch calls you', 'The branch secretary gets in touch.'),
-              (Icons.groups_rounded, 'Meet the branch', 'Attend a branch meeting in your area.'),
-              (Icons.verified_rounded, 'Decision', 'The branch shares its decision with you.'),
-            ]),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
@@ -263,146 +211,6 @@ class _PhotoActionCard extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _TileAction extends StatelessWidget {
-  const _TileAction({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.dark = false,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-  final bool dark;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = dark ? Colors.white : OrgColors.text;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 140,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          gradient: dark ? OrgColors.header : null,
-          color: dark ? null : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: dark ? null : Border.all(color: OrgColors.line),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF7A1010).withValues(alpha: dark ? 0.25 : 0.06),
-              blurRadius: 14,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: dark
-                    ? Colors.white.withValues(alpha: 0.18)
-                    : OrgColors.brandRed.withValues(alpha: 0.1),
-              ),
-              child: Icon(icon, size: 20, color: dark ? Colors.white : OrgColors.brandRed),
-            ),
-            const Spacer(),
-            Text(
-              title,
-              style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 16),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              maxLines: 2,
-              style: TextStyle(
-                color: dark ? Colors.white.withValues(alpha: 0.82) : OrgColors.muted,
-                fontSize: 12,
-                height: 1.3,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Timeline extends StatelessWidget {
-  const _Timeline({required this.steps});
-
-  final List<(IconData, String, String)> steps;
-
-  @override
-  Widget build(BuildContext context) {
-    return OrgCard(
-      child: Column(
-        children: [
-          for (var i = 0; i < steps.length; i++)
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    width: 36,
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 32,
-                          height: 32,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: OrgColors.header,
-                          ),
-                          child: Icon(steps[i].$1, size: 17, color: Colors.white),
-                        ),
-                        if (i < steps.length - 1)
-                          Expanded(
-                            child: Container(
-                              width: 2,
-                              margin: const EdgeInsets.symmetric(vertical: 2),
-                              color: OrgColors.line,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(top: 5, bottom: i < steps.length - 1 ? 16 : 0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            steps[i].$2,
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            steps[i].$3,
-                            style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
       ),
     );
   }

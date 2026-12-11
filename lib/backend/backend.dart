@@ -240,11 +240,6 @@ class Backend {
       _all('circulars',
           _circularColumns),
       _all('circular_targets', _targetColumns, order: const ['circular_id', 'unit_id']),
-      _all('membership_applications',
-          'id, kind, full_name, age, phone, occupation, locality, branch_id, recommended_by, '
-              'membership_number, status, decision_note, submitted_at'),
-      _all('volunteer_signups',
-          'id, full_name, phone, age, branch_id, skills, availability, note, contacted, submitted_at'),
       _all('public_issues', 'id, full_name, phone, branch_id, description, status, submitted_at'),
     ]);
     final [
@@ -255,8 +250,6 @@ class Backend {
       actions,
       circulars,
       targets,
-      applications,
-      volunteers,
       issues,
     ] = results;
     OrgRepository.instance.replaceAll(
@@ -265,8 +258,6 @@ class Backend {
       meetings: [for (final r in meetings) _meeting(r)],
       actions: [for (final r in actions) _action(r)],
       circulars: _circulars(circulars, targets),
-      applications: [for (final r in applications) _application(r)],
-      volunteers: [for (final r in volunteers) _volunteer(r)],
       issues: [for (final r in issues) _issue(r)],
     );
   }
@@ -450,34 +441,6 @@ class Backend {
         }(),
     ];
   }
-
-  static MembershipApplication _application(Map<String, dynamic> r) => MembershipApplication(
-        id: r['id'] as String,
-        kind: ApplicationKind.values.byName(r['kind'] as String),
-        name: r['full_name'] as String,
-        age: (r['age'] as num).toInt(),
-        phone: r['phone'] as String,
-        occupation: r['occupation'] as String? ?? '',
-        locality: r['locality'] as String? ?? '',
-        branchId: r['branch_id'] as String,
-        submittedAt: _time(r['submitted_at']),
-        recommendedBy: r['recommended_by'] as String? ?? '',
-        membershipNumber: r['membership_number'] as String? ?? '',
-        status: ApplicationStatus.values.byName(r['status'] as String),
-        decisionNote: r['decision_note'] as String? ?? '',
-      );
-
-  static VolunteerSignup _volunteer(Map<String, dynamic> r) => VolunteerSignup(
-        id: r['id'] as String,
-        name: r['full_name'] as String,
-        phone: r['phone'] as String,
-        age: (r['age'] as num).toInt(),
-        branchId: r['branch_id'] as String,
-        skills: List.unmodifiable(_texts(r['skills'])),
-        availability: r['availability'] as String? ?? '',
-        submittedAt: _time(r['submitted_at']),
-        note: r['note'] as String? ?? '',
-      )..contacted = r['contacted'] == true;
 
   static IssueStatus _issueStatus(String s) => switch (s) {
         'in_progress' => IssueStatus.inProgress,
@@ -846,9 +809,6 @@ class Backend {
     );
   }
 
-  static Future<String?> approveApplication(String applicationId, String note) =>
-      _memberAction<String>('approve_application', {'p_application_id': applicationId, 'p_note': note});
-
   // ---------------------------------------------------------------- writing
 
   static Future<void> _queue = Future<void>.value();
@@ -985,46 +945,6 @@ class Backend {
   }
 
   // Forms anyone can send. No row comes back: visitors may add but not read.
-
-  static void saveApplication(MembershipApplication a) => write('send the application', () async {
-        await db.from('membership_applications').insert({
-          'id': a.id,
-          'kind': a.kind.name,
-          'full_name': a.name,
-          'age': a.age,
-          'phone': _phone(a.phone),
-          'occupation': a.occupation,
-          'locality': a.locality,
-          'branch_id': a.branchId,
-          'recommended_by': a.recommendedBy,
-          'membership_number': a.membershipNumber,
-        });
-      });
-
-  static void saveDecision(MembershipApplication a) => write('save the decision', () async {
-        await _update(
-          'membership_applications',
-          {'status': a.status.name, 'decision_note': a.decisionNote, 'decided_by': _me},
-          {'id': a.id},
-        );
-      });
-
-  static void saveVolunteer(VolunteerSignup v) => write('send the volunteer form', () async {
-        await db.from('volunteer_signups').insert({
-          'id': v.id,
-          'full_name': v.name,
-          'phone': _phone(v.phone),
-          'age': v.age,
-          'branch_id': v.branchId,
-          'skills': v.skills,
-          'availability': v.availability,
-          'note': v.note,
-        });
-      });
-
-  static void saveVolunteerContacted(VolunteerSignup v) => write('update the volunteer', () async {
-        await _update('volunteer_signups', {'contacted': v.contacted}, {'id': v.id});
-      });
 
   static void saveIssue(PublicIssue i) => write('send the issue', () async {
         await db.from('public_issues').insert({

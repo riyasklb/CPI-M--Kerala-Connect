@@ -10,7 +10,6 @@ import 'chat/chat_list_screen.dart';
 import 'geography/voters/voters_tab.dart';
 import 'geography/geo_repository.dart';
 import 'chat/chat_service.dart';
-import 'home/donate_screen.dart';
 import 'home/home_pages.dart';
 import 'home/login_screen.dart';
 import 'home/public_content.dart';
@@ -31,7 +30,6 @@ import 'organisation/org_routes.dart';
 import 'organisation/org_ui.dart';
 import 'organisation/screens/circulars_screen.dart';
 import 'organisation/screens/meetings_screen.dart';
-import 'organisation/screens/membership_screen.dart';
 import 'organisation/screens/organisation_hub_screen.dart';
 import 'organisation/screens/polls_screen.dart' show OpenPollBanner;
 import 'organisation/screens/tasks_screen.dart';
@@ -585,8 +583,6 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                     Row(
                       children: [
                         _buildKnowMoreButton(),
-                        const SizedBox(width: 8),
-                        _buildDonateButton(),
                       ],
                     ),
                   ],
@@ -596,7 +592,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
           ),
         ),
 
-        // Overlapping 4 Quick Action Cards
+        // Overlapping 3 Quick Action Cards
         Padding(
           padding: EdgeInsets.only(top: heroTop + 248, left: 16.5, right: 16.5),
           child: Row(
@@ -637,21 +633,6 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                   title: 'Public\nServices',
                   subtitle: 'Report an Issue',
                   onTap: _session.isSecretary ? _reportIssue : () => _push(const PublicIssueScreen()),
-                ),
-              ),
-              const SizedBox(width: 8.5),
-              Expanded(
-                child: _QuickActionCard(
-                  icon: Icons.badge_rounded,
-                  title: 'Membership',
-                  subtitle: 'Join / Renew',
-                  // badge: applications waiting for review in our area
-                  badge: _session.isSecretary
-                      ? _repo.pendingApplicationsWithin(_session.unitId)
-                      : 0,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(builder: (_) => const MembershipScreen()),
-                  ),
                 ),
               ),
             ],
@@ -766,45 +747,6 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
         // Language switch (English / മലയാളം)
         const LanguageChip(),
       ],
-    );
-  }
-
-  /// White pill next to "Know More" that opens the donation page.
-  Widget _buildDonateButton() {
-    return InkWell(
-      onTap: () => Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => const DonateScreen())),
-      borderRadius: BorderRadius.circular(24),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: Colors.white, width: 1.2),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.18),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.favorite_rounded, color: _brandRed, size: 12),
-            SizedBox(width: 5),
-            Text(
-              'Donate',
-              style: TextStyle(
-                color: _brandRed,
-                fontSize: 8.8,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 

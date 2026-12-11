@@ -2,7 +2,6 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../organisation/org_ui.dart';
-import '../organisation/screens/membership_screen.dart';
 import 'login_screen.dart';
 import '../l10n/l10n.dart';
 
@@ -95,13 +94,6 @@ class MembersOnlyScreen extends StatelessWidget {
                     icon: const Icon(Icons.login_rounded),
                     label: const Text('Sign in'),
                   ),
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (_) => const MembershipScreen()),
-                    ),
-                    style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
-                    child: const Text('Not a member yet? Apply'),
                   ),
                 ],
               ),

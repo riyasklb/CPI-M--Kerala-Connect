@@ -17,9 +17,7 @@ class OrgRepository extends ChangeNotifier {
     required List<Meeting> meetings,
     required List<ActionItem> actions,
     List<Circular>? circulars,
-    List<MembershipApplication>? applications,
   })  : _units = units,
-        _applications = applications ?? [],
         _members = members,
         _meetings = meetings,
         _actions = actions,
@@ -37,8 +35,6 @@ class OrgRepository extends ChangeNotifier {
   List<Meeting> _meetings;
   List<ActionItem> _actions;
   List<Circular> _circulars;
-  List<MembershipApplication> _applications;
-  List<VolunteerSignup> _volunteers = [];
   List<PublicIssue> _issues = [];
   final Map<String, List<String>> _children = {};
 
@@ -65,8 +61,6 @@ class OrgRepository extends ChangeNotifier {
     List<Meeting> meetings = const [],
     List<ActionItem> actions = const [],
     List<Circular> circulars = const [],
-    List<MembershipApplication> applications = const [],
-    List<VolunteerSignup> volunteers = const [],
     List<PublicIssue> issues = const [],
   }) {
     _units = {for (final u in units) u.id: u};
@@ -74,8 +68,6 @@ class OrgRepository extends ChangeNotifier {
     _meetings = List.of(meetings);
     _actions = List.of(actions);
     _circulars = List.of(circulars);
-    _applications = List.of(applications);
-    _volunteers = List.of(volunteers);
     _issues = List.of(issues);
     _indexUnits();
     notifyListeners();
@@ -561,89 +553,6 @@ class OrgRepository extends ChangeNotifier {
   /// removed), so their records can still be found.
   List<Member> inactiveMembersWithin(String scopeId) =>
       membersHomedWithin(scopeId).where((m) => !m.isActive).toList();
-
-  /// Applications sent to branches in [scopeId] or below it, newest first.
-  List<MembershipApplication> applicationsWithin(String scopeId) =>
-      _applications.where((a) => isWithin(a.branchId, scopeId)).toList()
-        ..sort((a, b) => b.submittedAt.compareTo(a.submittedAt));
-
-  int pendingApplicationsWithin(String scopeId) =>
-      applicationsWithin(scopeId).where((a) => a.isPending).length;
-
-  MembershipApplication submitApplication({
-    required ApplicationKind kind,
-    required String name,
-    required int age,
-    required String phone,
-    required String occupation,
-    required String locality,
-    required String branchId,
-    String recommendedBy = '',
-    String membershipNumber = '',
-  }) {
-    final application = MembershipApplication(
-      id: Backend.newId(),
-      kind: kind,
-      name: name,
-      age: age,
-      phone: phone,
-      occupation: occupation,
-      locality: locality,
-      branchId: branchId,
-      submittedAt: DateTime.now(),
-      recommendedBy: recommendedBy,
-      membershipNumber: membershipNumber,
-    );
-    _applications.add(application);
-    notifyListeners();
-    Backend.saveApplication(application);
-    return application;
-  }
-
-  void decideApplication(String id, ApplicationStatus status, {String note = ''}) {
-    final application = _applications.firstWhere((a) => a.id == id)
-      ..status = status
-      ..decisionNote = note;
-    notifyListeners();
-    Backend.saveDecision(application);
-  }
-
-  /// Volunteer offers sent to branches in [scopeId] or below it, newest first.
-  List<VolunteerSignup> volunteersWithin(String scopeId) =>
-      _volunteers.where((v) => isWithin(v.branchId, scopeId)).toList()
-        ..sort((a, b) => b.submittedAt.compareTo(a.submittedAt));
-
-  VolunteerSignup submitVolunteer({
-    required String name,
-    required String phone,
-    required int age,
-    required String branchId,
-    required List<String> skills,
-    required String availability,
-    String note = '',
-  }) {
-    final signup = VolunteerSignup(
-      id: Backend.newId(),
-      name: name,
-      phone: phone,
-      age: age,
-      branchId: branchId,
-      skills: List.unmodifiable(skills),
-      availability: availability,
-      submittedAt: DateTime.now(),
-      note: note,
-    );
-    _volunteers.add(signup);
-    notifyListeners();
-    Backend.saveVolunteer(signup);
-    return signup;
-  }
-
-  void markVolunteerContacted(String id, {bool contacted = true}) {
-    final signup = _volunteers.firstWhere((v) => v.id == id)..contacted = contacted;
-    notifyListeners();
-    Backend.saveVolunteerContacted(signup);
-  }
 
   // ------------------------------------------------------------ public issues
 

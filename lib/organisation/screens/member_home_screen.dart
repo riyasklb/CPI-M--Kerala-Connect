@@ -9,7 +9,6 @@ import '../org_ui.dart';
 import '../widgets/member_sheet.dart';
 import '../widgets/org_visuals.dart';
 import '../widgets/account_actions.dart';
-import 'membership_screen.dart';
 import 'local_issues_screen.dart';
 import 'share_kit_screen.dart';
 import 'study_library_screen.dart';
@@ -362,7 +361,6 @@ class _MembershipCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final year = DateTime.now().year;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -412,9 +410,9 @@ class _MembershipCard extends StatelessWidget {
                   color: Colors.white.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Text(
-                  'Renewed for $year',
-                  style: const TextStyle(
+                child: const Text(
+                  'Active member',
+                  style: TextStyle(
                     color: Colors.white,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
@@ -462,25 +460,6 @@ class _MembershipCard extends StatelessWidget {
                 child: _CardField(label: 'Member since', value: '${member.memberSince}'),
               ),
             ],
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 38,
-            child: OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      const MembershipApplicationScreen(kind: ApplicationKind.renew),
-                ),
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.white,
-                side: BorderSide(color: Colors.white.withValues(alpha: 0.7)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              icon: const Icon(Icons.autorenew_rounded, size: 18),
-              label: Text('Renew for ${year + 1}'),
-            ),
           ),
         ],
       ),
