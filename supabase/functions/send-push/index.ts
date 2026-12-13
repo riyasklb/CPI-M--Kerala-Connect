@@ -3,6 +3,9 @@
 // Called by the database (pg_net trigger), never by the app:
 //   { "type": "chat", "message_id": "..." }      a chat message was sent
 //   { "type": "circular", "circular_id": "..." } a circular was addressed
+//   { "type": "direct", "member_ids": [...], "title": "...", "body": "...", "data": {...} }
+//       a message the database already worded (meeting reminders, complaints,
+//       tasks due). Only the database can send it: the call needs the secret.
 // The trigger proves it is the database by sending the Vault secret in the
 // x-push-secret header.
 //
@@ -168,6 +171,23 @@ async function circularPush(circularId: string): Promise<Push | null> {
   };
 }
 
+function directPush(body: Record<string, unknown>): Push | null {
+  const ids = Array.isArray(body.member_ids) ? body.member_ids.filter((x) => typeof x === "string") as string[] : [];
+  const title = typeof body.title === "string" ? body.title : "";
+  if (ids.length === 0 || !title) return null;
+  const data: Record<string, string> = {};
+  if (body.data && typeof body.data === "object") {
+    for (const [k, v] of Object.entries(body.data as Record<string, unknown>)) data[k] = String(v);
+  }
+  return {
+    memberIds: [...new Set(ids)],
+    title,
+    body: typeof body.body === "string" ? body.body : "",
+    data,
+    tag: data.meeting_id ?? data.complaint_id ?? data.task_id,
+  };
+}
+
 // ------------------------------------------------------------------ sending
 
 async function deliver(push: Push, sa: ServiceAccount) {
@@ -250,6 +270,7 @@ Deno.serve(async (req) => {
     let push: Push | null = null;
     if (body?.type === "chat" && body.message_id) push = await chatPush(body.message_id);
     if (body?.type === "circular" && body.circular_id) push = await circularPush(body.circular_id);
+    if (body?.type === "direct") push = directPush(body);
     if (!push) return Response.json({ skipped: "nothing to send" });
 
     const result = await deliver(push, sa);

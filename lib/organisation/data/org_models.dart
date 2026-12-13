@@ -157,6 +157,21 @@ String defaultVenueFor(OrgUnit u) => switch (u.level) {
 
 enum MeetingStatus { scheduled, held }
 
+/// A committee (or branch) meeting is for that committee; a general body is
+/// called by a local committee for every member of every branch under it.
+enum MeetingKind {
+  committee('Committee meeting'),
+  generalBody('General body');
+
+  const MeetingKind(this.label);
+
+  final String label;
+
+  String get db => this == generalBody ? 'general_body' : 'committee';
+
+  static MeetingKind fromDb(String? v) => v == 'general_body' ? generalBody : committee;
+}
+
 class Meeting {
   Meeting({
     required this.id,
@@ -169,8 +184,34 @@ class Meeting {
     Set<String>? present,
     this.minutes = '',
     List<String>? agendaNotes,
+    this.kind = MeetingKind.committee,
+    List<String>? agendaDecisions,
+    this.invitedCount = 0,
+    this.presentCount = 0,
+    this.attendanceMarkedAt,
   })  : present = present ?? <String>{},
-        agendaNotes = agendaNotes ?? <String>[];
+        agendaNotes = agendaNotes ?? <String>[],
+        agendaDecisions = agendaDecisions ?? <String>[];
+
+  final MeetingKind kind;
+
+  /// What was decided under each agenda item (same order as [agenda]).
+  List<String> agendaDecisions;
+
+  /// Attendance totals, set once the secretary marks attendance.
+  int invitedCount;
+  int presentCount;
+  DateTime? attendanceMarkedAt;
+
+  bool get isGeneralBody => kind == MeetingKind.generalBody;
+  bool get attendanceMarked => attendanceMarkedAt != null;
+
+  /// Share present, 0-100, once attendance is marked.
+  int? get attendancePct =>
+      attendanceMarkedAt == null || invitedCount == 0 ? null : (100 * presentCount / invitedCount).round();
+
+  /// Decision under agenda item [i], or '' if none was written.
+  String decisionFor(int i) => i < agendaDecisions.length ? agendaDecisions[i] : '';
 
   final String id;
   final String unitId;
@@ -196,7 +237,7 @@ class Meeting {
 }
 
 enum ActionStatus {
-  open('Open'),
+  open('Not started'),
   inProgress('In progress'),
   done('Done');
 
@@ -206,6 +247,22 @@ enum ActionStatus {
 
   ActionStatus get next =>
       ActionStatus.values[(index + 1) % ActionStatus.values.length];
+}
+
+/// What sort of party work a task is.
+enum TaskKind {
+  voterUpdate('voter_update', 'Voter list update'),
+  houseVisit('house_visit', 'House visits'),
+  posters('posters', 'Putting up posters'),
+  fund('fund', 'Fund collection'),
+  other('other', 'Other');
+
+  const TaskKind(this.db, this.label);
+
+  final String db;
+  final String label;
+
+  static TaskKind fromDb(String? v) => values.firstWhere((k) => k.db == v, orElse: () => other);
 }
 
 /// One decision taken while recording minutes; becomes an [ActionItem].
@@ -227,7 +284,22 @@ class ActionItem {
     this.status = ActionStatus.open,
     this.meetingId,
     this.agendaIndex,
+    this.kind = TaskKind.other,
+    this.details = '',
+    this.progressNote = '',
+    this.groupId,
   });
+
+  final TaskKind kind;
+
+  /// What exactly to do (booth, houses, place...).
+  final String details;
+
+  /// The assignee's latest note on how it is going.
+  String progressNote;
+
+  /// Tasks given together to several people share a group id.
+  final String? groupId;
 
   final String id;
   final String unitId;

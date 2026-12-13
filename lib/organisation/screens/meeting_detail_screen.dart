@@ -9,6 +9,7 @@ import '../org_tiles.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
 import 'record_minutes_screen.dart';
+import '../widgets/meeting_attendance.dart';
 import '../../l10n/l10n.dart';
 
 /// A single meeting: agenda, minutes, and the decisions taken with how far
@@ -63,6 +64,7 @@ class MeetingDetailScreen extends StatelessWidget {
                       children: [
                         _FlowSteps(meeting: meeting, done: progress.done, total: progress.total),
                         const SizedBox(height: 16),
+                        MeetingAttendancePanel(key: ValueKey('att-${meeting.id}'), meeting: meeting),
                         if (!meeting.isHeld) ...[
                           if (isSecretary)
                             _MinutesPrompt(
@@ -100,6 +102,7 @@ class MeetingDetailScreen extends StatelessWidget {
                               number: i + 1,
                               title: meeting.agenda[i],
                               note: meeting.noteFor(i),
+                              decision: meeting.decisionFor(i),
                               decisions:
                                   decisions.where((a) => a.agendaIndex == i).toList(),
                             ),
@@ -480,12 +483,14 @@ class _AgendaItemCard extends StatelessWidget {
     required this.number,
     required this.title,
     required this.note,
+    this.decision = '',
     required this.decisions,
   });
 
   final int number;
   final String title;
   final String note;
+  final String decision;
   final List<ActionItem> decisions;
 
   @override
@@ -521,6 +526,28 @@ class _AgendaItemCard extends StatelessWidget {
               child: Text(
                 note,
                 style: const TextStyle(color: OrgColors.muted, fontSize: 13, height: 1.4),
+              ),
+            ),
+          if (decision.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(left: 34, top: 8),
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE8F5EC),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.gavel_rounded, size: 16, color: OrgColors.success),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      decision,
+                      style: const TextStyle(color: OrgColors.text, fontSize: 13, height: 1.35, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
               ),
             ),
           for (final a in decisions)

@@ -11,6 +11,8 @@ import 'top_toast.dart';
 import 'branch_picker.dart' show showBranchPicker;
 import 'form_widgets.dart';
 import '../../l10n/l10n.dart';
+import '../data/org_api.dart';
+import '../utils/org_format.dart' show formatDate;
 
 // Keeping the member rolls: add and edit members, transfer them, change
 // their status and their positions on committees. Every change goes to the
@@ -97,6 +99,71 @@ class _MemberFormState extends State<_MemberForm> {
   late String? _branchId = widget.branchId;
   final Map<String, String> _errors = {};
 
+  // Date of birth, and the details only secretaries above see (kept apart,
+  // with the member's consent).
+  DateTime? _birth;
+  final _caste = TextEditingController();
+  final _jobPlace = TextEditingController();
+  bool? _partyJob;
+  bool _consent = false;
+  bool _privateLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final m = widget.member;
+    if (m != null) _loadPrivate(m.id);
+  }
+
+  Future<void> _loadPrivate(String id) async {
+    setState(() => _privateLoading = true);
+    try {
+      final v = await OrgApi.memberPrivate(id);
+      if (!mounted) return;
+      setState(() {
+        _birth = v.birthDate;
+        _caste.text = v.caste;
+        _partyJob = v.partyJob;
+        _jobPlace.text = v.partyJobPlace;
+        _consent = v.consent;
+      });
+    } on OrgApiError {
+      // Leave the fields empty; saving still works.
+    } finally {
+      if (mounted) setState(() => _privateLoading = false);
+    }
+  }
+
+  bool get _hasRestricted => _caste.text.trim().isNotEmpty || _partyJob != null;
+
+  Future<void> _pickBirth() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _birth ?? DateTime(now.year - 30, 1, 1),
+      firstDate: DateTime(1920),
+      lastDate: now,
+      initialDatePickerMode: DatePickerMode.year,
+    );
+    if (picked != null) setState(() => _birth = picked);
+  }
+
+  MemberPrivate get _private => MemberPrivate(
+        birthDate: _birth,
+        caste: _consent ? _caste.text.trim() : '',
+        partyJob: _consent ? _partyJob : null,
+        partyJobPlace: _consent && _partyJob == true ? _jobPlace.text.trim() : '',
+        consent: _consent && _hasRestricted,
+      );
+
+  Future<void> _savePrivate(String memberId) async {
+    try {
+      await OrgApi.setMemberPrivate(memberId, _private);
+    } on OrgApiError catch (e) {
+      throw MemberActionError(e.message);
+    }
+  }
+
   /// Someone else already in the app with the number typed in.
   PhoneMatch? _match;
   String _lookedUp = '';
@@ -146,7 +213,7 @@ class _MemberFormState extends State<_MemberForm> {
 
   @override
   void dispose() {
-    for (final c in [_name, _phone, _occupation, _since, _number]) {
+    for (final c in [_name, _phone, _occupation, _since, _number, _caste, _jobPlace]) {
       c.dispose();
     }
     super.dispose();
@@ -163,6 +230,7 @@ class _MemberFormState extends State<_MemberForm> {
     }
     if (_adding && _branchId == null) errors['branch'] = 'Choose the branch';
     if (_match != null) errors['phone'] = 'This number is already in the app';
+    if (_hasRestricted && !_consent) errors['consent'] = 'Tick this, or leave caste and party job empty';
     setState(() {
       _errors
         ..clear()
@@ -187,6 +255,7 @@ class _MemberFormState extends State<_MemberForm> {
           if (id != null && seatOn != null && seatOn.id != _branchId) {
             await Backend.setSeat(seatOn.id, id, CommitteeRole.member);
           }
+          if (id != null && (_birth != null || _hasRestricted)) await _savePrivate(id);
         } else {
           await Backend.updateMember(
             memberId: widget.member!.id,
@@ -196,6 +265,7 @@ class _MemberFormState extends State<_MemberForm> {
             memberSince: since,
             membershipNumber: _number.text.trim(),
           );
+          if (!_privateLoading) await _savePrivate(widget.member!.id);
         }
       },
       done: !_adding
@@ -307,6 +377,29 @@ class _MemberFormState extends State<_MemberForm> {
                   },
           ),
         ],
+        const SizedBox(height: 12),
+        PickerField(
+          icon: Icons.cake_outlined,
+          label: 'Date of birth',
+          value: _birth == null ? tr('Not given') : formatDate(_birth!),
+          onTap: _pickBirth,
+        ),
+        const SizedBox(height: 14),
+        _RestrictedBox(
+          loading: _privateLoading,
+          caste: _caste,
+          partyJob: _partyJob,
+          jobPlace: _jobPlace,
+          consent: _consent,
+          consentError: _errors['consent'],
+          onPartyJob: (v) => setState(() => _partyJob = v),
+          onConsent: (v) => setState(() {
+            _consent = v;
+            _errors.remove('consent');
+          }),
+          onChanged: () => setState(() {}),
+        ),
+        const SizedBox(height: 4),
         const FormNote(
           text: 'The member can sign in to the app with this mobile number.',
           icon: Icons.phone_iphone_rounded,
@@ -318,6 +411,124 @@ class _MemberFormState extends State<_MemberForm> {
           onPressed: _save,
         ),
       ],
+    );
+  }
+}
+
+/// Caste / community and "job through the party": seen only by the
+/// secretaries above the member (and the member), recorded only with their
+/// consent.
+class _RestrictedBox extends StatelessWidget {
+  const _RestrictedBox({
+    required this.loading,
+    required this.caste,
+    required this.partyJob,
+    required this.jobPlace,
+    required this.consent,
+    required this.consentError,
+    required this.onPartyJob,
+    required this.onConsent,
+    required this.onChanged,
+  });
+
+  final bool loading;
+  final TextEditingController caste;
+  final bool? partyJob;
+  final TextEditingController jobPlace;
+  final bool consent;
+  final String? consentError;
+  final ValueChanged<bool?> onPartyJob;
+  final ValueChanged<bool> onConsent;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF8EA),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFF1DCB4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.lock_outline_rounded, size: 17, color: OrgColors.warning),
+              SizedBox(width: 6),
+              Expanded(
+                child: Text('Secretaries only',
+                    style: TextStyle(fontWeight: FontWeight.w800, color: OrgColors.warning, fontSize: 13)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          const Text(
+            'Only the secretaries above this member see these. Other members never do.',
+            style: TextStyle(color: OrgColors.muted, fontSize: 12),
+          ),
+          if (loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 14),
+              child: Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2.4, color: OrgColors.brandRed),
+                ),
+              ),
+            )
+          else ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: caste,
+              onChanged: (_) => onChanged(),
+              textCapitalization: TextCapitalization.words,
+              decoration: orgInput('Caste / community', hint: 'Leave empty if not given', icon: Icons.groups_2_outlined),
+            ),
+            const SizedBox(height: 12),
+            const Text('Job through the party',
+                style: TextStyle(fontWeight: FontWeight.w700, color: OrgColors.text, fontSize: 13.5)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (label, value) in const [('Not recorded', null), ('Yes', true), ('No', false)])
+                  ChoiceChip(
+                    label: Text(label),
+                    selected: partyJob == value,
+                    onSelected: (_) => onPartyJob(value),
+                    selectedColor: OrgColors.brandRed,
+                    labelStyle: TextStyle(
+                      color: partyJob == value ? Colors.white : OrgColors.text,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: OrgColors.line),
+                    showCheckmark: false,
+                  ),
+              ],
+            ),
+            if (partyJob == true) ...[
+              const SizedBox(height: 10),
+              TextField(
+                controller: jobPlace,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: orgInput('Where', hint: 'e.g. Co-operative bank, Edappal', icon: Icons.apartment_rounded),
+              ),
+            ],
+            const SizedBox(height: 10),
+            ConsentTile(
+              value: consent,
+              text: 'The member agreed to record these details',
+              error: consentError,
+              onChanged: onConsent,
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

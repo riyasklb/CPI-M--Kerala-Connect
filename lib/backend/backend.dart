@@ -240,8 +240,11 @@ class Backend {
       _all('members',
           'id, full_name, phone, occupation, member_since, home_branch_id, membership_number, status, status_note'),
       _all('meetings',
-          'id, unit_id, title, starts_at, venue, agenda, agenda_notes, summary, status'),
-      _all('action_items', 'id, unit_id, meeting_id, agenda_index, title, assignee_id, due, status'),
+          'id, unit_id, title, starts_at, venue, agenda, agenda_notes, summary, status, kind, '
+          'agenda_decisions, invited_count, present_count, attendance_marked_at'),
+      _all('action_items',
+          'id, unit_id, meeting_id, agenda_index, title, assignee_id, due, status, kind, details, '
+          'progress_note, group_id'),
       _all('circulars',
           _circularColumns),
       _all('circular_targets', _targetColumns, order: const ['circular_id', 'unit_id']),
@@ -364,6 +367,11 @@ class Backend {
         status: MeetingStatus.values.byName(r['status'] as String),
         minutes: r['summary'] as String? ?? '',
         agendaNotes: _texts(r['agenda_notes']),
+        kind: MeetingKind.fromDb(r['kind'] as String?),
+        agendaDecisions: _texts(r['agenda_decisions']),
+        invitedCount: (r['invited_count'] as num?)?.toInt() ?? 0,
+        presentCount: (r['present_count'] as num?)?.toInt() ?? 0,
+        attendanceMarkedAt: r['attendance_marked_at'] == null ? null : _time(r['attendance_marked_at']),
       );
 
   static ActionStatus _actionStatus(String s) => switch (s) {
@@ -387,6 +395,10 @@ class Backend {
         status: _actionStatus(r['status'] as String),
         meetingId: r['meeting_id'] as String?,
         agendaIndex: (r['agenda_index'] as num?)?.toInt(),
+        kind: TaskKind.fromDb(r['kind'] as String?),
+        details: r['details'] as String? ?? '',
+        progressNote: r['progress_note'] as String? ?? '',
+        groupId: r['group_id'] as String?,
       );
 
   static List<Circular> _circulars(
@@ -552,6 +564,33 @@ class Backend {
       'p_urgent': urgent,
       'p_due_by': _dateText(dueBy),
       'p_levels': [for (final l in levels) l.name],
+      'p_attachments': [for (final a in attachments) a.toJson()],
+      'p_draft_id': (draftId == null || draftId.isEmpty) ? null : draftId,
+    });
+    if (draftId != null && draftId.isNotEmpty) unawaited(loadCircularDrafts());
+    return id;
+  }
+
+  /// A circular to a chosen group: levels × positions, maybe some districts.
+  static Future<String?> issueCircularTo({
+    required String title,
+    required String body,
+    required CircularCategory category,
+    required bool urgent,
+    required DateTime dueBy,
+    required List<Map<String, dynamic>> audience,
+    List<String> districts = const [],
+    List<CircularAttachment> attachments = const [],
+    String? draftId,
+  }) async {
+    final id = await _memberAction<String>('issue_circular_to', {
+      'p_subject': title,
+      'p_body': body,
+      'p_category': category.name,
+      'p_urgent': urgent,
+      'p_due_by': _dateText(dueBy),
+      'p_audience': audience,
+      'p_districts': districts.isEmpty ? null : districts,
       'p_attachments': [for (final a in attachments) a.toJson()],
       'p_draft_id': (draftId == null || draftId.isEmpty) ? null : draftId,
     });
@@ -841,6 +880,9 @@ class Backend {
         'due': _dateText(a.due),
         'status': _actionStatusText(a.status),
         'created_by': _me,
+        'kind': a.kind.db,
+        'details': a.details,
+        'group_id': a.groupId,
       };
 
   static void saveNewMeeting(Meeting m) => write('schedule the meeting', () async {
@@ -851,6 +893,7 @@ class Backend {
           'starts_at': m.startsAt.toUtc().toIso8601String(),
           'venue': m.venue,
           'agenda': m.agenda,
+          'kind': m.kind.db,
           'created_by': _me,
         });
       });
@@ -863,6 +906,7 @@ class Backend {
             'status': 'held',
             'summary': m.minutes,
             'agenda_notes': m.agendaNotes,
+            'agenda_decisions': m.agendaDecisions,
             'minutes_recorded_at': DateTime.now().toUtc().toIso8601String(),
           },
           {'id': m.id},
@@ -880,6 +924,7 @@ class Backend {
           'action_items',
           {
             'status': _actionStatusText(a.status),
+            'progress_note': a.progressNote,
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           },
           {'id': a.id},

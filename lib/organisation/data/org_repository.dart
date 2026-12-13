@@ -243,6 +243,11 @@ class OrgRepository extends ChangeNotifier {
 
   Meeting meeting(String id) => _meetings.firstWhere((m) => m.id == id);
 
+  bool hasMeeting(String id) => _meetings.any((m) => m.id == id);
+
+  /// Every task the app has loaded.
+  List<ActionItem> get actionsAll => List.unmodifiable(_actions);
+
   /// Meetings not yet marked as held, soonest first.
   List<Meeting> upcomingMeetings({String? unitId}) => _meetings
       .where((m) => !m.isHeld && (unitId == null || m.unitId == unitId))
@@ -290,12 +295,14 @@ class OrgRepository extends ChangeNotifier {
     String meetingId, {
     required String summary,
     required List<String> agendaNotes,
+    List<String> agendaDecisions = const [],
     required List<NewDecision> decisions,
   }) {
     final m = meeting(meetingId)
       ..status = MeetingStatus.held
       ..minutes = summary
-      ..agendaNotes = agendaNotes;
+      ..agendaNotes = agendaNotes
+      ..agendaDecisions = agendaDecisions;
     final created = <ActionItem>[
       for (final d in decisions)
         ActionItem(
@@ -320,6 +327,7 @@ class OrgRepository extends ChangeNotifier {
     required DateTime startsAt,
     required String venue,
     required List<String> agenda,
+    MeetingKind kind = MeetingKind.committee,
   }) {
     final meeting = Meeting(
       id: Backend.newId(),
@@ -328,6 +336,7 @@ class OrgRepository extends ChangeNotifier {
       startsAt: startsAt,
       venue: venue,
       agenda: agenda,
+      kind: kind,
     );
     _meetings.add(meeting);
     notifyListeners();
@@ -357,6 +366,9 @@ class OrgRepository extends ChangeNotifier {
     required DateTime due,
     String? meetingId,
     int? agendaIndex,
+    TaskKind kind = TaskKind.other,
+    String details = '',
+    String? groupId,
   }) {
     final action = ActionItem(
       id: Backend.newId(),
@@ -366,12 +378,52 @@ class OrgRepository extends ChangeNotifier {
       due: due,
       meetingId: meetingId,
       agendaIndex: agendaIndex,
+      kind: kind,
+      details: details,
+      groupId: groupId,
     );
     _actions.add(action);
     notifyListeners();
     Backend.saveNewAction(action);
     return action;
   }
+
+  /// Sets a task's status (and the assignee's progress note).
+  void setActionStatus(String actionId, ActionStatus status, {String? note}) {
+    final a = _actions.firstWhere((a) => a.id == actionId);
+    a.status = status;
+    if (note != null) a.progressNote = note;
+    notifyListeners();
+    Backend.saveActionStatus(a);
+  }
+
+  /// Attendance totals came back from the server.
+  void setAttendance(String meetingId, int present, int invited) {
+    final m = _meetings.where((m) => m.id == meetingId).firstOrNull;
+    if (m == null) return;
+    m
+      ..presentCount = present
+      ..invitedCount = invited
+      ..attendanceMarkedAt = DateTime.now();
+    notifyListeners();
+  }
+
+  /// The latest meeting with attendance marked in [unitId] itself.
+  Meeting? lastMarkedMeeting(String unitId) {
+    final list = _meetings.where((m) => m.unitId == unitId && m.attendanceMarked).toList()
+      ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
+    return list.firstOrNull;
+  }
+
+  /// Late tasks of [unitId] and every committee under it.
+  int overdueWithin(String unitId) =>
+      _actions.where((a) => a.isOverdue && isWithin(a.unitId, unitId)).length;
+
+  /// Every meeting (any committee) from [from] to [to], soonest first.
+  List<Meeting> meetingsBetween(DateTime from, DateTime to) => _meetings
+      .where((m) => !m.startsAt.isBefore(from) && m.startsAt.isBefore(to))
+      .toList()
+    ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
 
   /// Open -> In progress -> Done -> Open.
   void advanceAction(String actionId) {

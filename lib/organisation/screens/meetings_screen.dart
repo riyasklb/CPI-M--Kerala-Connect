@@ -8,6 +8,7 @@ import '../org_forms.dart';
 import '../org_routes.dart';
 import '../org_tiles.dart';
 import '../org_ui.dart';
+import '../widgets/meeting_attendance.dart' show isCalledTo;
 import '../utils/org_format.dart';
 import '../widgets/org_visuals.dart';
 import '../widgets/page_header.dart';
@@ -56,8 +57,16 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
           final unit = session.unit;
           final upcoming = repo
               .upcomingMeetings()
-              .where((m) => session.canSee(m.unitId) && daysFromToday(m.startsAt) >= 0)
+              .where((m) => (session.canSee(m.unitId) || isCalledTo(m)) && daysFromToday(m.startsAt) >= 0)
               .toList();
+          // My task deadlines in the next two weeks sit in the same calendar.
+          final myTasks = session.memberId == null
+              ? <ActionItem>[]
+              : (repo
+                  .actionsAssignedTo(session.memberId!)
+                  .where((a) => !a.isDone && daysFromToday(a.due) >= 0 && daysFromToday(a.due) < 14)
+                  .toList()
+                ..sort((a, b) => a.due.compareTo(b.due)));
           final held = repo.heldMeetingsWithin(unit.id);
           // Meetings that have taken place but have no minutes yet come first.
           final awaiting = repo.awaitingMinutesWithin(unit.id);
@@ -116,7 +125,9 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
                 bottom: _DayStrip(
                   days: days,
                   selected: selected,
-                  countOn: (d) => upcoming.where((m) => _sameDay(m.startsAt, d)).length,
+                  countOn: (d) =>
+                      upcoming.where((m) => _sameDay(m.startsAt, d)).length +
+                      myTasks.where((a) => _sameDay(a.due, d)).length,
                   onSelect: (d) => setState(() {
                     _held = false;
                     _day = selected != null && _sameDay(selected, d) ? null : d;
@@ -148,7 +159,9 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
                       label: Text(
                         unit.level == OrgLevel.branch
                             ? 'Schedule a branch meeting'
-                            : 'Schedule a committee meeting',
+                            : unit.level == OrgLevel.local
+                                ? 'Schedule a meeting or general body'
+                                : 'Schedule a committee meeting',
                       ),
                     ),
                     ],
@@ -176,6 +189,28 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
                         ),
                       ),
                     const SizedBox(height: 4),
+                    if (!_held)
+                      for (final (i, a) in myTasks
+                          .where((a) => selected == null || _sameDay(a.due, selected))
+                          .indexed) ...[
+                        if (i == 0)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10, bottom: 8),
+                            child: Text(
+                              tr('My task deadlines').toUpperCase(),
+                              style: const TextStyle(
+                                color: OrgColors.warning,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.8,
+                              ),
+                            ),
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: ActionTile(action: a, showCommittee: true),
+                        ),
+                      ],
                     if (shown.isEmpty)
                       EmptyHint(
                         icon: Icons.event_busy_rounded,

@@ -8,6 +8,7 @@ import 'data/org_repository.dart';
 import 'data/org_session.dart';
 import 'org_routes.dart';
 import 'org_ui.dart';
+import 'widgets/task_sheet.dart';
 import 'utils/org_format.dart';
 import 'widgets/circular_card.dart';
 import '../l10n/l10n.dart';
@@ -305,9 +306,9 @@ class ActionTile extends StatelessWidget {
     // else only the tasks assigned to them.
     final session = OrgSession.instance;
     final canUpdate = session.runs(action.unitId) || action.assigneeId == session.me.id;
-    final origin = meetingId == null ? null : repo.meeting(meetingId);
+    final origin = meetingId == null || !repo.hasMeeting(meetingId) ? null : repo.meeting(meetingId);
     return OrgCard(
-      onTap: onTap,
+      onTap: onTap ?? () => showTaskSheet(context, action.id),
       padding: const EdgeInsets.fromLTRB(4, 8, 12, 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -359,11 +360,23 @@ class ActionTile extends StatelessWidget {
                       decoration: action.isDone ? TextDecoration.lineThrough : null,
                     ),
                   ),
+                  if (action.details.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        action.details,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, height: 1.3),
+                      ),
+                    ),
                   const SizedBox(height: 5),
                   Wrap(
                     spacing: 12,
                     runSpacing: 4,
                     children: [
+                      if (action.kind != TaskKind.other)
+                        MetaText(icon: Icons.label_outline_rounded, text: action.kind.label),
                       MetaText(icon: Icons.person_outline_rounded, text: assignee.name),
                       MetaText(
                         icon: Icons.event_outlined,
@@ -374,6 +387,11 @@ class ActionTile extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (action.progressNote.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: MetaText(icon: Icons.trending_up_rounded, text: action.progressNote, color: OrgColors.info),
+                    ),
                   if (origin != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),

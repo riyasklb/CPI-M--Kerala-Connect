@@ -9,7 +9,7 @@ class AppFeatures {
 
   /// Committee meetings, minutes and decisions, with the Meetings tab.
   /// Hidden for now: the tables, rules and screens stay in place.
-  static const bool meetings = false;
+  static const bool meetings = true;
 
   /// Party work given to members (the Tasks tab, or Tasks in the Party tab
   /// for secretaries). Tasks can be added without a meeting.

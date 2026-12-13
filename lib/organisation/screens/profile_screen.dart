@@ -9,6 +9,7 @@ import '../data/org_repository.dart';
 import '../data/org_session.dart';
 import '../org_routes.dart';
 import '../org_ui.dart';
+import '../widgets/party_record.dart';
 import '../widgets/org_visuals.dart';
 import '../widgets/account_actions.dart';
 import '../../l10n/language_picker.dart';
@@ -33,14 +34,6 @@ class OrgProfileScreen extends StatelessWidget {
           final me = session.me;
           final unit = session.unit;
           final seats = repo.seatsOf(me.id);
-          var attended = 0;
-          var heldTotal = 0;
-          for (final s in seats) {
-            for (final m in repo.heldMeetings(s.unit.id)) {
-              heldTotal++;
-              if (m.present.contains(me.id)) attended++;
-            }
-          }
           final myOpen = repo.actionsAssignedTo(me.id).length;
           final received = repo.circularsTo(unit.id);
           final top = MediaQuery.paddingOf(context).top;
@@ -104,7 +97,7 @@ class OrgProfileScreen extends StatelessWidget {
                   children: [
                     // Only when there is something to count: with meetings and
                     // tasks off, someone who gets no circulars has no tiles.
-                    if (AppFeatures.meetings || AppFeatures.tasks || OrgSession.instance.receivesCirculars)
+                    if (AppFeatures.tasks || OrgSession.instance.receivesCirculars)
                     FadeSlideIn(
                       index: 0,
                       child: SizedBox(
@@ -112,17 +105,8 @@ class OrgProfileScreen extends StatelessWidget {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            if (AppFeatures.meetings)
-                            Expanded(
-                              child: _StatTile(
-                                value: heldTotal == 0 ? '–' : '${(attended / heldTotal * 100).round()}%',
-                                label: 'Meetings attended',
-                                color: OrgColors.success,
-                                icon: Icons.how_to_reg_rounded,
-                              ),
-                            ),
+                            // Meeting attendance is in the party record below.
                             if (AppFeatures.tasks) ...[
-                            if (AppFeatures.meetings) const SizedBox(width: 10),
                             Expanded(
                               child: _StatTile(
                                 value: '$myOpen',
@@ -132,7 +116,7 @@ class OrgProfileScreen extends StatelessWidget {
                               ),
                             ),
                             ],
-                            if (OrgSession.instance.receivesCirculars && (AppFeatures.meetings || AppFeatures.tasks))
+                            if (OrgSession.instance.receivesCirculars && AppFeatures.tasks)
                               const SizedBox(width: 10),
                             if (OrgSession.instance.receivesCirculars)
                             Expanded(
@@ -147,7 +131,7 @@ class OrgProfileScreen extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (AppFeatures.meetings || AppFeatures.tasks || OrgSession.instance.receivesCirculars)
+                    if (AppFeatures.tasks || OrgSession.instance.receivesCirculars)
                       const SizedBox(height: 38),
                     const FadeSlideIn(index: 2, child: WhatICanDoCard()),
                     ValueListenableBuilder<bool>(
@@ -176,7 +160,13 @@ class OrgProfileScreen extends StatelessWidget {
                           child: _PositionTile(seat: seats[i]),
                         ),
                       ),
-                    const SizedBox(height: 14),
+                    if (OrgSession.instance.memberId != null)
+                      PartyRecord(
+                        memberId: OrgSession.instance.memberId!,
+                        canSee: true,
+                        canManage: false,
+                      ),
+                    const SizedBox(height: 24),
                     const OrgSectionTitle('Settings'),
                     const SizedBox(height: 10),
                     OrgCard(

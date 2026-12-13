@@ -7,6 +7,8 @@ import '../data/org_repository.dart';
 import '../data/org_session.dart';
 import '../org_routes.dart';
 import '../org_ui.dart';
+import '../screens/journey_screen.dart' show openJourney;
+import 'party_record.dart';
 import 'member_manage.dart';
 import '../../geography/geo_models.dart';
 import '../../geography/geo_repository.dart';
@@ -179,6 +181,12 @@ class _MemberSheet extends StatelessWidget {
                       _Detail(icon: Icons.badge_outlined, label: 'Membership no.', value: member.membershipNumber),
                   ],
                 ),
+              ),
+              PartyRecord(
+                memberId: memberId,
+                canSee: isMe || canManage || office,
+                canManage: canManage || (office && !isMe),
+                onOpenJourney: (id) => _thenOnHost(context, (host) => openJourney(host, id)),
               ),
               if (unattached) ...[
                 const SizedBox(height: 12),

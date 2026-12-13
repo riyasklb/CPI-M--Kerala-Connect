@@ -6,6 +6,7 @@ import '../data/org_repository.dart';
 import '../data/org_session.dart';
 import '../org_tiles.dart';
 import '../org_ui.dart';
+import 'complaints_screen.dart';
 import '../widgets/member_sheet.dart';
 import '../widgets/org_visuals.dart';
 import '../widgets/account_actions.dart';
@@ -137,6 +138,15 @@ class MemberHomeScreen extends StatelessWidget {
                         ),
                       ],
                     )),
+                    if (myDistrict() != null) ...[
+                      const SizedBox(height: 10),
+                      reveal(_Shortcut(
+                        icon: Icons.outgoing_mail,
+                        title: 'Complaint',
+                        subtitle: 'Straight to the district secretary. Nobody in between sees it.',
+                        onTap: () => openComplaints(context),
+                      )),
+                    ],
                     const BirthdaysCard(padding: EdgeInsets.only(top: 22)),
                     if (AppFeatures.meetings) ...[
                     const SizedBox(height: 22),

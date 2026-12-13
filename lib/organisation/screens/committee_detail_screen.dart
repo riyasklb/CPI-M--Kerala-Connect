@@ -16,6 +16,8 @@ import '../../app_features.dart';
 import '../../home/visitor/district_identity.dart';
 import '../data/party_strength.dart';
 import 'circular_compose_screen.dart';
+import 'reports_screen.dart';
+import 'task_list_screen.dart';
 
 enum CommitteeTab { structure, members, meetings, tasks, circulars }
 
@@ -402,6 +404,123 @@ class _HeaderStat extends StatelessWidget {
 
 // ------------------------------------------------------------------ Structure
 
+/// "Things to watch" at the top of a committee's page: next meeting, tasks
+/// past their date (here and below), the last attendance. Secretaries above
+/// get the way into reports and analysis for this committee.
+class _WatchCard extends StatelessWidget {
+  const _WatchCard({required this.unit});
+
+  final OrgUnit unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = OrgRepository.instance;
+    final session = OrgSession.instance;
+    final next = AppFeatures.meetings ? repo.nextMeetingFor(unit.id) : null;
+    final late = AppFeatures.tasks ? repo.overdueWithin(unit.id) : 0;
+    final last = AppFeatures.meetings ? repo.lastMarkedMeeting(unit.id) : null;
+    final canReport = session.manages(unit.id) && unit.level != OrgLevel.branch;
+    if (next == null && late == 0 && last == null && !canReport) return const SizedBox.shrink();
+    Widget row(IconData icon, Color color, String text, VoidCallback? onTap) => InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: color),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(text, style: const TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                ),
+                if (onTap != null) const Icon(Icons.chevron_right_rounded, size: 18, color: OrgColors.muted),
+              ],
+            ),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (next != null || late > 0 || last != null)
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF8EA),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFF1DCB4)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('Things to watch',
+                      style: TextStyle(color: OrgColors.warning, fontWeight: FontWeight.w800, fontSize: 13)),
+                  const SizedBox(height: 4),
+                  if (next != null)
+                    row(
+                      Icons.event_rounded,
+                      OrgColors.info,
+                      '${tr('Next meeting')}: ${formatDayMonth(next.startsAt)}, ${formatTime(next.startsAt)}'
+                          '${next.unitId == unit.id ? '' : ' · ${repo.unit(next.unitId).name}'}',
+                      () => openMeeting(context, next.id),
+                    ),
+                  if (late > 0)
+                    row(
+                      Icons.assignment_late_rounded,
+                      OrgColors.brandRed,
+                      '$late ${tr(late == 1 ? 'task past its date' : 'tasks past their date')}',
+                      () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => TaskListScreen(
+                          title: tr('Late tasks'),
+                          subtitle: '${unit.name} ${tr('and below')}',
+                          load: () => repo.actionsAll
+                              .where((a) => a.isOverdue && repo.isWithin(a.unitId, unit.id))
+                              .toList()
+                            ..sort((a, b) => a.due.compareTo(b.due)),
+                        ),
+                      )),
+                    ),
+                  if (last != null)
+                    row(
+                      Icons.how_to_reg_rounded,
+                      OrgColors.success,
+                      '${tr('Last meeting')}: ${last.attendancePct}% ${tr('attendance')} (${formatDayMonth(last.startsAt)})',
+                      () => openMeeting(context, last.id),
+                    ),
+                ],
+              ),
+            ),
+          if (canReport) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => openReports(context, unit.id),
+                    style: orgOutlinedButton,
+                    icon: const Icon(Icons.summarize_rounded, size: 18),
+                    label: const Text('Reports'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => openAnalysis(context, unit.id),
+                    style: orgOutlinedButton,
+                    icon: const Icon(Icons.insights_rounded, size: 18),
+                    label: const Text('Analysis'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _StructureTab extends StatelessWidget {
   const _StructureTab({required this.unit});
 
@@ -415,6 +534,7 @@ class _StructureTab extends StatelessWidget {
     return ListView(
       padding: _tabPadding(context),
       children: [
+        _WatchCard(unit: unit),
         Text(
           kids.isEmpty
               ? 'No ${below.plural.toLowerCase()} added yet'
@@ -523,6 +643,7 @@ class _MembersTab extends StatelessWidget {
     return ListView(
       padding: _tabPadding(context),
       children: [
+        if (isBranch) _WatchCard(unit: unit),
         Row(
           children: [
             Expanded(

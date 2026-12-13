@@ -38,6 +38,10 @@ class _RecordMinutesScreenState extends State<RecordMinutesScreen> {
     for (var i = 0; i < _meeting.agenda.length; i++)
       TextEditingController(text: _meeting.noteFor(i)),
   ];
+  late final List<TextEditingController> _decisionTexts = [
+    for (var i = 0; i < _meeting.agenda.length; i++)
+      TextEditingController(text: _meeting.decisionFor(i)),
+  ];
   final TextEditingController _summary = TextEditingController();
   final List<_Draft> _drafts = [];
 
@@ -47,11 +51,12 @@ class _RecordMinutesScreenState extends State<RecordMinutesScreen> {
   bool get _hasInput =>
       _drafts.isNotEmpty ||
       _summary.text.trim().isNotEmpty ||
-      _notes.any((c) => c.text.trim().isNotEmpty);
+      _notes.any((c) => c.text.trim().isNotEmpty) ||
+      _decisionTexts.any((c) => c.text.trim().isNotEmpty);
 
   @override
   void dispose() {
-    for (final c in _notes) {
+    for (final c in [..._notes, ..._decisionTexts]) {
       c.dispose();
     }
     for (final d in _drafts) {
@@ -66,8 +71,13 @@ class _RecordMinutesScreenState extends State<RecordMinutesScreen> {
       _drafts.add(_Draft(
         agendaIndex: agendaIndex,
         assigneeId: _defaultAssignee,
-        // Start from the agenda item; the secretary edits it to the decision.
-        title: agendaIndex == null ? '' : 'Follow up: ${_meeting.agenda[agendaIndex]}',
+        // Start from the decision written (or the agenda item); the
+        // secretary edits it into the task.
+        title: agendaIndex == null
+            ? ''
+            : _decisionTexts[agendaIndex].text.trim().isNotEmpty
+                ? _decisionTexts[agendaIndex].text.trim()
+                : '${tr('Follow up')}: ${_meeting.agenda[agendaIndex]}',
       ));
     });
   }
@@ -100,13 +110,15 @@ class _RecordMinutesScreenState extends State<RecordMinutesScreen> {
       return;
     }
     final notes = [for (final c in _notes) c.text.trim()];
+    final decided = [for (final c in _decisionTexts) c.text.trim()];
     final summary = _summary.text.trim();
     final saved = _repo.recordMinutes(
       _meeting.id,
-      summary: summary.isNotEmpty || notes.any((n) => n.isNotEmpty) || _drafts.isNotEmpty
+      summary: summary.isNotEmpty || notes.any((n) => n.isNotEmpty) || decided.any((d) => d.isNotEmpty) || _drafts.isNotEmpty
           ? summary
           : 'Meeting held. Minutes to be added.',
       agendaNotes: notes,
+      agendaDecisions: decided,
       decisions: [
         for (final d in _drafts)
           (
@@ -208,6 +220,7 @@ class _RecordMinutesScreenState extends State<RecordMinutesScreen> {
                 number: i + 1,
                 title: _meeting.agenda[i],
                 notes: _notes[i],
+                decision: _decisionTexts[i],
                 decisions: [
                   for (final d in _drafts.where((d) => d.agendaIndex == i))
                     _decisionEditor(d),
@@ -265,16 +278,40 @@ class _RecordMinutesScreenState extends State<RecordMinutesScreen> {
         ),
         bottomNavigationBar: SafeArea(
           minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: FilledButton.icon(
-            onPressed: _save,
-            style: orgFilledButton,
-            icon: const Icon(Icons.check_rounded),
-            label: Text(
-              _drafts.isEmpty
-                  ? 'Save minutes'
-                  : 'Save minutes · ${_drafts.length} '
-                      '${_drafts.length == 1 ? 'decision' : 'decisions'}',
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_unit.parentId != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.call_split_rounded, size: 15, color: OrgColors.muted),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'The report and attendance reach every committee above, up to the State.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: OrgColors.muted, fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              FilledButton.icon(
+                onPressed: _save,
+                style: orgFilledButton,
+                icon: const Icon(Icons.check_rounded),
+                label: Text(
+                  _drafts.isEmpty
+                      ? 'Save minutes'
+                      : 'Save minutes · ${_drafts.length} '
+                          '${_drafts.length == 1 ? 'task' : 'tasks'}',
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -374,6 +411,7 @@ class _AgendaCard extends StatelessWidget {
     required this.number,
     required this.title,
     required this.notes,
+    required this.decision,
     required this.decisions,
     required this.onAddDecision,
   });
@@ -381,6 +419,7 @@ class _AgendaCard extends StatelessWidget {
   final int number;
   final String title;
   final TextEditingController notes;
+  final TextEditingController decision;
   final List<Widget> decisions;
   final VoidCallback onAddDecision;
 
@@ -417,7 +456,15 @@ class _AgendaCard extends StatelessWidget {
             minLines: 2,
             maxLines: 6,
             textCapitalization: TextCapitalization.sentences,
-            decoration: orgInput('Discussion', hint: 'What was discussed?'),
+            decoration: orgInput('Summary of discussion', hint: 'What was discussed?'),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: decision,
+            minLines: 1,
+            maxLines: 4,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: orgInput('Decision', hint: 'What was decided?', icon: Icons.gavel_rounded),
           ),
           for (final d in decisions) ...[const SizedBox(height: 10), d],
           const SizedBox(height: 6),
@@ -426,8 +473,8 @@ class _AgendaCard extends StatelessWidget {
             child: TextButton.icon(
               onPressed: onAddDecision,
               style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Add decision'),
+              icon: const Icon(Icons.assignment_ind_outlined, size: 18),
+              label: const Text('Make it a task'),
             ),
           ),
         ],

@@ -32,6 +32,8 @@ import '../../home/visitor/explore_org_screen.dart' show ExploreOrganisationScre
 import 'local_issues_screen.dart';
 import 'polls_screen.dart';
 import 'birthdays_screen.dart';
+import 'complaints_screen.dart';
+import 'reports_screen.dart';
 
 /// Personal dashboard for whoever is signed in (see [OrgSession]): their
 /// committee at a glance, the circulars and quick ways in.
@@ -179,6 +181,34 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                               MaterialPageRoute<void>(builder: (_) => const MembersDirectoryScreen()),
                             ),
                           ),
+                          if (session.isSecretary && unit.level != OrgLevel.branch) ...[
+                            _Action(
+                              icon: Icons.summarize_rounded,
+                              title: 'Reports',
+                              subtitle: 'Meetings and attendance below',
+                              onTap: () => openReports(context, unit.id),
+                            ),
+                            _Action(
+                              icon: Icons.insights_rounded,
+                              title: 'Analysis',
+                              subtitle: 'What needs attention',
+                              onTap: () => openAnalysis(context, unit.id),
+                            ),
+                          ],
+                          if (session.isSecretary && unit.level == OrgLevel.district)
+                            _Action(
+                              icon: Icons.mark_email_unread_rounded,
+                              title: 'Complaints',
+                              subtitle: 'From members of the district',
+                              onTap: () => openComplaints(context),
+                            )
+                          else if (unit.level != OrgLevel.state && myDistrict() != null)
+                            _Action(
+                              icon: Icons.outgoing_mail,
+                              title: 'Complaint',
+                              subtitle: 'Straight to the district secretary',
+                              onTap: () => openComplaints(context),
+                            ),
                           if (session.isSecretary)
                             _Action(
                             icon: Icons.report_problem_rounded,

@@ -8,6 +8,7 @@ import '../data/org_models.dart';
 import '../data/org_repository.dart';
 import '../data/party_strength.dart';
 import '../org_ui.dart';
+import '../widgets/circular_audience.dart';
 import '../utils/org_format.dart';
 import '../widgets/circular_card.dart';
 import '../widgets/circular_extras.dart';
@@ -56,6 +57,26 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
     ...(widget.editing?.attachments ?? widget.draft?.attachments ?? const <CircularAttachment>[]),
   ];
   final List<String> _uploading = [];
+
+  /// A chosen group other than the usual "all committee secretaries"
+  /// (null: secretaries of the levels ticked below).
+  CircularAudience? _audience;
+  List<CircularAudience> _savedGroups = const [];
+
+  Future<void> _loadGroups() async {
+    final list = await AudienceApi.presets();
+    if (mounted) setState(() => _savedGroups = list);
+  }
+
+  Future<void> _custom() async {
+    final a = await showCustomAudienceSheet(context, start: _audience);
+    if (a == null || !mounted) return;
+    setState(() {
+      _audience = a;
+      _errors.remove('levels');
+    });
+    _loadGroups();
+  }
   final Map<String, String> _errors = {};
 
   /// Empty until the draft is first saved.
@@ -101,6 +122,7 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
   void initState() {
     super.initState();
     _saved = _signature;
+    if (widget.editing == null) _loadGroups();
     for (final c in [_title, _body, _change]) {
       c.addListener(() => setState(() {
             // A highlighted field stops being red once it is filled in.
@@ -238,13 +260,15 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
   /// What is still missing, in the order the form asks for it.
   List<String> get _missing => [
         if (_editing && _change.text.trim().length < 3) 'what changed',
-        if (!_editing && _levels.isEmpty) 'who receives it',
+        if (!_editing && _audience == null && _levels.isEmpty) 'who receives it',
         if (_title.text.trim().length < 5) 'a subject',
         if (_body.text.trim().length < 20) 'the text',
       ];
 
   /// "District, Area and Local committees and branches".
   String get _addressees {
+    final a = _audience;
+    if (a != null) return a.name;
     final names = [for (final l in _receivingLevels) if (_levels.contains(l) && l != OrgLevel.branch) l.short];
     final committees = switch (names.length) {
       0 => '',
@@ -275,7 +299,7 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
     final errors = <String, String>{};
     if (_title.text.trim().length < 5) errors['title'] = 'Give the circular a subject';
     if (_body.text.trim().length < 20) errors['body'] = 'Write the circular (at least a sentence or two)';
-    if (!_editing && _levels.isEmpty) errors['levels'] = 'Choose who receives it';
+    if (!_editing && _audience == null && _levels.isEmpty) errors['levels'] = 'Choose who receives it';
     if (_editing && _change.text.trim().length < 3) errors['change'] = 'Say briefly what you changed';
     setState(() {
       _errors
@@ -292,6 +316,8 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
     }
     final navigator = Navigator.of(context);
     // Look it over before it goes out.
+    final people = _audience == null ? null : (await AudienceApi.count(_audience!))?.people;
+    if (!mounted) return;
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -307,6 +333,7 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
         addressees: _addressees,
         recipients: _recipients,
         inApp: _inApp,
+        people: people,
         changeNote: _change.text.trim(),
         files: _files,
       ),
@@ -326,6 +353,18 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
             dueBy: _due,
             changeNote: _change.text.trim(),
             attachments: _files,
+          );
+        } else if (_audience case final a?) {
+          newId = await Backend.issueCircularTo(
+            title: _title.text.trim(),
+            body: _body.text.trim(),
+            category: _category,
+            urgent: _urgent,
+            dueBy: _due,
+            audience: a.toJson(),
+            districts: a.districts,
+            attachments: _files,
+            draftId: _draftId,
           );
         } else {
           newId = await Backend.issueCircular(
@@ -442,8 +481,46 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
               _Step(
                 number: ++step,
                 title: 'Who receives it',
-                subtitle: 'The secretary of each committee gets it in the app',
+                subtitle: 'Choose a group. Before sending you see how many it reaches.',
                 children: [
+                  for (final (i, a) in builtInAudiences(_levels.isEmpty ? _receivingLevels.toSet() : _levels).indexed)
+                    AudienceOption(
+                      audience: a,
+                      isDefault: i == 0,
+                      selected: i == 0 ? _audience == null : _audience?.name == a.name && _audience?.presetId == null,
+                      onTap: () => setState(() {
+                        _audience = i == 0 ? null : a;
+                        _errors.remove('levels');
+                      }),
+                    ),
+                  for (final a in _savedGroups)
+                    AudienceOption(
+                      audience: a,
+                      selected: _audience?.presetId == a.presetId,
+                      onTap: () => setState(() {
+                        _audience = a;
+                        _errors.remove('levels');
+                      }),
+                      onDelete: () async {
+                        await AudienceApi.delete(a.presetId!);
+                        if (_audience?.presetId == a.presetId) setState(() => _audience = null);
+                        _loadGroups();
+                      },
+                    ),
+                  OutlinedButton.icon(
+                    onPressed: _custom,
+                    style: orgOutlinedButton,
+                    icon: const Icon(Icons.tune_rounded, size: 18),
+                    label: Text(_audience != null && _audience!.presetId == null &&
+                            !builtInAudiences(const {}).any((b) => b.name == _audience!.name)
+                        ? '${tr('Custom')}: ${_audience!.name}'
+                        : 'Custom group…'),
+                  ),
+                  if (_audience == null) ...[
+                  const SizedBox(height: 14),
+                  const Text('Secretaries of',
+                      style: TextStyle(fontWeight: FontWeight.w700, color: OrgColors.text, fontSize: 13)),
+                  const SizedBox(height: 8),
                   _AllToggle(
                     all: _levels.length == _receivingLevels.length,
                     onTap: () => setState(() {
@@ -466,6 +543,7 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
                     ),
                   const SizedBox(height: 6),
                   _ReachPanel(recipients: _recipients, inApp: _inApp, error: _errors['levels']),
+                  ],
                 ],
               ),
 
@@ -1082,6 +1160,7 @@ class _ReviewSheet extends StatelessWidget {
     required this.addressees,
     required this.recipients,
     required this.inApp,
+    this.people,
     required this.changeNote,
     this.files = const [],
   });
@@ -1096,6 +1175,9 @@ class _ReviewSheet extends StatelessWidget {
   final String addressees;
   final int recipients;
   final int inApp;
+
+  /// People in a chosen group (instead of committee secretaries).
+  final int? people;
   final String changeNote;
 
   @override
@@ -1133,7 +1215,13 @@ class _ReviewSheet extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 children: [
                   // Where it goes.
-                  if (!isEdit)
+                  if (!isEdit && people != null)
+                    _ReviewFact(
+                      icon: Icons.groups_rounded,
+                      title: '${formatIndian(people!)} people',
+                      text: addressees,
+                    )
+                  else if (!isEdit)
                     _ReviewFact(
                       icon: Icons.groups_rounded,
                       title: '${formatIndian(recipients)} committee secretaries',

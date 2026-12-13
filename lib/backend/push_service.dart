@@ -10,7 +10,10 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../chat/chat_screen.dart';
 import '../organisation/data/org_session.dart';
+import '../organisation/data/org_repository.dart';
 import '../organisation/org_routes.dart';
+import '../organisation/screens/complaints_screen.dart' show openComplaints;
+import '../organisation/widgets/task_sheet.dart' show showTaskSheet;
 import '../organisation/widgets/top_toast.dart' show appNavigatorKey;
 import 'backend.dart';
 
@@ -199,6 +202,39 @@ class PushService {
             MaterialPageRoute<void>(builder: (_) => ChatScreen(threadId: threadId)),
           );
         }
+      case 'meeting':
+        final id = data['meeting_id'] as String?;
+        if (id != null) unawaited(_openMeeting(id));
+      case 'complaint':
+        openComplaints(context);
+      case 'task':
+        final id = data['task_id'] as String?;
+        if (id != null) unawaited(_openTask(id));
+    }
+  }
+
+  /// A reminder may be for a meeting called after the app last loaded.
+  Future<void> _openMeeting(String id) async {
+    final repo = OrgRepository.instance;
+    if (!repo.hasMeeting(id)) {
+      try {
+        await Backend.refresh();
+      } catch (_) {}
+    }
+    final context = appNavigatorKey.currentContext;
+    if (context != null && context.mounted && repo.hasMeeting(id)) openMeeting(context, id);
+  }
+
+  Future<void> _openTask(String id) async {
+    final repo = OrgRepository.instance;
+    if (!repo.actionsAll.any((a) => a.id == id)) {
+      try {
+        await Backend.refresh();
+      } catch (_) {}
+    }
+    final context = appNavigatorKey.currentContext;
+    if (context != null && context.mounted && repo.actionsAll.any((a) => a.id == id)) {
+      await showTaskSheet(context, id);
     }
   }
 }
