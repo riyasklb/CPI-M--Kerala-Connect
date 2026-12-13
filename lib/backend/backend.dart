@@ -15,6 +15,7 @@ import '../organisation/data/org_repository.dart';
 import '../organisation/data/org_session.dart';
 import '../organisation/widgets/top_toast.dart';
 import 'logging_client.dart';
+import 'push_service.dart';
 
 /// What happened when someone tried to log in.
 enum SignInResult { ok, notRegistered }
@@ -145,6 +146,8 @@ class Backend {
     // A secretary also sees their committee's hidden news and programmes.
     if (result == SignInResult.ok) unawaited(PublicContent.instance.load());
     if (result == SignInResult.ok) _watchCirculars();
+    // Save this phone's push address for this member (asks permission once).
+    if (result == SignInResult.ok) unawaited(PushService.instance.register());
     return result;
   }
 
@@ -189,6 +192,8 @@ class Backend {
   }
 
   static Future<void> signOut() async {
+    // While still logged in: stop this phone getting this member's pushes.
+    await PushService.instance.unregister();
     await ChatService.instance.stop();
     await _stopWatchingCirculars();
     circularDrafts.value = const [];

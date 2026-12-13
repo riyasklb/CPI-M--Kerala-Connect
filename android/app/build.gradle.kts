@@ -1,17 +1,23 @@
 plugins {
     id("com.android.application")
+    // Firebase: reads app/google-services.json (push notifications)
+    id("com.google.gms.google-services")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
 android {
     namespace = "org.cpim.cpim_digital_connect"
-    compileSdk = flutter.compileSdkVersion
+    // 37: flutter_local_notifications (push banners) needs Android 17 APIs to compile.
+    // Only the build uses this; phones on older Android still run the app (minSdk).
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Needed by flutter_local_notifications (shows pushes while the app is open).
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -42,4 +48,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

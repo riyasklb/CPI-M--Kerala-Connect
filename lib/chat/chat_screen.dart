@@ -9,6 +9,7 @@ import '../organisation/org_ui.dart';
 import '../organisation/utils/org_format.dart';
 import 'chat_list_screen.dart';
 import 'chat_service.dart';
+import '../backend/push_service.dart';
 
 const Color _wallpaper = Color(0xFFF1E6E2);
 const Color _myBubble = Color(0xFFFFE3DE);
@@ -35,6 +36,8 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    // No push banners for this chat while it is open.
+    PushService.openChatThreadId = widget.threadId;
     _chat.load();
     _input.addListener(() {
       final has = _input.text.trim().isNotEmpty;
@@ -50,6 +53,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    if (PushService.openChatThreadId == widget.threadId) PushService.openChatThreadId = null;
     _chat.close();
     _chat.dispose();
     _input.dispose();

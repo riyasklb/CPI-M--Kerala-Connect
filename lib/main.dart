@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'access/my_access.dart' show NewAccessNotice;
 import 'backend/backend.dart';
+import 'backend/push_service.dart';
 import 'chat/chat_list_screen.dart';
 import 'geography/voters/voters_tab.dart';
 import 'geography/geo_repository.dart';
@@ -48,6 +49,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppLanguage.instance.load();
   await Backend.init();
+  await PushService.instance.init();
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -189,6 +191,8 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
   void initState() {
     super.initState();
     Backend.arrivedCircular.addListener(_onCircularArrived);
+    // A tapped push notification can open its circular or chat now.
+    WidgetsBinding.instance.addPostFrameCallback((_) => PushService.instance.homeReady(true));
     // Someone gave this person access since they last looked: say who, once.
     if (!OrgSession.instance.isGuest) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -200,6 +204,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
   @override
   void dispose() {
     Backend.arrivedCircular.removeListener(_onCircularArrived);
+    PushService.instance.homeReady(false);
     _newsController.dispose();
     super.dispose();
   }
