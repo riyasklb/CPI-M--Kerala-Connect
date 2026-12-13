@@ -613,6 +613,9 @@ final Map<String, String> _patterns = {
 
 final Map<String, String> _exact = {
   // Home and module tabs
+  'Together for a Progressive Kerala': 'പുരോഗമന കേരളത്തിനായി ഒരുമിച്ച്',
+  'Meetings, members, reports': 'യോഗങ്ങൾ, അംഗങ്ങൾ, റിപ്പോർട്ടുകൾ',
+  'News, posters and videos': 'വാർത്ത, പോസ്റ്ററുകൾ, വീഡിയോകൾ',
   'in this branch': 'ഈ ബ്രാഞ്ചിൽ',
   'on the committee': 'കമ്മിറ്റിയിൽ',
   'Your work': 'നിങ്ങളുടെ പ്രവർത്തനം',

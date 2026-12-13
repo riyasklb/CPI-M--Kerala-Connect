@@ -37,7 +37,7 @@ import 'organisation/screens/share_kit_screen.dart' show openShareKit;
 import 'organisation/screens/study_library_screen.dart' show openStudyLibrary, StudyLibraryScreen;
 import 'home/member_home_screen.dart';
 import 'home/media_hub_screen.dart';
-import 'home/party_style.dart' show openAsPage;
+import 'home/party_style.dart' show openAsPage, PartyEmblem;
 import 'organisation/screens/tasks_screen.dart';
 import 'organisation/utils/org_format.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -1608,21 +1608,21 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                   'Party' => Icons.account_tree_rounded,
                   'Voters' => Icons.how_to_vote_rounded,
                   'Study' => Icons.menu_book_rounded,
-                  _ => Icons.campaign_rounded,
+                  _ => Icons.play_circle_filled_rounded,
                 },
                 label: t,
               ),
           ];
 
     return Container(
-      height: 54,
+      height: 58,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(29),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF2A1A10).withOpacity(0.10),
-            blurRadius: 30,
-            offset: const Offset(0, 12),
+            color: const Color(0xFF7A1A10).withOpacity(0.14),
+            blurRadius: 28,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
@@ -1633,23 +1633,23 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
           // so the selected tab's glow can spill outside the bar.
           Positioned.fill(
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(29),
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
                 child: Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(29),
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  const Color(0xFFFFFDF9).withOpacity(0.92),
-                  const Color(0xFFFBF7F0).withOpacity(0.90),
+                  Colors.white.withOpacity(0.96),
+                  const Color(0xFFFFF8F5).withOpacity(0.94),
                 ],
               ),
               border: Border.all(
-                color: const Color(0xFFE6DCCB),
-                width: 0.8,
+                color: Colors.white,
+                width: 1.2,
               ),
             ),
                 ),
@@ -1667,7 +1667,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                     behavior: HitTestBehavior.opaque,
                     onTap: () => setState(() => _selectedNavIndex = index),
                     child: SizedBox(
-                      height: 54,
+                      height: 58,
                       child: Stack(
                       clipBehavior: Clip.none,
                       alignment: Alignment.center,
@@ -1676,14 +1676,14 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                         AnimatedContainer(
                           duration: const Duration(milliseconds: 240),
                           curve: Curves.easeOutCubic,
-                          height: 42,
+                          height: 50,
                           // A pill filling most of the tab's slot.
                           width: slot.maxWidth - 6,
                           padding: const EdgeInsets.symmetric(horizontal: 7),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(21),
                             // The selected tab: a dark ink pill.
-                            color: isSelected ? const Color(0xFF1A1412) : null,
+                            color: null,
                           ),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -1700,13 +1700,18 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                                 backgroundColor: const Color(0xFFD50F0F),
                                 textColor: Colors.white,
                                 offset: const Offset(9, -5),
-                                child: Icon(
-                                  item.icon,
-                                  size: 23,
-                                  color: isSelected
-                                      ? const Color(0xFFF3E6CF)
-                                      : const Color(0xFF8A7F76),
-                                ),
+                                child: item.label == 'Party' && !_isGuest
+                                    ? PartyEmblem(
+                                        size: 23,
+                                        color: isSelected ? const Color(0xFFB3121B) : const Color(0xFF4A403B),
+                                      )
+                                    : Icon(
+                                        item.icon,
+                                        size: 23,
+                                        color: isSelected
+                                            ? const Color(0xFFB3121B)
+                                            : const Color(0xFF4A403B),
+                                      ),
                               );
                               }),
                               const SizedBox(height: 2),
@@ -1718,9 +1723,9 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                                 softWrap: false,
                                 style: TextStyle(
                                   color: isSelected
-                                      ? const Color(0xFFF3E6CF)
-                                      : const Color(0xFF6E645C),
-                                  fontSize: 9.8,
+                                      ? const Color(0xFFB3121B)
+                                      : const Color(0xFF3A3532),
+                                  fontSize: 10.5,
                                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                                   height: 1.1,
                                 ),
@@ -1734,10 +1739,10 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                           bottom: 0,
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 240),
-                            width: 0,
+                            width: isSelected ? 30 : 0,
                             height: 3,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFD50F0F),
+                              color: const Color(0xFFB3121B),
                               borderRadius: BorderRadius.circular(2),
                             ),
                           ),

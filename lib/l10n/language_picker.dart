@@ -2,7 +2,7 @@ import 'package:flutter/material.dart' hide Text;
 
 import 'l10n.dart';
 
-const Color _red = Color(0xFF1A1412);
+const Color _red = Color(0xFFB3121B);
 
 /// Bottom sheet to choose English or Malayalam.
 Future<void> showLanguagePicker(BuildContext context) {

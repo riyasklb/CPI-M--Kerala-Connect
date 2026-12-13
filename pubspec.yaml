@@ -37,6 +37,7 @@ flutter:
   assets:
     - assets/images/
     - assets/images/leaders/
+    - assets/images/home/
 
   # Inter: the typeface used in the home screen reference design.
   fonts:
@@ -73,6 +74,11 @@ flutter:
           weight: 400
         - asset: assets/fonts/Fraunces-SemiBold.ttf
           weight: 600
+        - asset: assets/fonts/Fraunces-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Fraunces-Italic.ttf
+          weight: 400
+          style: italic
     - family: NotoSerifMalayalam
       fonts:
         - asset: assets/fonts/NotoSerifMalayalam-Regular.ttf

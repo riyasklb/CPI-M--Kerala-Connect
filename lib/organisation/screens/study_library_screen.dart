@@ -371,16 +371,16 @@ class _StudyLibraryScreenState extends State<StudyLibraryScreen> {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: ChoiceChip(
-        avatar: s == null ? null : Icon(s.icon, size: 16, color: selected ? const Color(0xFFF3E6CF) : Pal.muted),
+        avatar: s == null ? null : Icon(s.icon, size: 16, color: selected ? Colors.white : Pal.red),
         label: Text(label),
         selected: selected,
         onSelected: (_) => setState(() => _section = s),
-        selectedColor: Pal.ink,
+        selectedColor: Pal.red,
         backgroundColor: Pal.paper,
         shape: const StadiumBorder(),
         labelStyle: TextStyle(
-            color: selected ? const Color(0xFFF3E6CF) : Pal.ink, fontWeight: FontWeight.w500, fontSize: 13),
-        side: BorderSide(color: selected ? Pal.ink : Pal.line, width: 0.8),
+            color: selected ? Colors.white : Pal.ink, fontWeight: FontWeight.w500, fontSize: 13),
+        side: BorderSide(color: selected ? Pal.red : Pal.line, width: 0.8),
         showCheckmark: false,
       ),
     );

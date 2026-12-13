@@ -4,42 +4,44 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../l10n/l10n.dart';
 
-// The app's look: warm ivory, white paper cards drawn with a hairline,
-// deep ink type, serif headings, and the party red kept for the emblem and
-// for what needs attention. Gold appears only in small details.
-// Shared by Home and the module tabs (Party, Voters, Study, Media).
+// The app's look, shared by Home and the module tabs (Party, Voters, Study,
+// Media): warm blush ivory, white cards with a soft shadow, serif headings,
+// party red for the emblem, headers, section marks and what needs attention,
+// and a red wave along the bottom.
 
 class Pal {
   Pal._();
 
-  static const Color ivory = Color(0xFFF5F0E8);
-  static const Color paper = Color(0xFFFFFDF9);
-  static const Color cream = Color(0xFFF0E9DD);
-  static const Color line = Color(0xFFE6DCCB);
-  static const Color ink = Color(0xFF1A1412);
-  static const Color inkSoft = Color(0xFF3B302B);
-  static const Color muted = Color(0xFF857A70);
+  static const Color ivory = Color(0xFFF7EFE8);
+  static const Color ivoryDeep = Color(0xFFF3E8DF);
+  static const Color paper = Color(0xFFFFFBF8);
+  static const Color cream = Color(0xFFF4E8DE);
+  static const Color line = Color(0xFFEBDDD2);
+  static const Color ink = Color(0xFF17110F);
+  static const Color inkSoft = Color(0xFF3E3430);
+  static const Color muted = Color(0xFF6F625B);
   static const Color red = Color(0xFFB3121B);
-  static const Color redSoft = Color(0xFFF8E9E6);
-  static const Color gold = Color(0xFFA98142);
-  static const Color goldLight = Color(0xFFD9B878);
-  static const Color goldSoft = Color(0xFFF3EAD8);
+  static const Color redDeep = Color(0xFF7E0A0F);
+  static const Color redSoft = Color(0xFFF7E3DF);
+  static const Color gold = Color(0xFFC0892F);
+  static const Color goldLight = Color(0xFFE9BE72);
+  static const Color goldSoft = Color(0xFFF6E8D3);
 
-  /// Deep oxblood for the one dark card on a screen.
+  /// Deep party red for the one strong card on a screen.
   static const LinearGradient hero = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF1E1513), Color(0xFF2E1916), Color(0xFF4A1A16)],
+    colors: [Color(0xFF6E070C), Color(0xFF960C13), Color(0xFFC21A22)],
   );
 
-  /// Module colours: one quiet hue each, used only on small icons.
+  /// Module colours, used on small icons.
   static const Color party = Color(0xFFB3121B);
   static const Color voters = Color(0xFF2F5F7E);
   static const Color study = Color(0xFF8A6526);
-  static const Color media = Color(0xFF86304F);
+  static const Color media = Color(0xFF9B1C3C);
 
   static List<BoxShadow> get soft => [
-        BoxShadow(color: const Color(0xFF3A2414).withValues(alpha: 0.045), blurRadius: 24, offset: const Offset(0, 10)),
+        BoxShadow(color: const Color(0xFF7A3A2A).withValues(alpha: 0.08), blurRadius: 26, offset: const Offset(0, 11)),
       ];
 
   /// Serif for headings, in English and Malayalam.
@@ -51,15 +53,15 @@ class Pal {
         fontWeight: weight,
         color: color,
         height: height,
-        letterSpacing: -0.2,
+        letterSpacing: -0.3,
       );
 
-  /// Small spaced capitals for labels ("TODAY", "KERALA CONNECT").
+  /// Small spaced capitals for labels ("NEXT MEETING", "BRANCH").
   static TextStyle eyebrow({Color color = muted, double size = 10.5}) => TextStyle(
         color: color,
         fontSize: size,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 1.6,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 1.8,
       );
 }
 
@@ -119,8 +121,8 @@ class _StarPainter extends CustomPainter {
   bool shouldRepaint(_StarPainter old) => old.color != color;
 }
 
-/// Section title: a serif heading with a small gold star, and an optional
-/// quiet link on the right ("See all").
+/// Section title: a short red bar, a serif heading, and an optional red
+/// link on the right ("See all →").
 class StarTitle extends StatelessWidget {
   const StarTitle(this.title, {super.key, this.action, this.onAction});
 
@@ -130,40 +132,39 @@ class StarTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 2),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          const PartyStar(size: 8, color: Pal.gold),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 19)),
-          ),
-          if (action != null)
-            InkWell(
-              onTap: onAction,
-              borderRadius: BorderRadius.circular(20),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(action!,
-                        style: const TextStyle(color: Pal.inkSoft, fontWeight: FontWeight.w600, fontSize: 12.5)),
-                    const SizedBox(width: 3),
-                    const Icon(Icons.arrow_forward_rounded, size: 14, color: Pal.inkSoft),
-                  ],
-                ),
+    return Row(
+      children: [
+        Container(
+          width: 3.5,
+          height: 20,
+          decoration: BoxDecoration(color: Pal.red, borderRadius: BorderRadius.circular(2)),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 20.5)),
+        ),
+        if (action != null)
+          InkWell(
+            onTap: onAction,
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(action!, style: const TextStyle(color: Pal.red, fontWeight: FontWeight.w600, fontSize: 13)),
+                  const SizedBox(width: 5),
+                  const Icon(Icons.arrow_forward_rounded, size: 16, color: Pal.red),
+                ],
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
 
-/// Paper card: a hairline and the faintest shadow.
+/// White card with a soft warm shadow.
 class PaperCard extends StatelessWidget {
   const PaperCard({
     super.key,
@@ -191,11 +192,9 @@ class PaperCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          splashColor: Pal.gold.withValues(alpha: 0.06),
-          highlightColor: Pal.cream.withValues(alpha: 0.5),
           child: Container(
             padding: padding,
-            decoration: BoxDecoration(borderRadius: r, border: Border.all(color: Pal.line, width: 0.8)),
+            decoration: BoxDecoration(borderRadius: r, border: Border.all(color: Colors.white, width: 1.2)),
             child: child,
           ),
         ),
@@ -204,7 +203,7 @@ class PaperCard extends StatelessWidget {
   }
 }
 
-/// A small icon on a soft cream disc, tinted with the module's colour.
+/// An icon on a soft disc of the module's colour.
 class ModuleBadge extends StatelessWidget {
   const ModuleBadge({super.key, this.icon, this.emblem = false, required this.color, this.size = 42});
 
@@ -219,19 +218,37 @@ class ModuleBadge extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: Color.alphaBlend(color.withValues(alpha: 0.06), Pal.cream.withValues(alpha: 0.6)),
-      ),
-      child: emblem
-          ? PartyEmblem(size: size * 0.52, color: color)
-          : Icon(icon, color: color.withValues(alpha: 0.92), size: size * 0.46),
+      decoration: BoxDecoration(shape: BoxShape.circle, color: color.withValues(alpha: 0.13)),
+      child: emblem ? PartyEmblem(size: size * 0.56, color: color) : Icon(icon, color: color, size: size * 0.52),
     );
   }
 }
 
-/// A tile for one module or action: icon, serif title, one quiet line,
-/// and a count when something waits.
+/// A small round chevron: soft red on light cards, outlined on red ones.
+class ChevronDot extends StatelessWidget {
+  const ChevronDot({super.key, this.onDark = false, this.size = 30, this.icon = Icons.chevron_right_rounded});
+
+  final bool onDark;
+  final double size;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: onDark ? Colors.transparent : Pal.cream,
+        border: onDark ? Border.all(color: Colors.white.withValues(alpha: 0.75), width: 1.2) : null,
+      ),
+      child: Icon(icon, color: onDark ? Colors.white : Pal.inkSoft, size: size * 0.62),
+    );
+  }
+}
+
+/// A tile for one module or action: icon, chevron, serif title, one line,
+/// a count when something waits, and an optional faint sketch.
 class ModuleTile extends StatelessWidget {
   const ModuleTile({
     super.key,
@@ -243,6 +260,7 @@ class ModuleTile extends StatelessWidget {
     required this.onTap,
     this.count = 0,
     this.alert = false,
+    this.sketch,
   });
 
   final IconData? icon;
@@ -256,44 +274,65 @@ class ModuleTile extends StatelessWidget {
   /// Show the subtitle in red (something waits).
   final bool alert;
 
+  /// A faint drawing in the bottom corner (an asset path).
+  final String? sketch;
+
   @override
   Widget build(BuildContext context) {
     return PaperCard(
       onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: EdgeInsets.zero,
+      radius: 20,
+      child: Stack(
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ModuleBadge(icon: icon, emblem: emblem, color: color, size: 40),
-              const Spacer(),
-              if (count > 0)
-                Container(
-                  constraints: const BoxConstraints(minWidth: 22),
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(color: Pal.red, borderRadius: BorderRadius.circular(20)),
-                  child: Text(count > 99 ? '99+' : '$count',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 11)),
-                )
-              else
-                Icon(Icons.north_east_rounded, size: 14, color: Pal.muted.withValues(alpha: 0.55)),
-            ],
+          if (sketch != null)
+            Positioned(
+              right: -4,
+              bottom: -2,
+              width: 96,
+              child: Opacity(opacity: 0.35, child: Image.asset(sketch!)),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 12, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ModuleBadge(icon: icon, emblem: emblem, color: color, size: 42),
+                    const Spacer(),
+                    if (count > 0)
+                      Container(
+                        constraints: const BoxConstraints(minWidth: 24),
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                        decoration: BoxDecoration(color: Pal.red, borderRadius: BorderRadius.circular(20)),
+                        child: Text(count > 99 ? '99+' : '$count',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 11.5)),
+                      )
+                    else
+                      const ChevronDot(),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 19)),
+                const SizedBox(height: 2),
+                Padding(
+                  padding: EdgeInsets.only(right: sketch == null ? 0 : 20),
+                  child: Text(subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: alert ? Pal.red : Pal.inkSoft,
+                        fontSize: 12.5,
+                        height: 1.3,
+                        fontWeight: alert ? FontWeight.w600 : FontWeight.w400,
+                      )),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 18),
-          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 17)),
-          const SizedBox(height: 3),
-          Text(subtitle,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: alert ? Pal.red : Pal.muted,
-                fontSize: 12.2,
-                height: 1.35,
-                fontWeight: alert ? FontWeight.w600 : FontWeight.w400,
-              )),
         ],
       ),
     );
@@ -327,9 +366,9 @@ class TileGrid extends StatelessWidget {
   }
 }
 
-/// Page header for the module tabs: a large serif title, a quiet line
-/// under it, and an optional action on the right. A back arrow when the
-/// screen was opened as a page.
+/// Page header for the module tabs: the emblem and "CPI(M) KERALA", a large
+/// serif title and a line under it, with the party flag fading in on the
+/// right and an optional round action (search) over it.
 class LightHeader extends StatelessWidget {
   const LightHeader({
     super.key,
@@ -338,63 +377,103 @@ class LightHeader extends StatelessWidget {
     this.icon,
     this.color = Pal.red,
     this.trailing,
+    this.illustration = 'assets/images/home/hero_flag.webp',
   });
 
   final String title;
   final String? subtitle;
+
+  /// Kept for older callers; the header always shows the emblem.
   final IconData? icon;
   final Color color;
   final Widget? trailing;
+  final String? illustration;
 
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
+    final width = MediaQuery.sizeOf(context).width;
     final canPop = Navigator.of(context).canPop();
-    return Padding(
-      padding: EdgeInsets.fromLTRB(canPop ? 8 : 20, top + 14, 16, 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+    return SizedBox(
+      height: top + 196,
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          if (canPop) ...[
-            HairlineButton(icon: Icons.arrow_back_rounded, onTap: () => Navigator.of(context).maybePop()),
-            const SizedBox(width: 10),
-          ],
-          Expanded(
+          if (illustration != null)
+            Positioned(
+              right: -width * 0.12,
+              top: top - 6,
+              width: width * 0.70,
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (r) => const LinearGradient(
+                  colors: [Color(0x00000000), Color(0xAA000000), Color(0xFF000000)],
+                  stops: [0.0, 0.35, 0.6],
+                ).createShader(r),
+                child: ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: (r) => const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
+                    stops: [0.0, 0.70, 1.0],
+                  ).createShader(r),
+                  child: Opacity(opacity: 0.9, child: Image.asset(illustration!, fit: BoxFit.contain)),
+                ),
+              ),
+            ),
+          Positioned(
+            left: canPop ? 10 : 22,
+            top: top + 14,
+            right: width * 0.30,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    if (icon == null)
-                      PartyEmblem(size: 13, color: color)
-                    else
-                      Icon(icon, size: 13, color: color),
-                    const SizedBox(width: 6),
-                    Text('CPI(M) KERALA', style: Pal.eyebrow(size: 9.5)),
+                    if (canPop) ...[
+                      HairlineButton(icon: Icons.arrow_back_rounded, size: 36, onTap: () => Navigator.of(context).maybePop()),
+                      const SizedBox(width: 10),
+                    ],
+                    const PartyEmblem(size: 32),
+                    const SizedBox(width: 10),
+                    Container(width: 1.2, height: 26, color: Pal.muted.withValues(alpha: 0.5)),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text('CPI(M) KERALA', maxLines: 1, style: Pal.eyebrow(color: Pal.inkSoft, size: 10.5)),
+                      ),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 4),
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 30, height: 1.1)),
+                const SizedBox(height: 14),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(title, maxLines: 1, style: Pal.serif(size: 40, weight: FontWeight.w700, height: 1.05)),
+                ),
                 if (subtitle != null) ...[
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 8),
                   Text(subtitle!,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Pal.muted, fontSize: 12.8)),
+                      style: const TextStyle(color: Pal.inkSoft, fontSize: 13, height: 1.3)),
                 ],
               ],
             ),
           ),
-          if (trailing != null) trailing!,
+          if (trailing != null) Positioned(right: 18, top: top + 130, child: trailing!),
         ],
       ),
     );
   }
 }
 
-/// A round icon button drawn with a hairline, with an optional count.
+/// A round white button with a soft shadow, with an optional count.
 class HairlineButton extends StatelessWidget {
-  const HairlineButton({super.key, required this.icon, required this.onTap, this.badge = 0, this.tooltip, this.size = 40});
+  const HairlineButton({super.key, required this.icon, required this.onTap, this.badge = 0, this.tooltip, this.size = 46});
 
   final IconData icon;
   final VoidCallback onTap;
@@ -404,29 +483,103 @@ class HairlineButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final button = Material(
-      color: Pal.paper,
-      shape: const CircleBorder(side: BorderSide(color: Pal.line, width: 0.8)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Badge(
-            isLabelVisible: badge > 0,
-            smallSize: 8,
-            label: Text(badge > 99 ? '99+' : '$badge'),
-            backgroundColor: Pal.red,
-            offset: const Offset(-6, 6),
-            alignment: Alignment.topRight,
-            child: Center(child: Icon(icon, size: size * 0.45, color: Pal.ink)),
+    final button = DecoratedBox(
+      decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: Pal.soft),
+      child: Material(
+        color: Colors.white,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Badge(
+              isLabelVisible: badge > 0,
+              label: Text(badge > 99 ? '99+' : '$badge'),
+              backgroundColor: Pal.red,
+              offset: const Offset(-6, 6),
+              alignment: Alignment.topRight,
+              child: Center(child: Icon(icon, size: size * 0.48, color: Pal.ink)),
+            ),
           ),
         ),
       ),
     );
     return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
   }
+}
+
+/// The page behind a module tab: blush ivory, a red wave along the bottom
+/// (behind the bottom bar) and a band that keeps the status bar readable.
+class RedWavePage extends StatelessWidget {
+  const RedWavePage({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Pal.ivory, Pal.ivoryDeep],
+        ),
+      ),
+      child: Stack(
+        children: [
+          const Positioned(left: 0, right: 0, bottom: 0, height: 70, child: RedWave()),
+          Positioned.fill(child: child),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: MediaQuery.paddingOf(context).top,
+            child: const ColoredBox(color: Color(0xF5F7EFE8)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A soft red wave along the bottom of the screen.
+class RedWave extends StatelessWidget {
+  const RedWave({super.key});
+
+  @override
+  Widget build(BuildContext context) => const CustomPaint(painter: _WavePainter());
+}
+
+class _WavePainter extends CustomPainter {
+  const _WavePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final back = Path()
+      ..moveTo(0, h * 0.62)
+      ..cubicTo(w * 0.30, h * 0.30, w * 0.62, h * 0.95, w, h * 0.18)
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
+    canvas.drawPath(back, Paint()..color = Pal.red.withValues(alpha: 0.18));
+    final front = Path()
+      ..moveTo(0, h * 0.82)
+      ..cubicTo(w * 0.35, h * 0.55, w * 0.70, h * 1.05, w, h * 0.45)
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
+    canvas.drawPath(
+      front,
+      Paint()..shader = const LinearGradient(colors: [Color(0xFFC8232A), Pal.redDeep]).createShader(Offset.zero & size),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_WavePainter oldDelegate) => false;
 }
 
 /// Opens a tab-style screen (one that draws its own header) as a page,
