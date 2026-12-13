@@ -301,7 +301,7 @@ class _StudyLibraryScreenState extends State<StudyLibraryScreen> {
                   if (!_lib.loaded && _lib.loading)
                     const Padding(
                       padding: EdgeInsets.only(top: 40),
-                      child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+                      child: SkeletonList(),
                     )
                   else if (_lib.failed)
                     Padding(

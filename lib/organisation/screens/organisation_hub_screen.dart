@@ -130,7 +130,7 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
           final chats = ChatService.instance.totalUnread;
           final openIssues = MemberIssues.instance.openToUs;
           return RedWavePage(
-            child: ListView(
+            child: PullToRefreshList(
               key: ValueKey(unit.id),
               padding: const EdgeInsets.only(bottom: 130),
               children: [
@@ -201,7 +201,7 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                             icon: Icons.summarize_rounded,
                             color: Pal.study,
                             title: 'Reports',
-                            subtitle: 'Meetings and attendance below',
+                            subtitle: 'How every committee below is doing',
                             onTap: () => openReports(context, unit.id),
                           ),
                           ModuleTile(

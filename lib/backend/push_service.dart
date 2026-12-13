@@ -14,6 +14,7 @@ import '../organisation/data/org_session.dart';
 import '../organisation/data/org_repository.dart';
 import '../organisation/org_routes.dart';
 import '../organisation/screens/complaints_screen.dart' show openComplaints;
+import '../organisation/screens/polls_screen.dart' show Polls, openPolls;
 import '../organisation/widgets/task_sheet.dart' show showTaskSheet;
 import '../organisation/widgets/top_toast.dart' show appNavigatorKey;
 import 'backend.dart';
@@ -169,6 +170,7 @@ class PushService {
     if (type == 'meeting' || type == 'notice' || type == 'member') {
       unawaited(Backend.refresh().catchError((_) {}));
     }
+    if (type == 'poll') unawaited(Polls.instance.load());
     final n = message.notification;
     if (n == null) return;
     await _local.show(
@@ -221,6 +223,8 @@ class PushService {
         if (id != null) unawaited(_openMember(id));
       case 'notice':
         unawaited(Backend.refresh().catchError((_) {}));
+      case 'poll':
+        openPolls(context);
     }
   }
 

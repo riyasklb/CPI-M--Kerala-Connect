@@ -176,7 +176,7 @@ class _CrowdedHousesScreenState extends State<CrowdedHousesScreen> {
         if (houses == null && !_failed)
           const Padding(
             padding: EdgeInsets.only(top: 50),
-            child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+            child: SkeletonList(),
           )
         else if (_failed)
           OrgCard(

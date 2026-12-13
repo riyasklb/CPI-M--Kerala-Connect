@@ -171,7 +171,7 @@ class _VotersTabState extends State<VotersTab> {
                 if (booths == null && !_failed)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 40),
-                    child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+                    child: SkeletonList(),
                   )
                 else if (booths == null)
                   OrgCard(

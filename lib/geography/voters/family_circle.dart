@@ -285,7 +285,7 @@ class _FamilyCircleSectionState extends State<FamilyCircleSection> {
                 ? const EmptyHint(icon: Icons.cloud_off_rounded, message: 'Could not load. Tap to try again.')
                 : const Padding(
                     padding: EdgeInsets.all(24),
-                    child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+                    child: SkeletonList(),
                   ),
           ),
         ],

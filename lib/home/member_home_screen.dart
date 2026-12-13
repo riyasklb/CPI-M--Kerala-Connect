@@ -17,6 +17,7 @@ import '../organisation/utils/org_format.dart';
 import '../organisation/widgets/account_actions.dart';
 import '../organisation/widgets/meeting_attendance.dart' show isCalledTo;
 import '../organisation/widgets/member_photo.dart' show MemberPhotoImage;
+import '../organisation/widgets/refresh_list.dart';
 import 'home_pages.dart' show openNewsPost;
 import 'party_style.dart';
 import 'public_content.dart';
@@ -93,7 +94,7 @@ class HomeDashboard extends StatelessWidget {
               children: [
                 // The red wave behind the bottom bar.
                 const Positioned(left: 0, right: 0, bottom: 0, height: 70, child: _RedWave()),
-                ListView(
+                PullToRefreshList(
                   padding: EdgeInsets.zero,
                   children: [
                     _Hero(greeting: _greeting(), name: me.name, initials: me.initials, photoPath: me.photoPath),

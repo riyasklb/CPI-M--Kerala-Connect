@@ -75,7 +75,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator(color: Pal.red));
+            return const SkeletonList(padding: EdgeInsets.all(16));
           }
           if (snap.hasError) {
             return Center(

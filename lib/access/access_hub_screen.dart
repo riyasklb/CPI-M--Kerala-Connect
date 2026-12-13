@@ -503,7 +503,7 @@ class _PlacesTabState extends State<_PlacesTab> {
   @override
   Widget build(BuildContext context) {
     final places = _places;
-    if (places == null) return const Center(child: CircularProgressIndicator(color: OrgColors.brandRed));
+    if (places == null) return const SkeletonList(padding: EdgeInsets.all(16));
     final q = _query.trim().toLowerCase();
     final shown = places.where((p) => q.isEmpty || p.name.toLowerCase().contains(q)).toList();
     return ListView(
@@ -592,7 +592,7 @@ class _HistoryTabState extends State<_HistoryTab> {
   @override
   Widget build(BuildContext context) {
     final rows = _rows;
-    if (rows == null) return const Center(child: CircularProgressIndicator(color: OrgColors.brandRed));
+    if (rows == null) return const SkeletonList(padding: EdgeInsets.all(16));
     if (rows.isEmpty) {
       return const EmptyHint(icon: Icons.history_rounded, message: 'Access given or removed in your area shows here.');
     }
@@ -817,7 +817,7 @@ class _GiveAccessSheetState extends State<GiveAccessSheet> {
         ],
         _step('2. What they can do'),
         if (roles == null)
-          const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator(color: OrgColors.brandRed)))
+          const SkeletonList(count: 3)
         else ...[
           Wrap(
             spacing: 8,
@@ -879,7 +879,7 @@ class _GiveAccessSheetState extends State<GiveAccessSheet> {
         if (_role != null) ...[
           _step('3. Where'),
           if (places == null)
-            const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator(color: OrgColors.brandRed)))
+            const SkeletonList(count: 3)
           else if (places.isEmpty)
             const Text('There is no place where you can give this.', style: TextStyle(color: OrgColors.muted))
           else

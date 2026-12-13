@@ -569,6 +569,45 @@ class OrgApi {
         );
       });
 
+  // ------------------------------------------- secretary's report, tree
+
+  /// The secretary's report of a meeting, or null if none was written
+  /// (or you can't read it).
+  static Future<MeetingOverview?> meetingOverview(String meetingId) => _call(() async {
+        final r = await _db.rpc('meeting_overview', params: {'p_meeting': meetingId});
+        if (r == null) return null;
+        return MeetingOverview.fromJson(r as Map<String, dynamic>);
+      });
+
+  static Future<void> saveMeetingOverview({
+    required String meetingId,
+    required ReportHealth health,
+    required Set<ReportArea> areas,
+    required String workDone,
+    required String issues,
+    required String helpNeeded,
+    required String political,
+  }) =>
+      _call(() async {
+        await _db.rpc('save_meeting_overview', params: {
+          'p_meeting': meetingId,
+          'p_health': health.name,
+          'p_areas': [for (final a in areas) a.db],
+          'p_work_done': workDone,
+          'p_issues': issues,
+          'p_help_needed': helpNeeded,
+          'p_political': political,
+        });
+      });
+
+  /// Everything below [unitId], rolled up: totals, each committee directly
+  /// below, what needs attention and the latest reports.
+  static Future<ReportTree> reportTree(String unitId, DateTime from, DateTime to) => _call(() async {
+        final r = await _db.rpc('report_tree',
+            params: {'p_unit': unitId, 'p_from': _day(from), 'p_to': _day(to)}) as Map<String, dynamic>;
+        return ReportTree.fromJson(r);
+      });
+
   static Future<AnalysisSummary> analysis(String unitId, DateTime from, DateTime to) => _call(() async {
         final r = await _db.rpc('org_analysis',
             params: {'p_unit': unitId, 'p_from': _day(from), 'p_to': _day(to)}) as Map<String, dynamic>;
@@ -843,4 +882,270 @@ class OrgApi {
             .select('id');
         if ((rows as List).isEmpty) throw const OrgApiError('You can change responsibilities only in your own area.');
       });
+}
+
+// ----------------------------------------------- secretary's report, tree
+
+int _rtInt(Object? v) => (v as num?)?.toInt() ?? 0;
+DateTime _rtTime(Object? v) => DateTime.parse(v as String).toLocal();
+List<String> _rtStrings(Object? v) => [for (final x in (v as List? ?? const [])) x as String];
+
+/// How things are going in a committee, as its secretary sees it.
+enum ReportHealth {
+  good('Going well'),
+  watch('Needs attention'),
+  serious('Serious');
+
+  const ReportHealth(this.label);
+
+  final String label;
+
+  static ReportHealth? fromDb(Object? v) => switch (v) {
+        'good' => ReportHealth.good,
+        'watch' => ReportHealth.watch,
+        'serious' => ReportHealth.serious,
+        _ => null,
+      };
+}
+
+/// What a report is about, so the committees above can see patterns.
+enum ReportArea {
+  organisation('organisation', 'Organisation'),
+  members('members', 'Members & levy'),
+  public('public', 'Public issues'),
+  elections('elections', 'Elections & voters'),
+  massOrgs('mass_orgs', 'Mass organisations'),
+  funds('funds', 'Fund collection'),
+  discipline('discipline', 'Discipline'),
+  other('other', 'Other');
+
+  const ReportArea(this.db, this.label);
+
+  final String db;
+  final String label;
+
+  static ReportArea? fromDb(String v) => values.where((a) => a.db == v).firstOrNull;
+}
+
+Set<ReportArea> _rtAreas(Object? v) => {
+      for (final s in _rtStrings(v))
+        if (ReportArea.fromDb(s) case final a?) a,
+    };
+
+/// A secretary's report on one meeting.
+class MeetingOverview {
+  const MeetingOverview({
+    required this.meetingId,
+    required this.unitId,
+    required this.unitName,
+    required this.health,
+    required this.areas,
+    required this.workDone,
+    required this.issues,
+    required this.helpNeeded,
+    required this.political,
+    required this.writtenBy,
+    required this.updatedAt,
+    required this.title,
+    required this.startsAt,
+    required this.generalBody,
+    required this.invited,
+    required this.present,
+    required this.attendanceMarked,
+    required this.decisions,
+  });
+
+  factory MeetingOverview.fromJson(Map<String, dynamic> r) => MeetingOverview(
+        meetingId: r['meeting_id'] as String,
+        unitId: r['unit_id'] as String,
+        unitName: r['unit_name'] as String? ?? '',
+        health: ReportHealth.fromDb(r['health']) ?? ReportHealth.good,
+        areas: _rtAreas(r['areas']),
+        workDone: r['work_done'] as String? ?? '',
+        issues: r['issues'] as String? ?? '',
+        helpNeeded: r['help_needed'] as String? ?? '',
+        political: r['political'] as String? ?? '',
+        writtenBy: r['written_by'] as String?,
+        updatedAt: _rtTime(r['updated_at']),
+        title: r['title'] as String? ?? '',
+        startsAt: _rtTime(r['starts_at']),
+        generalBody: r['kind'] == 'general_body',
+        invited: _rtInt(r['invited']),
+        present: _rtInt(r['present']),
+        attendanceMarked: r['attendance_marked'] == true,
+        decisions: _rtInt(r['decisions']),
+      );
+
+  final String meetingId;
+  final String unitId;
+  final String unitName;
+  final ReportHealth health;
+  final Set<ReportArea> areas;
+  final String workDone;
+  final String issues;
+  final String helpNeeded;
+  final String political;
+  final String? writtenBy;
+  final DateTime updatedAt;
+  final String title;
+  final DateTime startsAt;
+  final bool generalBody;
+  final int invited;
+  final int present;
+  final bool attendanceMarked;
+  final int decisions;
+
+  int? get attendancePct => attendanceMarked && invited > 0 ? (100 * present / invited).round() : null;
+}
+
+/// A report as it shows in a list.
+class TreeReport {
+  const TreeReport({
+    required this.meetingId,
+    required this.unitId,
+    required this.unitName,
+    required this.level,
+    required this.parentName,
+    required this.health,
+    required this.startsAt,
+    required this.helpNeeded,
+    required this.issues,
+    required this.workDone,
+    required this.areas,
+  });
+
+  factory TreeReport.fromJson(Map<String, dynamic> r, {String unitId = '', String unitName = '', OrgLevel? level}) =>
+      TreeReport(
+        meetingId: r['meeting_id'] as String,
+        unitId: r['unit_id'] as String? ?? unitId,
+        unitName: r['unit_name'] as String? ?? unitName,
+        level: OrgLevel.values.asNameMap()[r['level']] ?? level ?? OrgLevel.branch,
+        parentName: r['parent_name'] as String?,
+        health: ReportHealth.fromDb(r['health']) ?? ReportHealth.good,
+        startsAt: _rtTime(r['starts_at']),
+        helpNeeded: r['help_needed'] as String? ?? '',
+        issues: r['issues'] as String? ?? '',
+        workDone: r['work_done'] as String? ?? '',
+        areas: _rtAreas(r['areas']),
+      );
+
+  final String meetingId;
+  final String unitId;
+  final String unitName;
+  final OrgLevel level;
+  final String? parentName;
+  final ReportHealth health;
+  final DateTime startsAt;
+  final String helpNeeded;
+  final String issues;
+  final String workDone;
+  final Set<ReportArea> areas;
+}
+
+/// Health counts over a set of committees.
+class HealthCounts {
+  const HealthCounts({
+    required this.units,
+    required this.reported,
+    required this.good,
+    required this.watch,
+    required this.serious,
+    required this.help,
+    required this.held,
+    required this.attendancePct,
+  });
+
+  factory HealthCounts.fromJson(Map<String, dynamic> r) => HealthCounts(
+        units: _rtInt(r['units']),
+        reported: _rtInt(r['reported']),
+        good: _rtInt(r['good']),
+        watch: _rtInt(r['watch']),
+        serious: _rtInt(r['serious']),
+        help: _rtInt(r['help']),
+        held: _rtInt(r['held']),
+        attendancePct: (r['attendance_pct'] as num?)?.toInt(),
+      );
+
+  final int units;
+  final int reported;
+  final int good;
+  final int watch;
+  final int serious;
+  final int help;
+  final int held;
+  final int? attendancePct;
+
+  int get silent => (units - reported).clamp(0, units);
+}
+
+/// A committee directly below, with its own latest report and everything
+/// under it rolled up.
+class TreeChild {
+  const TreeChild({
+    required this.unitId,
+    required this.name,
+    required this.level,
+    required this.counts,
+    required this.own,
+  });
+
+  final String unitId;
+  final String name;
+  final OrgLevel level;
+
+  /// Over the committee itself and everything below it.
+  final HealthCounts counts;
+
+  /// The committee's own latest report in the period.
+  final TreeReport? own;
+
+  bool get hasBelow => counts.units > 1;
+}
+
+class ReportTree {
+  const ReportTree({
+    required this.counts,
+    required this.areas,
+    required this.children,
+    required this.attention,
+    required this.recent,
+  });
+
+  factory ReportTree.fromJson(Map<String, dynamic> r) => ReportTree(
+        counts: HealthCounts.fromJson(r),
+        areas: [
+          for (final a in (r['areas'] as List).cast<Map<String, dynamic>>())
+            if (ReportArea.fromDb(a['area'] as String) case final area?) (area: area, count: _rtInt(a['count'])),
+        ],
+        children: [
+          for (final c in (r['children'] as List).cast<Map<String, dynamic>>())
+            TreeChild(
+              unitId: c['id'] as String,
+              name: c['name'] as String,
+              level: OrgLevel.values.asNameMap()[c['level']] ?? OrgLevel.branch,
+              counts: HealthCounts.fromJson(c),
+              own: c['own'] == null
+                  ? null
+                  : TreeReport.fromJson(c['own'] as Map<String, dynamic>,
+                      unitId: c['id'] as String,
+                      unitName: c['name'] as String,
+                      level: OrgLevel.values.asNameMap()[c['level']]),
+            ),
+        ],
+        attention: [
+          for (final x in (r['attention'] as List).cast<Map<String, dynamic>>()) TreeReport.fromJson(x),
+        ],
+        recent: [
+          for (final x in (r['recent'] as List).cast<Map<String, dynamic>>()) TreeReport.fromJson(x),
+        ],
+      );
+
+  /// Totals over everything below.
+  final HealthCounts counts;
+  final List<({ReportArea area, int count})> areas;
+  final List<TreeChild> children;
+
+  /// Serious, or asking for help: newest first.
+  final List<TreeReport> attention;
+  final List<TreeReport> recent;
 }

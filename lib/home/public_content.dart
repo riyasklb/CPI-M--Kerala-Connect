@@ -5,6 +5,7 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../backend/backend.dart';
 import '../l10n/l10n.dart';
+import '../organisation/widgets/skeleton.dart' show Shimmer;
 import '../organisation/data/org_repository.dart';
 import '../organisation/data/org_session.dart';
 import '../organisation/utils/org_format.dart';
@@ -580,9 +581,18 @@ class PublicImage extends StatelessWidget {
       fit: fit,
       alignment: alignment,
       cacheWidth: cacheWidth,
+      // A soft shimmer while it loads, then the photo fades in.
+      frameBuilder: (context, child, frame, sync) => sync
+          ? child
+          : AnimatedOpacity(
+              opacity: frame == null ? 0 : 1,
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOut,
+              child: child,
+            ),
       loadingBuilder: (context, child, progress) => progress == null
           ? child
-          : const ColoredBox(color: Color(0xFFEBDCDC)),
+          : const Shimmer(child: SizedBox.expand(child: ColoredBox(color: Color(0xFFF1E6DC)))),
       errorBuilder: (_, __, ___) => empty,
     );
   }

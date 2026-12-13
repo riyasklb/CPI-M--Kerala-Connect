@@ -95,7 +95,7 @@ class _VideosScreenState extends State<VideosScreen> {
                   if (_videos.state == VideosState.loading && _videos.videos.isEmpty)
                     const Padding(
                       padding: EdgeInsets.only(top: 60),
-                      child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+                      child: SkeletonList(),
                     )
                   else if (_videos.state == VideosState.failed)
                     _LoadFailed(

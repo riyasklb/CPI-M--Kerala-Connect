@@ -319,7 +319,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                 if (m == null)
                   const Padding(
                     padding: EdgeInsets.all(24),
-                    child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+                    child: SkeletonList(),
                   )
                 else
                   FamilyCircleSection(
@@ -350,7 +350,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                 if (m == null)
                   const Padding(
                     padding: EdgeInsets.all(24),
-                    child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+                    child: SkeletonList(),
                   )
                 else if (m.isEmpty)
                   const EmptyHint(icon: Icons.group_off_rounded, message: 'Nobody is in this family now.')
@@ -549,7 +549,7 @@ class _AddPeopleSheetState extends State<_AddPeopleSheet> {
             child: _failed && !searching
                 ? const EmptyHint(icon: Icons.cloud_off_rounded, message: 'Could not load suggestions. Search instead.')
                 : list == null
-                    ? const Center(child: CircularProgressIndicator(color: OrgColors.brandRed))
+                    ? const SkeletonList()
                     : list.isEmpty
                         ? EmptyHint(
                             icon: Icons.person_search_rounded,
@@ -725,7 +725,7 @@ class _FamilyPickerSheetState extends State<_FamilyPickerSheet> {
           ),
           Expanded(
             child: f == null
-                ? const Center(child: CircularProgressIndicator(color: OrgColors.brandRed))
+                ? const SkeletonList()
                 : f.isEmpty
                     ? const EmptyHint(icon: Icons.home_outlined, message: 'No families match.')
                     : ListView.separated(

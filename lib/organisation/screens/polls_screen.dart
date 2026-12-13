@@ -4,10 +4,13 @@ import 'package:flutter/services.dart';
 
 import '../../backend/backend.dart';
 import '../../l10n/l10n.dart';
+import '../data/org_models.dart';
 import '../data/org_repository.dart';
 import '../data/org_session.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
+import '../widgets/luxe.dart';
+import '../widgets/page_header.dart';
 import '../widgets/top_toast.dart';
 
 // Quick polls (tables polls, poll_votes; rpc my_polls, vote_poll). A
@@ -30,7 +33,17 @@ class Poll {
         myChoice = (r['my_choice'] as num?)?.toInt(),
         total = (r['total'] as num?)?.toInt(),
         counts = r['counts'] == null ? null : [for (final c in r['counts'] as List) (c as num).toInt()],
-        eligible = (r['eligible'] as num?)?.toInt();
+        eligible = (r['eligible'] as num?)?.toInt(),
+        committee = r['audience'] == 'committee',
+        openVote = r['open_vote'] == true,
+        createdBy = r['created_by_name'] as String?,
+        remindedAt = r['reminded_at'] == null ? null : DateTime.parse('${r['reminded_at']}').toLocal(),
+        voters = r['voters'] == null
+            ? null
+            : [
+                for (final v in (r['voters'] as List).cast<Map<String, dynamic>>())
+                  (name: '${v['name']}', choice: (v['choice'] as num).toInt()),
+              ];
 
   final String id;
   final String unitId;
@@ -50,6 +63,22 @@ class Poll {
   /// Members who can vote; only for the secretaries running it.
   final int? eligible;
 
+  /// Only the committee's own members vote (not everyone below).
+  final bool committee;
+
+  /// Open vote: committee members see who voted for what.
+  final bool openVote;
+
+  /// Who voted for what, in an open vote once results are shown.
+  final List<({String name, int choice})>? voters;
+
+  final String? createdBy;
+
+  /// When the last reminder went out (only for the secretaries running it).
+  final DateTime? remindedAt;
+
+  bool get canRemindNow => remindedAt == null || DateTime.now().difference(remindedAt!).inHours >= 6;
+
   bool get waitingForMe => isOpen && canVote && myChoice == null;
 }
 
@@ -65,6 +94,9 @@ class Polls extends ChangeNotifier {
   String? _for;
 
   int get waiting => items.where((p) => p.waitingForMe).length;
+
+  /// Polls of one committee, open first.
+  List<Poll> ofUnit(String unitId) => items.where((p) => p.unitId == unitId).toList();
 
   /// Secretaries start polls for the committee they run.
   bool get canStart => OrgSession.instance.isSecretary;
@@ -102,14 +134,36 @@ class Polls extends ChangeNotifier {
     await load();
   }
 
-  Future<void> start({required String question, required List<String> options, required Duration openFor}) async {
+  Future<void> start({
+    required String question,
+    required List<String> options,
+    required Duration openFor,
+    String? unitId,
+    bool committee = false,
+    bool openVote = false,
+  }) async {
     await Backend.db.from('polls').insert({
-      'unit_id': OrgSession.instance.unitId,
+      'unit_id': unitId ?? OrgSession.instance.unitId,
       'question': question,
       'options': options,
       'closes_at': DateTime.now().add(openFor).toUtc().toIso8601String(),
+      'audience': committee ? 'committee' : 'everyone',
+      'open_vote': committee && openVote,
     });
     await load();
+  }
+
+  /// Committee members who haven't voted yet.
+  Future<List<String>> pending(Poll p) async {
+    final rows = await Backend.db.rpc('poll_pending', params: {'p_poll': p.id}) as List<dynamic>;
+    return [for (final r in rows) '${(r as Map)['full_name']}'];
+  }
+
+  /// Reminds those who haven't voted; returns how many were reminded.
+  Future<int> remind(Poll p) async {
+    final n = await Backend.db.rpc('remind_poll', params: {'p_poll': p.id});
+    await load();
+    return (n as num?)?.toInt() ?? 0;
   }
 
   Future<void> close(Poll p) async {
@@ -162,7 +216,7 @@ class _PollsScreenState extends State<PollsScreen> {
         floatingActionButton: _polls.canStart
             ? FloatingActionButton.extended(
                 onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const NewPollForm()),
+                  MaterialPageRoute<void>(builder: (_) => const NewPollForm(committee: true)),
                 ),
                 backgroundColor: OrgColors.brandRed,
                 foregroundColor: Colors.white,
@@ -173,7 +227,9 @@ class _PollsScreenState extends State<PollsScreen> {
         body: ListenableBuilder(
           listenable: Listenable.merge([_polls, AppLanguage.instance]),
           builder: (context, _) {
+            final waitingList = _polls.items.where((p) => p.waitingForMe).toList();
             final open = _polls.items.where((p) => p.isOpen).toList();
+            final otherOpen = open.where((p) => !p.waitingForMe).toList();
             final closed = _polls.items.where((p) => !p.isOpen).toList();
             return RefreshIndicator(
               color: OrgColors.brandRed,
@@ -182,12 +238,17 @@ class _PollsScreenState extends State<PollsScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.only(bottom: 100 + bottom),
                 children: [
-                  const _Header(),
-                  const SizedBox(height: 14),
+                  OrgPageHeader(
+                    title: 'Quick polls',
+                    subtitle: 'From your committees',
+                    icon: Icons.how_to_vote_rounded,
+                    bottom: _Summary(open: open.length, waiting: _polls.waiting),
+                  ),
+                  const SizedBox(height: 18),
                   if (!_polls.loaded && _polls.loading)
                     const Padding(
                       padding: EdgeInsets.only(top: 60),
-                      child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+                      child: SkeletonList(),
                     )
                   else if (_polls.failed)
                     Padding(
@@ -225,12 +286,23 @@ class _PollsScreenState extends State<PollsScreen> {
                       ),
                     )
                   else ...[
-                    if (open.isNotEmpty) ...[
+                    if (waitingList.isNotEmpty) ...[
                       const Padding(
                         padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                        child: OrgSectionTitle('Open'),
+                        child: OrgSectionTitle('Waiting for your vote'),
                       ),
-                      for (final p in open)
+                      for (final p in waitingList)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                          child: PollCard(poll: p),
+                        ),
+                    ],
+                    if (otherOpen.isNotEmpty) ...[
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(16, waitingList.isEmpty ? 0 : 8, 16, 8),
+                        child: const OrgSectionTitle('Open'),
+                      ),
+                      for (final p in otherOpen)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                           child: PollCard(poll: p),
@@ -258,55 +330,6 @@ class _PollsScreenState extends State<PollsScreen> {
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top;
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: OrgColors.header,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
-      ),
-      padding: EdgeInsets.fromLTRB(8, top + 4, 20, 22),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -14,
-            bottom: -26,
-            child: Icon(Icons.poll_rounded, size: 150, color: Colors.white.withValues(alpha: 0.08)),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              IconButton(
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(left: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Quick polls',
-                        style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800, height: 1.2)),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Questions from your committee. Your vote is secret; only the totals are shown.',
-                      style: TextStyle(color: Colors.white.withValues(alpha: 0.86), fontSize: 14, height: 1.4),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class PollCard extends StatefulWidget {
   const PollCard({super.key, required this.poll});
 
@@ -317,10 +340,11 @@ class PollCard extends StatefulWidget {
 }
 
 class _PollCardState extends State<PollCard> {
-  bool _busy = false;
+  int? _voting;
 
   Future<void> _vote(int i) async {
-    setState(() => _busy = true);
+    HapticFeedback.selectionClick();
+    setState(() => _voting = i);
     try {
       await Polls.instance.vote(widget.poll, i);
       showTopToast('Your vote is counted.', title: 'Voted');
@@ -328,7 +352,7 @@ class _PollCardState extends State<PollCard> {
       debugPrint('vote_poll: $e');
       showTopToast('Check the internet connection and try again.', title: 'Could not vote', kind: ToastKind.error);
     }
-    if (mounted) setState(() => _busy = false);
+    if (mounted) setState(() => _voting = null);
   }
 
   Future<void> _close() async {
@@ -364,25 +388,109 @@ class _PollCardState extends State<PollCard> {
     final from = repo.hasUnit(p.unitId) ? repo.unit(p.unitId).name : '';
     final counts = p.counts;
     final total = p.total ?? 0;
-    final showResults = counts != null && (!p.canVote || p.myChoice != null || !p.isOpen);
-    return OrgCard(
+    final showResults = counts != null;
+    final canTap = p.canVote && _voting == null;
+    final top = counts == null || total == 0 ? -1 : counts.reduce((a, b) => a > b ? a : b);
+    final waiting = p.waitingForMe;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: OrgColors.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: waiting ? OrgColors.brandRed.withValues(alpha: 0.45) : Colors.white,
+          width: waiting ? 1.4 : 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(color: const Color(0xFF7A3A2A).withValues(alpha: 0.07), blurRadius: 20, offset: const Offset(0, 8)),
+        ],
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Who is asking, when, and whether it is still open.
           Row(
             children: [
-              Expanded(
-                child: m.Text([if (from.isNotEmpty) from, relativeDay(p.createdAt)].join(' · '),
-                    style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: p.committee ? const Color(0xFFF7E3DF) : const Color(0xFFF6E8D3),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  p.committee ? Icons.groups_rounded : Icons.diversity_3_rounded,
+                  size: 19,
+                  color: p.committee ? OrgColors.brandRed : const Color(0xFFB07A2A),
+                ),
               ),
-              TextPill(text: _closesText(p), color: p.isOpen ? OrgColors.success : OrgColors.muted),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    m.Text(from.isEmpty ? tr('Poll') : from,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w800)),
+                    m.Text(
+                      [
+                        relativeDay(p.createdAt),
+                        if (p.createdBy != null) p.createdBy!,
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: OrgColors.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              _StatusPill(poll: p),
             ],
           ),
-          const SizedBox(height: 8),
-          m.Text(p.question, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, height: 1.35)),
           const SizedBox(height: 12),
-          for (final (i, o) in p.options.indexed)
+          m.Text(p.question, style: Lux.serif(size: 19, weight: FontWeight.w700, height: 1.3)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _Tag(
+                icon: p.committee ? Icons.groups_rounded : Icons.public_rounded,
+                text: p.committee ? 'Committee members' : 'All members',
+                color: OrgColors.muted,
+              ),
+              _Tag(
+                icon: p.openVote ? Icons.visibility_rounded : Icons.lock_rounded,
+                text: p.openVote ? 'Open vote' : 'Secret vote',
+                color: p.openVote ? OrgColors.warning : OrgColors.muted,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (!p.isOpen && counts != null) _ResultBanner(poll: p),
+          if (waiting)
             Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  const Icon(Icons.touch_app_rounded, size: 16, color: OrgColors.brandRed),
+                  const SizedBox(width: 6),
+                  Text(
+                    showResults ? 'Tap an answer to cast your vote' : 'Tap an answer to vote',
+                    style: const TextStyle(color: OrgColors.brandRed, fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+            ),
+          for (final (i, o) in p.options.indexed)
+            AnimatedSize(
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: showResults
                   ? _ResultBar(
@@ -390,100 +498,354 @@ class _PollCardState extends State<PollCard> {
                       count: counts[i],
                       total: total,
                       mine: p.myChoice == i,
-                      onTap: p.canVote && !_busy && p.myChoice != i ? () => _vote(i) : null,
+                      leading: !p.isOpen && counts[i] == top && top > 0,
+                      busy: _voting == i,
+                      names: [
+                        for (final v in p.voters ?? const <({String name, int choice})>[])
+                          if (v.choice == i) v.name,
+                      ],
+                      onTap: canTap && p.myChoice != i ? () => _vote(i) : null,
                     )
-                  : OutlinedButton(
-                      onPressed: p.canVote && !_busy ? () => _vote(i) : null,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(46),
-                        alignment: Alignment.centerLeft,
-                        side: const BorderSide(color: OrgColors.line, width: 1.4),
-                        foregroundColor: OrgColors.text,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
-                      child: m.Text(o, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
+                  : _VoteOption(
+                      label: o,
+                      busy: _voting == i,
+                      onTap: canTap ? () => _vote(i) : null,
                     ),
-            ),
-          const SizedBox(height: 2),
-          m.Text(
-            [
-              if (counts != null) total == 1 ? tr('1 vote') : tr('$total votes'),
-              if (p.eligible != null && p.eligible! > 0)
-                tr('${(total * 100 / p.eligible!).round()}% of ${p.eligible} members'),
-              if (p.myChoice != null && p.isOpen) tr('Tap another answer to change your vote'),
-              if (counts == null && p.canVote) tr('Vote to see the result'),
-            ].join(' · '),
-            style: const TextStyle(color: OrgColors.muted, fontSize: 12),
-          ),
-          if (p.canManage && p.isOpen) ...[
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: _close,
-                style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
-                icon: const Icon(Icons.lock_outline_rounded, size: 18),
-                label: const Text('Close poll'),
               ),
             ),
+          if (p.eligible != null && p.eligible! > 0 && counts != null) ...[
+            const SizedBox(height: 4),
+            _Turnout(voted: total, of: p.eligible!),
           ],
+          if (p.canManage && p.isOpen && p.committee && p.eligible != null && total < p.eligible!)
+            _ChaseVotes(poll: p),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: m.Text(
+                  [
+                    if (p.myChoice != null && p.myChoice! < p.options.length)
+                      '${tr('Your vote')}: ${p.options[p.myChoice!]}',
+                    if (counts != null && (p.eligible == null || p.eligible == 0))
+                      total == 1 ? tr('1 vote') : tr('$total votes'),
+                    if (counts == null && p.canVote) tr('Vote to see the result'),
+                    if (p.myChoice != null && p.isOpen) tr('Tap another answer to change it'),
+                  ].join(' · '),
+                  style: const TextStyle(color: OrgColors.muted, fontSize: 12, height: 1.35),
+                ),
+              ),
+              if (p.canManage && p.isOpen)
+                TextButton.icon(
+                  onPressed: _close,
+                  style: TextButton.styleFrom(
+                    foregroundColor: OrgColors.brandRed,
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
+                  icon: const Icon(Icons.lock_outline_rounded, size: 16),
+                  label: const Text('Close poll', style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+            ],
+          ),
         ],
       ),
     );
   }
 }
 
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.poll});
+
+  final Poll poll;
+
+  @override
+  Widget build(BuildContext context) {
+    final open = poll.isOpen;
+    final color = open ? OrgColors.success : OrgColors.muted;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(open ? Icons.schedule_rounded : Icons.lock_rounded, size: 13, color: color),
+          const SizedBox(width: 4),
+          m.Text(_closesText(poll), style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w800)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Tag extends StatelessWidget {
+  const _Tag({required this.icon, required this.text, required this.color});
+
+  final IconData icon;
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: OrgColors.line),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 4),
+          Text(text, style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+}
+
+/// An answer before results are shown: a row with a round tick box.
+class _VoteOption extends StatelessWidget {
+  const _VoteOption({required this.label, required this.busy, this.onTap});
+
+  final String label;
+  final bool busy;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: busy ? const Color(0xFFFDF1EF) : Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: busy ? OrgColors.brandRed.withValues(alpha: 0.55) : OrgColors.line,
+              width: busy ? 1.5 : 1.3,
+            ),
+          ),
+          child: Row(
+            children: [
+              busy
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2.2, color: OrgColors.brandRed),
+                    )
+                  : Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: onTap == null ? OrgColors.line : OrgColors.muted, width: 2),
+                      ),
+                    ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: m.Text(label,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: OrgColors.text)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// An answer with its share of the votes: the answer and its percentage on
+/// one line, a slim rounded bar under it. Your answer is red with a tick;
+/// the winner of a closed poll is green. In an open vote, the names follow.
 class _ResultBar extends StatelessWidget {
-  const _ResultBar({required this.label, required this.count, required this.total, required this.mine, this.onTap});
+  const _ResultBar({
+    required this.label,
+    required this.count,
+    required this.total,
+    required this.mine,
+    required this.leading,
+    required this.busy,
+    required this.names,
+    this.onTap,
+  });
 
   final String label;
   final int count;
   final int total;
   final bool mine;
+  final bool leading;
+  final bool busy;
+  final List<String> names;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final share = total == 0 ? 0.0 : count / total;
-    final color = mine ? OrgColors.brandRed : OrgColors.muted;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        height: 46,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: mine ? OrgColors.brandRed : OrgColors.line, width: mine ? 1.6 : 1.2),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          children: [
-            FractionallySizedBox(
-              widthFactor: share.clamp(0.0, 1.0),
-              heightFactor: 1,
-              child: ColoredBox(color: color.withValues(alpha: mine ? 0.14 : 0.1)),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(
-                children: [
-                  if (mine) ...[
-                    const Icon(Icons.check_circle_rounded, color: OrgColors.brandRed, size: 18),
+    final accent = mine ? OrgColors.brandRed : (leading ? OrgColors.success : const Color(0xFF9C8C83));
+    final tint = mine ? const Color(0xFFFDF1EF) : (leading ? const Color(0xFFF1F8F3) : Colors.white);
+    final edge = mine
+        ? OrgColors.brandRed.withValues(alpha: 0.55)
+        : (leading ? OrgColors.success.withValues(alpha: 0.5) : OrgColors.line);
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+      decoration: BoxDecoration(
+        color: tint,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: edge, width: mine || leading ? 1.5 : 1.2),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    // Your answer gets a filled tick; the others an empty ring
+                    // you can tap to move your vote.
+                    SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: busy
+                          ? const CircularProgressIndicator(strokeWidth: 2.2, color: OrgColors.brandRed)
+                          : mine
+                              ? const Icon(Icons.check_circle_rounded, size: 20, color: OrgColors.brandRed)
+                              : leading
+                                  ? const Icon(Icons.emoji_events_rounded, size: 19, color: OrgColors.success)
+                                  : Container(
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: onTap == null ? OrgColors.line : const Color(0xFFBFB1A8),
+                                          width: 2,
+                                        ),
+                                      ),
+                                    ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: m.Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: OrgColors.text,
+                          fontWeight: mine || leading ? FontWeight.w800 : FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    m.Text('${(share * 100).round()}%',
+                        style: TextStyle(color: accent, fontSize: 15, fontWeight: FontWeight.w800)),
                     const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: m.Text('$count',
+                          style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.w800)),
+                    ),
                   ],
-                  Expanded(
-                    child: m.Text(label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 14.5, fontWeight: mine ? FontWeight.w800 : FontWeight.w600)),
+                ),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: SizedBox(
+                    height: 6,
+                    child: Stack(
+                      children: [
+                        const Positioned.fill(child: ColoredBox(color: Color(0xFFF0E6DE))),
+                        TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0, end: share.clamp(0.0, 1.0)),
+                          duration: const Duration(milliseconds: 650),
+                          curve: Curves.easeOutCubic,
+                          builder: (context, v, _) => FractionallySizedBox(
+                            widthFactor: v,
+                            heightFactor: 1,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: accent,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  m.Text('${(share * 100).round()}%  ($count)',
-                      style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w800)),
+                ),
+                if (names.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(top: 1),
+                        child: Icon(Icons.person_rounded, size: 14, color: OrgColors.muted),
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: m.Text(names.join(', '),
+                            style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, height: 1.35)),
+                      ),
+                    ],
+                  ),
                 ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "5 of 12 voted", with a thin bar.
+class _Turnout extends StatelessWidget {
+  const _Turnout({required this.voted, required this.of});
+
+  final int voted;
+  final int of;
+
+  @override
+  Widget build(BuildContext context) {
+    final share = of == 0 ? 0.0 : (voted / of).clamp(0.0, 1.0);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          m.Text(tr('$voted of $of voted'),
+              style: const TextStyle(color: OrgColors.text, fontSize: 12.5, fontWeight: FontWeight.w700)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: share,
+                minHeight: 5,
+                backgroundColor: const Color(0xFFEDE3DB),
+                color: OrgColors.brandRed,
               ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 8),
+          m.Text('${(share * 100).round()}%', style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
+        ],
       ),
     );
   }
@@ -571,13 +933,24 @@ class _OpenPollBannerState extends State<OpenPollBanner> {
 // ------------------------------------------------------------------- form
 
 class NewPollForm extends StatefulWidget {
-  const NewPollForm({super.key});
+  const NewPollForm({super.key, this.unitId, this.committee = false});
+
+  /// The committee asking; the secretary's own by default.
+  final String? unitId;
+
+  /// Start with "committee members only" picked.
+  final bool committee;
 
   @override
   State<NewPollForm> createState() => _NewPollFormState();
 }
 
 class _NewPollFormState extends State<NewPollForm> {
+  static const _presets = <(String, List<String>)>[
+    ('Yes / No', ['Yes', 'No']),
+    ('Yes / No / Not sure', ['Yes', 'No', 'Not sure']),
+    ('Agree / Disagree', ['Agree', 'Disagree']),
+  ];
   static const _durations = <(String, Duration)>[
     ('1 day', Duration(days: 1)),
     ('3 days', Duration(days: 3)),
@@ -586,9 +959,24 @@ class _NewPollFormState extends State<NewPollForm> {
 
   final _question = TextEditingController();
   final List<TextEditingController> _options = [TextEditingController(), TextEditingController()];
-  Duration _openFor = const Duration(days: 3);
+  Duration? _openFor = const Duration(days: 3);
+  DateTime? _closesOn;
+  late bool _committee = widget.committee && _unit.level != OrgLevel.branch;
+  bool _openVote = false;
   bool _saving = false;
-  String? _error;
+  String? _questionError;
+  String? _optionsError;
+
+  @override
+  void initState() {
+    super.initState();
+    _question.addListener(_refresh);
+    for (final c in _options) {
+      c.addListener(_refresh);
+    }
+  }
+
+  void _refresh() => setState(() {});
 
   @override
   void dispose() {
@@ -599,23 +987,77 @@ class _NewPollFormState extends State<NewPollForm> {
     super.dispose();
   }
 
-  Future<void> _save() async {
-    final q = _question.text.trim();
-    final opts = [for (final c in _options) if (c.text.trim().isNotEmpty) c.text.trim()];
-    if (q.length < 3) {
-      setState(() => _error = 'Write the question.');
-      return;
+  OrgUnit get _unit => widget.unitId == null ? OrgSession.instance.unit : OrgRepository.instance.unit(widget.unitId!);
+
+  DateTime get _closesAt => _closesOn ?? DateTime.now().add(_openFor ?? const Duration(days: 3));
+
+  List<String> get _answers => [for (final c in _options) if (c.text.trim().isNotEmpty) c.text.trim()];
+
+  void _usePreset(List<String> answers) {
+    HapticFeedback.selectionClick();
+    for (final c in _options) {
+      c.dispose();
     }
-    if (opts.length < 2) {
-      setState(() => _error = 'Give at least two answers.');
+    _options
+      ..clear()
+      ..addAll([
+        for (final a in answers) TextEditingController(text: tr(a))..addListener(_refresh),
+      ]);
+    setState(() => _optionsError = null);
+  }
+
+  void _addOption() {
+    setState(() => _options.add(TextEditingController()..addListener(_refresh)));
+  }
+
+  void _removeOption(int i) {
+    setState(() => _options.removeAt(i).dispose());
+  }
+
+  Future<void> _pickClose() async {
+    final now = DateTime.now();
+    final day = await showDatePicker(
+      context: context,
+      initialDate: _closesAt,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 60)),
+    );
+    if (day == null || !mounted) return;
+    final time = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 21, minute: 0));
+    if (time == null) return;
+    final at = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+    if (at.isBefore(now.add(const Duration(minutes: 30)))) {
+      if (mounted) showOrgSnack(context, 'Pick a time at least half an hour from now.');
       return;
     }
     setState(() {
-      _error = null;
-      _saving = true;
+      _closesOn = at;
+      _openFor = null;
     });
+  }
+
+  Future<void> _save() async {
+    final q = _question.text.trim();
+    final opts = _answers;
+    setState(() {
+      _questionError = q.length < 3 ? 'Write the question.' : null;
+      _optionsError = opts.length < 2
+          ? 'Give at least two answers.'
+          : opts.toSet().length != opts.length
+              ? 'Two answers are the same.'
+              : null;
+    });
+    if (_questionError != null || _optionsError != null) return;
+    setState(() => _saving = true);
     try {
-      await Polls.instance.start(question: q, options: opts, openFor: _openFor);
+      await Polls.instance.start(
+        question: q,
+        options: opts,
+        openFor: _closesAt.difference(DateTime.now()),
+        unitId: _unit.id,
+        committee: _committee,
+        openVote: _openVote,
+      );
     } catch (e) {
       debugPrint('start poll: $e');
       if (mounted) {
@@ -625,13 +1067,25 @@ class _NewPollFormState extends State<NewPollForm> {
       return;
     }
     if (!mounted) return;
-    showTopToast('Members can vote now.', title: 'Poll started');
+    HapticFeedback.mediumImpact();
+    showTopToast(
+      _committee ? 'Committee members have been told and can vote now.' : 'Members can vote now.',
+      title: 'Poll started',
+    );
     Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    final unit = OrgSession.instance.unit;
+    final unit = _unit;
+    final seats = {for (final s in unit.seats) s.memberId}.length;
+    final branch = unit.level == OrgLevel.branch;
+    final answers = _answers;
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    final who = _committee
+        ? tr('$seats committee members can vote and will be notified')
+        : tr('Every member in ${unit.name} and below can vote');
+
     return Scaffold(
       backgroundColor: OrgColors.background,
       appBar: AppBar(
@@ -640,93 +1094,576 @@ class _NewPollFormState extends State<NewPollForm> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('New poll', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
-            Text('For everyone in ${unit.name}', style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+            Text('New poll', style: Lux.serif(size: 20, weight: FontWeight.w700)),
+            Text(unit.name, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
           ],
         ),
       ),
       body: ListView(
-        padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + MediaQuery.paddingOf(context).bottom),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
+          // 1. The question.
+          const _StepTitle(n: 1, title: 'Ask a question'),
           TextField(
             controller: _question,
             minLines: 2,
             maxLines: 4,
             maxLength: 300,
             textCapitalization: TextCapitalization.sentences,
-            decoration: orgInput('Question', icon: Icons.help_outline_rounded),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            decoration: orgInput('Question', hint: 'e.g. Shall we hold the protest march on Friday?').copyWith(
+              errorText: trn(_questionError),
+              alignLabelWithHint: true,
+            ),
           ),
-          const SizedBox(height: 6),
-          const Text('Answers', style: TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
+
+          // 2. The answers.
+          const SizedBox(height: 10),
+          const _StepTitle(n: 2, title: 'Answers'),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final (label, list) in _presets) ...[
+                  ActionChip(
+                    avatar: const Icon(Icons.bolt_rounded, size: 16, color: OrgColors.brandRed),
+                    label: Text(label),
+                    onPressed: () => _usePreset(list),
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: OrgColors.line),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    labelStyle: const TextStyle(color: OrgColors.text, fontWeight: FontWeight.w700, fontSize: 13),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
           for (final (i, c) in _options.indexed)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Row(
                 children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(color: Color(0xFFF7E3DF), shape: BoxShape.circle),
+                    child: m.Text('${i + 1}',
+                        style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w800, fontSize: 13)),
+                  ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: TextField(
                       controller: c,
                       maxLength: 80,
                       textCapitalization: TextCapitalization.sentences,
-                      decoration: orgInput('Answer ${i + 1}').copyWith(counterText: ''),
+                      decoration: orgInput(tr('Answer ${i + 1}')).copyWith(counterText: '', isDense: true),
                     ),
                   ),
                   if (_options.length > 2)
                     IconButton(
                       tooltip: tr('Remove'),
-                      onPressed: () => setState(() => _options.removeAt(i).dispose()),
+                      onPressed: () => _removeOption(i),
                       icon: const Icon(Icons.close_rounded, color: OrgColors.muted),
                     ),
                 ],
               ),
             ),
+          if (_optionsError != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 38, bottom: 4),
+              child: Text(_optionsError!, style: const TextStyle(color: OrgColors.brandRed, fontSize: 12.5)),
+            ),
           if (_options.length < 6)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                onPressed: () => setState(() => _options.add(TextEditingController())),
+                onPressed: _addOption,
                 style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
                 icon: const Icon(Icons.add_rounded),
                 label: const Text('Add an answer'),
               ),
             ),
-          const SizedBox(height: 10),
-          const Text('Open for', style: TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
+
+          // 3. Who votes.
+          if (!branch) ...[
+            const SizedBox(height: 10),
+            const _StepTitle(n: 3, title: 'Who votes?'),
+            _AudienceChoice(
+              icon: Icons.groups_rounded,
+              title: 'Committee members only',
+              detail: tr('$seats people on ${unit.name}'),
+              selected: _committee,
+              onTap: () => setState(() => _committee = true),
+            ),
+            const SizedBox(height: 8),
+            _AudienceChoice(
+              icon: Icons.diversity_3_rounded,
+              title: 'All members below',
+              detail: tr('Every member in ${unit.name} and the committees and branches under it'),
+              selected: !_committee,
+              onTap: () => setState(() {
+                _committee = false;
+                _openVote = false;
+              }),
+            ),
+            if (_committee) ...[
+              const SizedBox(height: 8),
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: _openVote ? OrgColors.warning : OrgColors.line),
+                ),
+                child: SwitchListTile(
+                  value: _openVote,
+                  onChanged: (v) => setState(() => _openVote = v),
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: OrgColors.brandRed,
+                  secondary: Icon(_openVote ? Icons.visibility_rounded : Icons.lock_rounded,
+                      color: _openVote ? OrgColors.warning : OrgColors.muted),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  title: const Text('Open vote', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text('Committee members see who voted for what, like a show of hands.',
+                      style: TextStyle(fontSize: 12.5, color: OrgColors.muted)),
+                ),
+              ),
+            ],
+          ],
+
+          // 4. When it closes.
+          const SizedBox(height: 18),
+          _StepTitle(n: branch ? 3 : 4, title: 'Closes'),
           Wrap(
             spacing: 8,
+            runSpacing: 8,
             children: [
               for (final (label, d) in _durations)
-                ChoiceChip(
-                  label: Text(label),
-                  selected: _openFor == d,
-                  onSelected: (_) => setState(() => _openFor = d),
-                  selectedColor: OrgColors.brandRed,
-                  backgroundColor: Colors.white,
-                  labelStyle: TextStyle(color: _openFor == d ? Colors.white : OrgColors.text, fontWeight: FontWeight.w600),
-                  side: BorderSide(color: _openFor == d ? OrgColors.brandRed : OrgColors.line),
-                  showCheckmark: false,
-                ),
+                _choice(label, _closesOn == null && _openFor == d, () => setState(() {
+                      _openFor = d;
+                      _closesOn = null;
+                    })),
+              _choice(
+                _closesOn == null ? 'Pick a date' : '${formatDayMonth(_closesOn!)}, ${formatTime(_closesOn!)}',
+                _closesOn != null,
+                _pickClose,
+                icon: Icons.event_rounded,
+              ),
             ],
           ),
-          if (_error != null) ...[
-            const SizedBox(height: 10),
-            Text(_error!, style: const TextStyle(color: OrgColors.brandRed)),
-          ],
-          const SizedBox(height: 18),
-          FilledButton.icon(
-            onPressed: _saving ? null : _save,
-            style: orgFilledButton,
-            icon: _saving
-                ? const SizedBox(
-                    width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
-                : const Icon(Icons.send_rounded),
-            label: const Text('Start the poll'),
+          const SizedBox(height: 6),
+          m.Text(
+            '${tr('Voting closes')} ${formatDate(_closesAt)}, ${formatTime(_closesAt)}',
+            style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
+          ),
+
+          // How it will look.
+          const SizedBox(height: 22),
+          Row(
+            children: [
+              const Icon(Icons.visibility_outlined, size: 16, color: OrgColors.muted),
+              const SizedBox(width: 6),
+              Text('How members will see it',
+                  style: Lux.serif(size: 15, weight: FontWeight.w600, color: OrgColors.muted)),
+            ],
           ),
           const SizedBox(height: 8),
-          const Text('Votes are secret. You will see only the totals.',
-              textAlign: TextAlign.center, style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: OrgColors.card,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: OrgColors.line, style: BorderStyle.solid),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                m.Text(
+                  _question.text.trim().isEmpty ? tr('Your question') : _question.text.trim(),
+                  style: Lux.serif(
+                    size: 17,
+                    weight: FontWeight.w700,
+                    color: _question.text.trim().isEmpty ? OrgColors.muted : OrgColors.text,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _Tag(
+                      icon: _committee ? Icons.groups_rounded : Icons.public_rounded,
+                      text: _committee ? 'Committee members' : 'All members',
+                      color: OrgColors.muted,
+                    ),
+                    _Tag(
+                      icon: _openVote ? Icons.visibility_rounded : Icons.lock_rounded,
+                      text: _openVote ? 'Open vote' : 'Secret vote',
+                      color: _openVote ? OrgColors.warning : OrgColors.muted,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                for (final a in (answers.isEmpty ? [tr('Answer 1'), tr('Answer 2')] : answers))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: _VoteOption(label: a, busy: false),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: Container(
+        padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + bottom),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(color: const Color(0xFF7A3A2A).withValues(alpha: 0.08), blurRadius: 16, offset: const Offset(0, -4)),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Icon(_committee ? Icons.notifications_active_rounded : Icons.people_alt_rounded,
+                    size: 16, color: OrgColors.muted),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: m.Text(who, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _saving ? null : _save,
+                style: orgFilledButton,
+                icon: _saving
+                    ? const SizedBox(
+                        width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
+                    : const Icon(Icons.how_to_vote_rounded),
+                label: const Text('Start the poll'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _choice(String label, bool selected, VoidCallback onTap, {IconData? icon}) => ChoiceChip(
+        avatar: icon == null ? null : Icon(icon, size: 16, color: selected ? Colors.white : OrgColors.muted),
+        label: Text(label),
+        selected: selected,
+        onSelected: (_) => onTap(),
+        selectedColor: OrgColors.brandRed,
+        backgroundColor: Colors.white,
+        labelStyle: TextStyle(color: selected ? Colors.white : OrgColors.text, fontWeight: FontWeight.w700),
+        side: BorderSide(color: selected ? OrgColors.brandRed : OrgColors.line),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        showCheckmark: false,
+      );
+}
+
+/// "① Ask a question" over each part of the form.
+class _StepTitle extends StatelessWidget {
+  const _StepTitle({required this.n, required this.title});
+
+  final int n;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 24,
+            height: 24,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(color: OrgColors.brandRed, shape: BoxShape.circle),
+            child: m.Text('$n', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5)),
+          ),
+          const SizedBox(width: 10),
+          Text(title, style: Lux.serif(size: 18, weight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+}
+
+class _AudienceChoice extends StatelessWidget {
+  const _AudienceChoice({
+    required this.icon,
+    required this.title,
+    required this.detail,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String detail;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? const Color(0xFFFDF1EF) : Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: selected ? OrgColors.brandRed : OrgColors.line, width: selected ? 1.6 : 1),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, color: selected ? OrgColors.brandRed : OrgColors.muted),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+                    const SizedBox(height: 2),
+                    m.Text(detail, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, height: 1.3)),
+                  ],
+                ),
+              ),
+              Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                  color: selected ? OrgColors.brandRed : OrgColors.muted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Under the header: how many polls are open and how many wait for you.
+class _Summary extends StatelessWidget {
+  const _Summary({required this.open, required this.waiting});
+
+  final int open;
+  final int waiting;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget chip(IconData icon, String text, {bool strong = false}) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: strong ? Colors.white : Colors.white.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16, color: strong ? OrgColors.brandRed : Colors.white),
+              const SizedBox(width: 6),
+              m.Text(text,
+                  style: TextStyle(
+                    color: strong ? OrgColors.brandRed : Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  )),
+            ],
+          ),
+        );
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        chip(Icons.how_to_vote_rounded, tr('$open open')),
+        if (waiting > 0) chip(Icons.touch_app_rounded, tr('$waiting waiting for your vote'), strong: true)
+        else chip(Icons.lock_rounded, tr('Votes are secret unless marked open')),
+      ],
+    );
+  }
+}
+
+/// On a closed poll: what was decided.
+class _ResultBanner extends StatelessWidget {
+  const _ResultBanner({required this.poll});
+
+  final Poll poll;
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = poll.counts ?? const <int>[];
+    final total = poll.total ?? 0;
+    final top = counts.isEmpty ? 0 : counts.reduce((a, b) => a > b ? a : b);
+    final winners = [for (final (i, c) in counts.indexed) if (c == top) i];
+    final String text;
+    final Color color;
+    if (total == 0) {
+      text = tr('No one voted');
+      color = OrgColors.muted;
+    } else if (winners.length > 1) {
+      text = tr('Tie between ${[for (final i in winners) poll.options[i]].join(' and ')}');
+      color = OrgColors.warning;
+    } else {
+      text = tr('Decided: ${poll.options[winners.first]} ($top of $total votes)');
+      color = OrgColors.success;
+    }
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(14)),
+      child: Row(
+        children: [
+          Icon(total == 0 ? Icons.remove_circle_outline_rounded : Icons.emoji_events_rounded, color: color, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: m.Text(text, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 13.5)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// For the secretary of an open committee poll: who hasn't voted, and a
+/// reminder to them.
+class _ChaseVotes extends StatefulWidget {
+  const _ChaseVotes({required this.poll});
+
+  final Poll poll;
+
+  @override
+  State<_ChaseVotes> createState() => _ChaseVotesState();
+}
+
+class _ChaseVotesState extends State<_ChaseVotes> {
+  List<String>? _names;
+  bool _open = false;
+  bool _loading = false;
+  bool _reminding = false;
+
+  Future<void> _toggle() async {
+    setState(() => _open = !_open);
+    if (_open && _names == null) {
+      setState(() => _loading = true);
+      try {
+        final n = await Polls.instance.pending(widget.poll);
+        if (mounted) setState(() => _names = n);
+      } catch (e) {
+        debugPrint('poll_pending: $e');
+      }
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _remind() async {
+    setState(() => _reminding = true);
+    try {
+      final n = await Polls.instance.remind(widget.poll);
+      showTopToast(n == 1 ? '1 member was reminded.' : '$n members were reminded.', title: 'Reminder sent');
+    } catch (e) {
+      debugPrint('remind_poll: $e');
+      showTopToast('Check the internet connection and try again.', title: 'Could not send', kind: ToastKind.error);
+    }
+    if (mounted) setState(() => _reminding = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.poll;
+    final left = (p.eligible ?? 0) - (p.total ?? 0);
+    final reminded = p.remindedAt;
+    return Container(
+      margin: const EdgeInsets.only(top: 4, bottom: 6),
+      decoration: BoxDecoration(color: OrgColors.background, borderRadius: BorderRadius.circular(14)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: _toggle,
+                  borderRadius: BorderRadius.circular(14),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.hourglass_bottom_rounded, size: 16, color: OrgColors.warning),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: m.Text(tr('$left not voted yet'),
+                              style: const TextStyle(
+                                  color: OrgColors.text, fontWeight: FontWeight.w800, fontSize: 13)),
+                        ),
+                        Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                            size: 20, color: OrgColors.muted),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: p.canRemindNow
+                    ? FilledButton.tonalIcon(
+                        onPressed: _reminding ? null : _remind,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFF7E3DF),
+                          foregroundColor: OrgColors.brandRed,
+                          visualDensity: VisualDensity.compact,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        icon: _reminding
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: OrgColors.brandRed))
+                            : const Icon(Icons.notifications_active_rounded, size: 16),
+                        label: const Text('Remind', style: TextStyle(fontWeight: FontWeight.w800)),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: m.Text(
+                          tr('Reminded ${formatTime(reminded!)}'),
+                          style: const TextStyle(color: OrgColors.muted, fontSize: 12),
+                        ),
+                      ),
+              ),
+            ],
+          ),
+          if (_open)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: _loading
+                  ? const LinearProgressIndicator(minHeight: 2, color: OrgColors.brandRed)
+                  : Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final n in _names ?? const <String>[])
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: OrgColors.line),
+                            ),
+                            child: m.Text(n, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                          ),
+                      ],
+                    ),
+            ),
         ],
       ),
     );

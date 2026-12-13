@@ -78,7 +78,7 @@ class _OrgProfileScreenState extends State<OrgProfileScreen> {
           final memberId = session.memberId;
           if (memberId != null && memberId != _loadedFor) _load(memberId);
 
-          return ListView(
+          return PullToRefreshList(
             key: ValueKey(unit.id),
             padding: const EdgeInsets.only(bottom: 130),
             children: [

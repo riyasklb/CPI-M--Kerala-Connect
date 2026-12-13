@@ -298,7 +298,7 @@ class _LocalIssuesScreenState extends State<LocalIssuesScreen> {
                   if (!_store.loaded && _store.loading)
                     const Padding(
                       padding: EdgeInsets.only(top: 60),
-                      child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+                      child: SkeletonList(),
                     )
                   else if (_store.failed)
                     Padding(

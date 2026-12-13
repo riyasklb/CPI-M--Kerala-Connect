@@ -16,10 +16,11 @@ import '../../app_features.dart';
 import '../../home/visitor/district_identity.dart';
 import '../data/party_strength.dart';
 import 'circular_compose_screen.dart';
+import 'polls_screen.dart';
 import 'reports_screen.dart';
 import 'task_list_screen.dart';
 
-enum CommitteeTab { structure, members, meetings, tasks, circulars }
+enum CommitteeTab { structure, members, meetings, polls, tasks, circulars }
 
 /// One committee or branch: where it sits, who is on it, its meetings and tasks.
 class CommitteeDetailScreen extends StatelessWidget {
@@ -36,6 +37,7 @@ class CommitteeDetailScreen extends StatelessWidget {
         CommitteeTab.structure => 'Structure',
         CommitteeTab.members => 'Members',
         CommitteeTab.meetings => 'Meetings',
+        CommitteeTab.polls => 'Polls',
         CommitteeTab.tasks => 'Tasks',
         CommitteeTab.circulars => 'Circulars',
       };
@@ -48,6 +50,7 @@ class CommitteeDetailScreen extends StatelessWidget {
       if (unit.level != OrgLevel.branch) CommitteeTab.structure,
       CommitteeTab.members,
       if (AppFeatures.meetings) CommitteeTab.meetings,
+      CommitteeTab.polls,
       if (AppFeatures.tasks) CommitteeTab.tasks,
       if (OrgSession.instance.receivesCirculars) CommitteeTab.circulars,
     ];
@@ -91,6 +94,7 @@ class CommitteeDetailScreen extends StatelessWidget {
                           CommitteeTab.structure => _StructureTab(unit: unit),
                           CommitteeTab.members => _MembersTab(unit: unit),
                           CommitteeTab.meetings => _MeetingsTab(unit: unit),
+                          CommitteeTab.polls => _PollsTab(unit: unit),
                           CommitteeTab.tasks => _TasksTab(unit: unit),
                           CommitteeTab.circulars => _CircularsTab(unit: unit),
                         },
@@ -919,6 +923,89 @@ class _MeetingsTab extends StatelessWidget {
               child: MeetingTile(meeting: m),
             ),
       ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------- Polls
+
+/// The committee's polls: committee-only questions and polls for everyone
+/// below. The secretary starts one here.
+class _PollsTab extends StatefulWidget {
+  const _PollsTab({required this.unit});
+
+  final OrgUnit unit;
+
+  @override
+  State<_PollsTab> createState() => _PollsTabState();
+}
+
+class _PollsTabState extends State<_PollsTab> {
+  final _polls = Polls.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _polls.load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unit = widget.unit;
+    final runs = OrgSession.instance.runs(unit.id);
+    return ListenableBuilder(
+      listenable: _polls,
+      builder: (context, _) {
+        final list = _polls.ofUnit(unit.id);
+        final open = list.where((p) => p.isOpen).toList();
+        final closed = list.where((p) => !p.isOpen).toList();
+        return RefreshIndicator(
+          color: OrgColors.brandRed,
+          onRefresh: _polls.load,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: _tabPadding(context),
+            children: [
+              if (runs) ...[
+                FilledButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => NewPollForm(unitId: unit.id, committee: unit.level != OrgLevel.branch),
+                  )),
+                  style: orgFilledButton,
+                  icon: const Icon(Icons.how_to_vote_rounded),
+                  label: const Text('Ask the committee'),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'A quick vote among committee members, or among all members below.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: OrgColors.muted, fontSize: 12.5),
+                ),
+                const SizedBox(height: 20),
+              ],
+              if (!_polls.loaded && _polls.loading)
+                const SkeletonList(count: 2)
+              else if (list.isEmpty)
+                const EmptyHint(icon: Icons.poll_outlined, message: 'No polls in this committee yet.')
+              else ...[
+                if (open.isNotEmpty) ...[
+                  const OrgSectionTitle('Open'),
+                  const SizedBox(height: 10),
+                  for (final p in open)
+                    Padding(padding: const EdgeInsets.only(bottom: 12), child: PollCard(poll: p)),
+                ],
+                if (closed.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  const OrgSectionTitle('Closed'),
+                  const SizedBox(height: 10),
+                  for (final p in closed)
+                    Padding(padding: const EdgeInsets.only(bottom: 12), child: PollCard(poll: p)),
+                ],
+              ],
+            ],
+          ),
+        );
+      },
     );
   }
 }

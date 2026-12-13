@@ -143,7 +143,7 @@ class _DuplicateVotersScreenState extends State<DuplicateVotersScreen> {
         if (groups == null && !_failed)
           const Padding(
             padding: EdgeInsets.only(top: 50),
-            child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+            child: SkeletonList(),
           )
         else if (_failed)
           OrgCard(

@@ -409,7 +409,7 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
         if (jobs == null)
           const Padding(
             padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+            child: SkeletonList(),
           )
         else if (jobs.isEmpty)
           const EmptyHint(icon: Icons.inbox_outlined, message: 'Nothing uploaded yet.')

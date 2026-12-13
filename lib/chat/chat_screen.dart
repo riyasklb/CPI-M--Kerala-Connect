@@ -284,7 +284,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Widget _messages() {
     if (_chat.loading && _chat.messages.isEmpty) {
-      return const Center(child: CircularProgressIndicator(color: OrgColors.brandRed));
+      return const SkeletonList(padding: EdgeInsets.all(16));
     }
     if (_chat.messages.isEmpty) {
       final group = _chat.summary?.isGroup ?? false;

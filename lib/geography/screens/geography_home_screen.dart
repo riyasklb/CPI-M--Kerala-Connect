@@ -80,7 +80,7 @@ class _GeographyHomeScreenState extends State<GeographyHomeScreen> {
                       if (!_repo.loaded && !_failed)
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 40),
-                          child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+                          child: SkeletonList(),
                         )
                       else if (_failed && !_repo.loaded)
                         OrgCard(

@@ -5,12 +5,18 @@ import '../data/org_api.dart';
 import '../data/org_models.dart';
 import '../data/org_repository.dart';
 import '../org_routes.dart';
+import 'report_tree_screen.dart';
 import '../widgets/community_totals.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
 
+/// Secretaries' reports from everything below, as a tree.
 void openReports(BuildContext context, String unitId) => Navigator.of(context)
-    .push(MaterialPageRoute<void>(builder: (_) => ReportsScreen(unitId: unitId)));
+    .push(MaterialPageRoute<void>(builder: (_) => ReportTreeScreen(unitId: unitId)));
+
+/// Every meeting in the tree by date, with attendance and decisions.
+void openMeetingReports(BuildContext context, String unitId) => Navigator.of(context)
+    .push(MaterialPageRoute<void>(builder: (_) => MeetingReportsScreen(unitId: unitId)));
 
 void openAnalysis(BuildContext context, String unitId) => Navigator.of(context)
     .push(MaterialPageRoute<void>(builder: (_) => AnalysisScreen(unitId: unitId)));
@@ -105,23 +111,23 @@ Widget _failed(String message, VoidCallback retry) => Padding(
 
 const Widget _spinner = Padding(
   padding: EdgeInsets.only(top: 60),
-  child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+  child: SkeletonList(),
 );
 
 // ============================================================ reports
 
 /// Every meeting report in the secretary's tree, by date: attendance,
 /// decisions, and the committees below that gave no report.
-class ReportsScreen extends StatefulWidget {
-  const ReportsScreen({super.key, required this.unitId});
+class MeetingReportsScreen extends StatefulWidget {
+  const MeetingReportsScreen({super.key, required this.unitId});
 
   final String unitId;
 
   @override
-  State<ReportsScreen> createState() => _ReportsScreenState();
+  State<MeetingReportsScreen> createState() => _ReportsScreenState();
 }
 
-class _ReportsScreenState extends State<ReportsScreen> {
+class _ReportsScreenState extends State<MeetingReportsScreen> {
   _Period _period = _Period.month;
   ReportSummary? _data;
   String? _error;
@@ -160,7 +166,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Meeting reports', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+            const Text('Meetings', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
             Text('${unit.name} ${tr('and below')}', style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
           ],
         ),

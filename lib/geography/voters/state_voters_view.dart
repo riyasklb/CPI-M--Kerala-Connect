@@ -177,7 +177,7 @@ class _StateVotersViewState extends State<StateVotersView> {
                       )
                     : const Padding(
                         padding: EdgeInsets.symmetric(vertical: 40),
-                        child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+                        child: SkeletonList(),
                       ))
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

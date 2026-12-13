@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../data/org_api.dart';
+import 'skeleton.dart';
 
 /// Community make-up and job-through-the-party in a committee's tree, as
 /// totals only: no names, small groups combined, small counts hidden.
@@ -38,9 +39,7 @@ class _CommunityTotalsCardState extends State<CommunityTotalsCard> {
           future: _future,
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) {
-              return const PaperCard(
-                child: SizedBox(height: 60, child: Center(child: CircularProgressIndicator(color: Pal.red))),
-              );
+              return const SkeletonBlock(height: 170);
             }
             if (snap.hasError) {
               return PaperCard(child: Text('${snap.error}', style: const TextStyle(color: Pal.muted)));

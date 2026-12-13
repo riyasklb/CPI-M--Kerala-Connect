@@ -168,7 +168,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
             else if (all == null)
               const Padding(
                 padding: EdgeInsets.only(top: 60),
-                child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+                child: SkeletonList(),
               )
             else if (shown.isEmpty)
               EmptyHint(

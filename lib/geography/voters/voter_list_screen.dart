@@ -332,7 +332,7 @@ class _VotersTabState extends State<_VotersTab> with AutomaticKeepAliveClientMix
     if (_loading) {
       return const Padding(
         padding: EdgeInsets.all(24),
-        child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+        child: SkeletonList(),
       );
     }
     if (_voters.isEmpty) {
@@ -890,7 +890,7 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
           else if (shown == null)
             const Padding(
               padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+              child: SkeletonList(),
             )
           else if (shown.isEmpty)
             const EmptyHint(icon: Icons.home_outlined, message: 'No families match.')

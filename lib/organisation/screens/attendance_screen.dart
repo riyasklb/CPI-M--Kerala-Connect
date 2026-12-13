@@ -136,7 +136,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               ),
             )
           : roll == null
-              ? const Center(child: CircularProgressIndicator(color: OrgColors.brandRed))
+              ? const SkeletonList()
               : ListView(
                   padding: EdgeInsets.fromLTRB(16, 4, 16, 24 + bottom),
                   children: [

@@ -226,7 +226,7 @@ class _BirthdaysScreenState extends State<BirthdaysScreen> {
         builder: (context, _) {
           final s = Birthdays.instance;
           if (!s.loaded) {
-            return const Center(child: CircularProgressIndicator(color: OrgColors.brandRed));
+            return const SkeletonList(padding: EdgeInsets.all(16));
           }
           return ListView(
             padding: EdgeInsets.fromLTRB(16, 4, 16, 24 + MediaQuery.paddingOf(context).bottom),

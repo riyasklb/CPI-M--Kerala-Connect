@@ -103,7 +103,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 if (!service.loaded && service.loading)
                   const Padding(
                     padding: EdgeInsets.only(top: 80),
-                    child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+                    child: SkeletonList(),
                   )
                 else if (chats.isEmpty)
                   Padding(

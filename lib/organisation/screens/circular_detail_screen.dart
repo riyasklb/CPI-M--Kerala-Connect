@@ -557,7 +557,7 @@ class _HistoryTabState extends State<_HistoryTab> {
           );
         }
         if (!snap.hasData) {
-          return const Center(child: CircularProgressIndicator(color: OrgColors.brandRed, strokeWidth: 2.5));
+          return const SkeletonList(padding: EdgeInsets.all(16));
         }
         final (versions, events) = snap.data!;
         // The n-th edit (oldest first) replaced the n-th stored version.

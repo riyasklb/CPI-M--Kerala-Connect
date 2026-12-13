@@ -284,7 +284,7 @@ class _ShareKitScreenState extends State<ShareKitScreen> {
                   if (!_kit.loaded && _kit.loading)
                     const Padding(
                       padding: EdgeInsets.only(top: 60),
-                      child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+                      child: SkeletonList(),
                     )
                   else if (_kit.failed)
                     _Empty(

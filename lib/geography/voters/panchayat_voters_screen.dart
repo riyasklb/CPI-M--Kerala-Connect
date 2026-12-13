@@ -138,7 +138,7 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
                     if (booths == null && !_failed)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 60),
-                        child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+                        child: SkeletonList(),
                       )
                     else if (booths == null)
                       OrgCard(

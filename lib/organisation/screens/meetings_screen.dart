@@ -90,7 +90,7 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
           final bottom = MediaQuery.paddingOf(context).bottom;
           return Stack(
             children: [
-              ListView(
+              PullToRefreshList(
                 padding: EdgeInsets.only(bottom: 110 + bottom),
                 children: [
                   _Header(

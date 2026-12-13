@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
+import '../data/org_api.dart' show MeetingOverview;
 import '../data/org_models.dart';
 import '../data/org_repository.dart';
 import '../data/org_session.dart';
@@ -11,6 +12,8 @@ import '../utils/org_format.dart';
 import 'record_minutes_screen.dart';
 import '../widgets/meeting_attendance.dart';
 import '../widgets/move_meeting.dart';
+import '../widgets/meeting_report_card.dart';
+import '../widgets/report_kit.dart';
 import '../../l10n/l10n.dart';
 
 /// A single meeting: agenda, minutes, and the decisions taken with how far
@@ -73,8 +76,18 @@ class MeetingDetailScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _FlowSteps(meeting: meeting, done: progress.done, total: progress.total),
+                        ListenableBuilder(
+                          listenable: OverviewStore.instance,
+                          builder: (context, _) => _FlowSteps(
+                            meeting: meeting,
+                            done: progress.done,
+                            total: progress.total,
+                            report: OverviewStore.instance.of(meeting.id),
+                            hasParent: unit.parentId != null,
+                          ),
+                        ),
                         const SizedBox(height: 16),
+                        if (meeting.isHeld) MeetingReportCard(key: ValueKey('rep-${meeting.id}'), meeting: meeting),
                         MeetingAttendancePanel(key: ValueKey('att-${meeting.id}'), meeting: meeting),
                         if (!meeting.isHeld) ...[
                           if (isSecretary)
@@ -351,23 +364,42 @@ class _HeaderChip extends StatelessWidget {
 /// Scheduled → Minutes → Decisions → Follow-up, ticked off as the meeting
 /// moves along.
 class _FlowSteps extends StatelessWidget {
-  const _FlowSteps({required this.meeting, required this.done, required this.total});
+  const _FlowSteps({
+    required this.meeting,
+    required this.done,
+    required this.total,
+    required this.report,
+    required this.hasParent,
+  });
 
   final Meeting meeting;
   final int done;
   final int total;
+  final MeetingOverview? report;
+  final bool hasParent;
 
   @override
   Widget build(BuildContext context) {
     final held = meeting.isHeld;
     final steps = [
       (label: 'Scheduled', detail: formatDayMonth(meeting.startsAt), state: 2),
-      (label: 'Minutes', detail: held ? 'Recorded' : 'Pending', state: held ? 2 : 1),
       (
-        label: 'Decisions',
-        detail: held ? '$total taken' : '–',
-        state: held ? (total > 0 ? 2 : 1) : 0,
+        label: 'Minutes',
+        detail: held ? '$total ${total == 1 ? 'decision' : 'decisions'}' : 'Pending',
+        state: held ? 2 : 1,
       ),
+      if (hasParent)
+        (
+          label: 'Report',
+          detail: report != null ? report!.health.label : (held ? 'To write' : '–'),
+          state: report != null ? 2 : (held ? 1 : 0),
+        )
+      else
+        (
+          label: 'Decisions',
+          detail: held ? '$total taken' : '–',
+          state: held ? (total > 0 ? 2 : 1) : 0,
+        ),
       (
         label: 'Follow-up',
         detail: total == 0 ? '–' : '$done of $total done',

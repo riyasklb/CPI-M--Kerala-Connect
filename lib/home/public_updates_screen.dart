@@ -126,7 +126,7 @@ Widget? publicLoadState(String emptyMessage, {required bool isEmpty, IconData? i
   if (c.isLoading || !c.hasLoaded && !c.failed) {
     return const Padding(
       padding: EdgeInsets.all(40),
-      child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+      child: SkeletonList(),
     );
   }
   if (c.failed) {

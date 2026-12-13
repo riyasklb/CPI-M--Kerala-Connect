@@ -221,7 +221,7 @@ class _PlaceAccessScreenState extends State<PlaceAccessScreen> {
             if (grants == null && !_failed)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 40),
-                child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+                child: SkeletonList(),
               )
             else if (grants == null)
               OrgCard(
