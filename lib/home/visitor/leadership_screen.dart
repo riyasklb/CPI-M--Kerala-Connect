@@ -949,16 +949,16 @@ class DocumentTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: const Color(0xFFFFFDF9),
+        borderRadius: BorderRadius.circular(18),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           onTap: () => openLink(context, doc.url),
           child: Container(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: OrgColors.line),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFE6DCCB), width: 0.8),
             ),
             child: Row(
               children: [
@@ -967,13 +967,9 @@ class DocumentTile extends StatelessWidget {
                   height: 50,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(8),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0xFFD01414), Color(0xFF8E0606)],
-                    ),
+                    color: const Color(0xFFF0E9DD),
                   ),
-                  child: Icon(documentIcon(doc.kind), color: Colors.white, size: 20),
+                  child: Icon(documentIcon(doc.kind), color: const Color(0xFF8A6526), size: 20),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -983,10 +979,10 @@ class DocumentTile extends StatelessWidget {
                       Text(
                         tr(documentKindLabel(doc.kind)).toUpperCase(),
                         style: const TextStyle(
-                          color: OrgColors.brandRed,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.6,
+                          color: Color(0xFFA98142),
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.4,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -995,9 +991,11 @@ class DocumentTile extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: OrgColors.text,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
+                          fontFamily: 'Fraunces',
+                          fontFamilyFallback: ['NotoSerifMalayalam', 'NotoSansMalayalam'],
+                          color: Color(0xFF1A1412),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
                           height: 1.3,
                         ),
                       ),
@@ -1005,7 +1003,7 @@ class DocumentTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
-                const Icon(Icons.arrow_outward_rounded, size: 18, color: OrgColors.muted),
+                const Icon(Icons.north_east_rounded, size: 14, color: Color(0xFFB3A89D)),
               ],
             ),
           ),

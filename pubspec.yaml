@@ -65,3 +65,17 @@ flutter:
           weight: 600
         - asset: assets/fonts/NotoSansMalayalam-Bold.ttf
           weight: 700
+    # Fraunces and Noto Serif Malayalam (SIL Open Font License, see
+    # assets/fonts/OFL-Fraunces.txt): serif for headings.
+    - family: Fraunces
+      fonts:
+        - asset: assets/fonts/Fraunces-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Fraunces-SemiBold.ttf
+          weight: 600
+    - family: NotoSerifMalayalam
+      fonts:
+        - asset: assets/fonts/NotoSerifMalayalam-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSerifMalayalam-SemiBold.ttf
+          weight: 600

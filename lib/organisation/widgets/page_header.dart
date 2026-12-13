@@ -42,6 +42,15 @@ class OrgPageHeader extends StatelessWidget {
         children: [
           Row(
             children: [
+              // Opened as a page (from Home or the Party tab): a way back.
+              if (Navigator.of(context).canPop()) ...[
+                IconButton(
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  style: IconButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.12)),
+                  icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                ),
+                const SizedBox(width: 6),
+              ],
               Container(
                 width: 46,
                 height: 46,

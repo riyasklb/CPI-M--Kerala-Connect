@@ -2,7 +2,7 @@
 // the main tables in ml_strings.dart. Keys are the English text exactly as
 // shown; a key already in ml_strings.dart must not be repeated here.
 
-const Map<String, String> geoExact = {
+final Map<String, String> geoExact = {
   // Roll upload
   'Upload roll PDFs': 'വോട്ടർ പട്ടിക PDF അപ്‌ലോഡ്',
   'Choose roll PDFs': 'പട്ടിക PDF-കൾ തിരഞ്ഞെടുക്കുക',
@@ -622,7 +622,7 @@ const Map<String, String> geoExact = {
   'Tell the person who gave you access about any problem in your area': 'മേഖലയിലെ ഏത് പ്രശ്നവും അനുമതി നൽകിയ ആളെ അറിയിക്കുക',
 };
 
-const Map<String, String> geoPatterns = {
+final Map<String, String> geoPatterns = {
   'All {0} voters': '{0} — എല്ലാ വോട്ടർമാരും',
   '{#0} constituencies': '{#0} മണ്ഡലങ്ങൾ',
   'Local body · {0}': 'തദ്ദേശ സ്ഥാപനം · {0}',

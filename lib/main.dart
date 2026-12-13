@@ -34,7 +34,10 @@ import 'organisation/screens/meetings_screen.dart';
 import 'organisation/screens/organisation_hub_screen.dart';
 import 'organisation/screens/polls_screen.dart' show OpenPollBanner;
 import 'organisation/screens/share_kit_screen.dart' show openShareKit;
-import 'organisation/screens/study_library_screen.dart' show openStudyLibrary;
+import 'organisation/screens/study_library_screen.dart' show openStudyLibrary, StudyLibraryScreen;
+import 'home/member_home_screen.dart';
+import 'home/media_hub_screen.dart';
+import 'home/party_style.dart' show openAsPage;
 import 'organisation/screens/tasks_screen.dart';
 import 'organisation/utils/org_format.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -81,7 +84,21 @@ class CpimApp extends StatelessWidget {
         fontFamily: 'Inter',
         // Inter has no Malayalam letters; Noto Sans Malayalam draws them.
         fontFamilyFallback: const ['NotoSansMalayalam'],
-        scaffoldBackgroundColor: const Color(0xFFF6EDED),
+        scaffoldBackgroundColor: const Color(0xFFF5F0E8),
+        // Page titles in the serif used across the app.
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFFF5F0E8),
+          surfaceTintColor: Colors.transparent,
+          foregroundColor: Color(0xFF1A1412),
+          titleTextStyle: TextStyle(
+            fontFamily: 'Fraunces',
+            fontFamilyFallback: ['NotoSerifMalayalam', 'NotoSansMalayalam'],
+            fontSize: 21,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF1A1412),
+          ),
+        ),
+        dividerTheme: const DividerThemeData(color: Color(0xFFE6DCCB), thickness: 0.6),
       ),
       builder: (context, child) => LanguageScope(child: child!),
       home: const AppGate(),
@@ -235,24 +252,20 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
   void _goToTab(int index) => setState(() => _selectedNavIndex = index);
 
   /// A member's tabs, in order; the bottom bar and the pages follow this.
+  /// One tab per module. Meetings, tasks, circulars and chats live inside
+  /// the Party tab (chats also from the icon on Home).
   static List<String> get _memberTabs => [
         'Home',
         'Party',
         // Voter lists and house visits, for people with booths or wards.
         if (GeoRepository.instance.hasAccess) 'Voters',
-        if (AppFeatures.meetings) 'Meetings',
-        // Secretaries keep Circulars here and reach Tasks from the Party tab;
-        // everyone else gets Tasks in this slot.
-        if (OrgSession.instance.receivesCirculars)
-          'Circulars'
-        else if (AppFeatures.tasks)
-          'Tasks',
-        if (AppFeatures.chat) 'Chats',
+        'Study',
+        'Media',
       ];
 
   /// Members: their meetings (or, with meetings off, the public programmes).
   void _openMeetingsOrEvents() =>
-      AppFeatures.meetings ? _goToTab(_memberTabs.indexOf('Meetings')) : _openEvents();
+      AppFeatures.meetings ? openAsPage(context, const OrgMeetingsScreen()) : _openEvents();
 
   bool get _isGuest => _session.isGuest;
 
@@ -297,7 +310,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
     return Scaffold(
       // Home keeps its blush; the Party, Circulars and Chats tabs sit on
       // warm ivory.
-      backgroundColor: _selectedNavIndex == 0 ? _bgBlush : const Color(0xFFF7F1E8),
+      backgroundColor: _selectedNavIndex == 0 && _isGuest ? _bgBlush : const Color(0xFFF7F2EA),
       body: Stack(
         children: [
           // Subtle bottom skyline watermark behind the floating nav bar
@@ -321,9 +334,20 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
           ),
 
           // Scrollable body: Home here; the other tabs come from lib/organisation.
-          if (_selectedNavIndex != 0)
+          if (_selectedNavIndex == 0 && !_isGuest && _session.memberId != null)
+            Positioned.fill(
+              child: HomeDashboard(
+                onOpenTab: (t) {
+                  final i = _memberTabs.indexOf(t);
+                  if (i >= 0) _goToTab(i);
+                },
+              ),
+            )
+          else if (_selectedNavIndex != 0)
             Positioned.fill(
               child: StatusBarScrim(
+                light: !_isGuest &&
+                    _memberTabs[_selectedNavIndex.clamp(0, _memberTabs.length - 1)] != 'Voters',
                 // Rebuild when someone signs in or out.
                 child: ListenableBuilder(
                   listenable: Listenable.merge([_session, GeoRepository.instance]),
@@ -1553,10 +1577,9 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
       : switch (_memberTabs[index.clamp(0, _memberTabs.length - 1)]) {
         'Party' => const OrganisationHubScreen(),
         'Voters' => const VotersTab(),
-        'Meetings' => const OrgMeetingsScreen(),
-        'Chats' => const ChatListScreen(),
-        'Tasks' => const OrgTasksScreen(),
-        _ => const CircularsScreen(),
+        'Study' => const StudyLibraryScreen(),
+        'Media' => const MediaHubScreen(),
+        _ => const OrganisationHubScreen(),
       };
 
   Widget _buildFloatingBottomNav() {
@@ -1584,10 +1607,8 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                   'Home' => Icons.home_rounded,
                   'Party' => Icons.account_tree_rounded,
                   'Voters' => Icons.how_to_vote_rounded,
-                  'Meetings' => Icons.event_note_rounded,
-                  'Tasks' => Icons.assignment_turned_in_rounded,
-                  'Chats' => Icons.forum_rounded,
-                  _ => Icons.mark_email_unread_rounded,
+                  'Study' => Icons.menu_book_rounded,
+                  _ => Icons.campaign_rounded,
                 },
                 label: t,
               ),
@@ -1599,9 +1620,9 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF7A1010).withOpacity(0.12),
-            blurRadius: 22,
-            offset: const Offset(0, 8),
+            color: const Color(0xFF2A1A10).withOpacity(0.10),
+            blurRadius: 30,
+            offset: const Offset(0, 12),
           ),
         ],
       ),
@@ -1622,13 +1643,13 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Colors.white.withOpacity(0.86),
-                  const Color(0xFFF8EEEE).withOpacity(0.80),
+                  const Color(0xFFFFFDF9).withOpacity(0.92),
+                  const Color(0xFFFBF7F0).withOpacity(0.90),
                 ],
               ),
               border: Border.all(
-                color: Colors.white.withOpacity(0.95),
-                width: 1.3,
+                color: const Color(0xFFE6DCCB),
+                width: 0.8,
               ),
             ),
                 ),
@@ -1655,40 +1676,14 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                         AnimatedContainer(
                           duration: const Duration(milliseconds: 240),
                           curve: Curves.easeOutCubic,
-                          height: 47,
-                          // Wide enough for the label (long Malayalam
-                          // labels), never wider than the tab's slot.
-                          constraints: BoxConstraints(minWidth: 54, maxWidth: slot.maxWidth - 2),
+                          height: 42,
+                          // A pill filling most of the tab's slot.
+                          width: slot.maxWidth - 6,
                           padding: const EdgeInsets.symmetric(horizontal: 7),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(23),
-                            gradient: isSelected
-                                ? const RadialGradient(
-                                    center: Alignment(-0.2, -0.5),
-                                    radius: 1.1,
-                                    colors: [
-                                      Color(0xFFFF3030),
-                                      Color(0xFFF00A0A),
-                                      Color(0xFFC80202),
-                                    ],
-                                  )
-                                : null,
-                            boxShadow: isSelected
-                                ? [
-                                    BoxShadow(
-                                      color: const Color(0xFFFF1A1A)
-                                          .withOpacity(0.65),
-                                      blurRadius: 18,
-                                      spreadRadius: 2,
-                                    ),
-                                    BoxShadow(
-                                      color: const Color(0xFFFF0000)
-                                          .withOpacity(0.28),
-                                      blurRadius: 34,
-                                      spreadRadius: 8,
-                                    ),
-                                  ]
-                                : null,
+                            borderRadius: BorderRadius.circular(21),
+                            // The selected tab: a dark ink pill.
+                            color: isSelected ? const Color(0xFF1A1412) : null,
                           ),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -1702,19 +1697,15 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                                 return Badge(
                                 isLabelVisible: count > 0,
                                 label: Text(count > 99 ? '99+' : '$count'),
-                                backgroundColor: isSelected
-                                    ? Colors.white
-                                    : const Color(0xFFD50F0F),
-                                textColor: isSelected
-                                    ? const Color(0xFFD50F0F)
-                                    : Colors.white,
+                                backgroundColor: const Color(0xFFD50F0F),
+                                textColor: Colors.white,
                                 offset: const Offset(9, -5),
                                 child: Icon(
                                   item.icon,
                                   size: 23,
                                   color: isSelected
-                                      ? Colors.white
-                                      : const Color(0xFF5B5F66),
+                                      ? const Color(0xFFF3E6CF)
+                                      : const Color(0xFF8A7F76),
                                 ),
                               );
                               }),
@@ -1727,10 +1718,10 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                                 softWrap: false,
                                 style: TextStyle(
                                   color: isSelected
-                                      ? Colors.white
-                                      : const Color(0xFF1E1F22),
+                                      ? const Color(0xFFF3E6CF)
+                                      : const Color(0xFF6E645C),
                                   fontSize: 9.8,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                                   height: 1.1,
                                 ),
                               ),
@@ -1743,7 +1734,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                           bottom: 0,
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 240),
-                            width: isSelected ? 24 : 0,
+                            width: 0,
                             height: 3,
                             decoration: BoxDecoration(
                               color: const Color(0xFFD50F0F),

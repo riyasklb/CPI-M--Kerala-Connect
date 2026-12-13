@@ -66,10 +66,10 @@ class CommitteeDetailScreen extends StatelessWidget {
               children: [
                 _CommitteeHeader(unit: unit),
                 TabBar(
-                  labelColor: OrgColors.brandRed,
+                  labelColor: const Color(0xFFF3E6CF),
                   unselectedLabelColor: OrgColors.muted,
                   indicator: BoxDecoration(
-                    color: OrgColors.brandRed.withValues(alpha: 0.10),
+                    color: const Color(0xFF1A1412),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   indicatorSize: TabBarIndicatorSize.tab,
@@ -78,7 +78,6 @@ class CommitteeDetailScreen extends StatelessWidget {
                   labelPadding: const EdgeInsets.symmetric(horizontal: 16),
                   isScrollable: true,
                   tabAlignment: TabAlignment.start,
-                  dividerColor: Colors.transparent,
                   labelStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
                   unselectedLabelStyle:
                       const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
@@ -221,9 +220,11 @@ class _CommitteeHeader extends StatelessWidget {
                       child: Text(
                         unit.name,
                         style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
+                          fontFamily: 'Fraunces',
+                          fontFamilyFallback: ['NotoSerifMalayalam', 'NotoSansMalayalam'],
+                          color: Color(0xFFFBF5EC),
+                          fontSize: 26,
+                          fontWeight: FontWeight.w600,
                           height: 1.15,
                         ),
                       ),
@@ -658,10 +659,11 @@ class _MembersTab extends StatelessWidget {
                     ? showMemberForm(context, branchId: unit.id)
                     : showAddToCommitteeSheet(context, unit),
                 style: FilledButton.styleFrom(
-                  backgroundColor: OrgColors.brandRed,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  backgroundColor: const Color(0xFF1A1412),
+                  foregroundColor: const Color(0xFFF3E6CF),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                  shape: const StadiumBorder(),
+                  textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                 ),
                 icon: Icon(isBranch ? Icons.person_add_alt_1_rounded : Icons.group_add_rounded, size: 18),
                 label: Text(isBranch ? 'Add member' : 'Add to committee'),
@@ -730,7 +732,7 @@ class _OfficeBearers extends StatelessWidget {
                       ? LinearGradient(
                           begin: Alignment.centerLeft,
                           end: Alignment.centerRight,
-                          colors: [OrgColors.brandRed.withValues(alpha: 0.07), Colors.white],
+                          colors: [const Color(0xFFF3EAD8).withValues(alpha: 0.7), const Color(0xFFFFFDF9)],
                         )
                       : null,
                   border: i == seats.length - 1
@@ -748,10 +750,10 @@ class _OfficeBearers extends StatelessWidget {
                           Text(
                             s.role.labelAt(unit.level).toUpperCase(),
                             style: TextStyle(
-                              color: s.role == CommitteeRole.secretary ? OrgColors.brandRed : const Color(0xFFB7832F),
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.7,
+                              color: const Color(0xFFA98142),
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.4,
                             ),
                           ),
                           Text(
@@ -795,8 +797,11 @@ class _CallButton extends StatelessWidget {
     return IconButton(
       tooltip: tr('Call'),
       onPressed: () => contactMember(context, member, ContactMethod.call),
-      style: IconButton.styleFrom(backgroundColor: OrgColors.brandRed.withValues(alpha: 0.08)),
-      icon: const Icon(Icons.call_rounded, color: OrgColors.brandRed, size: 20),
+      style: IconButton.styleFrom(
+        backgroundColor: const Color(0xFFFFFDF9),
+        side: const BorderSide(color: Color(0xFFE6DCCB), width: 0.8),
+      ),
+      icon: const Icon(Icons.call_outlined, color: Color(0xFF1A1412), size: 18),
     );
   }
 }

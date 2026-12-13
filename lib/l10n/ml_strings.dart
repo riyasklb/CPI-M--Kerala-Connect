@@ -177,7 +177,7 @@ _Pattern _compile(String source, String target) {
 // ---------------------------------------------------------------- patterns
 // Specific patterns first; the general ones at the end.
 
-const Map<String, String> _patterns = {
+final Map<String, String> _patterns = {
   ...geoPatterns,
   // Quick polls & birthdays
   'Sent to {0} committees': '{0} കമ്മിറ്റികൾക്ക് അയച്ചു',
@@ -611,7 +611,58 @@ const Map<String, String> _patterns = {
 
 // ------------------------------------------------------------- exact strings
 
-const Map<String, String> _exact = {
+final Map<String, String> _exact = {
+  // Home and module tabs
+  'in this branch': 'ഈ ബ്രാഞ്ചിൽ',
+  'on the committee': 'കമ്മിറ്റിയിൽ',
+  'Your work': 'നിങ്ങളുടെ പ്രവർത്തനം',
+  'Voters': 'വോട്ടർമാർ',
+  'Study': 'പഠനം',
+  'Media': 'മീഡിയ',
+  'Meetings, tasks, circulars, members': 'യോഗങ്ങൾ, ജോലികൾ, സർക്കുലറുകൾ, അംഗങ്ങൾ',
+  'Meetings, tasks, circulars, members, reports': 'യോഗങ്ങൾ, ജോലികൾ, സർക്കുലറുകൾ, അംഗങ്ങൾ, റിപ്പോർട്ടുകൾ',
+  'Booths, houses and families': 'ബൂത്തുകൾ, വീടുകൾ, കുടുംബങ്ങൾ',
+  'News, posters and videos to share': 'വാർത്ത, പങ്കിടാൻ പോസ്റ്ററുകളും വീഡിയോകളും',
+  'From the party': 'പാർട്ടിയിൽ നിന്ന്',
+  'Next programme': 'അടുത്ത പരിപാടി',
+  'task due this week': 'ജോലി ഈ ആഴ്ച',
+  'tasks due this week': 'ജോലികൾ ഈ ആഴ്ച',
+  'more due this week': 'കൂടി ഈ ആഴ്ച',
+  'Tap to update how it is going': 'പുരോഗതി അറിയിക്കാൻ തൊടുക',
+  'Given to you': 'നിങ്ങൾക്ക് ലഭിച്ചവ',
+  'circular to act on': 'സർക്കുലർ നടപ്പാക്കാൻ',
+  'circulars to act on': 'സർക്കുലറുകൾ നടപ്പാക്കാൻ',
+  'Nothing waiting for you today.': 'ഇന്ന് നിങ്ങൾക്കായി ഒന്നും കാത്തിരിക്കുന്നില്ല.',
+  'News, programmes and posters to share': 'വാർത്ത, പരിപാടികൾ, പങ്കിടാൻ പോസ്റ്ററുകൾ',
+  'Read, and post for your area': 'വായിക്കുക, നിങ്ങളുടെ പ്രദേശത്തിനായി പോസ്റ്റ് ചെയ്യുക',
+  'Public events': 'പൊതു പരിപാടികൾ',
+  'coming up': 'വരുന്നു',
+  'Speeches and party channels': 'പ്രസംഗങ്ങളും പാർട്ടി ചാനലുകളും',
+  'Gallery of programmes': 'പരിപാടികളുടെ ഗാലറി',
+  'Posters & videos to share': 'പങ്കിടാൻ പോസ്റ്ററുകളും വീഡിയോകളും',
+  'Ready for WhatsApp, Facebook and Instagram': 'വാട്സ്ആപ്പ്, ഫേസ്ബുക്ക്, ഇൻസ്റ്റഗ്രാം എന്നിവയ്ക്ക് തയ്യാർ',
+  'Your committee and everything below it': 'നിങ്ങളുടെ കമ്മിറ്റിയും താഴെയുള്ള എല്ലാം',
+  'Meetings & work': 'യോഗങ്ങളും ജോലിയും',
+  'Calendar and minutes': 'കലണ്ടറും മിനിറ്റ്സും',
+  'open': 'ബാക്കി',
+  'Write and follow up': 'എഴുതുക, തുടർനടപടി',
+  'to act on': 'നടപ്പാക്കാൻ',
+  'To every secretary, or a chosen group': 'എല്ലാ സെക്രട്ടറിമാർക്കും, അല്ലെങ്കിൽ തിരഞ്ഞെടുത്ത കൂട്ടത്തിന്',
+  'People': 'ആളുകൾ',
+  'to contact': 'ബന്ധപ്പെടാൻ',
+  'Committee and branch groups': 'കമ്മിറ്റി, ബ്രാഞ്ച് ഗ്രൂപ്പുകൾ',
+  'unread': 'വായിക്കാത്തവ',
+  'Members’ voice': 'അംഗങ്ങളുടെ ശബ്ദം',
+  'open from members': 'അംഗങ്ങളിൽ നിന്ന് ബാക്കി',
+  'waiting for your vote': 'നിങ്ങളുടെ വോട്ട് കാത്തിരിക്കുന്നു',
+  'open to follow up': 'തുടർനടപടിക്ക് ബാക്കി',
+  'Open committee': 'കമ്മിറ്റി തുറക്കുക',
+  'Further down': 'കൂടുതൽ താഴേക്ക്',
+  'On the rolls': 'പട്ടികയിൽ',
+  'Branch meetings and general body': 'ബ്രാഞ്ച് യോഗങ്ങളും ജനറൽ ബോഡിയും',
+  'Nothing given to you': 'നിങ്ങൾക്ക് ഒന്നും നൽകിയിട്ടില്ല',
+  'Your branch group': 'നിങ്ങളുടെ ബ്രാഞ്ച് ഗ്രൂപ്പ്',
+  'Next': 'അടുത്തത്',
   // Party Organisation, phase 1
   'decision': 'തീരുമാനം',
   'meeting without a report': 'യോഗത്തിന് റിപ്പോർട്ടില്ല',
@@ -2928,7 +2979,7 @@ const Map<String, String> _exact = {
 
 // ------------------------------------------------- names and places (by word)
 
-const Map<String, String> _words = {
+final Map<String, String> _words = {
   // Initials
   'K.': 'കെ.', 'P.': 'പി.', 'M.': 'എം.', 'C.': 'സി.', 'T.': 'ടി.',
   'V.': 'വി.', 'A.': 'എ.', 'N.': 'എൻ.', 'S.': 'എസ്.', 'E.': 'ഇ.',

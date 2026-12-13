@@ -2,13 +2,13 @@ import 'package:flutter/material.dart' hide Text;
 
 import 'l10n.dart';
 
-const Color _red = Color(0xFFB80A0A);
+const Color _red = Color(0xFF1A1412);
 
 /// Bottom sheet to choose English or Malayalam.
 Future<void> showLanguagePicker(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: const Color(0xFFF6EDED),
+    backgroundColor: const Color(0xFFF5F0E8),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -36,7 +36,7 @@ class _LanguageSheet extends StatelessWidget {
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE0CACA),
+                  color: const Color(0xFFD9CDBB),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),

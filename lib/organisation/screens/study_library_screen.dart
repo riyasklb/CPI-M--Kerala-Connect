@@ -14,6 +14,7 @@ import '../data/org_models.dart';
 import '../data/org_repository.dart';
 import '../data/org_session.dart';
 import '../org_ui.dart';
+import '../../home/party_style.dart';
 import '../utils/org_format.dart';
 import '../widgets/top_toast.dart';
 
@@ -236,9 +237,9 @@ class _StudyLibraryScreenState extends State<StudyLibraryScreen> {
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: OrgColors.background,
+        backgroundColor: Pal.ivory,
         floatingActionButton: _lib.canPost
             ? FloatingActionButton.extended(
                 onPressed: () => Navigator.of(context).push(
@@ -271,7 +272,12 @@ class _StudyLibraryScreenState extends State<StudyLibraryScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.only(bottom: 100 + bottom),
                 children: [
-                  const _Header(),
+                  LightHeader(
+                    title: tr('Party study'),
+                    subtitle: tr('Classes, documents, books'),
+                    icon: Icons.menu_book_rounded,
+                    color: Pal.study,
+                  ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                     child: TextField(
@@ -365,14 +371,16 @@ class _StudyLibraryScreenState extends State<StudyLibraryScreen> {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: ChoiceChip(
-        avatar: s == null ? null : Icon(s.icon, size: 17, color: selected ? Colors.white : OrgColors.brandRed),
+        avatar: s == null ? null : Icon(s.icon, size: 16, color: selected ? const Color(0xFFF3E6CF) : Pal.muted),
         label: Text(label),
         selected: selected,
         onSelected: (_) => setState(() => _section = s),
-        selectedColor: OrgColors.brandRed,
-        backgroundColor: Colors.white,
-        labelStyle: TextStyle(color: selected ? Colors.white : OrgColors.text, fontWeight: FontWeight.w600),
-        side: BorderSide(color: selected ? OrgColors.brandRed : OrgColors.line),
+        selectedColor: Pal.ink,
+        backgroundColor: Pal.paper,
+        shape: const StadiumBorder(),
+        labelStyle: TextStyle(
+            color: selected ? const Color(0xFFF3E6CF) : Pal.ink, fontWeight: FontWeight.w500, fontSize: 13),
+        side: BorderSide(color: selected ? Pal.ink : Pal.line, width: 0.8),
         showCheckmark: false,
       ),
     );
@@ -460,13 +468,10 @@ class _ItemTile extends StatelessWidget {
                 height: 56,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8),
-                  gradient: const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0xFFD01414), Color(0xFF8E0606)],
-                  ),
+                  color: Pal.study.withValues(alpha: 0.10),
+                  border: Border.all(color: Pal.study.withValues(alpha: 0.22)),
                 ),
-                child: Icon(item.section.icon, color: Colors.white, size: 21),
+                child: Icon(item.section.icon, color: Pal.study, size: 21),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -477,8 +482,7 @@ class _ItemTile extends StatelessWidget {
                       children: [
                         Text(
                           tr(item.section.label).toUpperCase(),
-                          style: const TextStyle(
-                              color: OrgColors.brandRed, fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.6),
+                          style: Pal.eyebrow(color: Pal.gold, size: 9.5),
                         ),
                         if (!item.isPublished) ...[
                           const SizedBox(width: 6),

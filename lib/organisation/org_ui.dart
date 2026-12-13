@@ -12,7 +12,7 @@ class OrgColors {
 
   static const Color brandRed = Color(0xFFB80A0A);
   static const Color deepRed = Color(0xFF7A0404);
-  static const Color background = Color(0xFFF7F1E8);
+  static const Color background = Color(0xFFF5F0E8);
   static const Color cardTop = Color(0xFFFFFDF9);
   static const Color card = Color(0xFFFBF6EE);
   static const Color line = Color(0xFFEADCC4);
@@ -25,7 +25,9 @@ class OrgColors {
   static const LinearGradient header = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF5D0000), Color(0xFF8E0606), Color(0xFFB80A0A)],
+    // Deep warm ink with a hint of party red: headers stay strong without
+    // the screen turning red.
+    colors: [Color(0xFF1F1614), Color(0xFF33201C), Color(0xFF4E1D17)],
   );
 }
 
@@ -613,9 +615,12 @@ class ProgressLine extends StatelessWidget {
 /// Fades in a red band behind the status bar once the content under it has
 /// scrolled, so the clock and battery icons never sit on top of text.
 class StatusBarScrim extends StatefulWidget {
-  const StatusBarScrim({super.key, required this.child});
+  const StatusBarScrim({super.key, required this.child, this.light = false});
 
   final Widget child;
+
+  /// Ivory instead of the dark header colour (for the light module tabs).
+  final bool light;
 
   @override
   State<StatusBarScrim> createState() => _StatusBarScrimState();
@@ -651,8 +656,13 @@ class _StatusBarScrimState extends State<StatusBarScrim> {
             child: AnimatedOpacity(
               opacity: _visible ? 1 : 0,
               duration: const Duration(milliseconds: 150),
-              child: const DecoratedBox(
-                decoration: BoxDecoration(gradient: OrgColors.header),
+              child: DecoratedBox(
+                decoration: widget.light
+                    ? const BoxDecoration(
+                        color: Color(0xF2F7F2EA),
+                        border: Border(bottom: BorderSide(color: Color(0xFFEDE3D3), width: 0.6)),
+                      )
+                    : const BoxDecoration(gradient: OrgColors.header),
               ),
             ),
           ),

@@ -22,7 +22,6 @@ import 'circulars_screen.dart';
 import 'committee_detail_screen.dart';
 import 'level_list_screen.dart';
 import 'member_home_screen.dart';
-import 'members_directory_screen.dart';
 import 'public_issues_screen.dart';
 import 'org_search_screen.dart';
 import 'task_list_screen.dart';
@@ -32,6 +31,11 @@ import '../../home/visitor/explore_org_screen.dart' show ExploreOrganisationScre
 import 'local_issues_screen.dart';
 import 'polls_screen.dart';
 import 'birthdays_screen.dart';
+import 'meetings_screen.dart';
+import 'tasks_screen.dart';
+import '../../chat/chat_list_screen.dart';
+import '../../chat/chat_service.dart';
+import '../../home/party_style.dart';
 import 'complaints_screen.dart';
 import 'reports_screen.dart';
 
@@ -74,9 +78,9 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
     final repo = OrgRepository.instance;
     final session = OrgSession.instance;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: SystemUiOverlayStyle.dark,
       child: ListenableBuilder(
-        listenable: Listenable.merge([repo, session, GeoRepository.instance, MemberIssues.instance, Polls.instance]),
+        listenable: Listenable.merge([repo, session, GeoRepository.instance, MemberIssues.instance, Polls.instance, ChatService.instance]),
         builder: (context, _) {
           // Secretaries: count members' open local issues for the tile.
           final issues = MemberIssues.instance..forgetIfOtherUser();
@@ -118,222 +122,218 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
           var step = 0;
           Widget reveal(Widget child) => FadeSlideIn(index: step++, child: child);
 
-          // Red behind the top of the list, so pulling down past the top
-          // (iOS bounce) shows header colour instead of a pale gap.
-          return DecoratedBox(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: [0, 0.18, 0.18],
-                colors: [Lux.wine, Lux.wine, Color(0x00000000)],
-              ),
-            ),
+          final upcomingMine = upcoming.length;
+          final lateBelow = overdueInScope().length;
+          final current = session.receivesCirculars
+              ? repo.circularsTo(unit.id).where((c) => daysFromToday(c.dueBy) >= 0).length
+              : 0;
+          final chats = ChatService.instance.totalUnread;
+          final openIssues = MemberIssues.instance.openToUs;
+          return ColoredBox(
+            color: Pal.ivory,
             child: ListView(
               key: ValueKey(unit.id),
               padding: const EdgeInsets.only(bottom: 130),
               children: [
-                _DashboardHeader(unit: unit, subtree: subtree),
+                LightHeader(
+                  title: tr('Party'),
+                  subtitle: runsIt ? tr('Your committee and everything below it') : unit.name,
+                  trailing: HairlineButton(
+                    icon: Icons.search_rounded,
+                    tooltip: tr('Search'),
+                    onTap: () => Navigator.of(context)
+                        .push(MaterialPageRoute<void>(builder: (_) => const OrgSearchScreen())),
+                  ),
+                ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (session.receivesCirculars) ...[
-                        reveal(_SectionHead(
-                          eyebrow: 'From the State Committee',
-                          title: 'Circulars',
-                          action: 'All circulars',
-                          onAction: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(builder: (_) => const CircularsScreen()),
-                          ),
-                        )),
-                        const SizedBox(height: 10),
-                        reveal(office ? const _OfficeCircularCard() : _MyCircularsCard(unit: unit)),
-                        const SizedBox(height: 22),
+                      reveal(_CommitteeSummary(unit: unit, subtree: subtree)),
+                      if (AppFeatures.meetings && next != null) ...[
+                        const SizedBox(height: 12),
+                        reveal(_NextMeetingCard(meeting: next)),
                       ],
-                      reveal(const _SectionHead(eyebrow: 'Shortcuts', title: 'Quick actions')),
+                      if (office) ...[
+                        const SizedBox(height: 12),
+                        reveal(const _OfficeCircularCard()),
+                      ],
+                      const SizedBox(height: 22),
+                      reveal(const StarTitle('Meetings & work')),
                       const SizedBox(height: 10),
-                      reveal(_ActionGrid(
-                        actions: [
-                          if (session.receivesCirculars)
-                            office
-                                ? _Action(
-                                    icon: Icons.edit_note_rounded,
-                                    title: 'Write a circular',
-                                    subtitle: 'To every secretary',
-                                    primary: true,
-                                    onTap: () => openCircularCompose(context),
-                                  )
-                                : _Action(
-                                    icon: Icons.mail_rounded,
-                                    title: 'Circulars',
-                                    subtitle: 'From the State Committee',
-                                    onTap: () => Navigator.of(context).push(
-                                      MaterialPageRoute<void>(builder: (_) => const CircularsScreen()),
-                                    ),
-                                  ),
-                          _Action(
-                            icon: Icons.contacts_rounded,
-                            title: 'Members',
-                            subtitle: '${compactCount(repo.membersWithin(unit.id).length)} to contact',
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(builder: (_) => const MembersDirectoryScreen()),
-                            ),
+                      reveal(TileGrid(children: [
+                        if (AppFeatures.meetings)
+                          ModuleTile(
+                            icon: Icons.event_note_rounded,
+                            color: Pal.voters,
+                            title: 'Meetings',
+                            subtitle: upcomingMine == 0 ? 'Calendar and minutes' : '$upcomingMine ${tr('coming up')}',
+                            onTap: () => openAsPage(context, const OrgMeetingsScreen()),
                           ),
-                          if (session.isSecretary && unit.level != OrgLevel.branch) ...[
-                            _Action(
-                              icon: Icons.summarize_rounded,
-                              title: 'Reports',
-                              subtitle: 'Meetings and attendance below',
-                              onTap: () => openReports(context, unit.id),
-                            ),
-                            _Action(
-                              icon: Icons.insights_rounded,
-                              title: 'Analysis',
-                              subtitle: 'What needs attention',
-                              onTap: () => openAnalysis(context, unit.id),
-                            ),
-                          ],
-                          if (session.isSecretary && unit.level == OrgLevel.district)
-                            _Action(
-                              icon: Icons.mark_email_unread_rounded,
-                              title: 'Complaints',
-                              subtitle: 'From members of the district',
-                              onTap: () => openComplaints(context),
-                            )
-                          else if (unit.level != OrgLevel.state && myDistrict() != null)
-                            _Action(
-                              icon: Icons.outgoing_mail,
-                              title: 'Complaint',
-                              subtitle: 'Straight to the district secretary',
-                              onTap: () => openComplaints(context),
-                            ),
-                          if (session.isSecretary)
-                            _Action(
+                        if (AppFeatures.tasks)
+                          ModuleTile(
+                            icon: Icons.assignment_turned_in_rounded,
+                            color: Pal.gold,
+                            title: 'Tasks',
+                            subtitle: lateBelow > 0
+                                ? '$lateBelow ${tr(lateBelow == 1 ? 'task past its date' : 'tasks past their date')}'
+                                : '$openTasks ${tr('open')}',
+                            alert: lateBelow > 0,
+                            onTap: () => openAsPage(context, const OrgTasksScreen()),
+                          ),
+                        if (session.receivesCirculars)
+                          ModuleTile(
+                            icon: office ? Icons.edit_note_rounded : Icons.mark_email_unread_rounded,
+                            color: Pal.media,
+                            title: office ? 'Circulars' : 'Circulars',
+                            subtitle: office
+                                ? 'Write and follow up'
+                                : current == 0
+                                    ? 'From the State Committee'
+                                    : '$current ${tr('to act on')}',
+                            count: office ? 0 : current,
+                            onTap: () => Navigator.of(context)
+                                .push(MaterialPageRoute<void>(builder: (_) => const CircularsScreen())),
+                          ),
+                        if (runsIt && unit.level != OrgLevel.branch) ...[
+                          ModuleTile(
+                            icon: Icons.summarize_rounded,
+                            color: Pal.study,
+                            title: 'Reports',
+                            subtitle: 'Meetings and attendance below',
+                            onTap: () => openReports(context, unit.id),
+                          ),
+                          ModuleTile(
+                            icon: Icons.insights_rounded,
+                            color: Pal.red,
+                            title: 'Analysis',
+                            subtitle: 'What needs attention',
+                            onTap: () => openAnalysis(context, unit.id),
+                          ),
+                        ],
+                        if (office)
+                          ModuleTile(
+                            icon: Icons.add_circle_outline_rounded,
+                            color: Pal.red,
+                            title: 'Write a circular',
+                            subtitle: 'To every secretary, or a chosen group',
+                            onTap: () => openCircularCompose(context),
+                          ),
+                      ])),
+                      const SizedBox(height: 22),
+                      reveal(const StarTitle('People')),
+                      const SizedBox(height: 10),
+                      reveal(TileGrid(children: [
+                        ModuleTile(
+                          icon: Icons.contacts_rounded,
+                          color: Pal.voters,
+                          title: 'Members',
+                          subtitle: unit.level == OrgLevel.branch
+                              ? '${unit.seats.length} ${tr('in this branch')}'
+                              : '${unit.seats.length} ${tr('on the committee')}',
+                          onTap: () => openCommittee(context, unit.id, tab: CommitteeTab.members),
+                        ),
+                        if (AppFeatures.chat)
+                          ModuleTile(
+                            icon: Icons.forum_rounded,
+                            color: Pal.media,
+                            title: 'Chats',
+                            subtitle: chats == 0 ? 'Committee and branch groups' : '$chats ${tr('unread')}',
+                            count: chats,
+                            onTap: () => openAsPage(context, const ChatListScreen()),
+                          ),
+                        if (unit.level == OrgLevel.state)
+                          ModuleTile(
+                            icon: Icons.account_tree_rounded,
+                            color: Pal.party,
+                            title: 'Committees',
+                            subtitle: 'Browse the structure',
+                            onTap: () => openCommittee(context, unit.id),
+                          ),
+                        if (AccessService.canGive.value)
+                          ModuleTile(
+                            icon: Icons.key_rounded,
+                            color: Pal.gold,
+                            title: 'Access',
+                            subtitle: 'Who can do what',
+                            onTap: () => AccessService.open(context),
+                          ),
+                      ])),
+                      const SizedBox(height: 22),
+                      reveal(const StarTitle('Members’ voice')),
+                      const SizedBox(height: 10),
+                      reveal(TileGrid(children: [
+                        ModuleTile(
+                          icon: Icons.forum_outlined,
+                          color: Pal.voters,
+                          title: 'Local issues',
+                          subtitle: session.isSecretary && openIssues > 0
+                              ? '$openIssues ${tr('open from members')}'
+                              : 'Report a problem',
+                          count: session.isSecretary ? openIssues : 0,
+                          alert: session.isSecretary && openIssues > 0,
+                          onTap: () => openLocalIssues(context),
+                        ),
+                        ModuleTile(
+                          icon: Icons.how_to_vote_rounded,
+                          color: Pal.gold,
+                          title: 'Quick polls',
+                          subtitle: polls.waiting > 0
+                              ? '${polls.waiting} ${tr('waiting for your vote')}'
+                              : session.isSecretary ? 'Ask your members' : 'Vote on questions',
+                          count: polls.waiting,
+                          onTap: () => openPolls(context),
+                        ),
+                        if (session.isSecretary && unit.level == OrgLevel.district)
+                          ModuleTile(
+                            icon: Icons.mark_email_unread_rounded,
+                            color: Pal.red,
+                            title: 'Complaints',
+                            subtitle: 'From members of the district',
+                            onTap: () => openComplaints(context),
+                          )
+                        else if (unit.level != OrgLevel.state && myDistrict() != null)
+                          ModuleTile(
+                            icon: Icons.outgoing_mail,
+                            color: Pal.red,
+                            title: 'Complaint',
+                            subtitle: 'Straight to the district secretary',
+                            onTap: () => openComplaints(context),
+                          ),
+                        if (session.isSecretary)
+                          ModuleTile(
                             icon: Icons.report_problem_rounded,
+                            color: Pal.media,
                             title: 'Public issues',
-                            subtitle: fromPublic == 0 ? 'Reported by the public' : '$fromPublic open to follow up',
-                            highlight: fromPublic > 0,
-                            badge: fromPublic,
+                            subtitle: fromPublic == 0 ? 'Reported by the public' : '$fromPublic ${tr('open to follow up')}',
+                            count: fromPublic,
+                            alert: fromPublic > 0,
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(builder: (_) => const PublicIssuesScreen()),
                             ),
                           ),
-                          _Action(
-                            icon: Icons.forum_rounded,
-                            title: 'Local issues',
-                            subtitle: session.isSecretary && MemberIssues.instance.openToUs > 0
-                                ? '${MemberIssues.instance.openToUs} open from members'
-                                : 'Report a problem',
-                            highlight: session.isSecretary && MemberIssues.instance.openToUs > 0,
-                            badge: session.isSecretary ? MemberIssues.instance.openToUs : 0,
-                            onTap: () => openLocalIssues(context),
-                          ),
-                          _Action(
-                            icon: Icons.how_to_vote_rounded,
-                            title: 'Quick polls',
-                            subtitle: polls.waiting > 0
-                                ? '${polls.waiting} waiting for your vote'
-                                : session.isSecretary ? 'Ask your members' : 'Vote on questions',
-                            highlight: polls.waiting > 0,
-                            badge: polls.waiting,
-                            onTap: () => openPolls(context),
-                          ),
-                          if (AccessService.canGive.value)
-                            _Action(
-                              icon: Icons.key_rounded,
-                              title: 'Access',
-                              subtitle: 'Who can do what',
-                              onTap: () => AccessService.open(context),
-                            ),
-                          if (unit.level == OrgLevel.state)
-                            _Action(
-                              icon: Icons.account_tree_rounded,
-                              title: 'Committees',
-                              subtitle: 'Browse the structure',
-                              onTap: () => openCommittee(context, unit.id),
-                            ),
-                        ],
-                      )),
-                      if (AppFeatures.tasks) ...[
-                        const SizedBox(height: 10),
-                        reveal(SizedBox(
-                          height: 118,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(
-                                child: _AttentionTile(
-                                  icon: Icons.task_alt_rounded,
-                                  value: openTasks,
-                                  label: 'Open tasks',
-                                  color: OrgColors.info,
-                                  onTap: () => openCommittee(context, unit.id, tab: CommitteeTab.tasks),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _AttentionTile(
-                                  icon: Icons.warning_amber_rounded,
-                                  value: overdueInScope().length,
-                                  label: children.isEmpty ? 'Overdue tasks' : 'Overdue below you',
-                                  color: OrgColors.brandRed,
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => TaskListScreen(
-                                        title: 'Overdue tasks',
-                                        subtitle: 'In ${unit.name} and the units below it.',
-                                        load: overdueInScope,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        )),
-                      ],
+                      ])),
                       if (!runsIt) ...[
                         const SizedBox(height: 12),
                         reveal(_FollowNote(unitName: unit.name)),
                       ],
-                      const BirthdaysCard(padding: EdgeInsets.only(top: 20)),
-                      if (!runsIt && AppFeatures.tasks) ...[
-                        const SizedBox(height: 20),
-                        reveal(OrgSectionTitle(
-                          'My tasks',
-                          trailing: TextPill(text: '${myTasks.length} open', color: OrgColors.info),
-                        )),
+                      const BirthdaysCard(padding: EdgeInsets.only(top: 22)),
+                      if (!runsIt && AppFeatures.tasks && myTasks.isNotEmpty) ...[
+                        const SizedBox(height: 22),
+                        reveal(const StarTitle('My tasks')),
                         const SizedBox(height: 10),
-                        if (myTasks.isEmpty)
-                          reveal(const EmptyHint(
-                            icon: Icons.task_alt_rounded,
-                            message: 'Nothing assigned to you right now.',
-                          ))
-                        else
-                          for (final a in myTasks.take(4))
-                            reveal(Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: ActionTile(action: a, showCommittee: true),
-                            )),
+                        for (final a in myTasks.take(4))
+                          reveal(Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: ActionTile(action: a, showCommittee: true),
+                          )),
                       ],
-                      if (AppFeatures.meetings && next != null) ...[
-                        const SizedBox(height: 16),
-                        reveal(_NextMeetingCard(meeting: next)),
-                      ],
-                      // Your committee is the card at the top (tap it to open).
-                      // Here: the units that report to it, once, and deeper
-                      // levels only for district and area committees.
                       if (children.isNotEmpty && unit.level != OrgLevel.state) ...[
-                        const SizedBox(height: 24),
-                        reveal(_SectionHead(
-                          eyebrow: 'Under ${unit.place}',
-                          title: unit.level.below!.plural,
-                          subtitle: children.length == 1
-                              ? '1 reports to this committee.'
-                              : '${children.length} report to this committee.',
-                          action: 'Open committee',
+                        const SizedBox(height: 22),
+                        reveal(StarTitle(
+                          '${unit.level.below!.plural} (${children.length})',
+                          action: tr('Open committee'),
                           onAction: () => openCommittee(context, unit.id),
                         )),
                         const SizedBox(height: 10),
@@ -353,17 +353,14 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                           ),
                         if (unit.level.index + 2 < OrgLevel.values.length) ...[
                           const SizedBox(height: 14),
-                          reveal(const _SectionHead(
-                            title: 'Further down',
-                            subtitle: 'Every unit at each level below.',
-                          )),
+                          reveal(const StarTitle('Further down')),
                           const SizedBox(height: 10),
                           reveal(_StructureLadder(unit: unit, subtree: subtree)),
                         ],
                       ],
-                      if (AppFeatures.meetings && upcoming.isNotEmpty) ...[
-                        const SizedBox(height: 24),
-                        reveal(const OrgSectionTitle('Coming up')),
+                      if (AppFeatures.meetings && upcoming.length > 1) ...[
+                        const SizedBox(height: 22),
+                        reveal(const StarTitle('Coming up')),
                         const SizedBox(height: 10),
                         for (final m in upcoming.take(3))
                           reveal(Padding(
@@ -378,6 +375,105 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// Your committee at a glance (light): level, name, members, in committee,
+/// units below. Tap to open the committee page.
+class _CommitteeSummary extends StatelessWidget {
+  const _CommitteeSummary({required this.unit, required this.subtree});
+
+  final OrgUnit unit;
+  final List<OrgUnit> subtree;
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = OrgRepository.instance;
+    final below = unit.level.below;
+    final kids = repo.childrenOf(unit.id).length;
+    const ivoryText = Color(0xFFFBF5EC);
+    Widget stat(String value, String label) => Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(value, style: Pal.serif(size: 24, color: ivoryText, height: 1.1)),
+              const SizedBox(height: 2),
+              Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: ivoryText.withValues(alpha: 0.6), fontSize: 11.5)),
+            ],
+          ),
+        );
+    final radius = BorderRadius.circular(26);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(color: const Color(0xFF2E1916).withValues(alpha: 0.24), blurRadius: 28, offset: const Offset(0, 12)),
+        ],
+      ),
+      child: Material(
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          decoration: const BoxDecoration(gradient: Pal.hero),
+          child: InkWell(
+            onTap: () => openCommittee(context, unit.id),
+            child: Stack(
+              children: [
+                Positioned(
+                  right: -26,
+                  top: -16,
+                  child: PartyEmblem(size: 170, color: Pal.goldLight.withValues(alpha: 0.07)),
+                ),
+                Positioned.fill(
+                  child: Container(
+                    margin: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Pal.goldLight.withValues(alpha: 0.20), width: 0.8),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 22, 18, 22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(unit.level.icon, size: 13, color: Pal.goldLight),
+                          const SizedBox(width: 6),
+                          Text(tr(unit.level.title).toUpperCase(), style: Pal.eyebrow(color: Pal.goldLight, size: 10)),
+                          const Spacer(),
+                          Icon(Icons.north_east_rounded, size: 16, color: ivoryText.withValues(alpha: 0.6)),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(unit.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Pal.serif(size: 26, color: ivoryText, height: 1.15)),
+                      const SizedBox(height: 18),
+                      Container(height: 0.8, color: Pal.goldLight.withValues(alpha: 0.22)),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          stat(compactCount(repo.membershipOf(unit.id)), tr('Members')),
+                          stat('${unit.seats.length}', tr(unit.level == OrgLevel.branch ? 'On the rolls' : 'In committee')),
+                          if (below != null) stat('$kids', tr(kids == 1 ? below.title : below.plural)),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1369,134 +1465,60 @@ class _NextMeetingCard extends StatelessWidget {
     final unit = repo.unit(meeting.unitId);
     final members = [for (final s in unit.seats) repo.member(s.memberId)];
     final d = meeting.startsAt;
-    final radius = BorderRadius.circular(22);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => openMeeting(context, meeting.id),
-        borderRadius: radius,
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF6E0505), Color(0xFFB80A0A), Color(0xFFD4231F)],
+    return PaperCard(
+      onTap: () => openMeeting(context, meeting.id),
+      padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
+      child: Row(
+        children: [
+          Container(
+            width: 62,
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              color: Pal.cream.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Pal.line, width: 0.8),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: OrgColors.brandRed.withValues(alpha: 0.32),
-                blurRadius: 20,
-                offset: const Offset(0, 9),
-              ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
+            child: Column(
               children: [
-                Container(
-                  width: 64,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        monthShort(d).toUpperCase(),
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.8),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        twoDigits(d.day),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 26,
-                          fontWeight: FontWeight.w800,
-                          height: 1.1,
-                        ),
-                      ),
-                      Text(
-                        weekdayShort(d),
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.8),
-                          fontSize: 11.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            'NEXT MEETING',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.75),
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              relativeDay(d),
-                              style: const TextStyle(
-                                color: OrgColors.brandRed,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        meeting.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '${formatTime(d)} · ${meeting.venue}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.85),
-                          fontSize: 12,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      AvatarStack(members: members, size: 28, onDark: true),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right_rounded, color: Colors.white),
+                Text(monthShort(d).toUpperCase(), style: Pal.eyebrow(color: Pal.gold, size: 10)),
+                Text(twoDigits(d.day), style: Pal.serif(size: 26, height: 1.15)),
+                Text(weekdayShort(d), style: const TextStyle(color: Pal.muted, fontSize: 11)),
               ],
             ),
           ),
-        ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text('NEXT MEETING', style: Pal.eyebrow(size: 9.5)),
+                    const SizedBox(width: 8),
+                    Container(width: 3, height: 3, decoration: const BoxDecoration(shape: BoxShape.circle, color: Pal.gold)),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(relativeDay(d),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Pal.red, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                Text(meeting.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 18)),
+                const SizedBox(height: 2),
+                Text('${formatTime(d)} · ${meeting.venue}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Pal.muted, fontSize: 12.2)),
+                const SizedBox(height: 10),
+                AvatarStack(members: members, size: 26),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right_rounded, size: 20, color: Pal.muted.withValues(alpha: 0.7)),
+        ],
       ),
     );
   }

@@ -6,6 +6,12 @@ import '../data/org_repository.dart';
 import '../data/org_session.dart';
 import '../org_tiles.dart';
 import '../org_ui.dart';
+import '../../home/party_style.dart';
+import '../utils/org_format.dart' show relativeDay;
+import '../../chat/chat_list_screen.dart';
+import '../../chat/chat_service.dart';
+import 'meetings_screen.dart';
+import 'tasks_screen.dart';
 import 'complaints_screen.dart';
 import '../widgets/member_sheet.dart';
 import '../widgets/org_visuals.dart';
@@ -33,9 +39,9 @@ class MemberHomeScreen extends StatelessWidget {
     final repo = OrgRepository.instance;
     final session = OrgSession.instance;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: SystemUiOverlayStyle.dark,
       child: ListenableBuilder(
-        listenable: Listenable.merge([repo, session]),
+        listenable: Listenable.merge([repo, session, ChatService.instance]),
         builder: (context, _) {
           final me = session.me;
           final branch = session.unit;
@@ -56,7 +62,7 @@ class MemberHomeScreen extends StatelessWidget {
             key: ValueKey(me.id),
             padding: const EdgeInsets.only(bottom: 130),
             children: [
-              _Header(member: me, branch: branch),
+              LightHeader(title: tr('Party'), subtitle: branch.name),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                 child: Column(
@@ -68,6 +74,41 @@ class MemberHomeScreen extends StatelessWidget {
                       branch: branch,
                       local: path.length >= 2 ? path[path.length - 2] : null,
                     )),
+                    const SizedBox(height: 22),
+                    reveal(const StarTitle('Meetings & work')),
+                    const SizedBox(height: 10),
+                    reveal(TileGrid(children: [
+                      if (AppFeatures.meetings)
+                        ModuleTile(
+                          icon: Icons.event_note_rounded,
+                          color: Pal.voters,
+                          title: 'Meetings',
+                          subtitle: next == null
+                              ? 'Branch meetings and general body'
+                              : '${tr('Next')}: ${relativeDay(next.startsAt)}',
+                          onTap: () => openAsPage(context, const OrgMeetingsScreen()),
+                        ),
+                      if (AppFeatures.tasks)
+                        ModuleTile(
+                          icon: Icons.assignment_turned_in_rounded,
+                          color: Pal.gold,
+                          title: 'My tasks',
+                          subtitle: myTasks.where((a) => !a.isDone).isEmpty
+                              ? 'Nothing given to you'
+                              : '${myTasks.where((a) => !a.isDone).length} ${tr('open')}',
+                          alert: myTasks.any((a) => a.isOverdue),
+                          onTap: () => openAsPage(context, const OrgTasksScreen()),
+                        ),
+                      if (AppFeatures.chat)
+                        ModuleTile(
+                          icon: Icons.forum_rounded,
+                          color: Pal.media,
+                          title: 'Chats',
+                          subtitle: 'Your branch group',
+                          count: ChatService.instance.totalUnread,
+                          onTap: () => openAsPage(context, const ChatListScreen()),
+                        ),
+                    ])),
                     const SizedBox(height: 22),
                     reveal(const OrgSectionTitle('Your branch')),
                     const SizedBox(height: 10),
