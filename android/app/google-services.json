@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "515567832023",
+    "project_id": "cpim-616d5",
+    "storage_bucket": "cpim-616d5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:515567832023:android:7c1abc74c8a98c6c4a1992",
+        "android_client_info": {
+          "package_name": "org.cpim.cpim_digital_connect"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCKcAW0E3AyXuuWYRtKWj1xq1I6ILGpHbk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
