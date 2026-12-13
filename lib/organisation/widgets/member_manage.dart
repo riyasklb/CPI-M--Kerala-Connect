@@ -66,16 +66,19 @@ Future<bool> runMemberAction(
 // ------------------------------------------------------------ add / edit
 
 /// Add a member (to [branchId], or a branch chosen in the form), or edit
-/// [member]'s details.
-Future<void> showMemberForm(BuildContext context, {Member? member, String? branchId}) {
-  return showOrgSheet<void>(context, _MemberForm(member: member, branchId: branchId));
+/// [member]'s details. With [seatOn], the new member is also put on that
+/// committee, and only branches under it can be chosen: this is how any
+/// committee secretary adds a new person to their own committee.
+Future<void> showMemberForm(BuildContext context, {Member? member, String? branchId, OrgUnit? seatOn}) {
+  return showOrgSheet<void>(context, _MemberForm(member: member, branchId: branchId, seatOn: seatOn));
 }
 
 class _MemberForm extends StatefulWidget {
-  const _MemberForm({this.member, this.branchId});
+  const _MemberForm({this.member, this.branchId, this.seatOn});
 
   final Member? member;
   final String? branchId;
+  final OrgUnit? seatOn;
 
   @override
   State<_MemberForm> createState() => _MemberFormState();
@@ -94,7 +97,52 @@ class _MemberFormState extends State<_MemberForm> {
   late String? _branchId = widget.branchId;
   final Map<String, String> _errors = {};
 
+  /// Someone else already in the app with the number typed in.
+  PhoneMatch? _match;
+  String _lookedUp = '';
+
   bool get _adding => widget.member == null;
+
+  /// Looks the number up once it has 10 digits, so a secretary sees at once
+  /// that the person is already in the app (and is offered to use them).
+  Future<void> _checkPhone(String text) async {
+    final digits = text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length != 10) {
+      if (_match != null || _lookedUp.isNotEmpty) {
+        setState(() {
+          _match = null;
+          _lookedUp = '';
+        });
+      }
+      return;
+    }
+    if (digits == _lookedUp) return;
+    _lookedUp = digits;
+    final found = await Backend.lookupMemberByPhone(digits);
+    if (!mounted || _lookedUp != digits) return;
+    setState(() => _match = (found != null && found.id != widget.member?.id) ? found : null);
+  }
+
+  Future<void> _useExisting(PhoneMatch m) async {
+    final navigator = Navigator.of(context);
+    final seatOn = widget.seatOn;
+    final bool ok;
+    if (seatOn != null) {
+      ok = await runMemberAction(
+        context,
+        () => Backend.setSeat(seatOn.id, m.id, CommitteeRole.member),
+        done: '${m.name} added to ${seatOn.name}.',
+      );
+    } else {
+      final to = OrgRepository.instance.unit(_branchId!);
+      ok = await runMemberAction(
+        context,
+        () => Backend.transferMember(m.id, to.id),
+        done: '${m.name} moved to ${to.name}.',
+      );
+    }
+    if (ok && mounted) navigator.pop();
+  }
 
   @override
   void dispose() {
@@ -114,6 +162,7 @@ class _MemberFormState extends State<_MemberForm> {
       errors['since'] = 'Enter a year like 2018';
     }
     if (_adding && _branchId == null) errors['branch'] = 'Choose the branch';
+    if (_match != null) errors['phone'] = 'This number is already in the app';
     setState(() {
       _errors
         ..clear()
@@ -125,7 +174,7 @@ class _MemberFormState extends State<_MemberForm> {
       context,
       () async {
         if (_adding) {
-          await Backend.addMember(
+          final id = await Backend.addMember(
             name: _name.text.trim(),
             phone: digits,
             branchId: _branchId!,
@@ -133,6 +182,11 @@ class _MemberFormState extends State<_MemberForm> {
             memberSince: since,
             membershipNumber: _number.text.trim(),
           );
+          // Added from a committee: put them on it too.
+          final seatOn = widget.seatOn;
+          if (id != null && seatOn != null && seatOn.id != _branchId) {
+            await Backend.setSeat(seatOn.id, id, CommitteeRole.member);
+          }
         } else {
           await Backend.updateMember(
             memberId: widget.member!.id,
@@ -144,7 +198,11 @@ class _MemberFormState extends State<_MemberForm> {
           );
         }
       },
-      done: _adding ? '${_name.text.trim()} added to the rolls.' : 'Details saved.',
+      done: !_adding
+          ? 'Details saved.'
+          : widget.seatOn != null && widget.seatOn!.id != _branchId
+              ? '${_name.text.trim()} added to ${widget.seatOn!.name}.'
+              : '${_name.text.trim()} added to the rolls.',
     );
     if (ok && mounted) navigator.pop();
   }
@@ -154,8 +212,16 @@ class _MemberFormState extends State<_MemberForm> {
     final repo = OrgRepository.instance;
     final branch = _branchId == null ? null : repo.unit(_branchId!);
     return OrgSheet(
-      title: _adding ? 'Add a member' : 'Edit details',
-      subtitle: _adding ? 'Put a party member on the rolls of a branch' : widget.member!.name,
+      title: !_adding
+          ? 'Edit details'
+          : widget.seatOn != null && widget.seatOn!.level != OrgLevel.branch
+              ? 'New member for ${widget.seatOn!.name}'
+              : 'Add a member',
+      subtitle: !_adding
+          ? widget.member!.name
+          : widget.seatOn != null && widget.seatOn!.level != OrgLevel.branch
+              ? 'Someone not in the app yet. Choose their own branch too.'
+              : 'Put a party member on the rolls of a branch',
       children: [
         TextField(
           controller: _name,
@@ -170,9 +236,20 @@ class _MemberFormState extends State<_MemberForm> {
           keyboardType: TextInputType.phone,
           textInputAction: TextInputAction.next,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+          onChanged: _checkPhone,
           decoration: orgInput('Mobile number', icon: Icons.phone_outlined)
               .copyWith(errorText: trn(_errors['phone']), prefixText: '+91 '),
         ),
+        if (_match case final m?) ...[
+          const SizedBox(height: 10),
+          _ExistingMemberCard(
+            match: m,
+            seatOn: widget.seatOn,
+            branchId: _branchId,
+            editing: !_adding,
+            onUse: () => _useExisting(m),
+          ),
+        ],
         const SizedBox(height: 12),
         TextField(
           controller: _occupation,
@@ -216,7 +293,11 @@ class _MemberFormState extends State<_MemberForm> {
             onTap: widget.branchId != null
                 ? () {}
                 : () async {
-                    final picked = await showBranchPicker(context, selectedId: _branchId);
+                    final picked = await showBranchPicker(
+                      context,
+                      selectedId: _branchId,
+                      withinUnitId: widget.seatOn?.id,
+                    );
                     if (picked != null) {
                       setState(() {
                         _branchId = picked;
@@ -237,6 +318,102 @@ class _MemberFormState extends State<_MemberForm> {
           onPressed: _save,
         ),
       ],
+    );
+  }
+}
+
+/// Shown under the mobile number when someone already has it: who they are,
+/// and the one sensible next step instead of adding them a second time.
+class _ExistingMemberCard extends StatelessWidget {
+  const _ExistingMemberCard({
+    required this.match,
+    required this.seatOn,
+    required this.branchId,
+    required this.editing,
+    required this.onUse,
+  });
+
+  final PhoneMatch match;
+  final OrgUnit? seatOn;
+  final String? branchId;
+  final bool editing;
+  final VoidCallback onUse;
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = OrgRepository.instance;
+    final home = match.homeBranchId != null && repo.hasUnit(match.homeBranchId!)
+        ? repo.unit(match.homeBranchId!)
+        : null;
+    final path = home == null ? null : unitPathLabel(home);
+    final where = home == null ? tr('another branch') : (path == null ? home.name : '${home.name} · $path');
+    final committee = seatOn != null && seatOn!.level != OrgLevel.branch ? seatOn : null;
+    final alreadySeated = committee != null && committee.seats.any((s) => s.memberId == match.id);
+
+    String? action;
+    String note;
+    if (editing) {
+      note = 'Another member already has this number.';
+    } else if (!match.active) {
+      note = 'Their membership is not active. Open their profile to change their status.';
+    } else if (!match.inMyArea) {
+      note = 'Their branch is outside your area. Ask their secretary, or the committee above both, to transfer them.';
+    } else if (committee != null) {
+      if (alreadySeated) {
+        note = 'Already on this committee.';
+      } else {
+        note = 'No need to add them again.';
+        action = 'Add to ${committee.name}';
+      }
+    } else if (branchId == null) {
+      note = 'Choose the branch below to move them there, or close this form.';
+    } else if (match.homeBranchId == branchId) {
+      note = 'Already in this branch.';
+    } else {
+      note = 'No need to add them again.';
+      action = 'Move to ${repo.unit(branchId!).name}';
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF6E6),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFF1DCB4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.person_search_rounded, color: OrgColors.warning, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Already in the app: ${match.name}',
+                  style: const TextStyle(fontWeight: FontWeight.w700, color: OrgColors.text),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(where, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+          const SizedBox(height: 6),
+          Text(note, style: const TextStyle(color: OrgColors.text, fontSize: 12.5, height: 1.35)),
+          if (action != null) ...[
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: onUse,
+              style: FilledButton.styleFrom(
+                backgroundColor: OrgColors.brandRed,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              icon: const Icon(Icons.check_rounded, size: 18),
+              label: Text(action),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -510,6 +687,23 @@ class _AddToCommitteeSheetState extends State<_AddToCommitteeSheet> {
       subtitle: 'Members whose branch is in this area',
       children: [
         if (_picked == null) ...[
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const CircleAvatar(
+              radius: 20,
+              backgroundColor: Color(0x14B80A0A),
+              child: Icon(Icons.person_add_alt_1_rounded, color: OrgColors.brandRed, size: 20),
+            ),
+            title: const Text('New person', style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: const Text('Not in the app yet: add them and put them on this committee'),
+            trailing: const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
+            onTap: () {
+              final host = Navigator.of(context);
+              host.pop();
+              showMemberForm(host.context, seatOn: widget.unit);
+            },
+          ),
+          const Divider(height: 18, color: OrgColors.line),
           TextField(
             onChanged: (v) => setState(() => _query = v),
             decoration: orgInput('Search by name or number', icon: Icons.search_rounded),

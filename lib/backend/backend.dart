@@ -499,6 +499,27 @@ class Backend {
         'p_membership_number': membershipNumber,
       });
 
+  /// Is this mobile number already in the app? Secretaries only. Null when
+  /// no member has it (or the number is not a valid 10-digit number).
+  static Future<PhoneMatch?> lookupMemberByPhone(String phone) async {
+    try {
+      final rows = await db.rpc('lookup_member_by_phone', params: {'p_phone': phone}) as List<dynamic>;
+      if (rows.isEmpty) return null;
+      final r = rows.first as Map<String, dynamic>;
+      return PhoneMatch(
+        id: r['id'] as String,
+        name: r['full_name'] as String,
+        homeBranchId: r['home_branch_id'] as String?,
+        active: r['status'] == 'active',
+        inMyArea: r['in_my_area'] as bool? ?? false,
+      );
+    } catch (_) {
+      // The check is a help, not a gate: the server still refuses a
+      // duplicate number when the member is saved.
+      return null;
+    }
+  }
+
   static Future<void> transferMember(String memberId, String toBranchId) =>
       _memberAction<void>('transfer_member', {'p_member_id': memberId, 'p_to_branch_id': toBranchId});
 
@@ -1164,4 +1185,24 @@ class MemberActionError implements Exception {
 
   @override
   String toString() => message;
+}
+
+
+/// A member who already has the mobile number being typed into the form.
+class PhoneMatch {
+  const PhoneMatch({
+    required this.id,
+    required this.name,
+    required this.homeBranchId,
+    required this.active,
+    required this.inMyArea,
+  });
+
+  final String id;
+  final String name;
+  final String? homeBranchId;
+  final bool active;
+
+  /// Inside the secretary's own area: they can seat or transfer this person.
+  final bool inMyArea;
 }

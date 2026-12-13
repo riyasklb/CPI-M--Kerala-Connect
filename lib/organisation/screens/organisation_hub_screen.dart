@@ -29,9 +29,7 @@ import 'task_list_screen.dart';
 import '../../l10n/l10n.dart';
 import '../../geography/geo_repository.dart';
 import '../../home/visitor/explore_org_screen.dart' show ExploreOrganisationScreen;
-import 'share_kit_screen.dart';
 import 'local_issues_screen.dart';
-import 'study_library_screen.dart';
 import 'polls_screen.dart';
 import 'birthdays_screen.dart';
 
@@ -211,18 +209,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                             highlight: polls.waiting > 0,
                             badge: polls.waiting,
                             onTap: () => openPolls(context),
-                          ),
-                          _Action(
-                            icon: Icons.local_library_rounded,
-                            title: 'Party study',
-                            subtitle: 'Classes, documents, books',
-                            onTap: () => openStudyLibrary(context),
-                          ),
-                          _Action(
-                            icon: Icons.campaign_rounded,
-                            title: 'Posters & videos',
-                            subtitle: 'Share on social media',
-                            onTap: () => openShareKit(context),
                           ),
                           if (AccessService.canGive.value)
                             _Action(

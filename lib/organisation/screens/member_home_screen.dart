@@ -10,8 +10,6 @@ import '../widgets/member_sheet.dart';
 import '../widgets/org_visuals.dart';
 import '../widgets/account_actions.dart';
 import 'local_issues_screen.dart';
-import 'share_kit_screen.dart';
-import 'study_library_screen.dart';
 import 'polls_screen.dart';
 import 'birthdays_screen.dart';
 import '../../l10n/l10n.dart';
@@ -126,29 +124,6 @@ class MemberHomeScreen extends StatelessWidget {
                             title: 'Local issues',
                             subtitle: 'Report a problem in your area',
                             onTap: () => openLocalIssues(context),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _Shortcut(
-                            icon: Icons.campaign_rounded,
-                            title: 'Posters & videos',
-                            subtitle: 'Share on social media',
-                            onTap: () => openShareKit(context),
-                          ),
-                        ),
-                      ],
-                    )),
-                    const SizedBox(height: 10),
-                    reveal(Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: _Shortcut(
-                            icon: Icons.local_library_rounded,
-                            title: 'Party study',
-                            subtitle: 'Classes, documents, books',
-                            onTap: () => openStudyLibrary(context),
                           ),
                         ),
                         const SizedBox(width: 10),

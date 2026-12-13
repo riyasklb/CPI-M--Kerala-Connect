@@ -401,6 +401,17 @@ const Map<String, String> _patterns = {
       '{0}-ൽ നിന്ന് ഒഴിവാക്കുക',
   'Add to {0}':
       '{0}-ൽ ചേർക്കുക',
+  // ---- Adding a member who is already in the app
+  'Already in the app: {0}':
+      'ആപ്പിൽ ഇതിനകം ഉണ്ട്: {0}',
+  'Move to {0}':
+      '{0}-ലേക്ക് മാറ്റുക',
+  'New member for {0}':
+      '{0}-ൽ പുതിയ അംഗം',
+  '{0} moved to {1}.':
+      '{0}-നെ {1}-ലേക്ക് മാറ്റി.',
+  '{0} added to {1}.':
+      '{0}-നെ {1}-ൽ ചേർത്തു.',
   'Now in {0}':
       'ഇപ്പോൾ {0}-ൽ',
   'No mobile number on record for {0}.':
@@ -594,6 +605,24 @@ const Map<String, String> _patterns = {
 // ------------------------------------------------------------- exact strings
 
 const Map<String, String> _exact = {
+  // Adding members: any committee secretary, and numbers already in the app
+  'New person': 'പുതിയ ആൾ',
+  'Not in the app yet: add them and put them on this committee':
+      'ആപ്പിൽ ഇതുവരെ ഇല്ല: ചേർത്ത് ഈ കമ്മിറ്റിയിൽ ഉൾപ്പെടുത്തുക',
+  'Someone not in the app yet. Choose their own branch too.':
+      'ആപ്പിൽ ഇതുവരെ ഇല്ലാത്തയാൾ. അവരുടെ സ്വന്തം ബ്രാഞ്ചും തിരഞ്ഞെടുക്കുക.',
+  'This number is already in the app': 'ഈ നമ്പർ ആപ്പിൽ ഇതിനകം ഉണ്ട്',
+  'another branch': 'മറ്റൊരു ബ്രാഞ്ച്',
+  'Another member already has this number.': 'ഈ നമ്പർ മറ്റൊരു അംഗത്തിന്റേതാണ്.',
+  'Their membership is not active. Open their profile to change their status.':
+      'അംഗത്വം സജീവമല്ല. സ്ഥിതി മാറ്റാൻ അവരുടെ പ്രൊഫൈൽ തുറക്കുക.',
+  'Their branch is outside your area. Ask their secretary, or the committee above both, to transfer them.':
+      'അവരുടെ ബ്രാഞ്ച് നിങ്ങളുടെ പ്രദേശത്തിന് പുറത്താണ്. മാറ്റാൻ അവരുടെ സെക്രട്ടറിയോടോ ഇരുവർക്കും മുകളിലുള്ള കമ്മിറ്റിയോടോ ആവശ്യപ്പെടുക.',
+  'Already on this committee.': 'ഇതിനകം ഈ കമ്മിറ്റിയിൽ ഉണ്ട്.',
+  'No need to add them again.': 'വീണ്ടും ചേർക്കേണ്ടതില്ല.',
+  'Choose the branch below to move them there, or close this form.':
+      'അങ്ങോട്ട് മാറ്റാൻ താഴെ ബ്രാഞ്ച് തിരഞ്ഞെടുക്കുക, അല്ലെങ്കിൽ ഈ ഫോം അടയ്ക്കുക.',
+  'Already in this branch.': 'ഇതിനകം ഈ ബ്രാഞ്ചിൽ ഉണ്ട്.',
   // Quick polls & birthdays
   'Quick polls': 'പെട്ടെന്നുള്ള അഭിപ്രായ വോട്ടെടുപ്പ്',
   'New poll': 'പുതിയ വോട്ടെടുപ്പ്',

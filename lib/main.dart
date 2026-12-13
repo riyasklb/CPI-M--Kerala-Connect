@@ -33,6 +33,8 @@ import 'organisation/screens/circulars_screen.dart';
 import 'organisation/screens/meetings_screen.dart';
 import 'organisation/screens/organisation_hub_screen.dart';
 import 'organisation/screens/polls_screen.dart' show OpenPollBanner;
+import 'organisation/screens/share_kit_screen.dart' show openShareKit;
+import 'organisation/screens/study_library_screen.dart' show openStudyLibrary;
 import 'organisation/screens/tasks_screen.dart';
 import 'organisation/utils/org_format.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -364,6 +366,12 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                 if (_isGuest) ...[
                   const SizedBox(height: 18),
                   _buildExplorePartyBanner(),
+                ],
+                // Members: study and posters live here, not in the Party tab
+                // (the Party tab is the organisation only).
+                if (!_isGuest && _session.memberId != null) ...[
+                  const SizedBox(height: 18),
+                  _buildMemberCorner(),
                 ],
                 const SizedBox(height: 21),
                 _buildSectionHeader(
@@ -1298,6 +1306,94 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
   }
 
   /// Visitors: a way into "Explore the party" (the Party tab).
+  /// Two cards for signed-in members: party study and posters to share.
+  Widget _buildMemberCorner() {
+    Widget card({
+      required IconData icon,
+      required String title,
+      required String subtitle,
+      required List<Color> colors,
+      required VoidCallback onTap,
+    }) {
+      return Expanded(
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            height: 96,
+            padding: const EdgeInsets.fromLTRB(13, 12, 10, 11),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: colors,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: _deepRed.withValues(alpha: 0.18),
+                  blurRadius: 14,
+                  offset: const Offset(0, 7),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.16),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+                  ),
+                  child: Icon(icon, color: Colors.white, size: 17),
+                ),
+                const Spacer(),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white70, fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.5),
+      child: Row(
+        children: [
+          card(
+            icon: Icons.local_library_rounded,
+            title: 'Party study',
+            subtitle: 'Classes, documents, books',
+            colors: const [Color(0xFF5D0000), Color(0xFF9E0B0B)],
+            onTap: () => openStudyLibrary(context),
+          ),
+          const SizedBox(width: 10),
+          card(
+            icon: Icons.campaign_rounded,
+            title: 'Posters & videos',
+            subtitle: 'Share on social media',
+            colors: const [Color(0xFF8E0606), Color(0xFFC81212)],
+            onTap: () => openShareKit(context),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildExplorePartyBanner() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.5),

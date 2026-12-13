@@ -7,22 +7,25 @@ import '../org_ui.dart';
 import '../../l10n/l10n.dart';
 
 /// Opens the branch chooser; returns the chosen branch id (null if closed).
-Future<String?> showBranchPicker(BuildContext context, {String? selectedId}) {
+Future<String?> showBranchPicker(BuildContext context, {String? selectedId, String? withinUnitId}) {
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => BranchPicker(selectedId: selectedId),
+    builder: (_) => BranchPicker(selectedId: selectedId, withinUnitId: withinUnitId),
   );
 }
 
 /// Choose a branch: search by name or place, narrow by district, and pick
 /// from cards grouped by area. The current choice is marked.
 class BranchPicker extends StatefulWidget {
-  const BranchPicker({super.key, this.selectedId});
+  const BranchPicker({super.key, this.selectedId, this.withinUnitId});
 
   final String? selectedId;
+
+  /// Only branches under this committee (for adding someone to it).
+  final String? withinUnitId;
 
   @override
   State<BranchPicker> createState() => _BranchPickerState();
@@ -52,7 +55,11 @@ class _BranchPickerState extends State<BranchPicker> {
   @override
   Widget build(BuildContext context) {
     final q = _search.text.trim().toLowerCase();
-    final all = _repo.unitsAt(OrgLevel.branch);
+    final scope = widget.withinUnitId;
+    final all = _repo
+        .unitsAt(OrgLevel.branch)
+        .where((b) => scope == null || _repo.isWithin(b.id, scope))
+        .toList();
     final districts = <String, OrgUnit>{
       for (final b in all)
         if (_districtOf(b) case final d?) d.id: d,
