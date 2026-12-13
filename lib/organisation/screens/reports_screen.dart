@@ -5,6 +5,7 @@ import '../data/org_api.dart';
 import '../data/org_models.dart';
 import '../data/org_repository.dart';
 import '../org_routes.dart';
+import '../widgets/community_totals.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
 
@@ -629,6 +630,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   style: const TextStyle(color: OrgColors.muted, fontSize: 12),
                 ),
               ],
+              const SizedBox(height: 26),
+              CommunityTotalsCard(unitId: widget.unitId),
             ],
           ],
         ),

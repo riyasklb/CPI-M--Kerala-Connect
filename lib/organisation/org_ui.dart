@@ -1,3 +1,4 @@
+import 'widgets/member_photo.dart' show MemberPhotoImage;
 import 'package:flutter/material.dart' hide Text;
 
 import '../home/public_content.dart' show PublicContent, PublicImage;
@@ -10,14 +11,14 @@ import '../l10n/l10n.dart';
 class OrgColors {
   OrgColors._();
 
-  static const Color brandRed = Color(0xFFB80A0A);
-  static const Color deepRed = Color(0xFF7A0404);
-  static const Color background = Color(0xFFF5F0E8);
-  static const Color cardTop = Color(0xFFFFFDF9);
-  static const Color card = Color(0xFFFBF6EE);
-  static const Color line = Color(0xFFEADCC4);
-  static const Color text = Color(0xFF141414);
-  static const Color muted = Color(0xFF75685F);
+  static const Color brandRed = Color(0xFFB3121B);
+  static const Color deepRed = Color(0xFF7E0A0F);
+  static const Color background = Color(0xFFF7EFE8);
+  static const Color cardTop = Color(0xFFFFFBF8);
+  static const Color card = Color(0xFFFFFBF8);
+  static const Color line = Color(0xFFEBDDD2);
+  static const Color text = Color(0xFF17110F);
+  static const Color muted = Color(0xFF6F625B);
   static const Color success = Color(0xFF1E8E4E);
   static const Color warning = Color(0xFFC77700);
   static const Color info = Color(0xFF2563A8);
@@ -25,9 +26,8 @@ class OrgColors {
   static const LinearGradient header = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    // Deep warm ink with a hint of party red: headers stay strong without
-    // the screen turning red.
-    colors: [Color(0xFF1F1614), Color(0xFF33201C), Color(0xFF4E1D17)],
+    // Deep party red, as on the committee card.
+    colors: [Color(0xFF6E070C), Color(0xFF960C13), Color(0xFFC21A22)],
   );
 }
 
@@ -97,7 +97,7 @@ InputDecoration orgInput(String label, {String? hint, IconData? icon}) {
     ),
     prefixIconConstraints: const BoxConstraints(minWidth: 46, minHeight: 46),
     filled: true,
-    fillColor: const Color(0xFFFCF8F8),
+    fillColor: const Color(0xFFFFFDFB),
     border: border(OrgColors.line, 1),
     enabledBorder: border(OrgColors.line, 1),
     focusedBorder: border(OrgColors.brandRed, 1.6),
@@ -109,8 +109,8 @@ InputDecoration orgInput(String label, {String? hint, IconData? icon}) {
 final ButtonStyle orgFilledButton = FilledButton.styleFrom(
   backgroundColor: OrgColors.brandRed,
   foregroundColor: Colors.white,
-  minimumSize: const Size.fromHeight(48),
-  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+  minimumSize: const Size.fromHeight(50),
+  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
   textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
 );
 
@@ -158,9 +158,9 @@ class OrgCard extends StatelessWidget {
         borderRadius: radius,
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF5A2A10).withValues(alpha: 0.07),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+            color: const Color(0xFF7A3A2A).withValues(alpha: 0.08),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
@@ -182,8 +182,8 @@ class OrgCard extends StatelessWidget {
                 colors: [OrgColors.cardTop, OrgColors.card],
               ),
               border: Border.all(
-                color: borderColor ?? Lux.hairline,
-                width: borderColor == null ? 1.1 : 1.6,
+                color: borderColor ?? Colors.white,
+                width: borderColor == null ? 1.2 : 1.6,
               ),
             ),
             child: Padding(padding: padding, child: child),
@@ -257,7 +257,26 @@ class InitialsAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final badge = _initials();
-    // Party leaders with a published photo show it here too.
+    // The member's own photo first; party leaders with a published photo
+    // show that otherwise.
+    final own = member.photoPath;
+    if (own != null) {
+      return Container(
+        width: size,
+        height: size,
+        padding: EdgeInsets.all(size >= 40 ? 2 : 1.5),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: onDark ? Colors.white.withValues(alpha: 0.75) : Colors.white,
+          boxShadow: onDark
+              ? null
+              : [BoxShadow(color: OrgColors.deepRed.withValues(alpha: 0.12), blurRadius: 6, offset: const Offset(0, 2))],
+        ),
+        child: ClipOval(
+          child: MemberPhotoImage(path: own, cacheWidth: (size * 3).round(), fallback: badge),
+        ),
+      );
+    }
     final photo = PublicContent.instance.photoForName(member.name);
     if (photo == null) return badge;
     return Container(
@@ -316,16 +335,16 @@ class OrgSectionTitle extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 4,
+          width: 3.5,
           height: 20,
           decoration: BoxDecoration(
-            gradient: Lux.foil,
+            color: OrgColors.brandRed,
             borderRadius: BorderRadius.circular(2),
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 12),
         Expanded(
-          child: Text(title, style: Lux.serif(size: 18)),
+          child: Text(title, style: Lux.serif(size: 19, weight: FontWeight.w600)),
         ),
         if (trailing != null) trailing!,
       ],
@@ -375,11 +394,7 @@ class StatBox extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     value,
-                    style: const TextStyle(
-                      color: OrgColors.text,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: Lux.serif(size: 20, weight: FontWeight.w700),
                   ),
                 ),
                 Text(
@@ -513,11 +528,7 @@ class OrgSheet extends StatelessWidget {
             const SizedBox(height: 14),
             Text(
               title,
-              style: const TextStyle(
-                color: OrgColors.text,
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-              ),
+              style: Lux.serif(size: 22, weight: FontWeight.w700),
             ),
             if (subtitle != null) ...[
               const SizedBox(height: 2),
@@ -569,8 +580,8 @@ final ButtonStyle orgOutlinedButton = OutlinedButton.styleFrom(
   foregroundColor: OrgColors.brandRed,
   backgroundColor: Colors.white,
   side: const BorderSide(color: OrgColors.line),
-  minimumSize: const Size.fromHeight(46),
-  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+  minimumSize: const Size.fromHeight(48),
+  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
   textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
 );
 

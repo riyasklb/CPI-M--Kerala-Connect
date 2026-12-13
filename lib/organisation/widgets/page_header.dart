@@ -4,6 +4,7 @@ import '../data/org_models.dart';
 import '../data/org_session.dart';
 import '../org_ui.dart';
 import 'account_actions.dart';
+import 'luxe.dart';
 import '../../l10n/l10n.dart';
 
 /// "Ernakulam", "Kerala" etc. for the signed-in committee.
@@ -32,10 +33,31 @@ class OrgPageHeader extends StatelessWidget {
     final below = bottom;
     return Container(
       width: double.infinity,
-      decoration: const BoxDecoration(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
         gradient: OrgColors.header,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+        boxShadow: [
+          BoxShadow(color: OrgColors.deepRed.withValues(alpha: 0.25), blurRadius: 24, offset: const Offset(0, 10)),
+        ],
       ),
+      child: Stack(
+        children: [
+          // The rally with flags, in dark red, at the bottom right.
+          Positioned(
+            right: -10,
+            bottom: -6,
+            width: 210,
+            child: Opacity(
+              opacity: 0.55,
+              child: Image.asset(
+                'assets/images/home/rally_sketch.webp',
+                color: const Color(0xFF7E0A10),
+                colorBlendMode: BlendMode.multiply,
+              ),
+            ),
+          ),
+          Padding(
       padding: EdgeInsets.fromLTRB(20, top + 12, 16, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -68,11 +90,7 @@ class OrgPageHeader extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: Lux.serif(size: 26, color: Colors.white, weight: FontWeight.w700),
                     ),
                     Text(
                       subtitle,
@@ -110,6 +128,9 @@ class OrgPageHeader extends StatelessWidget {
             ],
           ),
           if (below != null) ...[const SizedBox(height: 18), below],
+        ],
+      ),
+          ),
         ],
       ),
     );

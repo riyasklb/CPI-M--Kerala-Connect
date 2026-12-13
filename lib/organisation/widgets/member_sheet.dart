@@ -9,6 +9,9 @@ import '../org_routes.dart';
 import '../org_ui.dart';
 import '../screens/journey_screen.dart' show openJourney;
 import 'party_record.dart';
+import 'member_photo.dart';
+import '../data/org_api.dart';
+import '../utils/org_format.dart';
 import 'member_manage.dart';
 import '../../geography/geo_models.dart';
 import '../../geography/geo_repository.dart';
@@ -113,12 +116,52 @@ class _MemberSheet extends StatelessWidget {
             children: [
               const SheetHandle(),
               const SizedBox(height: 16),
-              Center(child: InitialsAvatar(member: member, size: 76)),
+              Center(
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    GestureDetector(
+                      onTap: member.photoPath != null
+                          ? () => showMemberPhoto(context, member)
+                          : (canManage || isMe)
+                              ? () => showPhotoOptions(context, member)
+                              : null,
+                      child: Hero(
+                        tag: 'member-photo-${member.id}',
+                        child: InitialsAvatar(member: member, size: 88),
+                      ),
+                    ),
+                    if (canManage || isMe)
+                      Positioned(
+                        right: -4,
+                        bottom: 0,
+                        child: Material(
+                          color: OrgColors.brandRed,
+                          shape: const CircleBorder(side: BorderSide(color: Colors.white, width: 2)),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => showPhotoOptions(context, member),
+                            child: const Padding(
+                              padding: EdgeInsets.all(6),
+                              child: Icon(Icons.photo_camera_rounded, size: 15, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 10),
               Text(
                 member.name,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: OrgColors.text, fontSize: 21, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                  fontFamily: 'Fraunces',
+                  fontFamilyFallback: ['NotoSerifMalayalam', 'NotoSansMalayalam'],
+                  color: OrgColors.text,
+                  fontSize: 23,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 2),
               Text(
@@ -182,6 +225,7 @@ class _MemberSheet extends StatelessWidget {
                   ],
                 ),
               ),
+              if (isMe || canManage || office) _PersonalDetails(memberId: memberId),
               PartyRecord(
                 memberId: memberId,
                 canSee: isMe || canManage || office,
@@ -363,6 +407,52 @@ class _ContactButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Email, address, blood group, education and birthday: shown to the member
+/// and their secretaries only (the server returns nothing to anyone else).
+class _PersonalDetails extends StatefulWidget {
+  const _PersonalDetails({required this.memberId});
+
+  final String memberId;
+
+  @override
+  State<_PersonalDetails> createState() => _PersonalDetailsState();
+}
+
+class _PersonalDetailsState extends State<_PersonalDetails> {
+  late final Future<MemberDetails?> _future =
+      OrgApi.memberDetails(widget.memberId).then<MemberDetails?>((d) => d, onError: (_) => null);
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<MemberDetails?>(
+      future: _future,
+      builder: (context, snap) {
+        final d = snap.data;
+        if (d == null) return const SizedBox.shrink();
+        final rows = <Widget>[
+          if (d.email.isNotEmpty) _Detail(icon: Icons.mail_outline_rounded, label: 'Email', value: d.email),
+          if (d.birthDate != null) _Detail(icon: Icons.cake_outlined, label: 'Date of birth', value: formatDate(d.birthDate!)),
+          if (d.bloodGroup.isNotEmpty) _Detail(icon: Icons.bloodtype_outlined, label: 'Blood group', value: d.bloodGroup),
+          if (d.education.isNotEmpty) _Detail(icon: Icons.school_outlined, label: 'Education', value: d.education),
+          if (d.address.isNotEmpty) _Detail(icon: Icons.home_outlined, label: 'Address', value: d.address),
+        ];
+        if (rows.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: OrgColors.line),
+            ),
+            child: Column(children: rows),
+          ),
+        );
+      },
     );
   }
 }

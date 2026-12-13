@@ -53,6 +53,15 @@ class OrgRepository extends ChangeNotifier {
   bool get isLoaded => _units.isNotEmpty;
 
   bool hasUnit(String id) => _units.containsKey(id);
+  bool hasMember(String id) => _members.containsKey(id);
+
+  /// A new (or no) photo for a member, after it is saved.
+  void setMemberPhoto(String id, String? path) {
+    final m = _members[id];
+    if (m == null) return;
+    _members[id] = m.withPhoto(path);
+    notifyListeners();
+  }
 
   /// Puts in everything loaded from the server, replacing what was here.
   void replaceAll({
@@ -342,6 +351,23 @@ class OrgRepository extends ChangeNotifier {
     notifyListeners();
     Backend.saveNewMeeting(meeting);
     return meeting;
+  }
+
+  /// Moves a meeting on the server, then here. The server tells those
+  /// called.
+  Future<void> moveMeeting(String id, DateTime startsAt, String venue) async {
+    await Backend.moveMeeting(id, startsAt, venue);
+    final m = meeting(id);
+    m.startsAt = startsAt;
+    m.venue = venue;
+    _meetings.sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    notifyListeners();
+  }
+
+  /// Drops a cancelled meeting from the lists.
+  void forgetMeeting(String id) {
+    _meetings.removeWhere((m) => m.id == id);
+    notifyListeners();
   }
 
   // -------------------------------------------------------------------- tasks

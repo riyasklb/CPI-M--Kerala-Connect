@@ -84,21 +84,39 @@ class CpimApp extends StatelessWidget {
         fontFamily: 'Inter',
         // Inter has no Malayalam letters; Noto Sans Malayalam draws them.
         fontFamilyFallback: const ['NotoSansMalayalam'],
-        scaffoldBackgroundColor: const Color(0xFFF5F0E8),
+        scaffoldBackgroundColor: const Color(0xFFF7EFE8),
+        // Party red for buttons, switches, pickers and dialogs (not the
+        // Material purple).
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFFB3121B),
+          primary: const Color(0xFFB3121B),
+          surface: const Color(0xFFFFFBF8),
+        ),
+        progressIndicatorTheme: const ProgressIndicatorThemeData(color: Color(0xFFB3121B)),
+        dialogTheme: const DialogThemeData(
+          backgroundColor: Color(0xFFFFFBF8),
+          titleTextStyle: TextStyle(
+            fontFamily: 'Fraunces',
+            fontFamilyFallback: ['NotoSerifMalayalam', 'NotoSansMalayalam'],
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF17110F),
+          ),
+        ),
         // Page titles in the serif used across the app.
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFFF5F0E8),
+          backgroundColor: Color(0xFFF7EFE8),
           surfaceTintColor: Colors.transparent,
-          foregroundColor: Color(0xFF1A1412),
+          foregroundColor: Color(0xFF17110F),
           titleTextStyle: TextStyle(
             fontFamily: 'Fraunces',
             fontFamilyFallback: ['NotoSerifMalayalam', 'NotoSansMalayalam'],
             fontSize: 21,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF1A1412),
+            color: Color(0xFF17110F),
           ),
         ),
-        dividerTheme: const DividerThemeData(color: Color(0xFFE6DCCB), thickness: 0.6),
+        dividerTheme: const DividerThemeData(color: Color(0xFFEBDDD2), thickness: 0.6),
       ),
       builder: (context, child) => LanguageScope(child: child!),
       home: const AppGate(),

@@ -9,6 +9,7 @@ import 'package:flutter/material.dart' show MaterialPageRoute, Navigator;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../chat/chat_screen.dart';
+import '../organisation/widgets/member_sheet.dart';
 import '../organisation/data/org_session.dart';
 import '../organisation/data/org_repository.dart';
 import '../organisation/org_routes.dart';
@@ -163,6 +164,11 @@ class PushService {
     // Circulars already get the in-app "new circular" toast.
     if (type == 'circular') return;
     if (type == 'chat' && data['thread_id'] == openChatThreadId) return;
+    // A meeting called, moved or cancelled, or a member transferred in:
+    // bring the calendar and lists up to date.
+    if (type == 'meeting' || type == 'notice' || type == 'member') {
+      unawaited(Backend.refresh().catchError((_) {}));
+    }
     final n = message.notification;
     if (n == null) return;
     await _local.show(
@@ -210,6 +216,22 @@ class PushService {
       case 'task':
         final id = data['task_id'] as String?;
         if (id != null) unawaited(_openTask(id));
+      case 'member':
+        final id = data['member_id'] as String?;
+        if (id != null) unawaited(_openMember(id));
+      case 'notice':
+        unawaited(Backend.refresh().catchError((_) {}));
+    }
+  }
+
+  /// A member transferred into the secretary's branch.
+  Future<void> _openMember(String id) async {
+    try {
+      await Backend.refresh();
+    } catch (_) {}
+    final context = appNavigatorKey.currentContext;
+    if (context != null && context.mounted && OrgRepository.instance.hasMember(id)) {
+      unawaited(showMemberSheet(context, id));
     }
   }
 

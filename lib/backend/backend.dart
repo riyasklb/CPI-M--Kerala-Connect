@@ -238,7 +238,7 @@ class Backend {
       _all('units', _unitColumns),
       _all('seats', 'id, unit_id, member_id, role'),
       _all('members',
-          'id, full_name, phone, occupation, member_since, home_branch_id, membership_number, status, status_note'),
+          'id, full_name, phone, occupation, member_since, home_branch_id, membership_number, status, status_note, photo_path'),
       _all('meetings',
           'id, unit_id, title, starts_at, venue, agenda, agenda_notes, summary, status, kind, '
           'agenda_decisions, invited_count, present_count, attendance_marked_at'),
@@ -354,6 +354,7 @@ class Backend {
       statusNote: r['status_note'] as String? ?? '',
       homeBranchId: r['home_branch_id'] as String?,
       membershipNumber: r['membership_number'] as String? ?? '',
+      photoPath: r['photo_path'] as String?,
     );
   }
 
@@ -897,6 +898,43 @@ class Backend {
           'created_by': _me,
         });
       });
+
+  /// A new time or place for a meeting; the server tells those called.
+  static Future<void> moveMeeting(String id, DateTime startsAt, String venue) async {
+    try {
+      final rows = await db
+          .from('meetings')
+          .update({'starts_at': startsAt.toUtc().toIso8601String(), 'venue': venue})
+          .eq('id', id)
+          .select('id');
+      if (rows.isEmpty) {
+        throw const MemberActionError('Only the committee secretary can change this meeting.');
+      }
+    } on PostgrestException catch (e) {
+      throw MemberActionError(e.message);
+    } on MemberActionError {
+      rethrow;
+    } catch (_) {
+      throw const MemberActionError('Could not save. Check your connection.');
+    }
+  }
+
+  /// Cancels a meeting that has not happened; the server tells those called
+  /// and refuses meetings with attendance or minutes.
+  static Future<void> cancelMeeting(String id) async {
+    try {
+      final rows = await db.from('meetings').delete().eq('id', id).select('id');
+      if (rows.isEmpty) {
+        throw const MemberActionError('Only the committee secretary can cancel this meeting.');
+      }
+    } on PostgrestException catch (e) {
+      throw MemberActionError(e.message);
+    } on MemberActionError {
+      rethrow;
+    } catch (_) {
+      throw const MemberActionError('Could not cancel. Check your connection.');
+    }
+  }
 
   static void saveMinutes(Meeting m, List<ActionItem> decisions) =>
       write('save the minutes', () async {

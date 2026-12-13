@@ -66,10 +66,10 @@ class CommitteeDetailScreen extends StatelessWidget {
               children: [
                 _CommitteeHeader(unit: unit),
                 TabBar(
-                  labelColor: const Color(0xFFF3E6CF),
+                  labelColor: Colors.white,
                   unselectedLabelColor: OrgColors.muted,
                   indicator: BoxDecoration(
-                    color: const Color(0xFF1A1412),
+                    color: OrgColors.brandRed,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   indicatorSize: TabBarIndicatorSize.tab,
@@ -659,8 +659,8 @@ class _MembersTab extends StatelessWidget {
                     ? showMemberForm(context, branchId: unit.id)
                     : showAddToCommitteeSheet(context, unit),
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF1A1412),
-                  foregroundColor: const Color(0xFFF3E6CF),
+                  backgroundColor: OrgColors.brandRed,
+                  foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                   shape: const StadiumBorder(),
                   textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
@@ -801,7 +801,7 @@ class _CallButton extends StatelessWidget {
         backgroundColor: const Color(0xFFFFFDF9),
         side: const BorderSide(color: Color(0xFFE6DCCB), width: 0.8),
       ),
-      icon: const Icon(Icons.call_outlined, color: Color(0xFF1A1412), size: 18),
+      icon: const Icon(Icons.call_outlined, color: OrgColors.brandRed, size: 18),
     );
   }
 }

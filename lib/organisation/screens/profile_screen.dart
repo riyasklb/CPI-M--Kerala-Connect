@@ -16,11 +16,49 @@ import '../../l10n/language_picker.dart';
 import '../../l10n/l10n.dart';
 import '../../app_features.dart';
 import '../../geography/geo_repository.dart';
-import 'birthdays_screen.dart' show MyBirthdayRow;
+import '../../backend/backend.dart';
+import '../data/org_api.dart';
+import '../widgets/member_photo.dart';
+import '../widgets/my_profile_edit.dart';
 
-/// Profile of the logged-in member, with language and sign out.
-class OrgProfileScreen extends StatelessWidget {
+/// Profile of the logged-in member: photo, their own details (which they
+/// can change), positions, party record, language and sign out.
+class OrgProfileScreen extends StatefulWidget {
   const OrgProfileScreen({super.key});
+
+  @override
+  State<OrgProfileScreen> createState() => _OrgProfileScreenState();
+}
+
+class _OrgProfileScreenState extends State<OrgProfileScreen> {
+  Future<MemberDetails?>? _details;
+  MemberDetails? _lastDetails;
+  String? _loadedFor;
+
+  void _load(String memberId) {
+    _loadedFor = memberId;
+    _details = OrgApi.memberDetails(memberId).then<MemberDetails?>((d) => d, onError: (_) => null);
+  }
+
+  Future<void> _edit(Member me) async {
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => EditMyProfileScreen(member: me, details: _lastDetails),
+    ));
+    if (saved == true && mounted) {
+      setState(() => _load(me.id));
+      try {
+        await Backend.refresh();
+      } catch (_) {}
+    }
+  }
+
+  void _photo(Member me) {
+    if (me.photoPath != null) {
+      showMemberPhoto(context, me);
+    } else {
+      showPhotoOptions(context, me);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +75,8 @@ class OrgProfileScreen extends StatelessWidget {
           final myOpen = repo.actionsAssignedTo(me.id).length;
           final received = repo.circularsTo(unit.id);
           final top = MediaQuery.paddingOf(context).top;
+          final memberId = session.memberId;
+          if (memberId != null && memberId != _loadedFor) _load(memberId);
 
           return ListView(
             key: ValueKey(unit.id),
@@ -50,21 +90,53 @@ class OrgProfileScreen extends StatelessWidget {
                 padding: EdgeInsets.fromLTRB(20, top + 24, 20, 24),
                 child: Column(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.6), width: 2),
-                      ),
-                      child: InitialsAvatar(member: me, size: 88, onDark: true),
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        GestureDetector(
+                          onTap: memberId == null ? null : () => _photo(me),
+                          child: Hero(
+                            tag: 'member-photo-${me.id}',
+                            child: Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(color: const Color(0xFFE9BE72), width: 2),
+                              ),
+                              child: InitialsAvatar(member: me, size: 100, onDark: true),
+                            ),
+                          ),
+                        ),
+                        if (memberId != null)
+                          Positioned(
+                            right: -2,
+                            bottom: 2,
+                            child: Material(
+                              color: Colors.white,
+                              shape: const CircleBorder(),
+                              elevation: 2,
+                              child: InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: () => showPhotoOptions(context, me),
+                                child: const Padding(
+                                  padding: EdgeInsets.all(7),
+                                  child: Icon(Icons.photo_camera_rounded, size: 18, color: OrgColors.brandRed),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: 12),
                     Text(
                       me.name,
+                      textAlign: TextAlign.center,
                       style: const TextStyle(
+                        fontFamily: 'Fraunces',
+                        fontFamilyFallback: ['NotoSerifMalayalam', 'NotoSansMalayalam'],
                         color: Colors.white,
-                        fontSize: 23,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -87,6 +159,21 @@ class OrgProfileScreen extends StatelessWidget {
                         _Chip(icon: Icons.call_outlined, text: me.displayPhone),
                       ],
                     ),
+                    if (memberId != null) ...[
+                      const SizedBox(height: 14),
+                      OutlinedButton.icon(
+                        onPressed: () => _edit(me),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: BorderSide(color: Colors.white.withValues(alpha: 0.7)),
+                          shape: const StadiumBorder(),
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                        ),
+                        icon: const Icon(Icons.edit_rounded, size: 17),
+                        label: const Text('Edit profile'),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -148,6 +235,27 @@ class OrgProfileScreen extends StatelessWidget {
                               ),
                             ),
                     ),
+                    if (memberId != null) ...[
+                      const SizedBox(height: 24),
+                      OrgSectionTitle(
+                        'About me',
+                        trailing: TextButton.icon(
+                          onPressed: () => _edit(me),
+                          style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
+                          icon: const Icon(Icons.edit_rounded, size: 16),
+                          label: const Text('Edit'),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      FutureBuilder<MemberDetails?>(
+                        future: _details,
+                        builder: (context, snap) {
+                          if (snap.hasData) _lastDetails = snap.data;
+                          return AboutMeCard(member: me, details: snap.data, onEdit: () => _edit(me));
+                        },
+                      ),
+                      const SizedBox(height: 24),
+                    ],
                     if (seats.isNotEmpty) ...[
                       const FadeSlideIn(index: 2, child: OrgSectionTitle('Positions held')),
                       const SizedBox(height: 10),
@@ -179,8 +287,6 @@ class OrgProfileScreen extends StatelessWidget {
                             value: AppLanguage.instance.lang.label,
                             onTap: () => showLanguagePicker(context),
                           ),
-                          const Divider(height: 1, indent: 52, color: OrgColors.line),
-                          const MyBirthdayRow(),
                           const Divider(height: 1, indent: 52, color: OrgColors.line),
                           const _SettingRow(
                             icon: Icons.notifications_none_rounded,

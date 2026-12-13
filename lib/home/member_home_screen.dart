@@ -16,6 +16,7 @@ import '../organisation/screens/task_list_screen.dart';
 import '../organisation/utils/org_format.dart';
 import '../organisation/widgets/account_actions.dart';
 import '../organisation/widgets/meeting_attendance.dart' show isCalledTo;
+import '../organisation/widgets/member_photo.dart' show MemberPhotoImage;
 import 'home_pages.dart' show openNewsPost;
 import 'party_style.dart';
 import 'public_content.dart';
@@ -95,7 +96,7 @@ class HomeDashboard extends StatelessWidget {
                 ListView(
                   padding: EdgeInsets.zero,
                   children: [
-                    _Hero(greeting: _greeting(), name: me.name, initials: me.initials),
+                    _Hero(greeting: _greeting(), name: me.name, initials: me.initials, photoPath: me.photoPath),
                     Transform.translate(
                       offset: const Offset(0, -52),
                       child: Padding(
@@ -192,11 +193,14 @@ class HomeDashboard extends StatelessWidget {
 // ------------------------------------------------------------------ hero
 
 class _Hero extends StatelessWidget {
-  const _Hero({required this.greeting, required this.name, required this.initials});
+  const _Hero({required this.greeting, required this.name, required this.initials, this.photoPath});
 
   final String greeting;
   final String name;
   final String initials;
+
+  /// The member's own photo, shown in the round button at the top.
+  final String? photoPath;
 
   @override
   Widget build(BuildContext context) {
@@ -283,7 +287,22 @@ class _Hero extends StatelessWidget {
                   tooltip: tr('Profile'),
                   color: _C.beige,
                   onTap: () => openProfile(context),
-                  child: Text(initials, style: const TextStyle(color: _C.ink, fontWeight: FontWeight.w600, fontSize: 13.5)),
+                  child: photoPath == null
+                      ? Text(initials, style: const TextStyle(color: _C.ink, fontWeight: FontWeight.w600, fontSize: 13.5))
+                      : SizedBox(
+                          width: 38,
+                          height: 38,
+                          child: ClipOval(
+                            child: MemberPhotoImage(
+                              path: photoPath!,
+                              cacheWidth: 120,
+                              fallback: Center(
+                                child: Text(initials,
+                                    style: const TextStyle(color: _C.ink, fontWeight: FontWeight.w600, fontSize: 13.5)),
+                              ),
+                            ),
+                          ),
+                        ),
                 ),
               ],
             ),

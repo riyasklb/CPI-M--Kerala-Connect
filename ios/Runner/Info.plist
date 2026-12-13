@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose photos to send in party chats.</string>
+	<string>Choose a profile photo, and photos to send in party chats.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Take photos to send in party chats.</string>
+	<string>Take a profile photo, and photos to send in party chats.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

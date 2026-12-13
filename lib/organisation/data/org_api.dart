@@ -293,7 +293,7 @@ class Complaint {
 
 // ------------------------------------------------------ party journey
 
-enum JourneyKind { membership, position, responsibility, taskDone, attendance }
+enum JourneyKind { membership, position, transfer, status, responsibility, event, taskDone, attendance }
 
 class JourneyEvent {
   const JourneyEvent({
@@ -302,6 +302,9 @@ class JourneyEvent {
     required this.kind,
     required this.title,
     required this.detail,
+    this.until,
+    this.id,
+    this.entered = false,
   });
 
   final int year;
@@ -309,6 +312,15 @@ class JourneyEvent {
   final JourneyKind kind;
   final String title;
   final String detail;
+
+  /// When a position or responsibility ended (null while it continues).
+  final DateTime? until;
+
+  /// Set for history kept in the record (positions, transfers, entries).
+  final String? id;
+
+  /// Added by a secretary from before the app (can be removed).
+  final bool entered;
 }
 
 class Journey {
@@ -318,6 +330,7 @@ class Journey {
     required this.meetingsCalled,
     required this.meetingsPresent,
     required this.events,
+    this.canEdit = false,
   });
 
   final int tasksGiven;
@@ -326,7 +339,58 @@ class Journey {
   final int meetingsPresent;
   final List<JourneyEvent> events;
 
+  /// The viewer is one of the member's secretaries.
+  final bool canEdit;
+
   int? get attendancePct => meetingsCalled == 0 ? null : (100 * meetingsPresent / meetingsCalled).round();
+}
+
+// ------------------------------------------------- member's own details
+
+/// Details a member keeps themselves, seen by them and their secretaries.
+class MemberDetails {
+  const MemberDetails({
+    this.email = '',
+    this.address = '',
+    this.bloodGroup = '',
+    this.education = '',
+    this.birthDate,
+  });
+
+  final String email;
+  final String address;
+  final String bloodGroup;
+  final String education;
+  final DateTime? birthDate;
+}
+
+// ------------------------------------------------- community totals
+
+/// Community make-up and job-through-the-party for a committee's tree, as
+/// counts only. Groups smaller than [minGroup] are combined into
+/// [smallGroups]; a job count under [minGroup] is not given.
+class CommunityTotals {
+  const CommunityTotals({
+    required this.members,
+    required this.recorded,
+    required this.notRecorded,
+    required this.groups,
+    required this.smallGroups,
+    required this.partyJobs,
+    required this.partyJobsFew,
+    required this.minGroup,
+    required this.tooFew,
+  });
+
+  final int members;
+  final int recorded;
+  final int notRecorded;
+  final List<({String name, int count})> groups;
+  final int smallGroups;
+  final int? partyJobs;
+  final bool partyJobsFew;
+  final int minGroup;
+  final bool tooFew;
 }
 
 // -------------------------------------------------- restricted details
@@ -597,6 +661,7 @@ class OrgApi {
           tasksDone: _int(r['tasks_done']),
           meetingsCalled: _int(r['meetings_called']),
           meetingsPresent: _int(r['meetings_present']),
+          canEdit: r['can_edit'] == true,
           events: [
             for (final e in (r['events'] as List).cast<Map<String, dynamic>>())
               JourneyEvent(
@@ -605,14 +670,100 @@ class OrgApi {
                 kind: switch (e['kind']) {
                   'membership' => JourneyKind.membership,
                   'position' => JourneyKind.position,
+                  'transfer' => JourneyKind.transfer,
+                  'status' => JourneyKind.status,
+                  'event' => JourneyKind.event,
                   'responsibility' => JourneyKind.responsibility,
                   'task_done' => JourneyKind.taskDone,
                   _ => JourneyKind.attendance,
                 },
                 title: e['title'] as String? ?? '',
                 detail: e['detail'] as String? ?? '',
+                until: e['until'] == null ? null : _date(e['until']),
+                id: e['id'] as String?,
+                entered: e['entered'] == true,
               ),
           ],
+        );
+      });
+
+  /// History from before the app: a position, responsibility or event,
+  /// with the year it started (and ended).
+  static Future<void> addHistory(
+    String memberId, {
+    required String kind,
+    required String title,
+    String detail = '',
+    required int fromYear,
+    int? toYear,
+  }) =>
+      _call(() async {
+        await _db.rpc('add_member_history', params: {
+          'p_member': memberId,
+          'p_kind': kind,
+          'p_title': title,
+          'p_detail': detail,
+          'p_from_year': fromYear,
+          'p_to_year': toYear,
+        });
+      });
+
+  static Future<void> deleteHistory(String id) => _call(() async {
+        await _db.rpc('delete_member_history', params: {'p_id': id});
+      });
+
+  // ------------------------------------------------ member's own details
+
+  /// Null when the viewer may not see them (not the member, not a secretary).
+  static Future<MemberDetails?> memberDetails(String memberId) => _call(() async {
+        final r = await _db.rpc('member_details', params: {'p_member': memberId});
+        if (r == null) return null;
+        final m = r as Map<String, dynamic>;
+        return MemberDetails(
+          email: m['email'] as String? ?? '',
+          address: m['address'] as String? ?? '',
+          bloodGroup: m['blood_group'] as String? ?? '',
+          education: m['education'] as String? ?? '',
+          birthDate: m['birth_date'] == null ? null : DateTime.parse(m['birth_date'] as String),
+        );
+      });
+
+  static Future<void> updateMyProfile({
+    required String occupation,
+    required DateTime? birthDate,
+    required String email,
+    required String address,
+    required String bloodGroup,
+    required String education,
+  }) =>
+      _call(() async {
+        await _db.rpc('update_my_profile', params: {
+          'p_occupation': occupation,
+          'p_birth_date': birthDate == null ? null : _day(birthDate),
+          'p_email': email,
+          'p_address': address,
+          'p_blood_group': bloodGroup,
+          'p_education': education,
+        });
+      });
+
+  // ------------------------------------------------- community totals
+
+  static Future<CommunityTotals> communityTotals(String unitId) => _call(() async {
+        final r = await _db.rpc('org_community_totals', params: {'p_unit': unitId}) as Map<String, dynamic>;
+        return CommunityTotals(
+          members: _int(r['members']),
+          recorded: _int(r['recorded']),
+          notRecorded: _int(r['not_recorded']),
+          groups: [
+            for (final g in (r['groups'] as List).cast<Map<String, dynamic>>())
+              (name: g['name'] as String, count: _int(g['count'])),
+          ],
+          smallGroups: _int(r['small_groups']),
+          partyJobs: _intOrNull(r['party_jobs']),
+          partyJobsFew: r['party_jobs_few'] == true,
+          minGroup: _int(r['min_group']),
+          tooFew: r['too_few'] == true,
         );
       });
 

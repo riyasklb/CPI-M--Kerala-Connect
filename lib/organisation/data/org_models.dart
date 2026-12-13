@@ -57,6 +57,7 @@ class Member {
     this.statusNote = '',
     this.homeBranchId,
     this.membershipNumber = '',
+    this.photoPath,
   });
 
   final String id;
@@ -72,7 +73,24 @@ class Member {
   final String? homeBranchId;
   final String membershipNumber;
 
+  /// The member's photo in the 'member-photos' bucket, if they have one.
+  final String? photoPath;
+
   bool get isActive => status == MemberStatus.active;
+
+  Member withPhoto(String? path) => Member(
+        id: id,
+        name: name,
+        occupation: occupation,
+        memberSince: memberSince,
+        phoneSuffix: phoneSuffix,
+        phone: phone,
+        status: status,
+        statusNote: statusNote,
+        homeBranchId: homeBranchId,
+        membershipNumber: membershipNumber,
+        photoPath: path,
+      );
 
   /// The last ten digits, for the edit form: '9846012345'.
   String get localPhone => phone.length >= 10 ? phone.substring(phone.length - 10) : '';
@@ -216,8 +234,8 @@ class Meeting {
   final String id;
   final String unitId;
   final String title;
-  final DateTime startsAt;
-  final String venue;
+  DateTime startsAt;
+  String venue;
   final List<String> agenda;
   MeetingStatus status;
 

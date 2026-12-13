@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart' hide Text;
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../l10n/l10n.dart';
 
@@ -15,11 +14,11 @@ class Lux {
   static const Color gold = Color(0xFFC9A24B);
   static const Color goldLight = Color(0xFFF1D894);
   static const Color goldDeep = Color(0xFF9A7428);
-  static const Color ivory = Color(0xFFF7F1E8);
-  static const Color paper = Color(0xFFFFFDF9);
-  static const Color hairline = Color(0xFFEADCC4);
-  static const Color ink = Color(0xFF1C1414);
-  static const Color mutedInk = Color(0xFF75685F);
+  static const Color ivory = Color(0xFFF7EFE8);
+  static const Color paper = Color(0xFFFFFBF8);
+  static const Color hairline = Color(0xFFEBDDD2);
+  static const Color ink = Color(0xFF17110F);
+  static const Color mutedInk = Color(0xFF6F625B);
 
   /// Gold foil, for big numbers and fine lines.
   static const LinearGradient foil = LinearGradient(
@@ -38,8 +37,15 @@ class Lux {
 
   /// Serif for titles, with Malayalam falling back to Noto.
   static TextStyle serif({double size = 20, Color color = ink, FontWeight weight = FontWeight.w700, double? height}) =>
-      GoogleFonts.libreBaskerville(fontSize: size, color: color, fontWeight: weight, height: height)
-          .copyWith(fontFamilyFallback: const ['NotoSansMalayalam']);
+      TextStyle(
+        fontFamily: 'Fraunces',
+        fontFamilyFallback: const ['NotoSerifMalayalam', 'NotoSansMalayalam'],
+        fontSize: size,
+        color: color,
+        fontWeight: weight,
+        height: height,
+        letterSpacing: -0.3,
+      );
 
   static List<BoxShadow> softShadow([double strength = 1]) => [
         BoxShadow(

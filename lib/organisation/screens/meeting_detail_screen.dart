@@ -10,6 +10,7 @@ import '../org_ui.dart';
 import '../utils/org_format.dart';
 import 'record_minutes_screen.dart';
 import '../widgets/meeting_attendance.dart';
+import '../widgets/move_meeting.dart';
 import '../../l10n/l10n.dart';
 
 /// A single meeting: agenda, minutes, and the decisions taken with how far
@@ -52,11 +53,21 @@ class MeetingDetailScreen extends StatelessWidget {
               final hasPassed = daysFromToday(meeting.startsAt) <= 0;
               // Only the secretary of this meeting's own committee.
               final isSecretary = OrgSession.instance.runs(meeting.unitId);
+              // Still to come, nothing recorded: it can be moved or cancelled.
+              final canChange = isSecretary &&
+                  !meeting.isHeld &&
+                  !meeting.attendanceMarked &&
+                  meeting.startsAt.isAfter(DateTime.now());
               return ListView(
                 padding:
                     EdgeInsets.only(bottom: 32 + MediaQuery.paddingOf(context).bottom),
                 children: [
-                  _MeetingHeader(meeting: meeting, unit: unit),
+                  _MeetingHeader(
+                    meeting: meeting,
+                    unit: unit,
+                    onMove: canChange ? () => showMoveMeetingSheet(context, meeting) : null,
+                    onCancel: canChange ? () => confirmCancelMeeting(context, meeting) : null,
+                  ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                     child: Column(
@@ -174,10 +185,12 @@ class MeetingDetailScreen extends StatelessWidget {
 }
 
 class _MeetingHeader extends StatelessWidget {
-  const _MeetingHeader({required this.meeting, required this.unit});
+  const _MeetingHeader({required this.meeting, required this.unit, this.onMove, this.onCancel});
 
   final Meeting meeting;
   final OrgUnit unit;
+  final VoidCallback? onMove;
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -217,6 +230,34 @@ class _MeetingHeader extends StatelessWidget {
                   ),
                 ),
               ),
+              if (onMove != null || onCancel != null)
+                PopupMenuButton<String>(
+                  tooltip: tr('Change or cancel'),
+                  icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
+                  color: OrgColors.cardTop,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  onSelected: (v) => v == 'move' ? onMove?.call() : onCancel?.call(),
+                  itemBuilder: (_) => [
+                    if (onMove != null)
+                      const PopupMenuItem(
+                        value: 'move',
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.edit_calendar_rounded, color: OrgColors.text),
+                          title: Text('Change time or place'),
+                        ),
+                      ),
+                    if (onCancel != null)
+                      const PopupMenuItem(
+                        value: 'cancel',
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.event_busy_rounded, color: OrgColors.brandRed),
+                          title: Text('Cancel meeting', style: TextStyle(color: OrgColors.brandRed)),
+                        ),
+                      ),
+                  ],
+                ),
             ],
           ),
           Padding(
@@ -244,8 +285,10 @@ class _MeetingHeader extends StatelessWidget {
                 Text(
                   meeting.title,
                   style: const TextStyle(
+                    fontFamily: 'Fraunces',
+                    fontFamilyFallback: ['NotoSerifMalayalam', 'NotoSansMalayalam'],
                     color: Colors.white,
-                    fontSize: 22,
+                    fontSize: 26,
                     fontWeight: FontWeight.w700,
                     height: 1.15,
                   ),
