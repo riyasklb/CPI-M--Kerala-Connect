@@ -13,6 +13,7 @@ import '../utils/org_format.dart';
 import '../widgets/circular_card.dart';
 import '../widgets/circular_extras.dart';
 import '../widgets/form_widgets.dart';
+import '../widgets/luxe.dart';
 import '../widgets/member_manage.dart' show runMemberAction;
 import 'circular_detail_screen.dart';
 import '../../l10n/l10n.dart';
@@ -138,6 +139,7 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
     for (final c in [_title, _body, _change]) {
       c.dispose();
     }
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -307,6 +309,8 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
         ..addAll(errors);
     });
     if (errors.isNotEmpty) {
+      // Back to the step where the problem is.
+      if (errors.keys.any((k) => k != 'levels')) setState(() => _page = 0);
       showOrgSnack(context, 'Please complete the highlighted fields.');
       return;
     }
@@ -392,72 +396,66 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
     }
   }
 
+  // ---------------------------------------------------------------- steps
+
+  /// Which step of the form is showing: Write, Deadline, Send to.
+  int _page = 0;
+  final _scroll = ScrollController();
+
+  List<String> get _pageNames => _editing ? const ['Write', 'Deadline'] : const ['Write', 'Deadline', 'Send to'];
+
+  /// The Write step must be filled in before moving on.
+  bool _checkWrite() {
+    final errors = <String, String>{};
+    if (_editing && _change.text.trim().length < 3) errors['change'] = 'Say briefly what you changed';
+    if (_title.text.trim().length < 5) errors['title'] = 'Give the circular a subject';
+    if (_body.text.trim().length < 20) errors['body'] = 'Write the circular (at least a sentence or two)';
+    setState(() {
+      _errors
+        ..remove('change')
+        ..remove('title')
+        ..remove('body')
+        ..addAll(errors);
+    });
+    if (errors.isNotEmpty) showOrgSnack(context, 'Please complete the highlighted fields.');
+    return errors.isEmpty;
+  }
+
+  /// Next checks the Write step first; tapping a step in the bar moves
+  /// freely (Review checks everything before sending).
+  void _goTo(int page, {bool check = true}) {
+    if (check && page > _page && _page == 0 && !_checkWrite()) return;
+    FocusScope.of(context).unfocus();
+    HapticFeedback.selectionClick();
+    setState(() => _page = page);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) _scroll.jumpTo(0);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final today = dateOnly(DateTime.now());
     final quick = [(3, '3 days'), (7, '1 week'), (14, '2 weeks'), (30, '1 month')];
     final days = _due.difference(today).inDays;
     final missing = _missing;
-    var step = 0;
-    return PopScope(
-      canPop: !_dirty || (!_editing && !_hasContent),
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _confirmLeave();
-      },
-      child: Scaffold(
-      backgroundColor: OrgColors.background,
-      appBar: AppBar(
-        backgroundColor: OrgColors.background,
-        surfaceTintColor: Colors.transparent,
-        title: Text(
-          _editing ? 'Edit circular' : (_draftId.isEmpty ? 'New circular' : 'Draft'),
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-        actions: [
-          if (!_editing)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: _savingDraft
-                  ? const Padding(
-                      padding: EdgeInsets.all(14),
-                      child: SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: OrgColors.brandRed),
-                      ),
-                    )
-                  : TextButton.icon(
-                      onPressed: _hasContent && _dirty ? _saveDraft : null,
-                      style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
-                      icon: Icon(
-                        _hasContent && !_dirty ? Icons.cloud_done_rounded : Icons.save_outlined,
-                        size: 18,
-                      ),
-                      label: Text(
-                        _hasContent && !_dirty ? 'Saved' : 'Save draft',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-            ),
-        ],
-      ),
-      body: GestureDetector(
-        onTap: () => FocusScope.of(context).unfocus(),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+    final names = _pageNames;
+    final last = _page == names.length - 1;
+
+    // ----- Step 1: write it.
+    Widget writePage() => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             FormIntroBand(
               title: _editing ? 'Editing ${widget.editing!.refNo}' : 'From the State Committee',
               text: _editing
                   ? 'Committees see the new text as soon as you save. The earlier version stays in the history.'
-                  : 'One circular goes to every committee secretary you choose. Opening it marks it seen; '
-                      'nobody needs to reply.',
+                  : 'It goes one way to the committee secretaries you choose: nobody replies, and nothing '
+                      'records who has opened it.',
             ),
-
-            // 1. Who receives it (new) / what changed (edit).
             if (_editing)
               _Step(
-                number: ++step,
+                icon: Icons.history_edu_rounded,
                 title: 'What changed?',
                 subtitle: 'Committees see this note with the new version',
                 children: [
@@ -476,80 +474,9 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
                         'Who receives it cannot be changed.',
                   ),
                 ],
-              )
-            else
-              _Step(
-                number: ++step,
-                title: 'Who receives it',
-                subtitle: 'Choose a group. Before sending you see how many it reaches.',
-                children: [
-                  for (final (i, a) in builtInAudiences(_levels.isEmpty ? _receivingLevels.toSet() : _levels).indexed)
-                    AudienceOption(
-                      audience: a,
-                      isDefault: i == 0,
-                      selected: i == 0 ? _audience == null : _audience?.name == a.name && _audience?.presetId == null,
-                      onTap: () => setState(() {
-                        _audience = i == 0 ? null : a;
-                        _errors.remove('levels');
-                      }),
-                    ),
-                  for (final a in _savedGroups)
-                    AudienceOption(
-                      audience: a,
-                      selected: _audience?.presetId == a.presetId,
-                      onTap: () => setState(() {
-                        _audience = a;
-                        _errors.remove('levels');
-                      }),
-                      onDelete: () async {
-                        await AudienceApi.delete(a.presetId!);
-                        if (_audience?.presetId == a.presetId) setState(() => _audience = null);
-                        _loadGroups();
-                      },
-                    ),
-                  OutlinedButton.icon(
-                    onPressed: _custom,
-                    style: orgOutlinedButton,
-                    icon: const Icon(Icons.tune_rounded, size: 18),
-                    label: Text(_audience != null && _audience!.presetId == null &&
-                            !builtInAudiences(const {}).any((b) => b.name == _audience!.name)
-                        ? '${tr('Custom')}: ${_audience!.name}'
-                        : 'Custom group…'),
-                  ),
-                  if (_audience == null) ...[
-                  const SizedBox(height: 14),
-                  const Text('Secretaries of',
-                      style: TextStyle(fontWeight: FontWeight.w700, color: OrgColors.text, fontSize: 13)),
-                  const SizedBox(height: 8),
-                  _AllToggle(
-                    all: _levels.length == _receivingLevels.length,
-                    onTap: () => setState(() {
-                      _levels.length == _receivingLevels.length
-                          ? _levels.clear()
-                          : _levels.addAll(_receivingLevels);
-                      _errors.remove('levels');
-                    }),
-                  ),
-                  const SizedBox(height: 8),
-                  for (final l in _receivingLevels)
-                    _LevelRow(
-                      level: l,
-                      count: PartyStrength.committeesAt(l),
-                      selected: _levels.contains(l),
-                      onTap: () => setState(() {
-                        _levels.contains(l) ? _levels.remove(l) : _levels.add(l);
-                        _errors.remove('levels');
-                      }),
-                    ),
-                  const SizedBox(height: 6),
-                  _ReachPanel(recipients: _recipients, inApp: _inApp, error: _errors['levels']),
-                  ],
-                ],
               ),
-
-            // 2. Kind and priority.
             _Step(
-              number: ++step,
+              icon: Icons.category_rounded,
               title: 'Kind of circular',
               children: [
                 GridView.count(
@@ -572,14 +499,10 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
                       ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                _UrgentSwitch(value: _urgent, onChanged: (v) => setState(() => _urgent = v)),
               ],
             ),
-
-            // 3. The text.
             _Step(
-              number: ++step,
+              icon: Icons.edit_note_rounded,
               title: 'Write it',
               children: [
                 TextField(
@@ -587,6 +510,7 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
                   textCapitalization: TextCapitalization.sentences,
                   textInputAction: TextInputAction.next,
                   maxLength: 140,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                   decoration: orgInput('Subject', hint: 'e.g. Membership renewal drive 2027')
                       .copyWith(errorText: trn(_errors['title'])),
                 ),
@@ -642,7 +566,8 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
                   ),
                 for (final name in _uploading)
                   AttachmentTile(
-                    attachment: CircularAttachment(path: '', name: name, mime: name.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'),
+                    attachment: CircularAttachment(
+                        path: '', name: name, mime: name.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'),
                     uploading: true,
                   ),
                 if (_files.length + _uploading.length < _maxFiles)
@@ -653,16 +578,22 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: _AddFileButton(icon: Icons.add_photo_alternate_rounded, label: 'Add photo', onTap: _addPhoto),
+                        child: _AddFileButton(
+                            icon: Icons.add_photo_alternate_rounded, label: 'Add photo', onTap: _addPhoto),
                       ),
                     ],
                   ),
               ],
             ),
+          ],
+        );
 
-            // 4. Due date.
+    // ----- Step 2: by when, and how urgent.
+    Widget deadlinePage() => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             _Step(
-              number: ++step,
+              icon: Icons.event_rounded,
               title: 'Complete by',
               subtitle: 'When committees should have carried it out',
               children: [
@@ -686,7 +617,7 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
                 ),
                 const SizedBox(height: 12),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                   decoration: BoxDecoration(
                     color: OrgColors.brandRed.withValues(alpha: 0.05),
                     borderRadius: BorderRadius.circular(12),
@@ -706,46 +637,326 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
                 ),
               ],
             ),
+            _Step(
+              icon: Icons.bolt_rounded,
+              title: 'Priority',
+              subtitle: 'Urgent circulars are shown first, in red, and the notification says so',
+              children: [
+                _UrgentSwitch(value: _urgent, onChanged: (v) => setState(() => _urgent = v)),
+              ],
+            ),
+          ],
+        );
+
+    // ----- Step 3: who receives it (new circulars only).
+    Widget sendToPage() => _Step(
+          icon: Icons.groups_rounded,
+          title: 'Who receives it',
+          subtitle: 'Choose a group. Before sending you see how many it reaches.',
+          children: [
+            for (final (i, a) in builtInAudiences(_levels.isEmpty ? _receivingLevels.toSet() : _levels).indexed)
+              AudienceOption(
+                audience: a,
+                isDefault: i == 0,
+                selected: i == 0 ? _audience == null : _audience?.name == a.name && _audience?.presetId == null,
+                onTap: () => setState(() {
+                  _audience = i == 0 ? null : a;
+                  _errors.remove('levels');
+                }),
+              ),
+            for (final a in _savedGroups)
+              AudienceOption(
+                audience: a,
+                selected: _audience?.presetId == a.presetId,
+                onTap: () => setState(() {
+                  _audience = a;
+                  _errors.remove('levels');
+                }),
+                onDelete: () async {
+                  await AudienceApi.delete(a.presetId!);
+                  if (_audience?.presetId == a.presetId) setState(() => _audience = null);
+                  _loadGroups();
+                },
+              ),
+            OutlinedButton.icon(
+              onPressed: _custom,
+              style: orgOutlinedButton,
+              icon: const Icon(Icons.tune_rounded, size: 18),
+              label: Text(_audience != null &&
+                      _audience!.presetId == null &&
+                      !builtInAudiences(const {}).any((b) => b.name == _audience!.name)
+                  ? '${tr('Custom')}: ${_audience!.name}'
+                  : 'Custom group…'),
+            ),
+            if (_audience == null) ...[
+              const SizedBox(height: 16),
+              const Text('Which levels',
+                  style: TextStyle(fontWeight: FontWeight.w800, color: OrgColors.text, fontSize: 13.5)),
+              const SizedBox(height: 2),
+              const Text('Secretaries of these committees receive it.',
+                  style: TextStyle(color: OrgColors.muted, fontSize: 12)),
+              const SizedBox(height: 8),
+              _AllToggle(
+                all: _levels.length == _receivingLevels.length,
+                onTap: () => setState(() {
+                  _levels.length == _receivingLevels.length ? _levels.clear() : _levels.addAll(_receivingLevels);
+                  _errors.remove('levels');
+                }),
+              ),
+              const SizedBox(height: 8),
+              for (final l in _receivingLevels)
+                _LevelRow(
+                  level: l,
+                  count: PartyStrength.committeesAt(l),
+                  selected: _levels.contains(l),
+                  onTap: () => setState(() {
+                    _levels.contains(l) ? _levels.remove(l) : _levels.add(l);
+                    _errors.remove('levels');
+                  }),
+                ),
+              const SizedBox(height: 6),
+              _ReachPanel(recipients: _recipients, inApp: _inApp, error: _errors['levels']),
+            ],
+          ],
+        );
+
+    final pages = <Widget Function()>[writePage, deadlinePage, if (!_editing) sendToPage];
+
+    return PopScope(
+      canPop: !_dirty || (!_editing && !_hasContent),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave();
+      },
+      child: Scaffold(
+        backgroundColor: OrgColors.background,
+        appBar: AppBar(
+          backgroundColor: OrgColors.background,
+          surfaceTintColor: Colors.transparent,
+          title: Text(
+            _editing ? 'Edit circular' : (_draftId.isEmpty ? 'New circular' : 'Draft'),
+            style: Lux.serif(size: 20, weight: FontWeight.w700),
+          ),
+          actions: [
+            if (!_editing)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: _savingDraft
+                    ? const Padding(
+                        padding: EdgeInsets.all(14),
+                        child: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: OrgColors.brandRed),
+                        ),
+                      )
+                    : TextButton.icon(
+                        onPressed: _hasContent && _dirty ? _saveDraft : null,
+                        style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
+                        icon: Icon(
+                          _hasContent && !_dirty ? Icons.cloud_done_rounded : Icons.save_outlined,
+                          size: 18,
+                        ),
+                        label: Text(
+                          _hasContent && !_dirty ? 'Saved' : 'Save draft',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+              ),
           ],
         ),
-      ),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        body: Column(
           children: [
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: missing.isEmpty
-                  ? const SizedBox(key: ValueKey('ok'), height: 4)
-                  : Padding(
-                      key: ValueKey(missing.join()),
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.edit_note_rounded, size: 16, color: OrgColors.muted),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              'Still needed: ${missing.join(', ')}',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                        ],
+            _ProgressSteps(
+              names: names,
+              current: _page,
+              warn: {
+                if (_title.text.trim().length < 5 ||
+                    _body.text.trim().length < 20 ||
+                    (_editing && _change.text.trim().length < 3))
+                  0,
+              },
+              onTap: (i) => _goTo(i, check: false),
+            ),
+            Expanded(
+              child: GestureDetector(
+                onTap: () => FocusScope.of(context).unfocus(),
+                child: ListView(
+                  controller: _scroll,
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  children: [
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 240),
+                      switchInCurve: Curves.easeOutCubic,
+                      transitionBuilder: (child, a) => FadeTransition(
+                        opacity: a,
+                        child: SlideTransition(
+                          position: Tween(begin: const Offset(0.04, 0), end: Offset.zero).animate(a),
+                          child: child,
+                        ),
+                      ),
+                      child: KeyedSubtree(key: ValueKey(_page), child: pages[_page]()),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        bottomNavigationBar: Container(
+          padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + MediaQuery.paddingOf(context).bottom),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            boxShadow: [
+              BoxShadow(color: OrgColors.deepRed.withValues(alpha: 0.07), blurRadius: 16, offset: const Offset(0, -4)),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (last && missing.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.edit_note_rounded, size: 16, color: OrgColors.muted),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'Still needed: ${missing.join(', ')}',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              Row(
+                children: [
+                  if (_page > 0) ...[
+                    Expanded(
+                      flex: 2,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _goTo(_page - 1),
+                        style: orgOutlinedButton,
+                        icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                        label: const Text('Back'),
                       ),
                     ),
-            ),
-            SendButton(
-              label: _editing ? 'Review changes' : 'Review and send',
-              icon: Icons.visibility_rounded,
-              ready: missing.isEmpty,
-              onPressed: _submit,
-            ),
-          ],
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    flex: 3,
+                    child: last
+                        ? SendButton(
+                            label: _editing ? 'Review changes' : 'Review and send',
+                            icon: Icons.visibility_rounded,
+                            ready: missing.isEmpty,
+                            onPressed: _submit,
+                          )
+                        : FilledButton.icon(
+                            onPressed: () => _goTo(_page + 1),
+                            style: orgFilledButton,
+                            icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                            label: Text('${tr('Next')}: ${tr(names[_page + 1])}'),
+                          ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// Write → Deadline → Send to, with the done steps ticked. Tap a done step
+/// to go back to it.
+class _ProgressSteps extends StatelessWidget {
+  const _ProgressSteps({required this.names, required this.current, required this.onTap, this.warn = const {}});
+
+  final List<String> names;
+  final int current;
+
+  /// Steps left unfinished behind the current one.
+  final Set<int> warn;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+      child: Row(
+        children: [
+          for (var i = 0; i < names.length; i++) ...[
+            if (i > 0)
+              Expanded(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  height: 2.5,
+                  margin: const EdgeInsets.symmetric(horizontal: 6),
+                  decoration: BoxDecoration(
+                    color: i <= current ? OrgColors.brandRed : OrgColors.line,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+            InkWell(
+              onTap: () => onTap(i),
+              borderRadius: BorderRadius.circular(20),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
+                      width: 24,
+                      height: 24,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i < current && warn.contains(i)
+                            ? OrgColors.warning
+                            : i <= current
+                                ? OrgColors.brandRed
+                                : Colors.white,
+                        border: Border.all(
+                          color: i < current && warn.contains(i)
+                              ? OrgColors.warning
+                              : i <= current
+                                  ? OrgColors.brandRed
+                                  : OrgColors.line,
+                          width: 1.5,
+                        ),
+                      ),
+                      child: i < current && warn.contains(i)
+                          ? const Icon(Icons.priority_high_rounded, size: 15, color: Colors.white)
+                          : i < current
+                          ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
+                          : Text('${i + 1}',
+                              style: TextStyle(
+                                color: i == current ? Colors.white : OrgColors.muted,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              )),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      names[i],
+                      style: TextStyle(
+                        color: i == current ? OrgColors.text : OrgColors.muted,
+                        fontSize: 12.5,
+                        fontWeight: i == current ? FontWeight.w800 : FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -781,9 +992,10 @@ class _AddFileButton extends StatelessWidget {
 
 /// A numbered section of the form.
 class _Step extends StatelessWidget {
-  const _Step({required this.number, required this.title, this.subtitle, required this.children});
+  const _Step({this.number = 0, this.icon, required this.title, this.subtitle, required this.children});
 
   final int number;
+  final IconData? icon;
   final String title;
   final String? subtitle;
   final List<Widget> children;
@@ -812,12 +1024,14 @@ class _Step extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: const BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(colors: [Color(0xFFD01414), Color(0xFF8E0606)]),
+                  gradient: LinearGradient(colors: [Color(0xFFC21A22), Color(0xFF7E0A0F)]),
                 ),
-                child: Text(
-                  '$number',
-                  style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800),
-                ),
+                child: icon != null
+                    ? Icon(icon, size: 16, color: Colors.white)
+                    : Text(
+                        '$number',
+                        style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800),
+                      ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -992,7 +1206,7 @@ class _ReachPanel extends StatelessWidget {
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF5D0000), Color(0xFF8E0606), Color(0xFFB80A0A)],
+              colors: [Color(0xFF6E070C), Color(0xFF7E0A0F), Color(0xFFB3121B)],
             ),
           ),
           child: Column(

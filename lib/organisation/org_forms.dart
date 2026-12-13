@@ -124,7 +124,7 @@ class _ScheduleMeetingFormState extends State<_ScheduleMeetingForm> {
                   label: Text(k.label),
                   selected: _kind == k,
                   onSelected: (_) => _setKind(k),
-                  selectedColor: const Color(0xFF8E2157),
+                  selectedColor: OrgColors.brandRed,
                   labelStyle: TextStyle(
                     color: _kind == k ? Colors.white : OrgColors.text,
                     fontWeight: FontWeight.w700,
@@ -219,14 +219,14 @@ class _ScheduleMeetingFormState extends State<_ScheduleMeetingForm> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.groups_rounded, color: Color(0xFF8E2157), size: 20),
+              const Icon(Icons.groups_rounded, color: OrgColors.brandRed, size: 20),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('Invitations (automatic)',
-                        style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF8E2157), fontSize: 13)),
+                        style: TextStyle(fontWeight: FontWeight.w800, color: OrgColors.brandRed, fontSize: 13)),
                     const SizedBox(height: 2),
                     Text(
                       '${general ? '$_invited ${tr('members of every branch below')}' : '$_invited ${tr('committee members')}'}'
@@ -351,7 +351,7 @@ class _AddActionFormState extends State<_AddActionForm> {
                 label: Text(k.label),
                 selected: _kind == k,
                 onSelected: (_) => _setKind(k),
-                selectedColor: const Color(0xFF8E2157),
+                selectedColor: OrgColors.brandRed,
                 labelStyle: TextStyle(
                   color: _kind == k ? Colors.white : OrgColors.text,
                   fontWeight: FontWeight.w600,

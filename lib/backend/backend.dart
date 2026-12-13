@@ -244,7 +244,7 @@ class Backend {
           'agenda_decisions, invited_count, present_count, attendance_marked_at'),
       _all('action_items',
           'id, unit_id, meeting_id, agenda_index, title, assignee_id, due, status, kind, details, '
-          'progress_note, group_id'),
+          'progress_note, group_id, created_by'),
       _all('circulars',
           _circularColumns),
       _all('circular_targets', _targetColumns, order: const ['circular_id', 'unit_id']),
@@ -400,6 +400,7 @@ class Backend {
         details: r['details'] as String? ?? '',
         progressNote: r['progress_note'] as String? ?? '',
         groupId: r['group_id'] as String?,
+        givenBy: r['created_by'] as String?,
       );
 
   static List<Circular> _circulars(
@@ -967,6 +968,19 @@ class Backend {
           },
           {'id': a.id},
         );
+      });
+
+  static void saveActionDue(ActionItem a) => write('change the due date', () async {
+        await _update(
+          'action_items',
+          {'due': _dateText(a.due), 'updated_at': DateTime.now().toUtc().toIso8601String()},
+          {'id': a.id},
+        );
+      });
+
+  static void deleteAction(String id) => write('delete the task', () async {
+        final rows = await db.from('action_items').delete().eq('id', id).select('id');
+        if ((rows as List).isEmpty) throw const _NotAllowed();
       });
 
   static void saveNewCircular(Circular c) => write('send the circular', () async {

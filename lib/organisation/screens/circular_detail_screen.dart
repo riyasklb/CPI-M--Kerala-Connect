@@ -10,6 +10,7 @@ import '../org_ui.dart';
 import '../utils/org_format.dart';
 import '../widgets/circular_card.dart';
 import '../widgets/circular_extras.dart';
+import '../widgets/luxe.dart';
 import '../widgets/member_sheet.dart';
 import 'circular_compose_screen.dart';
 import '../../l10n/l10n.dart';
@@ -70,6 +71,7 @@ class _CircularDetailScreenState extends State<CircularDetailScreen> with Single
           value: SystemUiOverlayStyle.light,
           child: Scaffold(
             backgroundColor: OrgColors.background,
+            bottomNavigationBar: _ShareBar(circular: c),
             body: Column(
               children: [
                 _Header(circular: c, canEdit: canEdit),
@@ -132,8 +134,8 @@ class _Header extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: c.isUrgent
-              ? const [Color(0xFF7A0000), Color(0xFFB80A0A), Color(0xFFD41616)]
-              : const [Color(0xFF5D0000), Color(0xFF8E0606), Color(0xFFB80A0A)],
+              ? const [Color(0xFF7E0A0F), Color(0xFFB3121B), Color(0xFFD62A30)]
+              : const [Color(0xFF6E070C), Color(0xFF960C13), Color(0xFFC21A22)],
         ),
       ),
       child: Stack(
@@ -156,13 +158,6 @@ class _Header extends StatelessWidget {
                       icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                     ),
                     const Spacer(),
-                    Builder(
-                      builder: (context) => IconButton(
-                        tooltip: tr('Share'),
-                        onPressed: () => shareCircular(context, c),
-                        icon: const Icon(Icons.ios_share_rounded, color: Colors.white),
-                      ),
-                    ),
                     if (canEdit)
                       TextButton.icon(
                         onPressed: () => openCircularCompose(context, editing: c),
@@ -205,7 +200,7 @@ class _Header extends StatelessWidget {
                       const SizedBox(height: 10),
                       Text(
                         c.title,
-                        style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800, height: 1.2),
+                        style: Lux.serif(size: 23, color: Colors.white, weight: FontWeight.w700, height: 1.25),
                       ),
                       const SizedBox(height: 10),
                       Wrap(
@@ -213,10 +208,7 @@ class _Header extends StatelessWidget {
                         runSpacing: 6,
                         children: [
                           _HeaderFact(icon: Icons.outbox_rounded, text: 'Issued ${formatDate(c.issuedAt)}'),
-                          _HeaderFact(
-                            icon: Icons.schedule_rounded,
-                            text: 'Due by ${formatDate(c.dueBy)}',
-                          ),
+                          _DuePill(circular: c),
                           if (c.isEdited)
                             _HeaderFact(icon: Icons.history_edu_rounded, text: 'Version ${c.version}'),
                         ],
@@ -225,6 +217,117 @@ class _Header extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Due in 3 days" on the header: amber when close, soft once past.
+class _DuePill extends StatelessWidget {
+  const _DuePill({required this.circular});
+
+  final Circular circular;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = daysFromToday(circular.dueBy);
+    final past = n < 0;
+    final soon = !past && n <= 2;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: soon ? const Color(0xFFE9BE72) : Colors.white.withValues(alpha: past ? 0.12 : 0.18),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(past ? Icons.event_available_rounded : Icons.schedule_rounded,
+              size: 14, color: soon ? const Color(0xFF5A1B05) : Colors.white),
+          const SizedBox(width: 5),
+          Text(
+            circularDueText(circular),
+            style: TextStyle(
+              color: soon ? const Color(0xFF5A1B05) : Colors.white,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// At the bottom of a circular: pass it on to your committee (WhatsApp,
+/// share or copy). Nothing is recorded about who opened it.
+class _ShareBar extends StatelessWidget {
+  const _ShareBar({required this.circular});
+
+  final Circular circular;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + MediaQuery.paddingOf(context).bottom),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(color: OrgColors.deepRed.withValues(alpha: 0.07), blurRadius: 16, offset: const Offset(0, -4)),
+        ],
+      ),
+      child: Row(
+        children: [
+          if (circular.attachments.isNotEmpty) ...[
+            Expanded(
+              flex: 2,
+              child: OutlinedButton.icon(
+                onPressed: () => circular.attachments.length == 1
+                    ? openCircularAttachment(context, circular.attachments.first)
+                    : showModalBottomSheet<void>(
+                        context: context,
+                        backgroundColor: OrgColors.background,
+                        shape: const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+                        builder: (sheet) => SafeArea(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const SheetHandle(),
+                                const SizedBox(height: 10),
+                                Text('Attachments', style: Lux.serif(size: 18, weight: FontWeight.w700)),
+                                const SizedBox(height: 10),
+                                for (final a in circular.attachments)
+                                  AttachmentTile(attachment: a, onTap: () => openCircularAttachment(sheet, a)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                style: orgOutlinedButton,
+                icon: const Icon(Icons.attach_file_rounded, size: 18),
+                label: Text(circular.attachments.length == 1
+                    ? tr('Open file')
+                    : '${tr('Files')} (${circular.attachments.length})'),
+              ),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Expanded(
+            flex: 3,
+            child: Builder(
+              builder: (context) => FilledButton.icon(
+                onPressed: () => shareCircular(context, circular),
+                style: orgFilledButton,
+                icon: const Icon(Icons.ios_share_rounded, size: 18),
+                label: const Text('Share with your committee'),
+              ),
             ),
           ),
         ],
@@ -394,7 +497,7 @@ class _LetterTab extends StatelessWidget {
                       padding: const EdgeInsets.all(9),
                       decoration: const BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: LinearGradient(colors: [Color(0xFFD01414), Color(0xFF8E0606)]),
+                        gradient: LinearGradient(colors: [Color(0xFFC21A22), Color(0xFF7E0A0F)]),
                       ),
                       child: Image.asset('assets/images/cpim_emblem.png', fit: BoxFit.contain),
                     ),

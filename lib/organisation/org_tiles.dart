@@ -314,13 +314,11 @@ class ActionTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           IconButton(
-            tooltip: tr(canUpdate
-                ? 'Mark as ${action.status.next.label.toLowerCase()}'
-                : action.status.label),
+            tooltip: tr(canUpdate ? 'Update this task' : action.status.label),
             // Someone who may not update it is told who can, rather than
             // the tap doing nothing.
             onPressed: canUpdate
-                ? () => repo.advanceAction(action.id)
+                ? () => showTaskSheet(context, action.id)
                 : () => showOrgSnack(
                       context,
                       'Only {0} or the {1} secretary can update this task.'

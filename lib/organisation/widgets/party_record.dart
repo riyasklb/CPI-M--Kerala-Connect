@@ -346,12 +346,18 @@ class _Stat extends StatelessWidget {
   }
 }
 
+/// Give [memberId] a standing responsibility; [unitId] fixes the committee
+/// it is in (otherwise their branch, if the secretary runs it).
+Future<bool?> showGiveResponsibility(BuildContext context, String memberId, {String? unitId}) =>
+    showOrgSheet<bool>(context, _ResponsibilitySheet(memberId: memberId, unitId: unitId));
+
 /// Give a standing responsibility (branch media, say) in one of the
 /// committees the secretary runs.
 class _ResponsibilitySheet extends StatefulWidget {
-  const _ResponsibilitySheet({required this.memberId});
+  const _ResponsibilitySheet({required this.memberId, this.unitId});
 
   final String memberId;
+  final String? unitId;
 
   @override
   State<_ResponsibilitySheet> createState() => _ResponsibilitySheetState();
@@ -382,7 +388,8 @@ class _ResponsibilitySheetState extends State<_ResponsibilitySheet> {
     // The member's own branch, if the secretary runs it; otherwise the
     // committee the secretary acts for.
     final session = OrgSession.instance;
-    _unitId = m.homeBranchId != null && session.manages(m.homeBranchId!) ? m.homeBranchId : session.unitId;
+    _unitId = widget.unitId ??
+        (m.homeBranchId != null && session.manages(m.homeBranchId!) ? m.homeBranchId : session.unitId);
   }
 
   @override

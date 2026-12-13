@@ -209,14 +209,14 @@ class _AudienceOptionState extends State<AudienceOption> {
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.fromLTRB(12, 11, 8, 11),
           decoration: BoxDecoration(
-            color: sel ? const Color(0xFFFDF2F6) : Colors.white,
+            color: sel ? const Color(0xFFFDF1EF) : Colors.white,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: sel ? const Color(0xFF8E2157) : OrgColors.line, width: sel ? 1.6 : 1),
+            border: Border.all(color: sel ? const Color(0xFFB3121B) : OrgColors.line, width: sel ? 1.6 : 1),
           ),
           child: Row(
             children: [
               Icon(sel ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                  color: sel ? const Color(0xFF8E2157) : OrgColors.muted, size: 21),
+                  color: sel ? const Color(0xFFB3121B) : OrgColors.muted, size: 21),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -331,7 +331,7 @@ class _CustomAudienceSheetState extends State<_CustomAudienceSheet> {
         child: Padding(
           padding: const EdgeInsets.all(6),
           child: Icon(on ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
-              color: on ? const Color(0xFF8E2157) : OrgColors.muted, size: 22),
+              color: on ? const Color(0xFFB3121B) : OrgColors.muted, size: 22),
         ),
       );
 
@@ -422,19 +422,19 @@ class _CustomAudienceSheetState extends State<_CustomAudienceSheet> {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: const Color(0xFFFDF2F6),
+            color: const Color(0xFFFDF1EF),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Row(
             children: [
-              const Icon(Icons.groups_rounded, color: Color(0xFF8E2157)),
+              const Icon(Icons.groups_rounded, color: Color(0xFFB3121B)),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   c == null
                       ? tr('Counting…')
                       : '${tr('Reaches')} ${formatCount(c.people)} ${tr('people')} · ${formatCount(c.committees)} ${tr('committees')}',
-                  style: const TextStyle(color: Color(0xFF7A2148), fontWeight: FontWeight.w800),
+                  style: const TextStyle(color: Color(0xFF7E0A0F), fontWeight: FontWeight.w800),
                 ),
               ),
             ],

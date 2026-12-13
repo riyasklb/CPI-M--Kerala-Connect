@@ -306,9 +306,13 @@ class ActionItem {
     this.details = '',
     this.progressNote = '',
     this.groupId,
+    this.givenBy,
   });
 
   final TaskKind kind;
+
+  /// Who gave the task (null for older tasks).
+  final String? givenBy;
 
   /// What exactly to do (booth, houses, place...).
   final String details;
@@ -323,7 +327,7 @@ class ActionItem {
   final String unitId;
   final String title;
   final String assigneeId;
-  final DateTime due;
+  DateTime due;
   ActionStatus status;
 
   /// The meeting where this was decided, if any.

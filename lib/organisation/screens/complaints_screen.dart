@@ -19,13 +19,28 @@ OrgUnit? myDistrict() {
   final repo = OrgRepository.instance;
   final session = OrgSession.instance;
   final me = session.memberId;
-  if (me == null) return null;
+  if (me == null || !repo.hasMember(me)) return null;
   final home = repo.member(me).homeBranchId;
   final start = home != null && repo.hasUnit(home) ? home : session.unitId;
   for (final u in repo.pathTo(start)) {
     if (u.level == OrgLevel.district) return u;
   }
   return null;
+}
+
+/// Complaints to the district secretary are for branch-level members: an
+/// active member with a home branch who sits on no committee above branch
+/// level. Committee members raise matters in their committee. (The server
+/// checks the same.)
+bool canSendComplaint() {
+  final repo = OrgRepository.instance;
+  final me = OrgSession.instance.memberId;
+  if (me == null || !repo.hasMember(me)) return false;
+  final member = repo.member(me);
+  final home = member.homeBranchId;
+  if (!member.isActive || home == null || !repo.hasUnit(home)) return false;
+  if (repo.seatsOf(me).any((s) => s.unit.level != OrgLevel.branch)) return false;
+  return repo.pathTo(home).any((u) => u.level == OrgLevel.district);
 }
 
 /// Complaints go straight to the district secretary. Nobody in between
@@ -116,7 +131,7 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
           ],
         ),
       ),
-      floatingActionButton: inbox || district == null
+      floatingActionButton: inbox || district == null || !canSendComplaint()
           ? null
           : FloatingActionButton.extended(
               onPressed: _new,
@@ -132,7 +147,9 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(16, 4, 16, 100 + bottom),
           children: [
-            if (!inbox)
+            if (!inbox && !canSendComplaint())
+              const _OnlyBranchMembers()
+            else if (!inbox)
               const _PrivacyNote(
                 text: 'Branch, local and area secretaries cannot see your complaint. '
                     'Only the district secretary sees it, with your name.',
@@ -190,6 +207,47 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
   }
 }
 
+/// For committee members who open Complaints: why there is no "New
+/// complaint" for them.
+class _OnlyBranchMembers extends StatelessWidget {
+  const _OnlyBranchMembers();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: OrgColors.line),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline_rounded, color: OrgColors.info, size: 20),
+          SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Complaints are for branch members',
+                    style: TextStyle(color: OrgColors.text, fontWeight: FontWeight.w800, fontSize: 14)),
+                SizedBox(height: 4),
+                Text(
+                  'Members of a branch send complaints straight to the district secretary. '
+                  'As a member of a committee above the branch, raise the matter in your '
+                  'committee meeting or with the secretary of the committee above.',
+                  style: TextStyle(color: OrgColors.muted, fontSize: 13, height: 1.4),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _PrivacyNote extends StatelessWidget {
   const _PrivacyNote({required this.text});
 
@@ -200,16 +258,16 @@ class _PrivacyNote extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFDF2F6),
+        color: const Color(0xFFFDF1EF),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFF2D3DF)),
+        border: Border.all(color: const Color(0xFFF3CFCB)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.shield_outlined, color: Color(0xFF8E2157), size: 20),
+          const Icon(Icons.shield_outlined, color: Color(0xFFB3121B), size: 20),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(text, style: const TextStyle(color: Color(0xFF7A2148), fontSize: 12.5, height: 1.35)),
+            child: Text(text, style: const TextStyle(color: Color(0xFF7E0A0F), fontSize: 12.5, height: 1.35)),
           ),
         ],
       ),
@@ -475,7 +533,7 @@ class _NewComplaintScreenState extends State<_NewComplaintScreen> {
                   label: Text(s.label),
                   selected: _subject == s,
                   onSelected: (_) => setState(() => _subject = s),
-                  selectedColor: const Color(0xFF8E2157),
+                  selectedColor: const Color(0xFFB3121B),
                   labelStyle: TextStyle(
                     color: _subject == s ? Colors.white : OrgColors.text,
                     fontWeight: FontWeight.w600,

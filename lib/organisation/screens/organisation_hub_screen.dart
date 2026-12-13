@@ -28,7 +28,6 @@ import 'task_list_screen.dart';
 import '../../l10n/l10n.dart';
 import '../../geography/geo_repository.dart';
 import '../../home/visitor/explore_org_screen.dart' show ExploreOrganisationScreen;
-import 'local_issues_screen.dart';
 import 'polls_screen.dart';
 import 'birthdays_screen.dart';
 import 'meetings_screen.dart';
@@ -80,13 +79,8 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: ListenableBuilder(
-        listenable: Listenable.merge([repo, session, GeoRepository.instance, MemberIssues.instance, Polls.instance, ChatService.instance]),
+        listenable: Listenable.merge([repo, session, GeoRepository.instance, Polls.instance, ChatService.instance]),
         builder: (context, _) {
-          // Secretaries: count members' open local issues for the tile.
-          final issues = MemberIssues.instance..forgetIfOtherUser();
-          if (session.isSecretary && !issues.loaded && !issues.loading) {
-            WidgetsBinding.instance.addPostFrameCallback((_) => issues.load());
-          }
           final polls = Polls.instance..forgetIfOtherUser();
           if (!polls.loaded && !polls.loading && !polls.failed) {
             WidgetsBinding.instance.addPostFrameCallback((_) => polls.load());
@@ -128,7 +122,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
               ? repo.circularsTo(unit.id).where((c) => daysFromToday(c.dueBy) >= 0).length
               : 0;
           final chats = ChatService.instance.totalUnread;
-          final openIssues = MemberIssues.instance.openToUs;
           return RedWavePage(
             child: PullToRefreshList(
               key: ValueKey(unit.id),
@@ -265,17 +258,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                       const SizedBox(height: 12),
                       reveal(TileGrid(children: [
                         ModuleTile(
-                          icon: Icons.forum_outlined,
-                          color: Pal.voters,
-                          title: 'Local issues',
-                          subtitle: session.isSecretary && openIssues > 0
-                              ? '$openIssues ${tr('open from members')}'
-                              : 'Report a problem',
-                          count: session.isSecretary ? openIssues : 0,
-                          alert: session.isSecretary && openIssues > 0,
-                          onTap: () => openLocalIssues(context),
-                        ),
-                        ModuleTile(
                           icon: Icons.how_to_vote_rounded,
                           color: Pal.gold,
                           title: 'Quick polls',
@@ -293,7 +275,7 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                             subtitle: 'From members of the district',
                             onTap: () => openComplaints(context),
                           )
-                        else if (unit.level != OrgLevel.state && myDistrict() != null)
+                        else if (canSendComplaint())
                           ModuleTile(
                             icon: Icons.outgoing_mail,
                             color: Pal.red,

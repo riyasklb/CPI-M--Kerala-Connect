@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../utils/org_format.dart' show daysFromToday;
 import 'org_models.dart';
+import 'org_session.dart';
 import '../../backend/backend.dart';
 import '../../app_features.dart';
 
@@ -407,6 +408,7 @@ class OrgRepository extends ChangeNotifier {
       kind: kind,
       details: details,
       groupId: groupId,
+      givenBy: OrgSession.instance.memberId,
     );
     _actions.add(action);
     notifyListeners();
@@ -452,6 +454,21 @@ class OrgRepository extends ChangeNotifier {
     ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
 
   /// Open -> In progress -> Done -> Open.
+  /// The committee secretary moves a task's due date.
+  void setActionDue(String actionId, DateTime due) {
+    final a = _actions.firstWhere((a) => a.id == actionId);
+    a.due = due;
+    notifyListeners();
+    Backend.saveActionDue(a);
+  }
+
+  /// The committee secretary deletes a task.
+  void removeAction(String actionId) {
+    _actions.removeWhere((a) => a.id == actionId);
+    notifyListeners();
+    Backend.deleteAction(actionId);
+  }
+
   void advanceAction(String actionId) {
     final a = _actions.firstWhere((a) => a.id == actionId);
     a.status = a.status.next;

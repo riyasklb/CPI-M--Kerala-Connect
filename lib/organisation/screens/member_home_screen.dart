@@ -16,7 +16,6 @@ import 'complaints_screen.dart';
 import '../widgets/member_sheet.dart';
 import '../widgets/org_visuals.dart';
 import '../widgets/account_actions.dart';
-import 'local_issues_screen.dart';
 import 'polls_screen.dart';
 import 'birthdays_screen.dart';
 import '../../l10n/l10n.dart';
@@ -157,29 +156,13 @@ class MemberHomeScreen extends StatelessWidget {
                     const SizedBox(height: 22),
                     reveal(const OrgSectionTitle('Quick actions')),
                     const SizedBox(height: 10),
-                    reveal(Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: _Shortcut(
-                            icon: Icons.forum_rounded,
-                            title: 'Local issues',
-                            subtitle: 'Report a problem in your area',
-                            onTap: () => openLocalIssues(context),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _Shortcut(
-                            icon: Icons.how_to_vote_rounded,
-                            title: 'Quick polls',
-                            subtitle: 'Vote on your committee\'s questions',
-                            onTap: () => openPolls(context),
-                          ),
-                        ),
-                      ],
+                    reveal(_Shortcut(
+                      icon: Icons.how_to_vote_rounded,
+                      title: 'Quick polls',
+                      subtitle: 'Vote on your committee\'s questions',
+                      onTap: () => openPolls(context),
                     )),
-                    if (myDistrict() != null) ...[
+                    if (canSendComplaint()) ...[
                       const SizedBox(height: 10),
                       reveal(_Shortcut(
                         icon: Icons.outgoing_mail,

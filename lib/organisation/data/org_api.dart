@@ -862,6 +862,26 @@ class OrgApi {
         ];
       });
 
+  /// Current holders of standing responsibilities in one committee or branch.
+  static Future<List<Responsibility>> unitResponsibilities(String unitId) => _call(() async {
+        final rows = await _db
+            .from('responsibilities')
+            .select('id, member_id, unit_id, title, since, ended_on')
+            .eq('unit_id', unitId)
+            .isFilter('ended_on', null)
+            .order('title');
+        return [
+          for (final r in rows)
+            Responsibility(
+              id: r['id'] as String,
+              memberId: r['member_id'] as String,
+              unitId: r['unit_id'] as String,
+              title: r['title'] as String,
+              since: _date(r['since']),
+            ),
+        ];
+      });
+
   static Future<void> addResponsibility(String memberId, String unitId, String title, DateTime since) =>
       _call(() async {
         final rows = await _db.from('responsibilities').insert({

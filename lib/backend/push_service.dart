@@ -167,7 +167,7 @@ class PushService {
     if (type == 'chat' && data['thread_id'] == openChatThreadId) return;
     // A meeting called, moved or cancelled, or a member transferred in:
     // bring the calendar and lists up to date.
-    if (type == 'meeting' || type == 'notice' || type == 'member') {
+    if (type == 'meeting' || type == 'notice' || type == 'member' || type == 'task') {
       unawaited(Backend.refresh().catchError((_) {}));
     }
     if (type == 'poll') unawaited(Polls.instance.load());

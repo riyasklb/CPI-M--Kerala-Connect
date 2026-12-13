@@ -5,12 +5,12 @@ import '../data/org_models.dart';
 import '../data/org_repository.dart';
 import '../data/org_session.dart';
 import '../org_forms.dart';
-import '../org_routes.dart';
 import '../org_tiles.dart';
 import '../org_ui.dart';
 import '../widgets/org_visuals.dart';
+import '../widgets/my_task_card.dart';
 import '../widgets/page_header.dart';
-import 'committee_detail_screen.dart';
+import '../widgets/responsibilities_panel.dart';
 import '../../l10n/l10n.dart';
 
 /// Tasks tab: what is assigned to the signed-in secretary, their committee's
@@ -142,7 +142,14 @@ class _OrgTasksScreenState extends State<OrgTasksScreen> {
                       ),
                     ),
                     ],
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
+                    if (tab == 0 && session.memberId != null)
+                      MyResponsibilities(memberId: session.memberId!),
+                    if (tab == 1) CommitteeResponsibilities(unitId: unit.id),
+                    if (tab <= 1 && shown.isNotEmpty) ...[
+                      OrgSectionTitle(tab == 0 ? 'My tasks' : 'Open tasks'),
+                      const SizedBox(height: 8),
+                    ],
                     if (shown.isEmpty)
                       EmptyHint(
                         icon: Icons.task_alt_rounded,
@@ -159,25 +166,16 @@ class _OrgTasksScreenState extends State<OrgTasksScreen> {
                           index: i,
                           child: Padding(
                             padding: const EdgeInsets.only(bottom: 10),
-                            child: ActionTile(
-                              action: shown[i],
-                              showCommittee: true,
-                              // Decisions open their meeting; other tasks
-                              // open the committee's task list.
-                              onTap: shown[i].meetingId != null
-                                  ? () => openMeeting(context, shown[i].meetingId!)
-                                  : session.canSee(shown[i].unitId)
-                                      ? () => openCommittee(context, shown[i].unitId,
-                                          tab: CommitteeTab.tasks)
-                                      : null,
-                            ),
+                            child: tab == 0
+                                ? MyTaskCard(action: shown[i])
+                                : ActionTile(action: shown[i], showCommittee: true),
                           ),
                         ),
                     const SizedBox(height: 4),
                     Text(
-                      session.isSecretary
-                          ? 'Tap the circle on a task to move it to the next status.'
-                          : 'Tap the circle on your own task to update it.',
+                      tab == 0
+                          ? 'Set how each task is going. Whoever gave it sees your progress.'
+                          : 'Tap a task to see it, update it or add a note.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: OrgColors.muted, fontSize: 11.5),
                     ),
