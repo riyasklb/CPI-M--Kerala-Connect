@@ -7,8 +7,8 @@ import 'org_ui.dart';
 import 'utils/org_format.dart';
 import '../l10n/l10n.dart';
 
-Future<Meeting?> showScheduleMeetingSheet(BuildContext context, OrgUnit unit) =>
-    showOrgSheet<Meeting>(context, _ScheduleMeetingForm(unit: unit));
+Future<Meeting?> showScheduleMeetingSheet(BuildContext context, OrgUnit unit, {DateTime? date}) =>
+    showOrgSheet<Meeting>(context, _ScheduleMeetingForm(unit: unit, date: date));
 
 Future<ActionItem?> showAddActionSheet(
   BuildContext context,
@@ -18,9 +18,12 @@ Future<ActionItem?> showAddActionSheet(
     showOrgSheet<ActionItem>(context, _AddActionForm(unit: unit, meetingId: meetingId));
 
 class _ScheduleMeetingForm extends StatefulWidget {
-  const _ScheduleMeetingForm({required this.unit});
+  const _ScheduleMeetingForm({required this.unit, this.date});
 
   final OrgUnit unit;
+
+  /// The day to start on (from the calendar); a week from today otherwise.
+  final DateTime? date;
 
   @override
   State<_ScheduleMeetingForm> createState() => _ScheduleMeetingFormState();
@@ -33,7 +36,7 @@ class _ScheduleMeetingFormState extends State<_ScheduleMeetingForm> {
   late final TextEditingController _venue =
       TextEditingController(text: defaultVenueFor(widget.unit));
   final List<TextEditingController> _agenda = [TextEditingController()];
-  DateTime _date = dateOnly(DateTime.now()).add(const Duration(days: 7));
+  late DateTime _date = widget.date ?? dateOnly(DateTime.now()).add(const Duration(days: 7));
   TimeOfDay _time = const TimeOfDay(hour: 17, minute: 0);
   String? _error;
 
