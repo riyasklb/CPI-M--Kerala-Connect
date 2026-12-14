@@ -34,7 +34,7 @@ import 'organisation/screens/meetings_screen.dart';
 import 'organisation/screens/organisation_hub_screen.dart';
 import 'organisation/screens/polls_screen.dart' show OpenPollBanner;
 import 'organisation/screens/share_kit_screen.dart' show openShareKit;
-import 'organisation/screens/study_library_screen.dart' show openStudyLibrary, StudyLibraryScreen;
+import 'study/study_home_screen.dart' show openStudyCentre, StudyHomeScreen;
 import 'home/member_home_screen.dart';
 import 'home/media_hub_screen.dart';
 import 'home/party_style.dart' show openAsPage, PartyEmblem;
@@ -1421,7 +1421,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
             title: 'Party study',
             subtitle: 'Classes, documents, books',
             colors: const [Color(0xFF5D0000), Color(0xFF9E0B0B)],
-            onTap: () => openStudyLibrary(context),
+            onTap: () => openStudyCentre(context),
           ),
           const SizedBox(width: 10),
           card(
@@ -1595,7 +1595,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
       : switch (_memberTabs[index.clamp(0, _memberTabs.length - 1)]) {
         'Party' => const OrganisationHubScreen(),
         'Voters' => const VotersTab(),
-        'Study' => const StudyLibraryScreen(),
+        'Study' => const StudyHomeScreen(),
         'Media' => const MediaHubScreen(),
         _ => const OrganisationHubScreen(),
       };

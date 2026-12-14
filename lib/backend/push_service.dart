@@ -17,6 +17,9 @@ import '../organisation/screens/complaints_screen.dart' show openComplaints;
 import '../organisation/screens/polls_screen.dart' show Polls, openPolls;
 import '../organisation/widgets/task_sheet.dart' show showTaskSheet;
 import '../organisation/widgets/top_toast.dart' show appNavigatorKey;
+import '../study/study_item_screen.dart' show openStudyItem;
+import '../study/study_review_screen.dart' show openStudyReview;
+import '../study/study_store.dart' show StudyStore;
 import 'backend.dart';
 
 /// Push notifications (Firebase Cloud Messaging).
@@ -171,6 +174,7 @@ class PushService {
       unawaited(Backend.refresh().catchError((_) {}));
     }
     if (type == 'poll') unawaited(Polls.instance.load());
+    if (type == 'study' || type == 'study_review' || type == 'study_admin') unawaited(StudyStore.instance.load());
     final n = message.notification;
     if (n == null) return;
     await _local.show(
@@ -225,6 +229,20 @@ class PushService {
         unawaited(Backend.refresh().catchError((_) {}));
       case 'poll':
         openPolls(context);
+      case 'study':
+      case 'study_review':
+        final id = data['item_id'] as String?;
+        unawaited(StudyStore.instance.load().then((_) {
+          final ctx = appNavigatorKey.currentContext;
+          if (ctx == null || !ctx.mounted) return;
+          if (data['type'] == 'study_review') {
+            openStudyReview(ctx);
+          } else if (id != null) {
+            openStudyItem(ctx, id);
+          }
+        }));
+      case 'study_admin':
+        unawaited(StudyStore.instance.load());
     }
   }
 
