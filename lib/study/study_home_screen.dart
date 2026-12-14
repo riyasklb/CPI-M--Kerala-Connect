@@ -3,7 +3,6 @@ import 'package:flutter/material.dart' as m show Text;
 import 'package:flutter/services.dart';
 
 import '../home/party_style.dart';
-import '../home/videos/videos_screen.dart' show openVideosScreen;
 import '../l10n/l10n.dart';
 import '../organisation/data/org_session.dart';
 import '../organisation/widgets/skeleton.dart';
@@ -25,10 +24,10 @@ void openStudyCentre(BuildContext context) => openAsPage(context, const StudyHom
 /// Side margin of the Study tab.
 const double _g = 18;
 
-/// The Study tab, as in the "Study" reference design: the study centre
-/// illustration behind the title, one search, the four parts of the
-/// library as tiles, the AI assistant, featured reading, quick links, and
-/// below them the shelves of what you are reading.
+/// The Study tab, following the Study Centre concept note (flow 1): one
+/// search, today's reading, the four sections of the library as tiles, the
+/// study assistant, then the member's own shelves (continue reading, saved).
+/// Each thing has one way in, so nothing on the screen repeats another.
 class StudyHomeScreen extends StatefulWidget {
   const StudyHomeScreen({super.key});
 
@@ -70,9 +69,6 @@ class _StudyHomeScreenState extends State<StudyHomeScreen> {
                   for (final mk in _store.marks)
                     if (mk.isSave && _store.byId(mk.itemId) != null) _store.byId(mk.itemId)!,
                 ];
-                final reading = _store.library.where((i) => i.section != StudySection.news).toList();
-                final recent = reading.where((i) => i.id != today?.id).take(8).toList();
-                final featured = [if (today != null) today, ...recent.take(today == null ? 4 : 3)];
                 final r = _store.rights;
                 final staff = r.canAdd || r.reviewCount > 0 || r.isAdmin || OrgSession.instance.isSecretary;
                 return RefreshIndicator(
@@ -85,32 +81,24 @@ class _StudyHomeScreenState extends State<StudyHomeScreen> {
                     children: [
                       _StudyHero(onSearch: () => openStudySearch(context)),
                       const SizedBox(height: 18),
+                      if (!_store.loaded && _store.loading)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: _g),
+                          child: SkeletonBlock(height: 104),
+                        )
+                      else if (today != null)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: _g),
+                          child: _TodayCard(item: today),
+                        ),
+                      const SizedBox(height: 12),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: _g),
                         child: _Categories(store: _store),
                       ),
                       const SizedBox(height: 12),
                       const Padding(padding: EdgeInsets.symmetric(horizontal: _g), child: _AiBanner()),
-                      if (!_store.loaded && _store.loading)
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(_g, 28, _g, 0),
-                          child: Column(children: [SkeletonBlock(height: 170), SizedBox(height: 18), SkeletonBlock(height: 90)]),
-                        )
-                      else ...[
-                        if (featured.isNotEmpty) ...[
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(_g, 24, _g, 12),
-                            child: StarTitle('Featured Resources',
-                                action: tr('View all'),
-                                onAction: () => openStudyList(context, title: 'Recently added', items: reading)),
-                          ),
-                          _Featured(items: featured, todayId: today?.id),
-                        ],
-                        const Padding(padding: EdgeInsets.fromLTRB(_g, 22, _g, 12), child: StarTitle('Quick Links')),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: _g - 6),
-                          child: _QuickLinks(store: _store, saved: saved),
-                        ),
+                      if (_store.loaded) ...[
                         if (going.isNotEmpty) ...[
                           const Padding(padding: EdgeInsets.fromLTRB(_g, 24, _g, 12), child: StarTitle('Continue reading')),
                           StudyShelf(
@@ -125,24 +113,6 @@ class _StudyHomeScreenState extends State<StudyHomeScreen> {
                             caption: (i) {
                               final p = going.firstWhere((e) => e.$1.id == i.id).$2;
                               return p.pages == null ? tr('Page ${p.page}') : tr('Page ${p.page} / ${p.pages}');
-                            },
-                          ),
-                        ],
-                        if (recent.length > 3) ...[
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(_g, 24, _g, 12),
-                            child: StarTitle('Recently added',
-                                action: tr('See all'),
-                                onAction: () => openStudyList(context, title: 'Recently added', items: reading)),
-                          ),
-                          StudyShelf(
-                            gutter: _g,
-                            coverWidth: 82,
-                            items: recent,
-                            onTap: _open,
-                            caption: (i) {
-                              final sub = i.section.subtypeLabel(i.subtype);
-                              return sub.isEmpty ? tr(i.section.short) : tr(sub);
                             },
                           ),
                         ],
@@ -312,7 +282,7 @@ class _StudyHero extends StatelessWidget {
   }
 }
 
-/// A white pill: the magnifier, the hint, and the filters button.
+/// A white pill: the magnifier and the hint. Opens the one search.
 class _SearchBar extends StatelessWidget {
   const _SearchBar({required this.onTap});
 
@@ -336,19 +306,12 @@ class _SearchBar extends StatelessWidget {
                 const Icon(Icons.search_rounded, color: Pal.inkSoft, size: 21),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text('Search books, articles, resources…',
+                  child: Text('Book, topic, person…',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Pal.muted, fontSize: 14)),
                 ),
-                Container(width: 1, height: 24, color: Pal.line),
-                SizedBox(
-                  width: 50,
-                  child: Tooltip(
-                    message: tr('Filters'),
-                    child: const Icon(Icons.tune_rounded, color: Pal.inkSoft, size: 20),
-                  ),
-                ),
+                const SizedBox(width: 18),
               ],
             ),
           ),
@@ -360,7 +323,8 @@ class _SearchBar extends StatelessWidget {
 
 // ------------------------------------------------------------------ tiles
 
-/// Books, News, Media and Learning Docs, two by two.
+/// The four sections of the library, two by two (concept note, page 3):
+/// Books & Documents, News & Media, Learning documents, History & Archives.
 class _Categories extends StatelessWidget {
   const _Categories({required this.store});
 
@@ -368,7 +332,6 @@ class _Categories extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    int n(StudySection s) => store.inSection(s).length;
     return TileGrid(
       gap: 12,
       children: [
@@ -376,46 +339,33 @@ class _Categories extends StatelessWidget {
           icon: Icons.menu_book_rounded,
           sketch: 'assets/images/study/study_tile_books.webp',
           title: 'Books',
-          subtitle: 'Read and learn',
-          count: n(StudySection.books),
+          subtitle: 'Books and documents',
           onTap: () => openStudySection(context, StudySection.books),
         ),
         _CategoryTile(
           icon: Icons.newspaper_rounded,
           sketch: 'assets/images/study/study_tile_news.webp',
-          title: 'News',
-          subtitle: 'Stay updated',
-          count: n(StudySection.news),
+          title: 'News & Media',
+          subtitle: 'News and videos',
           onTap: () => openStudyNews(context),
-        ),
-        _CategoryTile(
-          icon: Icons.play_arrow_rounded,
-          iconSize: 36,
-          sketch: 'assets/images/study/study_tile_media.webp',
-          title: 'Media',
-          subtitle: 'Videos & podcasts',
-          onTap: () => _openVideos(context, store),
         ),
         _CategoryTile(
           icon: Icons.description_rounded,
           sketch: 'assets/images/study/study_tile_learning.webp',
           title: 'Learning Docs',
-          subtitle: 'Articles & documents',
-          count: n(StudySection.learning),
+          subtitle: 'Class notes',
           onTap: () => openStudySection(context, StudySection.learning),
+        ),
+        _CategoryTile(
+          icon: Icons.inventory_2_rounded,
+          iconSize: 28,
+          sketch: 'assets/images/study/study_tile_history.webp',
+          title: 'History',
+          subtitle: 'Timeline and lives',
+          onTap: () => openStudySection(context, StudySection.history),
         ),
       ],
     );
-  }
-}
-
-/// Videos in the library when there are any, otherwise the party channels.
-void _openVideos(BuildContext context, StudyStore store) {
-  final videos = store.library.where((i) => i.kind == StudyKind.video || i.subtype == 'youtube').toList();
-  if (videos.isEmpty) {
-    openVideosScreen(context);
-  } else {
-    openStudyList(context, title: 'Educational Videos', items: videos);
   }
 }
 
@@ -501,7 +451,8 @@ class _CategoryTile extends StatelessWidget {
 
 // ------------------------------------------------------------------ assistant
 
-/// The study assistant as one slim card, softly tinted, with a Start pill.
+/// The study assistant (concept note, flow 8) as one slim card with a Start
+/// pill; it carries the same name as the screen it opens.
 class _AiBanner extends StatelessWidget {
   const _AiBanner();
 
@@ -541,10 +492,10 @@ class _AiBanner extends StatelessWidget {
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: Alignment.centerLeft,
-                              child: Text('AI Assisted Learning', maxLines: 1, style: Pal.serif(size: 17)),
+                              child: Text('Study assistant', maxLines: 1, style: Pal.serif(size: 17)),
                             ),
                             const SizedBox(height: 1),
-                            Text('Ask, learn and explore with AI',
+                            Text('Answers with sources',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
@@ -653,216 +604,79 @@ class _NodesPainter extends CustomPainter {
   bool shouldRepaint(_NodesPainter oldDelegate) => false;
 }
 
-// ------------------------------------------------------------------ featured
+// ------------------------------------------------------------------ today
 
-/// Today's reading and the newest material, one card at a time.
-class _Featured extends StatefulWidget {
-  const _Featured({required this.items, this.todayId});
-
-  final List<StudyItem> items;
-  final String? todayId;
-
-  @override
-  State<_Featured> createState() => _FeaturedState();
-}
-
-class _FeaturedState extends State<_Featured> {
-  final _pages = PageController();
-  int _page = 0;
-
-  @override
-  void dispose() {
-    _pages.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final items = widget.items;
-    return Column(
-      children: [
-        SizedBox(
-          height: 124,
-          child: PageView.builder(
-            controller: _pages,
-            itemCount: items.length,
-            onPageChanged: (k) => setState(() => _page = k),
-            itemBuilder: (context, k) => Padding(
-              padding: const EdgeInsets.fromLTRB(_g, 2, _g, 14),
-              child: _FeaturedCard(item: items[k], today: items[k].id == widget.todayId),
-            ),
-          ),
-        ),
-        if (items.length > 1)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              for (var k = 0; k < items.length; k++)
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                  width: k == _page ? 14 : 5,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: k == _page ? Pal.red : Pal.red.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-            ],
-          ),
-      ],
-    );
-  }
-}
-
-/// Like the news cards on Home: the picture on the left, then a small tag,
-/// the title and one line.
-class _FeaturedCard extends StatelessWidget {
-  const _FeaturedCard({required this.item, required this.today});
+/// Today's reading (concept note, flow 1): one short piece a day, chosen by
+/// a study admin (otherwise the newest learning document). Same shape as the
+/// news cards on Home: a picture, then the label, the title and one line.
+class _TodayCard extends StatelessWidget {
+  const _TodayCard({required this.item});
 
   final StudyItem item;
-  final bool today;
 
   @override
   Widget build(BuildContext context) {
+    final minutes = item.readMinutes;
     final sub = item.section.subtypeLabel(item.subtype);
-    final tag = today ? "Today's reading" : (sub.isNotEmpty ? sub : item.section.short);
-    final line = item.description.isNotEmpty ? item.description : item.author;
+    final line = minutes != null
+        ? '${tr('$minutes min read')} · ${tr(sub.isNotEmpty ? sub : item.section.short)}'
+        : (item.description.isNotEmpty ? item.description : tr(sub.isNotEmpty ? sub : item.section.short));
     return PaperCard(
       onTap: () => openStudyItem(context, item.id),
       padding: EdgeInsets.zero,
       radius: 20,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: 108,
-            child: Image.asset(
-              'assets/images/study/study_featured.webp',
-              fit: BoxFit.cover,
-              alignment: const Alignment(0.45, -0.2),
-              cacheWidth: 400,
+      child: SizedBox(
+        height: 104,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: 100,
+              child: Image.asset(
+                'assets/images/study/study_featured.webp',
+                fit: BoxFit.cover,
+                alignment: const Alignment(0.45, -0.2),
+                cacheWidth: 400,
+              ),
             ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(tag,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Pal.red, fontSize: 11.5, fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 3),
-                        m.Text(item.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: Pal.serif(size: 15, height: 1.22)),
-                        if (line.isNotEmpty) ...[
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.schedule_rounded, size: 13, color: Pal.red),
+                              const SizedBox(width: 5),
+                              Text("Today's reading",
+                                  style: const TextStyle(color: Pal.red, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          m.Text(item.title,
+                              maxLines: 2, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 15, height: 1.22)),
                           const SizedBox(height: 4),
                           m.Text(line,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(color: Pal.inkSoft, fontSize: 12.5)),
                         ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  const _Chevron(),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ------------------------------------------------------------------ quick links
-
-/// Round shortcuts: class notes, party documents, history, videos, saved.
-class _QuickLinks extends StatelessWidget {
-  const _QuickLinks({required this.store, required this.saved});
-
-  final StudyStore store;
-  final List<StudyItem> saved;
-
-  String? _has(StudySection s, String subtype) =>
-      store.inSection(s).any((i) => i.subtype == subtype) ? subtype : null;
-
-  @override
-  Widget build(BuildContext context) {
-    final links = <(Widget, String, VoidCallback)>[
-      (
-        const Icon(Icons.menu_book_outlined, color: Pal.red, size: 21),
-        'Class Notes',
-        () => openStudySection(context, StudySection.learning, subtype: _has(StudySection.learning, 'class_notes')),
-      ),
-      (
-        const PartyEmblem(size: 22),
-        'Party Documents',
-        () => openStudySection(context, StudySection.books,
-            subtype: _has(StudySection.books, 'official_document') ?? _has(StudySection.books, 'party_publication')),
-      ),
-      (
-        const Icon(Icons.history_edu_outlined, color: Pal.red, size: 22),
-        'History',
-        () => openStudySection(context, StudySection.history),
-      ),
-      (
-        const Icon(Icons.play_circle_outline_rounded, color: Pal.red, size: 22),
-        'Educational Videos',
-        () => _openVideos(context, store),
-      ),
-      (
-        const Icon(Icons.bookmark_outline_rounded, color: Pal.red, size: 22),
-        'Saved',
-        () => openStudyList(context, title: 'Saved', items: saved),
-      ),
-    ];
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final (icon, label, onTap) in links)
-          Expanded(
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(14),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Pal.paper,
-                        border: Border.all(color: Colors.white, width: 1.2),
-                        boxShadow: Pal.soft,
                       ),
-                      child: icon,
                     ),
-                    const SizedBox(height: 7),
-                    Text(label,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Pal.inkSoft, fontSize: 11.5, height: 1.25)),
+                    const SizedBox(width: 6),
+                    const _Chevron(),
                   ],
                 ),
               ),
             ),
-          ),
-      ],
+          ],
+        ),
+      ),
     );
   }
 }

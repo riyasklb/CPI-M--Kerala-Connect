@@ -3532,6 +3532,10 @@ final Map<String, String> _exact = {
   'Class Notes': 'ക്ലാസ് കുറിപ്പുകൾ',
   'Party Documents': 'പാർട്ടി രേഖകൾ',
   'Educational Videos': 'പഠന വീഡിയോകൾ',
+  'Books and documents': 'പുസ്തകങ്ങളും രേഖകളും',
+  'News and videos': 'വാർത്തയും വീഡിയോയും',
+  'Timeline and lives': 'കാലരേഖ, ജീവചരിത്രം',
+  'Answers with sources': 'ഉറവിടത്തോടെ ഉത്തരം',
 };
 
 // ------------------------------------------------- names and places (by word)

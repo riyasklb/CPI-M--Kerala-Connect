@@ -176,12 +176,8 @@ class _StudyReaderScreenState extends State<StudyReaderScreen> {
             ),
             _BarButton(icon: Icons.edit_note_rounded, label: 'Note', onTap: _addNote),
             _BarButton(icon: Icons.ios_share_rounded, label: 'Share', onTap: _share),
-            _BarButton(
-              icon: Icons.headphones_rounded,
-              label: 'Listen',
-              onTap: () => showTopToast('Listening in Malayalam comes in the next phase.', kind: ToastKind.info),
-              dim: true,
-            ),
+            // "Listen" (Malayalam text-to-speech) comes in phase 2; no button
+            // until it works, so members are not offered something that does nothing.
           ],
         ),
       ),
