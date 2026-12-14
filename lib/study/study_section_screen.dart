@@ -12,13 +12,13 @@ import 'study_search_screen.dart';
 import 'study_store.dart';
 import 'study_widgets.dart';
 
-void openStudySection(BuildContext context, StudySection s) => s == StudySection.history
+void openStudySection(BuildContext context, StudySection s, {String? subtype}) => s == StudySection.history
     ? openStudyHistory(context)
     : s == StudySection.news
         ? openStudyNews(context)
     : Navigator.of(context).push(MaterialPageRoute<void>(
         settings: RouteSettings(name: 'study/${s.db}'),
-        builder: (_) => StudySectionScreen(section: s),
+        builder: (_) => StudySectionScreen(section: s, initialSubtype: subtype),
       ));
 
 /// A plain list of items (Saved, for example).
@@ -28,16 +28,19 @@ void openStudyList(BuildContext context, {required String title, required List<S
 /// One section (concept note, flow 1 right): narrow by kind, language and
 /// year; each item shows its cover, author, language and format.
 class StudySectionScreen extends StatefulWidget {
-  const StudySectionScreen({super.key, required this.section});
+  const StudySectionScreen({super.key, required this.section, this.initialSubtype});
 
   final StudySection section;
+
+  /// Opens with this kind already chosen (Class notes, from Quick Links).
+  final String? initialSubtype;
 
   @override
   State<StudySectionScreen> createState() => _StudySectionScreenState();
 }
 
 class _StudySectionScreenState extends State<StudySectionScreen> {
-  String? _subtype;
+  late String? _subtype = widget.initialSubtype;
   String? _language;
 
   @override

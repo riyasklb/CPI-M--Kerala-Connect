@@ -228,25 +228,31 @@ class StudyRule extends StatelessWidget {
 /// Books side by side on a shelf, scrolling sideways: cover, title and one
 /// line under it, with an optional reading-progress line.
 class StudyShelf extends StatelessWidget {
-  const StudyShelf({super.key, required this.items, required this.onTap, this.caption, this.progress});
+  const StudyShelf({super.key, required this.items, required this.onTap, this.caption, this.progress, this.gutter = StudyTone.gutter, this.coverWidth = 100});
 
   final List<StudyItem> items;
   final void Function(StudyItem) onTap;
   final String Function(StudyItem)? caption;
   final double? Function(StudyItem)? progress;
 
-  static const double _w = 100;
+  /// Side margin before the first book and after the last.
+  final double gutter;
+
+  /// Width of each cover; the height follows a book's proportions.
+  final double coverWidth;
 
   @override
   Widget build(BuildContext context) {
+    final w = coverWidth;
+    final h = (w * 1.38).roundToDouble();
     return SizedBox(
-      height: 236,
+      height: h + 98,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: StudyTone.gutter),
+        padding: EdgeInsets.symmetric(horizontal: gutter),
         clipBehavior: Clip.none,
         itemCount: items.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 18),
+        separatorBuilder: (_, __) => SizedBox(width: w < 95 ? 14 : 18),
         itemBuilder: (context, k) {
           final i = items[k];
           final p = progress?.call(i);
@@ -255,11 +261,11 @@ class StudyShelf extends StatelessWidget {
             onTap: () => onTap(i),
             behavior: HitTestBehavior.opaque,
             child: SizedBox(
-              width: _w,
+              width: w,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  StudyCover(item: i, width: _w, height: 138),
+                  StudyCover(item: i, width: w, height: h),
                   if (p != null) ...[
                     const SizedBox(height: 8),
                     ClipRRect(

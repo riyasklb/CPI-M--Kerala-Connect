@@ -39,6 +39,8 @@ flutter:
     - assets/images/
     - assets/images/leaders/
     - assets/images/home/
+    # Study tab: header picture, featured picture and the tile drawings.
+    - assets/images/study/
 
   # Inter: the typeface used in the home screen reference design.
   fonts:

@@ -3515,6 +3515,23 @@ final Map<String, String> _exact = {
       'കുറച്ച് കാണിക്കുക',
   'From the State Committee to every secretary.':
       'സംസ്ഥാന കമ്മിറ്റിയിൽ നിന്ന് എല്ലാ സെക്രട്ടറിമാർക്കും.',
+  // Study tab (14 Dec 2026 redesign).
+  'Learn · Understand · Organise': 'പഠിക്കാം · മനസ്സിലാക്കാം · സംഘടിപ്പിക്കാം',
+  'Search books, articles, resources…': 'പുസ്തകങ്ങൾ, ലേഖനങ്ങൾ, പഠനസാമഗ്രികൾ തിരയുക…',
+  'Filters': 'ഫിൽട്ടറുകൾ',
+  'Read and learn': 'വായിച്ചു പഠിക്കാം',
+  'Stay updated': 'പുതിയ വിവരങ്ങൾ അറിയാം',
+  'Videos & podcasts': 'വീഡിയോകളും പോഡ്കാസ്റ്റുകളും',
+  'Learning Docs': 'പഠന രേഖകൾ',
+  'Articles & documents': 'ലേഖനങ്ങളും രേഖകളും',
+  'AI Assisted Learning': 'AI സഹായത്തോടെ പഠനം',
+  'Ask, learn and explore with AI': 'AI-യോട് ചോദിക്കാം, പഠിക്കാം, അന്വേഷിക്കാം',
+  'Start': 'തുടങ്ങാം',
+  'Featured Resources': 'തിരഞ്ഞെടുത്ത പഠനസാമഗ്രികൾ',
+  'Quick Links': 'ദ്രുത ലിങ്കുകൾ',
+  'Class Notes': 'ക്ലാസ് കുറിപ്പുകൾ',
+  'Party Documents': 'പാർട്ടി രേഖകൾ',
+  'Educational Videos': 'പഠന വീഡിയോകൾ',
 };
 
 // ------------------------------------------------- names and places (by word)
