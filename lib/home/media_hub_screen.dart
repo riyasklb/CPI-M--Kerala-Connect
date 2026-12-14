@@ -2,44 +2,48 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../l10n/l10n.dart';
+import '../media/media_accounts_screen.dart' show openMediaAccounts;
+import '../media/media_archive_screen.dart' show openMediaArchive;
+import '../media/media_area_screen.dart' show openMediaArea;
+import '../media/media_feed_screen.dart' show TodayPostsSection;
+import '../media/media_store.dart' show MediaStore;
 import '../organisation/data/org_session.dart';
-import '../organisation/screens/share_kit_screen.dart' show openShareKit;
-import 'home_pages.dart' show openNewsPost;
 import 'party_style.dart';
 import 'public_content.dart';
 import 'public_updates_screen.dart';
 import 'videos/videos_screen.dart';
-import 'visitor/commitments_carousel.dart';
 
-/// The Media tab: everything the party publishes and everything members
-/// share. News, programmes, videos, photos, posters and videos to share on
-/// social media, and what the party stands for. Secretaries post from News.
+/// The Media tab, in the order members use it:
+/// 1. Today's posts: share to WhatsApp (the main job).
+/// 2. Secretaries and media admins: posts in their area, with Reach.
+/// 3. News, programmes, videos and photos.
+/// 4. Older posts and the party's official accounts.
 class MediaHubScreen extends StatelessWidget {
   const MediaHubScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final content = PublicContent.instance;
+    final media = MediaStore.instance;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: ColoredBox(
         color: Pal.ivory,
         child: ListenableBuilder(
-          listenable: Listenable.merge([content, AppLanguage.instance]),
+          listenable: Listenable.merge([content, media, AppLanguage.instance]),
           builder: (context, _) {
-            final news = content.publishedPosts.take(6).toList();
             final upcoming = content.upcomingEvents.where((e) => e.isPublished).length;
             final secretary = OrgSession.instance.isSecretary;
             return RefreshIndicator(
               color: Pal.red,
-              onRefresh: content.load,
+              onRefresh: () => Future.wait([content.load(), media.load()]),
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.only(bottom: 120),
                 children: [
                   LightHeader(
                     title: tr('Media'),
-                    subtitle: tr('News, programmes and posters to share'),
+                    subtitle: tr('Posts to share, news and programmes'),
                     icon: Icons.campaign_rounded,
                     color: Pal.media,
                   ),
@@ -48,8 +52,18 @@ class MediaHubScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _ShareBanner(onTap: () => openShareKit(context)),
-                        const SizedBox(height: 14),
+                        const TodayPostsSection(),
+                        if (media.canPost) ...[
+                          const SizedBox(height: 6),
+                          _Row(
+                            icon: Icons.insights_rounded,
+                            color: Pal.media,
+                            title: 'Posts in my area',
+                            subtitle: 'Who shared, unit by unit · remove a wrong post',
+                            onTap: () => openMediaArea(context),
+                          ),
+                        ],
+                        const SizedBox(height: 18),
                         TileGrid(children: [
                           ModuleTile(
                             icon: Icons.newspaper_rounded,
@@ -80,74 +94,32 @@ class MediaHubScreen extends StatelessWidget {
                             onTap: () => openPublicUpdates(context, UpdatesTab.photos),
                           ),
                         ]),
-                        if (news.isNotEmpty) ...[
-                          const SizedBox(height: 22),
-                          StarTitle('Latest news', action: tr('See all'), onAction: () => openPublicUpdates(context)),
-                          const SizedBox(height: 8),
-                          for (final n in news)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: PaperCard(
-                                padding: EdgeInsets.zero,
-                                onTap: () => openNewsPost(context, n),
-                                child: Row(
-                                  children: [
-                                    SizedBox(
-                                      width: 108,
-                                      height: 92,
-                                      child: PublicImage(
-                                        n.imagePath,
-                                        cacheWidth: 330,
-                                        fallback: Container(
-                                          color: Pal.redSoft,
-                                          alignment: Alignment.center,
-                                          child: const PartyEmblem(size: 34),
-                                        ),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: Padding(
-                                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(n.title,
-                                                maxLines: 2,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                    color: Pal.ink, fontWeight: FontWeight.w800, fontSize: 14, height: 1.3)),
-                                            const SizedBox(height: 4),
-                                            Text(n.meta,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(color: Pal.muted, fontSize: 11.5)),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                        ],
                         const SizedBox(height: 14),
-                        StarTitle('Videos', action: tr('See all'), onAction: () => openVideosScreen(context)),
-                        const SizedBox(height: 8),
+                        PaperCard(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Column(children: [
+                            _Row(
+                              icon: Icons.inventory_2_outlined,
+                              color: Pal.inkSoft,
+                              title: 'Older posts',
+                              subtitle: 'Search and share again',
+                              onTap: () => openMediaArchive(context),
+                              flat: true,
+                            ),
+                            const Divider(height: 1, indent: 66, color: Pal.line),
+                            _Row(
+                              icon: Icons.verified_rounded,
+                              color: Pal.inkSoft,
+                              title: 'Official accounts',
+                              subtitle: 'Follow the real party pages',
+                              onTap: () => openMediaAccounts(context),
+                              flat: true,
+                            ),
+                          ]),
+                        ),
                       ],
                     ),
                   ),
-                  const HomeVideosStrip(),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 22, 16, 8),
-                    child: StarTitle(
-                      'What we stand for',
-                      action: tr('Read'),
-                      onAction: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => const CommitmentViewer(items: partyCommitments),
-                      )),
-                    ),
-                  ),
-                  const CommitmentsCarousel(),
                 ],
               ),
             );
@@ -158,40 +130,42 @@ class MediaHubScreen extends StatelessWidget {
   }
 }
 
-/// Posters and videos ready to share: the main thing members do here.
-class _ShareBanner extends StatelessWidget {
-  const _ShareBanner({required this.onTap});
+class _Row extends StatelessWidget {
+  const _Row({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.flat = false,
+  });
 
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
   final VoidCallback onTap;
+
+  /// Inside a card already: no card of its own.
+  final bool flat;
 
   @override
   Widget build(BuildContext context) {
-    return PaperCard(
-      onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
-      child: Row(
-        children: [
-          const ModuleBadge(icon: Icons.ios_share_rounded, color: Pal.media, size: 48),
-          const SizedBox(width: 14),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Posters & videos to share',
-                    style: TextStyle(color: Pal.ink, fontSize: 16, fontWeight: FontWeight.w800)),
-                SizedBox(height: 2),
-                Text('Ready for WhatsApp, Facebook and Instagram',
-                    style: TextStyle(color: Pal.muted, fontSize: 12.5)),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(color: Pal.media, borderRadius: BorderRadius.circular(20)),
-            child: const Text('View', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5)),
-          ),
-        ],
+    final row = Row(children: [
+      ModuleBadge(icon: icon, color: color, size: 40),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: const TextStyle(color: Pal.ink, fontSize: 15, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 1),
+          Text(subtitle, style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
+        ]),
       ),
-    );
+      const Icon(Icons.chevron_right_rounded, color: Pal.muted),
+    ]);
+    if (flat) {
+      return InkWell(onTap: onTap, child: Padding(padding: const EdgeInsets.fromLTRB(14, 12, 10, 12), child: row));
+    }
+    return PaperCard(onTap: onTap, padding: const EdgeInsets.fromLTRB(14, 12, 10, 12), child: row);
   }
 }

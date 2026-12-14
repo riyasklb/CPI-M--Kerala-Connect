@@ -33,7 +33,7 @@ import 'organisation/screens/circulars_screen.dart';
 import 'organisation/screens/meetings_screen.dart';
 import 'organisation/screens/organisation_hub_screen.dart';
 import 'organisation/screens/polls_screen.dart' show OpenPollBanner;
-import 'organisation/screens/share_kit_screen.dart' show openShareKit;
+import 'media/media_feed_screen.dart' show openMediaFeed;
 import 'study/study_home_screen.dart' show openStudyCentre, StudyHomeScreen;
 import 'home/member_home_screen.dart';
 import 'home/media_hub_screen.dart';
@@ -1426,10 +1426,10 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
           const SizedBox(width: 10),
           card(
             icon: Icons.campaign_rounded,
-            title: 'Posters & videos',
-            subtitle: 'Share on social media',
+            title: "Today's posts",
+            subtitle: 'Share on WhatsApp',
             colors: const [Color(0xFF8E0606), Color(0xFFC81212)],
-            onTap: () => openShareKit(context),
+            onTap: () => openMediaFeed(context),
           ),
         ],
       ),

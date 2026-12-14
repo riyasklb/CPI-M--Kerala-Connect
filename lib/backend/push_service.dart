@@ -9,6 +9,9 @@ import 'package:flutter/material.dart' show MaterialPageRoute, Navigator;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../chat/chat_screen.dart';
+import '../media/media_area_screen.dart' show openMediaArea;
+import '../media/media_feed_screen.dart' show openMediaFeed;
+import '../media/media_store.dart' show MediaStore;
 import '../organisation/widgets/member_sheet.dart';
 import '../organisation/data/org_session.dart';
 import '../organisation/data/org_repository.dart';
@@ -47,7 +50,7 @@ class PushService {
   static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
     channelId,
     'Party updates',
-    description: 'Circulars and chat messages',
+    description: 'Circulars, chat messages and posts to share',
     importance: Importance.high,
   );
 
@@ -175,6 +178,7 @@ class PushService {
       unawaited(Backend.refresh().catchError((_) {}));
     }
     if (type == 'poll') unawaited(Polls.instance.load());
+    if (type == 'media' || type == 'media_admin' || type == 'media_removed') unawaited(MediaStore.instance.load());
     if (type == 'study' || type == 'study_review' || type == 'study_admin') unawaited(StudyStore.instance.load());
     final n = message.notification;
     if (n == null) return;
@@ -246,6 +250,18 @@ class PushService {
         unawaited(StudyStore.instance.load());
       case 'study_request':
         openStudyRequests(context);
+      case 'media':
+        // A State post or a digest: straight to Today's posts, ready to share.
+        unawaited(MediaStore.instance.load());
+        openMediaFeed(context);
+      case 'media_admin':
+        unawaited(MediaStore.instance.load());
+      case 'media_removed':
+        // A committee above removed your post: see your area's posts.
+        unawaited(MediaStore.instance.load().then((_) {
+          final ctx = appNavigatorKey.currentContext;
+          if (ctx != null && ctx.mounted && MediaStore.instance.canPost) openMediaArea(ctx);
+        }));
     }
   }
 

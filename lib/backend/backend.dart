@@ -10,6 +10,7 @@ import '../app_features.dart';
 import '../chat/chat_service.dart';
 import '../geography/geo_repository.dart';
 import '../home/public_content.dart';
+import '../media/media_store.dart' show MediaStore;
 import '../organisation/data/org_models.dart';
 import '../organisation/data/org_repository.dart';
 import '../organisation/data/org_session.dart';
@@ -66,6 +67,7 @@ class Backend {
         unawaited(_stopWatchingCirculars());
         OrgRepository.instance.clearPrivateData();
         GeoRepository.instance.clear();
+        MediaStore.instance.clear();
         OrgSession.instance.signOut();
       }
     });
@@ -204,6 +206,7 @@ class Backend {
     }
     OrgRepository.instance.clearPrivateData();
     GeoRepository.instance.clear();
+    MediaStore.instance.clear();
     OrgSession.instance.signOut();
     unawaited(PublicContent.instance.load());
   }
