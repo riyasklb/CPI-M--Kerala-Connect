@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../backend/backend.dart';
 import '../home/party_style.dart';
 import '../l10n/l10n.dart';
 import '../organisation/org_ui.dart' show orgInput, showOrgSheet, OrgSheet, orgFilledButton;
 import '../organisation/utils/org_format.dart';
+import '../organisation/widgets/skeleton.dart';
 import '../organisation/widgets/top_toast.dart';
+import 'news/news_feed.dart';
+import 'news/news_player_screen.dart';
+import 'news/news_widgets.dart';
 import 'study_form_screen.dart';
 import 'study_item_screen.dart';
 import 'study_models.dart';
-import 'study_section_screen.dart' show studyAppBar, StudyTab;
+import 'study_section_screen.dart' show studyAppBar;
 import 'study_store.dart';
 import 'study_widgets.dart';
 
@@ -36,9 +41,14 @@ String newsWhen(DateTime d) {
   return relativeDay(d);
 }
 
-/// News & Media (concept note, flow 4): news, articles and videos from the
-/// party's own publications, each with its date and source, newest first.
-/// New items arrive on their own every hour; admins can add links too.
+/// News & Media (concept note, flow 4, widened on 14 Dec 2026): the main
+/// Malayalam news channels and the party's own, in one place.
+///  * Live now: every channel streaming at this moment, one tap to watch.
+///  * A row of channel pictures to show one channel (party channels first,
+///    marked with a red star).
+///  * Videos (newest large, then a list) or Headlines from the channels'
+///    websites and the library's own news links.
+/// Videos play inside the app; headlines open in an in-app browser.
 class StudyNewsScreen extends StatefulWidget {
   const StudyNewsScreen({super.key});
 
@@ -47,7 +57,10 @@ class StudyNewsScreen extends StatefulWidget {
 }
 
 class _StudyNewsScreenState extends State<StudyNewsScreen> {
-  String? _kind;
+  /// Null shows every channel.
+  String? _channel;
+  bool _headlines = false;
+  int _shown = 30;
 
   bool get _canManageSources {
     final r = StudyStore.instance.rights;
@@ -55,8 +68,32 @@ class _StudyNewsScreenState extends State<StudyNewsScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    NewsFeed.instance.load(force: true);
+  }
+
+  Future<void> _refresh() => Future.wait([NewsFeed.instance.load(force: true), StudyStore.instance.load()]);
+
+  void _pick(String? channel) => setState(() {
+        _channel = channel;
+        _shown = 30;
+      });
+
+  Future<void> _openArticle(String url) async {
+    final uri = Uri.parse(url);
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.inAppBrowserView)) return;
+    } catch (_) {/* fall through */}
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {/* nothing can open it */}
+  }
+
+  @override
   Widget build(BuildContext context) {
     final store = StudyStore.instance;
+    final feed = NewsFeed.instance;
     return Scaffold(
       backgroundColor: Pal.ivory,
       appBar: studyAppBar(
@@ -77,118 +114,300 @@ class _StudyNewsScreenState extends State<StudyNewsScreen> {
         ],
       ),
       body: ListenableBuilder(
-        listenable: Listenable.merge([store, AppLanguage.instance]),
+        listenable: Listenable.merge([feed, store, AppLanguage.instance]),
         builder: (context, _) {
-          final all = store.inSection(StudySection.news);
-          final kinds = [for (final k in const ['daily', 'weekly', 'website', 'youtube']) if (all.any((i) => i.subtype == k)) k];
-          final shown = [for (final i in all) if (_kind == null || i.subtype == _kind) i];
+          const g = 18.0;
+          final live = feed.liveNow;
+          final selected = _channel == null ? null : feed.channel(_channel!);
+          final videos = feed.videos(_channel);
+          // Headlines: the channels' websites, plus (for All) the news links
+          // added to the library by hand.
+          final library = _channel != null
+              ? const <StudyItem>[]
+              : [for (final i in store.inSection(StudySection.news)) if (i.kind != StudyKind.video) i];
+          final headlines = <(DateTime, Widget)>[
+            for (final h in feed.headlines(_channel))
+              (
+                h.published,
+                HeadlineRow(
+                  title: h.title,
+                  when: h.published,
+                  channel: feed.channel(h.channelId),
+                  imageUrl: h.imageUrl,
+                  onTap: () => _openArticle(h.url),
+                ),
+              ),
+            for (final i in library)
+              (
+                i.publishedAt,
+                HeadlineRow(
+                  title: i.title,
+                  when: i.publishedAt,
+                  sourceName: i.source.isNotEmpty ? i.source : tr(newsKindLabel(i.subtype)),
+                  imageUrl: i.meta['thumb'] as String?,
+                  onTap: () => openStudyItem(context, i.id),
+                ),
+              ),
+          ]..sort((a, b) => b.$1.compareTo(a.$1));
+
+          final children = <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(g, 2, g, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('News & Media', style: Pal.serif(size: 28, height: 1.1)),
+                  const SizedBox(height: 6),
+                  Text('Malayalam news channels, live and latest',
+                      style: const TextStyle(color: Pal.muted, fontSize: 13.5, height: 1.4)),
+                ],
+              ),
+            ),
+            if (live.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(g, 20, g, 10),
+                child: NewsSectionTitle(
+                  'Live now',
+                  live: true,
+                  trailing: m.Text(tr('${live.length} channels'),
+                      style: const TextStyle(color: Pal.muted, fontSize: 12.5, fontWeight: FontWeight.w500)),
+                ),
+              ),
+              SizedBox(
+                height: 133,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: g),
+                  itemCount: live.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 12),
+                  itemBuilder: (context, k) => LiveCard(channel: live[k], onTap: () => openNewsLive(context, live[k])),
+                ),
+              ),
+            ],
+            if (feed.channels.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              SizedBox(
+                height: 92,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: g - 6),
+                  children: [
+                    _ChannelChip(label: tr('All'), selected: _channel == null, onTap: () => _pick(null)),
+                    for (final c in feed.shown)
+                      _ChannelChip(
+                        channel: c,
+                        label: c.name,
+                        selected: _channel == c.id,
+                        onTap: () => _pick(_channel == c.id ? null : c.id),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(g, 10, g, 6),
+              child: _ModeSwitch(
+                headlines: _headlines,
+                onChanged: (v) => setState(() {
+                  _headlines = v;
+                  _shown = 30;
+                }),
+              ),
+            ),
+          ];
+
+          Widget more(int total) => total <= _shown
+              ? const SizedBox(height: 8)
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(g, 6, g, 0),
+                  child: OutlinedButton(
+                    onPressed: () => setState(() => _shown += 30),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Pal.ink,
+                      side: const BorderSide(color: Pal.line),
+                      shape: const StadiumBorder(),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    child: Text('Show more'),
+                  ),
+                );
+
+          if (!feed.loaded && feed.loading) {
+            children.add(const Padding(
+              padding: EdgeInsets.fromLTRB(g, 12, g, 0),
+              child: Column(children: [SkeletonBlock(height: 190), SizedBox(height: 14), SkeletonBlock(height: 80), SizedBox(height: 10), SkeletonBlock(height: 80)]),
+            ));
+          } else if (feed.failed) {
+            children.add(const StudyEmpty(
+              icon: Icons.wifi_off_rounded,
+              title: 'News could not be loaded',
+              message: 'Check the internet connection and pull down to try again.',
+            ));
+          } else if (!_headlines) {
+            if (videos.isEmpty) {
+              children.add(StudyEmpty(
+                icon: Icons.smart_display_outlined,
+                title: 'No videos yet',
+                message: selected == null ? 'New videos come in every 15 minutes.' : tr('${selected.name} has no new videos yet.'),
+              ));
+            } else {
+              children.add(Padding(
+                padding: const EdgeInsets.fromLTRB(g, 8, g, 6),
+                child: HeroVideo(item: videos.first, onTap: () => openNewsVideo(context, videos.first)),
+              ));
+              children.add(Padding(
+                padding: const EdgeInsets.symmetric(horizontal: g - 4),
+                child: Column(
+                  children: [
+                    for (final v in videos.skip(1).take(_shown)) VideoRow(item: v, onTap: () => openNewsVideo(context, v)),
+                  ],
+                ),
+              ));
+              children.add(more(videos.length - 1));
+            }
+          } else {
+            if (headlines.isEmpty) {
+              children.add(StudyEmpty(
+                icon: Icons.article_outlined,
+                title: selected == null ? 'No headlines yet' : tr('No headlines from ${selected.name}'),
+                message: selected == null
+                    ? 'Headlines from the channels\' websites come in every 15 minutes.'
+                    : 'This channel does not share its website headlines. Its videos are under Videos.',
+              ));
+            } else {
+              children.add(Padding(
+                padding: const EdgeInsets.symmetric(horizontal: g - 4),
+                child: Column(
+                  children: [
+                    for (var k = 0; k < headlines.length && k < _shown; k++) ...[
+                      if (k > 0) const StudyRule(),
+                      headlines[k].$2,
+                    ],
+                  ],
+                ),
+              ));
+              children.add(more(headlines.length));
+            }
+          }
+
           return RefreshIndicator(
-            color: StudyTone.oxblood,
-            onRefresh: store.load,
+            color: Pal.red,
+            onRefresh: _refresh,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(StudyTone.gutter, 4, StudyTone.gutter, 40 + MediaQuery.paddingOf(context).bottom),
-              children: [
-                Text('News & Media', style: Pal.serif(size: 30, weight: FontWeight.w500, height: 1.1)),
-                const SizedBox(height: 8),
-                const Text('From the party\'s own publications', style: TextStyle(color: Pal.muted, fontSize: 13.5, height: 1.45)),
-                const SizedBox(height: 14),
-                SizedBox(
-                  height: 40,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      _chip('All', _kind == null, () => setState(() => _kind = null)),
-                      for (final k in kinds) _chip(newsKindLabel(k), _kind == k, () => setState(() => _kind = _kind == k ? null : k)),
-                    ],
-                  ),
-                ),
-                if (shown.isEmpty)
-                  const StudyEmpty(
-                    icon: Icons.newspaper_rounded,
-                    title: 'No news yet',
-                    message: 'News from Deshabhimani, Chintha, the party website and the YouTube channel will appear here.',
-                  )
-                else
-                  for (final i in shown.take(120))
-                    Padding(padding: const EdgeInsets.only(top: 10), child: _NewsCard(item: i)),
-              ],
+              padding: EdgeInsets.only(bottom: 40 + MediaQuery.paddingOf(context).bottom),
+              children: children,
             ),
           );
         },
       ),
     );
   }
-
-  Widget _chip(String label, bool selected, VoidCallback onTap) => StudyTab(label: tr(label), selected: selected, onTap: onTap);
 }
 
-class _NewsCard extends StatelessWidget {
-  const _NewsCard({required this.item});
+/// A channel's picture in the row: a red ring when chosen, LIVE under it
+/// while it streams.
+class _ChannelChip extends StatelessWidget {
+  const _ChannelChip({this.channel, required this.label, required this.selected, required this.onTap});
 
-  final StudyItem item;
+  final NewsChannel? channel;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final i = item;
-    final thumb = i.meta['thumb'] as String?;
-    final video = i.kind == StudyKind.video;
-    return PaperCard(
-      onTap: () => openStudyItem(context, i.id),
-      radius: 18,
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (video) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: SizedBox(
-                width: 96,
-                height: 72,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    thumb == null
-                        ? Container(color: Pal.redDeep)
-                        : Image.network(thumb, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: Pal.redDeep)),
-                    Container(color: Colors.black.withValues(alpha: 0.18)),
-                    const Center(child: Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 32)),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    final c = channel;
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
+        width: 74,
+        child: Column(
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.bottomCenter,
               children: [
-                m.Text(
-                  [
-                    tr(newsKindLabel(i.subtype)),
-                    if (video && i.author.isNotEmpty) i.author.replaceAll(' (YouTube)', ''),
-                    newsWhen(i.publishedAt),
-                  ].join(', '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: _newsBlue, fontSize: 11.5, fontWeight: FontWeight.w700),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.all(2.5),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: selected ? Pal.red : Pal.line, width: selected ? 2.4 : 1),
+                  ),
+                  child: c == null
+                      ? Container(
+                          width: 50,
+                          height: 50,
+                          decoration: BoxDecoration(shape: BoxShape.circle, color: selected ? Pal.redSoft : Pal.paper),
+                          child: Icon(Icons.grid_view_rounded, color: selected ? Pal.red : Pal.inkSoft, size: 22),
+                        )
+                      : ChannelLogo(channel: c, size: 50, showParty: true),
                 ),
-                const SizedBox(height: 4),
-                m.Text(i.title, maxLines: 3, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Pal.ink, fontWeight: FontWeight.w800, fontSize: 14.5, height: 1.3)),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Text(video ? 'Watch' : 'Original article',
-                        style: const TextStyle(color: _newsBlue, fontSize: 12, fontWeight: FontWeight.w600)),
-                    const SizedBox(width: 3),
-                    const Icon(Icons.open_in_new_rounded, size: 13, color: _newsBlue),
-                  ],
-                ),
+                if (c?.isLive == true) const Positioned(bottom: -5, child: LiveBadge(small: true)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            m.Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: selected ? Pal.ink : Pal.inkSoft,
+                  fontSize: 11.5,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                )),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Videos or Headlines.
+class _ModeSwitch extends StatelessWidget {
+  const _ModeSwitch({required this.headlines, required this.onChanged});
+
+  final bool headlines;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget half(bool value, IconData icon, String label) {
+      final on = headlines == value;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => onChanged(value),
+          behavior: HitTestBehavior.opaque,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            decoration: BoxDecoration(
+              color: on ? Colors.white : Colors.transparent,
+              borderRadius: BorderRadius.circular(99),
+              boxShadow: on ? Pal.soft : null,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 17, color: on ? Pal.red : Pal.muted),
+                const SizedBox(width: 6),
+                Text(label, style: TextStyle(color: on ? Pal.ink : Pal.muted, fontWeight: FontWeight.w600, fontSize: 13.5)),
               ],
             ),
           ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: Pal.cream, borderRadius: BorderRadius.circular(99)),
+      child: Row(
+        children: [
+          half(false, Icons.smart_display_rounded, 'Videos'),
+          half(true, Icons.article_rounded, 'Headlines'),
         ],
       ),
     );

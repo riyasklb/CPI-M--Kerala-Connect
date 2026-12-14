@@ -26,6 +26,7 @@ dependencies:
   firebase_messaging: ^17.1.0
   flutter_local_notifications: ^23.0.4
   pdfrx: ^2.4.8
+  youtube_player_iframe: ^6.0.2
 
 dev_dependencies:
   flutter_test:

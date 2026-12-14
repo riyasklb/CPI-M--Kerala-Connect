@@ -648,6 +648,12 @@ final Map<String, String> _patterns = {
       '{#0} എണ്ണം ഇനിയും തുറക്കാനുണ്ട്',
   'Show all {#0}':
       'എല്ലാ {#0}-ഉം കാണിക്കുക',
+  // News & Media (14 Dec 2026).
+  '{#0} channels': '{#0} ചാനലുകൾ',
+  '{#0} min ago': '{#0} മിനിറ്റ് മുമ്പ്',
+  '{#0} h ago': '{#0} മണിക്കൂർ മുമ്പ്',
+  '{0} has no new videos yet.': '{0} — പുതിയ വീഡിയോകൾ ഇതുവരെയില്ല.',
+  'No headlines from {0}': '{0} — തലക്കെട്ടുകളില്ല',
 };
 
 // ------------------------------------------------------------- exact strings
@@ -3536,6 +3542,22 @@ final Map<String, String> _exact = {
   'News and videos': 'വാർത്തയും വീഡിയോയും',
   'Timeline and lives': 'കാലരേഖ, ജീവചരിത്രം',
   'Answers with sources': 'ഉറവിടത്തോടെ ഉത്തരം',
+  // News & Media (14 Dec 2026).
+  'Malayalam news channels, live and latest': 'മലയാളം വാർത്താ ചാനലുകൾ — തത്സമയവും പുതിയതും',
+  'Live now': 'ഇപ്പോൾ തത്സമയം',
+  'LIVE': 'തത്സമയം',
+  'Headlines': 'തലക്കെട്ടുകൾ',
+  'Show more': 'കൂടുതൽ കാണുക',
+  'No videos yet': 'ഇതുവരെ വീഡിയോകളില്ല',
+  'New videos come in every 15 minutes.': 'ഓരോ 15 മിനിറ്റിലും പുതിയ വീഡിയോകൾ എത്തും.',
+  'No headlines yet': 'ഇതുവരെ തലക്കെട്ടുകളില്ല',
+  'Headlines from the channels\' websites come in every 15 minutes.': 'ചാനലുകളുടെ വെബ്സൈറ്റുകളിൽ നിന്നുള്ള തലക്കെട്ടുകൾ ഓരോ 15 മിനിറ്റിലും എത്തും.',
+  'This channel does not share its website headlines. Its videos are under Videos.': 'ഈ ചാനൽ വെബ്സൈറ്റ് തലക്കെട്ടുകൾ പങ്കിടുന്നില്ല. അവരുടെ വീഡിയോകൾ "വീഡിയോകൾ" എന്നതിൽ കാണാം.',
+  'News could not be loaded': 'വാർത്തകൾ ലോഡ് ചെയ്യാനായില്ല',
+  'Check the internet connection and pull down to try again.': 'ഇന്റർനെറ്റ് കണക്ഷൻ പരിശോധിച്ച്, താഴേക്ക് വലിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  'Up next': 'അടുത്തത്',
+  'This video can\'t play inside the app': 'ഈ വീഡിയോ ആപ്പിനുള്ളിൽ പ്ലേ ചെയ്യാനാവില്ല',
+  'Just now': 'ഇപ്പോൾ',
 };
 
 // ------------------------------------------------- names and places (by word)
