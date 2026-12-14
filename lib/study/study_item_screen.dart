@@ -12,6 +12,7 @@ import 'study_history_screen.dart' show StudyPortrait;
 import 'study_models.dart';
 import 'study_news_screen.dart' show StudyNewsDetail;
 import 'study_reader_screen.dart';
+import 'study_section_screen.dart' show studyAppBar;
 import 'study_store.dart';
 import 'study_widgets.dart';
 
@@ -47,15 +48,15 @@ class StudyItemScreen extends StatelessWidget {
         final saved = store.isSaved(i.id);
         return Scaffold(
           backgroundColor: Pal.ivory,
-          appBar: AppBar(
-            backgroundColor: Pal.ivory,
-            surfaceTintColor: Colors.transparent,
+          appBar: studyAppBar(
+            context,
             actions: [
               if (i.isApproved)
                 IconButton(
                   tooltip: tr(saved ? 'Saved' : 'Save'),
                   onPressed: () => store.toggleSave(i),
-                  icon: Icon(saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded, color: saved ? Pal.red : Pal.ink),
+                  icon: Icon(saved ? Icons.bookmark_rounded : Icons.bookmark_outline_rounded,
+                      color: saved ? StudyTone.oxbloodSoft : Pal.ink),
                 ),
               if (store.canEdit(i) || store.canRemove(i) || store.rights.isAdmin)
                 IconButton(
@@ -67,51 +68,36 @@ class StudyItemScreen extends StatelessWidget {
           ),
           bottomNavigationBar: _BottomBar(item: i),
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(18, 4, 18, 30),
+            padding: const EdgeInsets.fromLTRB(StudyTone.gutter, 4, StudyTone.gutter, 36),
             children: [
               if (i.status != StudyStatus.approved || !i.isPublished) ...[
                 _StatusBanner(item: i),
                 const SizedBox(height: 14),
               ],
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (i.kind == StudyKind.biography)
-                    StudyPortrait(item: i, size: 96)
-                  else
-                    StudyCover(item: i, width: 86, height: 116),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SectionPill(section: s, short: false),
-                        const SizedBox(height: 8),
-                        m.Text(i.title, style: Pal.serif(size: 22, weight: FontWeight.w700, height: 1.2)),
-                        if (i.author.isNotEmpty) ...[
-                          const SizedBox(height: 6),
-                          m.Text(i.author, style: const TextStyle(color: Pal.inkSoft, fontSize: 13.5, fontWeight: FontWeight.w600)),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 8),
+              Center(
+                child: i.kind == StudyKind.biography
+                    ? StudyPortrait(item: i, size: 124)
+                    : StudyCover(item: i, width: 132, height: 182),
               ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _Fact(icon: i.kind.icon, text: tr(i.kind.label)),
-                  if (i.subtype != null && s.subtypeLabel(i.subtype).isNotEmpty) _Fact(icon: Icons.label_outline_rounded, text: tr(s.subtypeLabel(i.subtype))),
-                  _Fact(icon: Icons.translate_rounded, text: tr(studyLanguage(i.language))),
-                  if (i.year != null) _Fact(icon: Icons.calendar_today_rounded, text: '${i.year}'),
-                  if (i.pageCount != null) _Fact(icon: Icons.description_outlined, text: tr('${i.pageCount} pages')),
-                  if (i.readMinutes != null) _Fact(icon: Icons.schedule_rounded, text: tr('${i.readMinutes} min read')),
-                  if (i.fileSize != null) _Fact(icon: Icons.sd_storage_outlined, text: studySize(i.fileSize)),
-                  if (i.place.isNotEmpty) _Fact(icon: Icons.place_outlined, text: i.place, raw: true),
-                ],
-              ),
+              const SizedBox(height: 26),
+              Center(child: SectionPill(section: s, short: false)),
+              const SizedBox(height: 10),
+              m.Text(i.title, textAlign: TextAlign.center, style: Pal.serif(size: 25, weight: FontWeight.w500, height: 1.22)),
+              if (i.author.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                m.Text(i.author, textAlign: TextAlign.center, style: const TextStyle(color: Pal.inkSoft, fontSize: 14)),
+              ],
+              const SizedBox(height: 26),
+              _Facts(facts: [
+                (tr('Kind'), i.subtype != null && s.subtypeLabel(i.subtype).isNotEmpty ? tr(s.subtypeLabel(i.subtype)) : tr(i.kind.label)),
+                (tr('Language'), tr(studyLanguage(i.language))),
+                if (i.year != null) (tr('Year'), '${i.year}'),
+                if (i.pageCount != null) (tr('Pages'), '${i.pageCount}'),
+                if (i.readMinutes != null) (tr('Reading time'), tr('${i.readMinutes} min read')),
+                if (i.fileSize != null) (tr('Size'), studySize(i.fileSize)),
+                if (i.place.isNotEmpty) (tr('Place'), i.place),
+              ]),
               if (i.photoPath != null) ...[
                 const SizedBox(height: 16),
                 _Photo(path: i.photoPath!),
@@ -123,18 +109,15 @@ class StudyItemScreen extends StatelessWidget {
               if (i.kind == StudyKind.biography && store.relatedTo(i).isNotEmpty) ...[
                 const SizedBox(height: 18),
                 const _Label('In the library'),
-                PaperCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                  child: Column(children: [
-                    for (final r in store.relatedTo(i).take(6))
-                      StudyRow(item: r, showSection: true, onTap: () => openStudyItem(context, r.id)),
-                  ]),
-                ),
+                StudyRows(children: [
+                  for (final r in store.relatedTo(i).take(6))
+                    StudyRow(item: r, showSection: true, onTap: () => openStudyItem(context, r.id)),
+                ]),
               ],
               if (i.description.isNotEmpty) ...[
                 const SizedBox(height: 18),
                 const _Label('About'),
-                m.Text(i.description, style: const TextStyle(color: Pal.ink, fontSize: 14.5, height: 1.55)),
+                m.Text(i.description, style: const TextStyle(color: Pal.inkSoft, fontSize: 15, height: 1.6)),
               ],
               if (i.body.isNotEmpty) ...[
                 const SizedBox(height: 18),
@@ -143,15 +126,7 @@ class StudyItemScreen extends StatelessWidget {
                   StudyKind.event => 'What happened',
                   _ => 'Read',
                 }),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Pal.line),
-                  ),
-                  child: SelectableText(i.body, style: const TextStyle(color: Pal.ink, fontSize: 15.5, height: 1.65)),
-                ),
+                SelectableText(i.body, style: const TextStyle(color: Pal.ink, fontSize: 15.5, height: 1.7)),
               ],
               if (i.topics.isNotEmpty) ...[
                 const SizedBox(height: 18),
@@ -162,9 +137,9 @@ class StudyItemScreen extends StatelessWidget {
                   children: [
                     for (final t in i.topics)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(color: Pal.cream, borderRadius: BorderRadius.circular(99)),
-                        child: m.Text('#$t', style: const TextStyle(color: Pal.inkSoft, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(99), border: Border.all(color: StudyTone.rule)),
+                        child: m.Text(t, style: const TextStyle(color: Pal.inkSoft, fontSize: 12.5)),
                       ),
                   ],
                 ),
@@ -187,13 +162,15 @@ class StudyItemScreen extends StatelessWidget {
                     child: Text('Source checked', style: TextStyle(color: Color(0xFF1E8E4E), fontSize: 12, fontWeight: FontWeight.w700)),
                   ),
               ],
-              const SizedBox(height: 22),
+              const SizedBox(height: 28),
+              const StudyRule(),
+              const SizedBox(height: 14),
               m.Text(
                 [tr('Added by'), studyFrom(i)].join(' '),
                 style: const TextStyle(color: Pal.muted, fontSize: 12),
               ),
               if (i.isApproved && i.reviewedAt != null)
-                m.Text('${tr('Approved')} · ${formatDate(i.reviewedAt!)}', style: const TextStyle(color: Pal.muted, fontSize: 12)),
+                m.Text('${tr('Approved')} ${formatDate(i.reviewedAt!)}', style: const TextStyle(color: Pal.muted, fontSize: 12)),
             ],
           ),
         );
@@ -267,36 +244,47 @@ class _Label extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(text.toUpperCase(), style: Pal.eyebrow(color: Pal.gold, size: 10.5)),
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Text(text, style: Pal.serif(size: 19, weight: FontWeight.w500)),
       );
 }
 
-class _Fact extends StatelessWidget {
-  const _Fact({required this.icon, required this.text, this.raw = false});
+/// Plain facts in three columns between two fine rules.
+class _Facts extends StatelessWidget {
+  const _Facts({required this.facts});
 
-  final IconData icon;
-  final String text;
-  final bool raw;
+  final List<(String, String)> facts;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: Pal.line),
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      decoration: const BoxDecoration(
+        border: Border.symmetric(horizontal: BorderSide(color: StudyTone.rule)),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: Pal.muted),
-          const SizedBox(width: 5),
-          raw
-              ? m.Text(text, style: const TextStyle(color: Pal.inkSoft, fontSize: 12, fontWeight: FontWeight.w600))
-              : Text(text, style: const TextStyle(color: Pal.inkSoft, fontSize: 12, fontWeight: FontWeight.w600)),
-        ],
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final w = (c.maxWidth - 2 * 12) / 3;
+          return Wrap(
+            spacing: 12,
+            runSpacing: 16,
+            children: [
+              for (final (label, value) in facts)
+                SizedBox(
+                  width: w,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      m.Text(label, style: const TextStyle(color: Pal.muted, fontSize: 11.5)),
+                      const SizedBox(height: 3),
+                      m.Text(value, maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Pal.ink, fontSize: 14, fontWeight: FontWeight.w600, height: 1.3)),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -458,10 +446,9 @@ class _BottomBar extends StatelessWidget {
     };
     return Container(
       padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + bottom),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(top: BorderSide(color: Pal.line)),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, -4))],
+      decoration: const BoxDecoration(
+        color: Pal.ivory,
+        border: Border(top: BorderSide(color: StudyTone.rule)),
       ),
       child: review
           ? Column(
@@ -512,12 +499,13 @@ class _BottomBar extends StatelessWidget {
           : FilledButton.icon(
               onPressed: () => (item.kind == StudyKind.pdf ? openStudyReader(context, item) : store.open(context, item)),
               style: FilledButton.styleFrom(
-                backgroundColor: Pal.red,
-                padding: const EdgeInsets.symmetric(vertical: 15),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                backgroundColor: StudyTone.oxblood,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              icon: Icon(openIcon),
-              label: Text(openLabel, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              icon: Icon(openIcon, size: 19, color: StudyTone.foilLight),
+              label: Text(openLabel, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15, letterSpacing: 0.2)),
             ),
     );
   }

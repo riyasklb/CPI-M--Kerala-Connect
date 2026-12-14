@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-/// The five sections of the Study Centre (concept note, page 3).
+/// The sections of the Study Centre (concept note, page 3). "Research &
+/// Articles" was merged into Books & Documents on 14 Dec 2026; old rows with
+/// section 'research' read as books.
 enum StudySection {
-  books('books', 'Books & Publications', 'Books', Icons.menu_book_rounded, Color(0xFFB3121B),
-      'Party publications, official documents and approved reading'),
+  books('books', 'Books & Documents', 'Books & documents', Icons.menu_book_rounded, Color(0xFFB3121B),
+      'Party books, official documents, committee reports, studies and articles'),
   news('news', 'News & Media', 'News, media', Icons.newspaper_rounded, Color(0xFF2563A8),
       'From the party\'s own daily, weeklies, website and channel'),
-  research('research', 'Research & Articles', 'Research', Icons.science_outlined, Color(0xFFCF5215),
-      'Studies, reports and articles chosen by admins'),
   learning('learning', 'Party Learning Documents', 'Learning docs', Icons.school_rounded, Color(0xFF9E2F6E),
       'Class notes, study aids and training material'),
   history('history', 'History & Archives', 'History', Icons.inventory_2_outlined, Color(0xFF8A6526),
@@ -22,27 +22,25 @@ enum StudySection {
   final Color color;
   final String blurb;
 
-  static StudySection fromDb(String? v) => values.where((s) => s.db == v).firstOrNull ?? books;
+  static StudySection fromDb(String? v) => values.where((s) => s.db == v).firstOrNull ?? books; // 'research' → books
 
   /// The kinds of material within a section, for adding and filtering.
   List<(String, String)> get subtypes => switch (this) {
         StudySection.books => const [
             ('party_publication', 'Party publication'),
             ('official_document', 'Official document'),
+            ('report', 'Committee report'),
+            ('study', 'Study'),
+            ('article', 'Article'),
             ('history_publication', 'History publication'),
             ('classic', 'Classic in Malayalam'),
+            ('public_data', 'Public data'),
           ],
         StudySection.news => const [
             ('daily', 'Daily'),
             ('weekly', 'Weekly'),
             ('website', 'Website'),
             ('youtube', 'YouTube'),
-          ],
-        StudySection.research => const [
-            ('study', 'Study'),
-            ('report', 'Report'),
-            ('article', 'Article'),
-            ('public_data', 'Public data'),
           ],
         StudySection.learning => const [
             ('class_notes', 'Class notes'),

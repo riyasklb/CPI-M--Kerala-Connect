@@ -17,6 +17,7 @@ import '../organisation/screens/complaints_screen.dart' show openComplaints;
 import '../organisation/screens/polls_screen.dart' show Polls, openPolls;
 import '../organisation/widgets/task_sheet.dart' show showTaskSheet;
 import '../organisation/widgets/top_toast.dart' show appNavigatorKey;
+import '../study/study_assistant_screen.dart' show openStudyRequests;
 import '../study/study_item_screen.dart' show openStudyItem;
 import '../study/study_review_screen.dart' show openStudyReview;
 import '../study/study_store.dart' show StudyStore;
@@ -243,6 +244,8 @@ class PushService {
         }));
       case 'study_admin':
         unawaited(StudyStore.instance.load());
+      case 'study_request':
+        openStudyRequests(context);
     }
   }
 

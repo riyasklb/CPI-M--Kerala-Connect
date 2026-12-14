@@ -5,6 +5,7 @@ import '../home/party_style.dart';
 import '../l10n/l10n.dart';
 import 'study_item_screen.dart';
 import 'study_models.dart';
+import 'study_section_screen.dart' show studyAppBar, StudyTab;
 import 'study_store.dart';
 import 'study_widgets.dart';
 
@@ -34,23 +35,7 @@ class _StudyHistoryScreenState extends State<StudyHistoryScreen> {
     final store = StudyStore.instance;
     return Scaffold(
       backgroundColor: Pal.ivory,
-      appBar: AppBar(
-        backgroundColor: Pal.ivory,
-        surfaceTintColor: Colors.transparent,
-        titleSpacing: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('History & Archives', style: Pal.serif(size: 19, weight: FontWeight.w700)),
-            Text(switch (_tab) {
-              _HistoryTab.timeline => 'Timeline',
-              _HistoryTab.biographies => 'Biographies',
-              _HistoryTab.photos => 'Archive photos',
-              _HistoryTab.documents => 'Archive documents',
-            }, style: const TextStyle(color: Pal.muted, fontSize: 12)),
-          ],
-        ),
-      ),
+      appBar: studyAppBar(context),
       body: ListenableBuilder(
         listenable: Listenable.merge([store, AppLanguage.instance]),
         builder: (context, _) {
@@ -64,17 +49,28 @@ class _StudyHistoryScreenState extends State<StudyHistoryScreen> {
           final decades = {for (final e in events) if (e.year != null) e.year! ~/ 10 * 10}.toList()..sort();
           final shownEvents = _decade == null ? events : events.where((e) => (e.year ?? 0) ~/ 10 * 10 == _decade).toList();
           return RefreshIndicator(
-            color: Pal.red,
+            color: StudyTone.oxblood,
             onRefresh: store.load,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: EdgeInsets.only(bottom: 40 + MediaQuery.paddingOf(context).bottom),
               children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(StudyTone.gutter, 4, StudyTone.gutter, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('History & Archives', style: Pal.serif(size: 30, weight: FontWeight.w500, height: 1.1)),
+                      const SizedBox(height: 8),
+                      Text(StudySection.history.blurb, style: const TextStyle(color: Pal.muted, fontSize: 13.5, height: 1.45)),
+                    ],
+                  ),
+                ),
                 SizedBox(
-                  height: 44,
+                  height: 40,
                   child: ListView(
                     scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: StudyTone.gutter - 2),
                     children: [
                       _chip('Timeline', _HistoryTab.timeline, events.length),
                       _chip('Biographies', _HistoryTab.biographies, bios.length),
@@ -83,6 +79,7 @@ class _StudyHistoryScreenState extends State<StudyHistoryScreen> {
                     ],
                   ),
                 ),
+                const StudyRule(),
                 if (_tab == _HistoryTab.timeline) ...[
                   if (decades.length > 1)
                     SizedBox(
@@ -144,12 +141,9 @@ class _StudyHistoryScreenState extends State<StudyHistoryScreen> {
                       ? const StudyEmpty(icon: Icons.description_outlined, title: 'No archive documents yet')
                       : Padding(
                           padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                          child: PaperCard(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                            child: Column(children: [
-                              for (final d in docs) StudyRow(item: d, onTap: () => openStudyItem(context, d.id)),
-                            ]),
-                          ),
+                          child: StudyRows(children: [
+                            for (final d in docs) StudyRow(item: d, onTap: () => openStudyItem(context, d.id)),
+                          ]),
                         ),
               ],
             ),
@@ -159,23 +153,8 @@ class _StudyHistoryScreenState extends State<StudyHistoryScreen> {
     );
   }
 
-  Widget _chip(String label, _HistoryTab tab, int count) {
-    final selected = _tab == tab;
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: selected,
-        onSelected: (_) => setState(() => _tab = tab),
-        selectedColor: Pal.red,
-        backgroundColor: Pal.paper,
-        shape: const StadiumBorder(),
-        labelStyle: TextStyle(color: selected ? Colors.white : Pal.ink, fontWeight: FontWeight.w700, fontSize: 13),
-        side: BorderSide(color: selected ? Pal.red : Pal.line),
-        showCheckmark: false,
-      ),
-    );
-  }
+  Widget _chip(String label, _HistoryTab tab, int count) =>
+      StudyTab(label: tr(label), count: count, selected: _tab == tab, onTap: () => setState(() => _tab = tab));
 
   Widget _decadeTab(int? d, String label) {
     final selected = _decade == d;
@@ -184,12 +163,12 @@ class _StudyHistoryScreenState extends State<StudyHistoryScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: selected ? Pal.gold : Pal.line, width: selected ? 2.4 : 1)),
+          border: Border(bottom: BorderSide(color: selected ? StudyTone.foil : Colors.transparent, width: 2)),
         ),
         child: Text(label,
             style: TextStyle(
               color: selected ? Pal.gold : Pal.muted,
-              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               fontSize: 13,
             )),
       ),
@@ -304,15 +283,15 @@ class StudyPortrait extends StatelessWidget {
       alignment: Alignment.center,
       decoration: const BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(colors: [Color(0xFFC21A22), Color(0xFF6E070C)]),
+        color: StudyTone.oxblood,
       ),
-      child: m.Text(initials, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: size * 0.22)),
+      child: m.Text(initials, style: Pal.serif(size: size * 0.26, color: StudyTone.foilLight, weight: FontWeight.w500)),
     );
     return Container(
       width: size,
       height: size,
-      padding: const EdgeInsets.all(2.5),
-      decoration: const BoxDecoration(shape: BoxShape.circle, color: Pal.goldLight),
+      padding: const EdgeInsets.all(1.5),
+      decoration: const BoxDecoration(shape: BoxShape.circle, color: StudyTone.foil),
       child: ClipOval(
         child: item.photoPath == null
             ? fallback

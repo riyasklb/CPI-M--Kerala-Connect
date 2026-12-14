@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/material.dart' as m show Text;
 import 'package:flutter/services.dart';
 
 import '../home/party_style.dart';
@@ -43,29 +44,18 @@ class _StudySectionScreenState extends State<StudySectionScreen> {
   Widget build(BuildContext context) {
     final s = widget.section;
     final store = StudyStore.instance;
+    const g = StudyTone.gutter;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: Pal.ivory,
-        appBar: AppBar(
-          backgroundColor: Pal.ivory,
-          surfaceTintColor: Colors.transparent,
-          titleSpacing: 0,
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(s.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 19, weight: FontWeight.w700)),
-              Text(s.blurb, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Pal.muted, fontSize: 12)),
-            ],
+        appBar: studyAppBar(context, actions: [
+          IconButton(
+            tooltip: tr('Search'),
+            onPressed: () => openStudySearch(context, section: s),
+            icon: const Icon(Icons.search_rounded),
           ),
-          actions: [
-            IconButton(
-              tooltip: tr('Search'),
-              onPressed: () => openStudySearch(context, section: s),
-              icon: const Icon(Icons.search_rounded),
-            ),
-          ],
-        ),
+        ]),
         body: ListenableBuilder(
           listenable: Listenable.merge([store, AppLanguage.instance]),
           builder: (context, _) {
@@ -76,32 +66,58 @@ class _StudySectionScreenState extends State<StudySectionScreen> {
             ];
             final languages = {for (final i in all) i.language}.toList()..sort();
             return RefreshIndicator(
-              color: Pal.red,
+              color: StudyTone.oxblood,
               onRefresh: store.load,
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.only(bottom: 40 + MediaQuery.paddingOf(context).bottom),
                 children: [
-                  SizedBox(
-                    height: 44,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(g, 4, g, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _chip('All', _subtype == null && _language == null, s.color, () => setState(() {
-                              _subtype = null;
-                              _language = null;
-                            })),
-                        for (final (db, label) in s.subtypes)
-                          if (all.any((i) => i.subtype == db))
-                            _chip(label, _subtype == db, s.color, () => setState(() => _subtype = _subtype == db ? null : db)),
-                        if (languages.length > 1)
-                          for (final l in languages)
-                            _chip(studyLanguage(l), _language == l, s.color,
-                                () => setState(() => _language = _language == l ? null : l)),
+                        Text(s.label, style: Pal.serif(size: 30, weight: FontWeight.w500, height: 1.1)),
+                        const SizedBox(height: 8),
+                        Text(s.blurb, style: const TextStyle(color: Pal.muted, fontSize: 13.5, height: 1.45)),
                       ],
                     ),
                   ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    height: 40,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: g - 2),
+                      children: [
+                        StudyTab(
+                          label: tr('All'),
+                          count: all.length,
+                          selected: _subtype == null && _language == null,
+                          onTap: () => setState(() {
+                            _subtype = null;
+                            _language = null;
+                          }),
+                        ),
+                        for (final (db, label) in s.subtypes)
+                          if (all.any((i) => i.subtype == db))
+                            StudyTab(
+                              label: tr(label),
+                              count: all.where((i) => i.subtype == db).length,
+                              selected: _subtype == db,
+                              onTap: () => setState(() => _subtype = _subtype == db ? null : db),
+                            ),
+                        if (languages.length > 1)
+                          for (final l in languages)
+                            StudyTab(
+                              label: tr(studyLanguage(l)),
+                              selected: _language == l,
+                              onTap: () => setState(() => _language = _language == l ? null : l),
+                            ),
+                      ],
+                    ),
+                  ),
+                  const StudyRule(),
                   if (items.isEmpty)
                     StudyEmpty(
                       icon: s.icon,
@@ -110,18 +126,10 @@ class _StudySectionScreenState extends State<StudySectionScreen> {
                     )
                   else
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                      child: PaperCard(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                        child: Column(
-                          children: [
-                            for (var k = 0; k < items.length; k++) ...[
-                              if (k > 0) const Divider(height: 1, color: Pal.line),
-                              StudyRow(item: items[k], onTap: () => openStudyItem(context, items[k].id)),
-                            ],
-                          ],
-                        ),
-                      ),
+                      padding: const EdgeInsets.fromLTRB(g, 4, g - 8, 0),
+                      child: StudyRows(children: [
+                        for (final i in items) StudyRow(item: i, onTap: () => openStudyItem(context, i.id)),
+                      ]),
                     ),
                 ],
               ),
@@ -131,20 +139,61 @@ class _StudySectionScreenState extends State<StudySectionScreen> {
       ),
     );
   }
+}
 
-  Widget _chip(String label, bool selected, Color color, VoidCallback onTap) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: selected,
-        onSelected: (_) => onTap(),
-        selectedColor: Pal.red,
-        backgroundColor: Pal.paper,
-        shape: const StadiumBorder(),
-        labelStyle: TextStyle(color: selected ? Colors.white : Pal.ink, fontWeight: FontWeight.w600, fontSize: 13),
-        side: BorderSide(color: selected ? Pal.red : Pal.line),
-        showCheckmark: false,
+/// A plain, light app bar for the Study screens: a back chevron and actions.
+PreferredSizeWidget studyAppBar(BuildContext context, {List<Widget> actions = const [], Widget? title}) => AppBar(
+      backgroundColor: Pal.ivory,
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: Pal.ink,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      titleSpacing: 0,
+      title: title,
+      leading: Navigator.of(context).canPop()
+          ? IconButton(
+              tooltip: tr('Back'),
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
+            )
+          : null,
+      actions: [...actions, const SizedBox(width: 6)],
+    );
+
+/// A text tab with a fine underline when chosen, and an optional count.
+class StudyTab extends StatelessWidget {
+  const StudyTab({super.key, required this.label, required this.selected, required this.onTap, this.count});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final int? count;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: selected ? StudyTone.oxblood : Colors.transparent, width: 2)),
+        ),
+        alignment: Alignment.center,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            m.Text(label,
+                style: TextStyle(
+                  color: selected ? Pal.ink : Pal.muted,
+                  fontSize: 13.5,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                )),
+            if (count != null) ...[
+              const SizedBox(width: 5),
+              m.Text('$count', style: TextStyle(color: selected ? StudyTone.oxbloodSoft : Pal.muted.withValues(alpha: 0.7), fontSize: 12)),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -158,24 +207,21 @@ class _StudyListScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const g = StudyTone.gutter;
     return Scaffold(
       backgroundColor: Pal.ivory,
-      appBar: AppBar(
-        backgroundColor: Pal.ivory,
-        surfaceTintColor: Colors.transparent,
-        title: Text(title, style: Pal.serif(size: 20, weight: FontWeight.w700)),
-      ),
+      appBar: studyAppBar(context),
       body: ListenableBuilder(
         listenable: StudyStore.instance,
         builder: (context, _) => ListView(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 40),
+          padding: const EdgeInsets.fromLTRB(g, 4, g - 8, 40),
           children: [
-            PaperCard(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-              child: Column(children: [
-                for (final i in items) StudyRow(item: i, showSection: true, onTap: () => openStudyItem(context, i.id)),
-              ]),
-            ),
+            Text(title, style: Pal.serif(size: 30, weight: FontWeight.w500, height: 1.1)),
+            const SizedBox(height: 14),
+            const StudyRule(),
+            StudyRows(children: [
+              for (final i in items) StudyRow(item: i, showSection: true, onTap: () => openStudyItem(context, i.id)),
+            ]),
           ],
         ),
       ),

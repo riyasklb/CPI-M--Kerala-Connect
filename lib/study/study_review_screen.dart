@@ -65,7 +65,7 @@ class _StudyReviewScreenState extends State<StudyReviewScreen> {
           final lists = [waiting, approved, returned, mine];
           final shown = lists[_tab];
           return RefreshIndicator(
-            color: Pal.red,
+            color: StudyTone.oxblood,
             onRefresh: store.load,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),

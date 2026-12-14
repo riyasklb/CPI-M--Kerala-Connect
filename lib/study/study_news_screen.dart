@@ -10,6 +10,7 @@ import '../organisation/widgets/top_toast.dart';
 import 'study_form_screen.dart';
 import 'study_item_screen.dart';
 import 'study_models.dart';
+import 'study_section_screen.dart' show studyAppBar, StudyTab;
 import 'study_store.dart';
 import 'study_widgets.dart';
 
@@ -58,17 +59,8 @@ class _StudyNewsScreenState extends State<StudyNewsScreen> {
     final store = StudyStore.instance;
     return Scaffold(
       backgroundColor: Pal.ivory,
-      appBar: AppBar(
-        backgroundColor: Pal.ivory,
-        surfaceTintColor: Colors.transparent,
-        titleSpacing: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('News & Media', style: Pal.serif(size: 19, weight: FontWeight.w700)),
-            const Text('From the party\'s own publications', style: TextStyle(color: Pal.muted, fontSize: 12)),
-          ],
-        ),
+      appBar: studyAppBar(
+        context,
         actions: [
           if (store.rights.canAdd)
             IconButton(
@@ -91,17 +83,20 @@ class _StudyNewsScreenState extends State<StudyNewsScreen> {
           final kinds = [for (final k in const ['daily', 'weekly', 'website', 'youtube']) if (all.any((i) => i.subtype == k)) k];
           final shown = [for (final i in all) if (_kind == null || i.subtype == _kind) i];
           return RefreshIndicator(
-            color: Pal.red,
+            color: StudyTone.oxblood,
             onRefresh: store.load,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 40 + MediaQuery.paddingOf(context).bottom),
+              padding: EdgeInsets.fromLTRB(StudyTone.gutter, 4, StudyTone.gutter, 40 + MediaQuery.paddingOf(context).bottom),
               children: [
+                Text('News & Media', style: Pal.serif(size: 30, weight: FontWeight.w500, height: 1.1)),
+                const SizedBox(height: 8),
+                const Text('From the party\'s own publications', style: TextStyle(color: Pal.muted, fontSize: 13.5, height: 1.45)),
+                const SizedBox(height: 14),
                 SizedBox(
-                  height: 44,
+                  height: 40,
                   child: ListView(
                     scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(vertical: 4),
                     children: [
                       _chip('All', _kind == null, () => setState(() => _kind = null)),
                       for (final k in kinds) _chip(newsKindLabel(k), _kind == k, () => setState(() => _kind = _kind == k ? null : k)),
@@ -125,22 +120,7 @@ class _StudyNewsScreenState extends State<StudyNewsScreen> {
     );
   }
 
-  Widget _chip(String label, bool selected, VoidCallback onTap) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: selected,
-        onSelected: (_) => onTap(),
-        selectedColor: Pal.red,
-        backgroundColor: Pal.paper,
-        shape: const StadiumBorder(),
-        labelStyle: TextStyle(color: selected ? Colors.white : Pal.ink, fontWeight: FontWeight.w700, fontSize: 13),
-        side: BorderSide(color: selected ? Pal.red : Pal.line),
-        showCheckmark: false,
-      ),
-    );
-  }
+  Widget _chip(String label, bool selected, VoidCallback onTap) => StudyTab(label: tr(label), selected: selected, onTap: onTap);
 }
 
 class _NewsCard extends StatelessWidget {
@@ -189,7 +169,7 @@ class _NewsCard extends StatelessWidget {
                     tr(newsKindLabel(i.subtype)),
                     if (video && i.author.isNotEmpty) i.author.replaceAll(' (YouTube)', ''),
                     newsWhen(i.publishedAt),
-                  ].join(' · '),
+                  ].join(', '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: _newsBlue, fontSize: 11.5, fontWeight: FontWeight.w700),
@@ -264,7 +244,7 @@ class StudyNewsDetail extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(18, 0, 18, 30),
         children: [
           m.Text(
-            [tr(newsKindLabel(i.subtype)), if (i.source.isNotEmpty) i.source, newsWhen(i.publishedAt)].join(' · '),
+            [tr(newsKindLabel(i.subtype)), if (i.source.isNotEmpty) i.source, newsWhen(i.publishedAt)].join(', '),
             style: const TextStyle(color: _newsBlue, fontSize: 12.5, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),

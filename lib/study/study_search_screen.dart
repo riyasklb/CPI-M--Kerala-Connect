@@ -7,6 +7,7 @@ import '../home/party_style.dart';
 import '../l10n/l10n.dart';
 import 'study_item_screen.dart';
 import 'study_models.dart';
+import 'study_section_screen.dart' show studyAppBar, StudyTab;
 import 'study_reader_screen.dart';
 import 'study_store.dart';
 import 'study_widgets.dart';
@@ -77,10 +78,8 @@ class _StudySearchScreenState extends State<StudySearchScreen> {
     final shown = [for (final h in _hits) if (_section == null || h.item.section == _section) h];
     return Scaffold(
       backgroundColor: Pal.ivory,
-      appBar: AppBar(
-        backgroundColor: Pal.ivory,
-        surfaceTintColor: Colors.transparent,
-        titleSpacing: 0,
+      appBar: studyAppBar(
+        context,
         title: Padding(
           padding: const EdgeInsets.only(right: 12),
           child: TextField(
@@ -93,12 +92,12 @@ class _StudySearchScreenState extends State<StudySearchScreen> {
             decoration: InputDecoration(
               hintText: tr('Book, topic, person…'),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: Pal.paper,
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Pal.line)),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Pal.line)),
-              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Pal.red, width: 1.4)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: StudyTone.rule)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: StudyTone.rule)),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: StudyTone.foil, width: 1.2)),
               suffixIcon: _q.text.isEmpty
                   ? null
                   : IconButton(
@@ -169,22 +168,8 @@ class _StudySearchScreenState extends State<StudySearchScreen> {
     );
   }
 
-  Widget _chip(String label, int count, bool selected, VoidCallback onTap, {Color color = Pal.red}) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text('$label $count'),
-        selected: selected,
-        onSelected: (_) => onTap(),
-        selectedColor: Pal.red,
-        backgroundColor: Pal.paper,
-        shape: const StadiumBorder(),
-        labelStyle: TextStyle(color: selected ? Colors.white : Pal.ink, fontWeight: FontWeight.w700, fontSize: 12.5),
-        side: BorderSide(color: selected ? Pal.red : Pal.line),
-        showCheckmark: false,
-      ),
-    );
-  }
+  Widget _chip(String label, int count, bool selected, VoidCallback onTap, {Color color = Pal.red}) =>
+      StudyTab(label: tr(label), count: count, selected: selected, onTap: onTap);
 }
 
 class _HitCard extends StatelessWidget {
@@ -205,24 +190,24 @@ class _HitCard extends StatelessWidget {
           SectionPill(section: i.section),
           const SizedBox(height: 8),
           _Highlighted(text: i.title, query: query,
-              style: const TextStyle(color: Pal.ink, fontWeight: FontWeight.w800, fontSize: 15, height: 1.3)),
+              style: Pal.serif(size: 16.5, weight: FontWeight.w600, height: 1.28)),
           const SizedBox(height: 3),
           m.Text(
             [
               if (hit.inTitle) tr('In the title or details'),
               if (i.author.isNotEmpty) i.author,
               if (i.year != null) '${i.year}',
-            ].join(' · '),
+            ].join(', '),
             style: const TextStyle(color: Pal.muted, fontSize: 12),
           ),
           if (hit.pageHits > 0) ...[
             const SizedBox(height: 8),
             Row(
               children: [
-                const Icon(Icons.document_scanner_outlined, size: 15, color: Pal.red),
+                const Icon(Icons.document_scanner_outlined, size: 15, color: StudyTone.oxbloodSoft),
                 const SizedBox(width: 6),
                 Text('Inside the book in ${hit.pageHits} places',
-                    style: const TextStyle(color: Pal.red, fontWeight: FontWeight.w800, fontSize: 12.5)),
+                    style: const TextStyle(color: StudyTone.oxbloodSoft, fontWeight: FontWeight.w600, fontSize: 12.5)),
               ],
             ),
             for (final (page, text) in hit.snippets.take(2))
