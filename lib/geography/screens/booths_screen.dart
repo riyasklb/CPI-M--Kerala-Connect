@@ -545,7 +545,7 @@ class _AddRollSheetState extends State<_AddRollSheet> {
       _bytes = bytes;
       // Election Commission file names carry year and type, e.g.
       // 2027-EROLLGEN-S11-47-SSR-DraftRoll-Revision1-MAL-185-WI.pdf
-      final m = RegExp(r'^(\d{4})-EROLLGEN-S\d+-\d+-([A-Za-z]+)-([A-Za-z]+)').firstMatch(name);
+      final m = RegExp(r'^(\d{4})-(?:[A-Z]+-)?EROLLGEN-S\d+-\d+-([A-Za-z]+)-([A-Za-z]+)').firstMatch(name);
       if (m != null) {
         _year.text = m.group(1)!;
         final kind = m.group(3)!.replaceAll('Roll', ' Roll');

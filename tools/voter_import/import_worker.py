@@ -3,8 +3,8 @@
 Runs in GitHub Actions (.github/workflows/import-rolls.yml) with two secrets:
 SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. For each queued job it downloads
 the PDF from the private 'electoral-rolls' bucket, reads the cover and every
-voter card, checks the count against the roll's own totals, groups families,
-and calls import_roll() which saves everything in one transaction.
+voter card (with OCR when the pages are pictures, see ocr_roll.py), checks the
+count against the roll's own totals, groups families, and calls import_roll() which saves everything in one transaction.
 
 Logs show job ids, booth numbers and counts only, never names: Actions logs
 can be visible to anyone with access to the repository.
@@ -18,9 +18,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from parse_roll import parse_voters      # noqa: E402
 from roll_cover import parse_cover       # noqa: E402
 from households import group             # noqa: E402
+import ocr_roll                         # noqa: E402
 
 BUCKET = 'electoral-rolls'
-FILE_RE = re.compile(r'(\d{4})-EROLLGEN-S11-(\d+)-([A-Za-z]+)-([A-Za-z]+)-(Revision\d+)?-?([A-Z]{3})-(\d+)-W[IO]\.pdf$')
+FILE_RE = re.compile(r'(\d{4})-(?:[A-Z]+-)?EROLLGEN-S11-(\d+)-([A-Za-z]+)-([A-Za-z]+)-(Revision\d+)?-?([A-Z]{3})-(\d+)-W[IO]\.pdf$')
 REL = {'father', 'mother', 'husband', 'wife', 'other'}
 
 
@@ -42,10 +43,17 @@ def file_facts(file_name):
 
 
 def build_payload(pdf_path, file_name):
-    cover = parse_cover(pdf_path)
+    # Final rolls on the Election Commission site are pictures without text.
+    pictures = not ocr_roll.has_text(pdf_path)
+    voters, problems, deleted = [], [], []
+    if pictures:
+        cover, voters, deleted, problems = ocr_roll.read_roll(pdf_path)
+    else:
+        cover = parse_cover(pdf_path)
     if not cover.get('total') or not cover.get('ac_number') or not cover.get('part_number'):
         raise RollProblem('Could not read the roll cover (constituency, booth or totals).')
-    voters, problems = parse_voters(pdf_path)
+    if not pictures:
+        voters, problems = parse_voters(pdf_path)
     # Entries whose age/gender line is not printed on the roll (not a reading
     # error). Gender is then worked out from the roll's own totals, but only
     # when that has a single possible answer; age stays blank.
@@ -64,8 +72,13 @@ def build_payload(pdf_path, file_name):
         serials = ', '.join(str(p['serial']) for p in unprinted[:10])
         notes.append(f'Serial {serials}: age not printed on the roll'
                      + ('; gender taken from the roll totals.' if no_gender else '.'))
+    if pictures:
+        notes.append('Names were read from page pictures, so some spellings can be wrong.')
+        if deleted:
+            notes.append(f'{len(deleted)} deleted entries left out.')
     g = Counter(v['gender'] for v in voters)
-    serials = sorted(v['serial'] for v in voters)
+    # Deleted entries keep their serial number on the roll but are not voters.
+    serials = sorted(v['serial'] or 0 for v in voters + deleted)
     checks = [
         (len(voters) == cover['total'], f"read {len(voters)} voters, roll says {cover['total']}"),
         (g['male'] == cover.get('male'), f"read {g['male']} men, roll says {cover.get('male')}"),
@@ -73,6 +86,7 @@ def build_payload(pdf_path, file_name):
         (serials == list(range(cover.get('serial_from', 1), cover.get('serial_to', 0) + 1)), 'serial numbers have gaps'),
         (not problems, f'{len(problems)} entries are missing a field ('
          + ', '.join(f"serial {p['serial']} page {p['page']}: {'/'.join(p['missing'])}" for p in problems[:5]) + ')'),
+        (len({v['epic'] for v in voters}) == len(voters) or not pictures, 'the same voter ID was read twice'),
         (all(v['relation_type'] in REL for v in voters), 'unknown relation type'),
     ]
     failed = [msg for ok, msg in checks if not ok]

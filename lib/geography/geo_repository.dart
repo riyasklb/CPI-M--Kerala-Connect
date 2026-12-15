@@ -543,7 +543,7 @@ class GeoRepository extends ChangeNotifier {
       'status': GeoStatus.unverified.db,
     });
     // An Election Commission roll for this booth: queue it so the voters load too.
-    final named = RegExp(r'^\d{4}-EROLLGEN-S11-(\d+)-.*-(\d+)-W[IO]\.pdf$').firstMatch(fileName);
+    final named = RegExp(r'^\d{4}-(?:[A-Z]+-)?EROLLGEN-S11-(\d+)-.*-(\d+)-W[IO]\.pdf$').firstMatch(fileName);
     final queued =
         named != null && int.parse(named.group(1)!) == ac?.number && int.parse(named.group(2)!) == part.partNumber;
     if (queued) {

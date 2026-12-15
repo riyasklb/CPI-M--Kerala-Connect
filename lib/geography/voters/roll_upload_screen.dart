@@ -15,7 +15,9 @@ import 'voter_list_screen.dart';
 
 /// Election Commission roll file names carry the constituency and booth:
 /// 2027-EROLLGEN-S11-47-SSR-DraftRoll-Revision1-MAL-185-WI.pdf
-final RegExp _rollName = RegExp(r'^\d{4}-EROLLGEN-S11-(\d+)-.*-(\d+)-W[IO]\.pdf$', caseSensitive: false);
+/// Final rolls have FC after the year:
+/// 2026-FC-EROLLGEN-S11-80-SIR-FinalRoll-Revision2-MAL-1-WI.pdf
+final RegExp _rollName = RegExp(r'^\d{4}-(?:[A-Z]+-)?EROLLGEN-S11-(\d+)-.*-(\d+)-W[IO]\.pdf$', caseSensitive: false);
 
 ({int ac, int part})? rollFileBooth(String fileName) {
   final m = _rollName.firstMatch(fileName.trim());
