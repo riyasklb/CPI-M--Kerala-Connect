@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
+import 'package:skeletonizer/skeletonizer.dart' show Skeleton;
 
 import '../home/party_style.dart';
 import '../l10n/l10n.dart';
@@ -7,6 +8,7 @@ import '../organisation/utils/org_format.dart';
 import 'media_admins_screen.dart' show openMediaAdmins;
 import 'media_feed_screen.dart' show MediaEmpty, showPostOptions;
 import 'media_reach_screen.dart' show openMediaReach;
+import 'media_skeletons.dart';
 import 'media_store.dart';
 
 void openMediaArea(BuildContext context) {
@@ -69,7 +71,29 @@ class _MediaAreaScreenState extends State<MediaAreaScreen> {
               ),
             );
           }
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: Pal.red));
+          if (!snap.hasData) {
+            return MediaSkeleton(
+              child: ListView(
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+                children: [
+                  const PaperCard(
+                    padding: EdgeInsets.all(14),
+                    child: Row(children: [
+                      Expanded(child: _Stat(value: '12', label: 'Posts in 30 days')),
+                      Expanded(child: _Stat(value: '40%', label: 'Shared, on average')),
+                    ]),
+                  ),
+                  const SizedBox(height: 14),
+                  for (var i = 0; i < 6; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _AreaRow(post: fakePost(i), onChanged: () {}),
+                    ),
+                ],
+              ),
+            );
+          }
           final list = snap.data!;
           final live = list.where((p) => p.isLive).toList();
           final members = live.fold<int>(0, (s, p) => s + p.members);
@@ -156,7 +180,7 @@ class _AreaRow extends StatelessWidget {
               width: 64,
               height: 64,
               child: pic == null
-                  ? Container(color: Pal.redSoft, child: const Icon(Icons.notes_rounded, color: Pal.red))
+                  ? Skeleton.leaf(child: Container(color: Pal.redSoft, child: const Icon(Icons.notes_rounded, color: Pal.red)))
                   : Image.network(pic, fit: BoxFit.cover, cacheWidth: 200),
             ),
           ),
@@ -180,13 +204,16 @@ class _AreaRow extends StatelessWidget {
               else
                 Row(children: [
                   Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: pct / 100,
-                        minHeight: 5,
-                        color: const Color(0xFF1FAF55),
-                        backgroundColor: Pal.line,
+                    child: Skeleton.replace(
+                      height: 5,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: pct / 100,
+                          minHeight: 5,
+                          color: const Color(0xFF1FAF55),
+                          backgroundColor: Pal.line,
+                        ),
                       ),
                     ),
                   ),

@@ -7,6 +7,7 @@ import '../organisation/data/org_repository.dart';
 import '../organisation/org_ui.dart' show orgInput, showOrgSheet, OrgSheet;
 import '../organisation/utils/org_format.dart';
 import '../organisation/widgets/top_toast.dart';
+import 'media_skeletons.dart';
 import 'media_store.dart';
 
 void openMediaAdmins(BuildContext context) =>
@@ -121,7 +122,19 @@ class _MediaAdminsScreenState extends State<MediaAdminsScreen> {
               ),
               const SizedBox(height: 16),
               if (snap.connectionState != ConnectionState.done)
-                const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator(color: Pal.red)))
+                MediaSkeleton(
+                  child: PaperCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    child: Column(children: [
+                      for (var i = 0; i < 3; i++)
+                        ListTile(
+                          leading: const CircleAvatar(child: Icon(Icons.campaign_rounded, size: 20)),
+                          title: m.Text(fakeText(2)),
+                          subtitle: m.Text(fakeText(4)),
+                        ),
+                    ]),
+                  ),
+                )
               else if (list.isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(30),

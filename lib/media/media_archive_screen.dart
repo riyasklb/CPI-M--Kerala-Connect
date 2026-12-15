@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
+import 'package:skeletonizer/skeletonizer.dart' show Skeleton;
 
 import '../home/party_style.dart';
 import '../l10n/l10n.dart';
 import '../organisation/org_ui.dart' show orgInput;
 import '../organisation/utils/org_format.dart';
 import 'media_feed_screen.dart' show MediaEmpty, openMediaPost;
+import 'media_skeletons.dart';
 import 'media_store.dart';
 
 void openMediaArchive(BuildContext context) {
@@ -84,7 +86,19 @@ class _MediaArchiveScreenState extends State<MediaArchiveScreen> {
                 return const MediaEmpty(
                     icon: Icons.wifi_off_rounded, title: 'Could not load.', text: 'Check the internet connection and try again.');
               }
-              if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: Pal.red));
+              if (!snap.hasData) {
+                return MediaSkeleton(
+                  child: GridView.count(
+                    crossAxisCount: 2,
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 40, 16, 40),
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 0.78,
+                    children: [for (var i = 0; i < 6; i++) _Tile(post: fakePost(i))],
+                  ),
+                );
+              }
               final list = snap.data!;
               if (list.isEmpty) {
                 return MediaEmpty(
@@ -171,11 +185,13 @@ class _Tile extends StatelessWidget {
           child: ClipRRect(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
             child: pic == null
-                ? Container(
-                    color: Pal.redSoft,
-                    padding: const EdgeInsets.all(12),
-                    child: m.Text(post.caption.trim(),
-                        maxLines: 6, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Pal.inkSoft, fontSize: 12.5)),
+                ? Skeleton.leaf(
+                    child: Container(
+                      color: Pal.redSoft,
+                      padding: const EdgeInsets.all(12),
+                      child: m.Text(post.caption.trim(),
+                          maxLines: 6, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Pal.inkSoft, fontSize: 12.5)),
+                    ),
                   )
                 : Stack(fit: StackFit.expand, children: [
                     Image.network(pic, fit: BoxFit.cover, cacheWidth: 400),

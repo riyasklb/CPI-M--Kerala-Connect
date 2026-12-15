@@ -10,6 +10,7 @@ import '../l10n/l10n.dart';
 import '../organisation/org_ui.dart' show orgInput, showOrgSheet, OrgSheet;
 import '../organisation/utils/org_format.dart';
 import '../organisation/widgets/top_toast.dart';
+import 'media_skeletons.dart';
 import 'media_store.dart';
 
 const int _maxVideoBytes = 50 * 1024 * 1024;
@@ -328,7 +329,9 @@ class _MediaComposeScreenState extends State<MediaComposeScreen> {
           ),
           FutureBuilder<MediaAudience>(
             future: _audience,
-            builder: (context, snap) => _AudienceLine(audience: snap.data, failed: snap.hasError),
+            builder: (context, snap) => snap.hasData || snap.hasError
+                ? _AudienceLine(audience: snap.data, failed: snap.hasError)
+                : MediaSkeleton(child: _AudienceLine(audience: fakeAudience)),
           ),
         ],
       ),

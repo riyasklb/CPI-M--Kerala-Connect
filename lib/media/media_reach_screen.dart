@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
+import 'package:skeletonizer/skeletonizer.dart' show Skeleton;
 
 import '../home/party_style.dart';
 import '../l10n/l10n.dart';
 import '../organisation/utils/org_format.dart';
+import 'media_skeletons.dart';
 import 'media_store.dart';
 
 void openMediaReach(BuildContext context, MediaPost post, {String? unitId}) {
@@ -57,77 +59,98 @@ class _MediaReachScreenState extends State<MediaReachScreen> {
               ),
             );
           }
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: Pal.red));
-          final r = snap.data!;
-          final low = r.children.isEmpty ? 0 : (r.children.map((c) => c.sharedPercent).reduce((a, b) => a + b) / r.children.length);
+          if (!snap.hasData) {
+            return MediaSkeleton(
+              child: ListView(
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+                children: _body(context, _fakeReach),
+              ),
+            );
+          }
           return RefreshIndicator(
             color: Pal.red,
             onRefresh: _reload,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
-              children: [
-                _PostStrip(post: widget.post),
-                const SizedBox(height: 14),
-                m.Text(tr(r.total.unitName), style: Pal.serif(size: 19, weight: FontWeight.w700)),
-                const SizedBox(height: 10),
-                Row(children: [
-                  Expanded(child: _BigNumber(label: 'Opened', percent: r.total.openedPercent, count: r.total.opened, color: Pal.media)),
-                  const SizedBox(width: 10),
-                  Expanded(child: _BigNumber(label: 'Shared', percent: r.total.sharedPercent, count: r.total.shared, color: const Color(0xFF1FAF55))),
-                ]),
-                const SizedBox(height: 8),
-                m.Text(
-                  tr('{#0} members · {#1} use the app')
-                      .replaceFirst('{#0}', formatIndian(r.total.members))
-                      .replaceFirst('{#1}', formatIndian(r.withApp)),
-                  style: const TextStyle(color: Pal.muted, fontSize: 12.5),
-                ),
-                if (r.children.isNotEmpty) ...[
-                  const SizedBox(height: 20),
-                  Text('Unit by unit · shared', style: Pal.serif(size: 16, weight: FontWeight.w700)),
-                  const SizedBox(height: 8),
-                  PaperCard(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Column(children: [
-                      for (var i = 0; i < r.children.length; i++) ...[
-                        if (i > 0) const Divider(height: 1, indent: 14, endIndent: 14, color: Pal.line),
-                        _UnitRow(
-                          row: r.children[i],
-                          weak: r.children[i].sharedPercent < low * 0.6,
-                          onTap: () => openMediaReach(context, widget.post, unitId: r.children[i].unitId),
-                        ),
-                      ],
-                    ]),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text('Red: well below the others. Tap a unit to look inside it.',
-                      style: TextStyle(color: Pal.muted, fontSize: 12)),
-                ],
-                if (r.names != null) ...[
-                  const SizedBox(height: 20),
-                  Text('Members', style: Pal.serif(size: 16, weight: FontWeight.w700)),
-                  const SizedBox(height: 8),
-                  PaperCard(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Column(children: [
-                      for (var i = 0; i < r.names!.length; i++) ...[
-                        if (i > 0) const Divider(height: 1, indent: 56, color: Pal.line),
-                        _NameRow(name: r.names![i]),
-                      ],
-                    ]),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text('Only you see names, for your own branch. Committees above see totals.',
-                      style: TextStyle(color: Pal.muted, fontSize: 12)),
-                ],
-              ],
+              children: _body(context, snap.data!),
             ),
           );
         },
       ),
     );
   }
+
+  /// The page, for real data or (while loading) placeholder data.
+  List<Widget> _body(BuildContext context, Reach r) {
+    final low = r.children.isEmpty ? 0 : (r.children.map((c) => c.sharedPercent).reduce((a, b) => a + b) / r.children.length);
+    return [
+      _PostStrip(post: widget.post),
+      const SizedBox(height: 14),
+      m.Text(tr(r.total.unitName), style: Pal.serif(size: 19, weight: FontWeight.w700)),
+      const SizedBox(height: 10),
+      Row(children: [
+        Expanded(child: _BigNumber(label: 'Opened', percent: r.total.openedPercent, count: r.total.opened, color: Pal.media)),
+        const SizedBox(width: 10),
+        Expanded(child: _BigNumber(label: 'Shared', percent: r.total.sharedPercent, count: r.total.shared, color: const Color(0xFF1FAF55))),
+      ]),
+      const SizedBox(height: 8),
+      m.Text(
+        tr('{#0} members · {#1} use the app')
+            .replaceFirst('{#0}', formatIndian(r.total.members))
+            .replaceFirst('{#1}', formatIndian(r.withApp)),
+        style: const TextStyle(color: Pal.muted, fontSize: 12.5),
+      ),
+      if (r.children.isNotEmpty) ...[
+        const SizedBox(height: 20),
+        Text('Unit by unit · shared', style: Pal.serif(size: 16, weight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        PaperCard(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(children: [
+            for (var i = 0; i < r.children.length; i++) ...[
+              if (i > 0) const Divider(height: 1, indent: 14, endIndent: 14, color: Pal.line),
+              _UnitRow(
+                row: r.children[i],
+                weak: r.children[i].sharedPercent < low * 0.6,
+                onTap: () => openMediaReach(context, widget.post, unitId: r.children[i].unitId),
+              ),
+            ],
+          ]),
+        ),
+        const SizedBox(height: 6),
+        const Text('Red: well below the others. Tap a unit to look inside it.',
+            style: TextStyle(color: Pal.muted, fontSize: 12)),
+      ],
+      if (r.names != null) ...[
+        const SizedBox(height: 20),
+        Text('Members', style: Pal.serif(size: 16, weight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        PaperCard(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(children: [
+            for (var i = 0; i < r.names!.length; i++) ...[
+              if (i > 0) const Divider(height: 1, indent: 56, color: Pal.line),
+              _NameRow(name: r.names![i]),
+            ],
+          ]),
+        ),
+        const SizedBox(height: 6),
+        const Text('Only you see names, for your own branch. Committees above see totals.',
+            style: TextStyle(color: Pal.muted, fontSize: 12)),
+      ],
+    ];
+  }
+
+  static final Reach _fakeReach = Reach(
+    total: ReachRow(unitId: '', unitName: fakeText(3), level: 'district', members: 100, opened: 60, shared: 40),
+    withApp: 50,
+    children: [
+      for (var i = 0; i < 4; i++)
+        ReachRow(unitId: '$i', unitName: fakeText(2), level: 'area', members: 25, opened: 15, shared: 10),
+    ],
+  );
 }
 
 class _PostStrip extends StatelessWidget {
@@ -211,13 +234,16 @@ class _UnitRow extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(row.unitName, style: const TextStyle(fontWeight: FontWeight.w700, color: Pal.ink)),
               const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: row.sharedPercent / 100,
-                  minHeight: 6,
-                  color: color,
-                  backgroundColor: Pal.line,
+              Skeleton.replace(
+                height: 6,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: row.sharedPercent / 100,
+                    minHeight: 6,
+                    color: color,
+                    backgroundColor: Pal.line,
+                  ),
                 ),
               ),
               const SizedBox(height: 4),

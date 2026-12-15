@@ -9,9 +9,11 @@ import '../l10n/l10n.dart';
 import '../organisation/org_ui.dart' show orgInput, showOrgSheet, OrgSheet;
 import '../organisation/utils/org_format.dart';
 import '../organisation/widgets/top_toast.dart';
+import 'package:skeletonizer/skeletonizer.dart' show Skeleton, Skeletonizer;
 import 'media_archive_screen.dart' show openMediaArchive;
 import 'media_compose_screen.dart';
 import 'media_reach_screen.dart' show openMediaReach;
+import 'media_skeletons.dart';
 import 'media_store.dart';
 
 const Color whatsappGreen = Color(0xFF1FAF55);
@@ -98,9 +100,11 @@ class _MediaFeedScreenState extends State<MediaFeedScreen> {
                 for (final p in _store.pending)
                   Padding(padding: const EdgeInsets.only(bottom: 12), child: PendingPostCard(post: p)),
                 if (!_store.loaded && _store.loading)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 80),
-                    child: Center(child: CircularProgressIndicator(color: Pal.red)),
+                  MediaSkeleton(
+                    child: Column(children: [
+                      for (var i = 0; i < 3; i++)
+                        Padding(padding: const EdgeInsets.only(bottom: 14), child: MediaPostCard(post: fakePost(i))),
+                    ]),
                   )
                 else if (_store.failed)
                   MediaEmpty(
@@ -215,10 +219,7 @@ class _TodayPostsSectionState extends State<TodayPostsSection> {
             for (final p in _store.pending)
               Padding(padding: const EdgeInsets.only(bottom: 12), child: PendingPostCard(post: p)),
             if (!_store.loaded && _store.loading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 30),
-                child: Center(child: CircularProgressIndicator(color: Pal.red)),
-              )
+              MediaSkeleton(child: MediaPostCard(post: fakePost(0)))
             else if (first.isEmpty)
               PaperCard(
                 onTap: _store.live.isEmpty ? null : () => openMediaFeed(context),
@@ -317,7 +318,8 @@ class MediaPostCard extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: Builder(
+                  child: Skeleton.leaf(
+                    child: Builder(
                     builder: (button) => FilledButton.icon(
                       onPressed: () => store.share(button, post, ShareChannel.whatsapp),
                       style: FilledButton.styleFrom(
@@ -331,9 +333,11 @@ class MediaPostCard extends StatelessWidget {
                       label: const Text('Share on WhatsApp'),
                     ),
                   ),
+                  ),
                 ),
                 const SizedBox(width: 8),
-                Builder(
+                Skeleton.leaf(
+                  child: Builder(
                   builder: (button) => SizedBox(
                     width: 50,
                     height: 50,
@@ -347,6 +351,7 @@ class MediaPostCard extends StatelessWidget {
                       ),
                       child: Icon(Icons.ios_share_rounded, size: 21, semanticLabel: tr('Other ways to share')),
                     ),
+                  ),
                   ),
                 ),
               ],
@@ -426,11 +431,13 @@ class _Visual extends StatelessWidget {
     if (post.kind == MediaKind.notice) return const SizedBox.shrink();
     final url = post.pictureUrl;
     final picture = url == null
-        ? Container(
-            height: 190,
-            color: Pal.redSoft,
-            alignment: Alignment.center,
-            child: Icon(post.isVideo ? Icons.smart_display_rounded : Icons.image_outlined, size: 48, color: Pal.red),
+        ? Skeleton.leaf(
+            child: Container(
+              height: 190,
+              color: Pal.redSoft,
+              alignment: Alignment.center,
+              child: Icon(post.isVideo ? Icons.smart_display_rounded : Icons.image_outlined, size: 48, color: Pal.red),
+            ),
           )
         : ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 460, minHeight: 170),
@@ -441,11 +448,10 @@ class _Visual extends StatelessWidget {
               cacheWidth: 1080,
               loadingBuilder: (c, child, p) => p == null
                   ? child
-                  : Container(
-                      height: 230,
-                      color: Pal.cream,
-                      alignment: Alignment.center,
-                      child: const CircularProgressIndicator(color: Pal.red, strokeWidth: 2)),
+                  : Skeletonizer(
+                      effect: mediaShimmer,
+                      child: Skeleton.leaf(child: Container(height: 230, color: Pal.cream)),
+                    ),
               errorBuilder: (c, e, s) => Container(
                   height: 190, color: Pal.cream, alignment: Alignment.center, child: const Icon(Icons.broken_image_outlined, color: Pal.muted)),
             ),

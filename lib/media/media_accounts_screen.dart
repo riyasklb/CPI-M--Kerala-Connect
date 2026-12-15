@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
+import 'package:skeletonizer/skeletonizer.dart' show Skeleton;
 
 import '../home/party_style.dart';
 import '../home/visitor/visitor_widgets.dart' show openLink;
@@ -8,6 +9,7 @@ import '../organisation/data/org_repository.dart';
 import '../organisation/org_ui.dart' show orgInput, showOrgSheet, OrgSheet;
 import '../organisation/widgets/top_toast.dart';
 import 'media_feed_screen.dart' show MediaEmpty;
+import 'media_skeletons.dart';
 import 'media_store.dart';
 
 void openMediaAccounts(BuildContext context) {
@@ -92,7 +94,27 @@ class _MediaAccountsScreenState extends State<MediaAccountsScreen> {
             return const MediaEmpty(
                 icon: Icons.wifi_off_rounded, title: 'Could not load.', text: 'Check the internet connection and try again.');
           }
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: Pal.red));
+          if (!snap.hasData) {
+            return MediaSkeleton(
+              child: ListView(
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+                children: [
+                  PaperCard(padding: const EdgeInsets.all(14), child: Text(fakeText(14))),
+                  const SizedBox(height: 20),
+                  Text(fakeText(3), style: Pal.serif(size: 16, weight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  PaperCard(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(children: [
+                      for (final p in const ['youtube', 'facebook', 'instagram'])
+                        _AccountRow(account: MediaAccount(id: p, unitId: 'state', platform: p, url: '', label: fakeText(2))),
+                    ]),
+                  ),
+                ],
+              ),
+            );
+          }
           final groups = <String, List<MediaAccount>>{};
           for (final a in snap.data!) {
             groups.putIfAbsent(a.unitId, () => []).add(a);
@@ -191,7 +213,8 @@ class _AccountRow extends StatelessWidget {
             onPressed: () => _confirm(context),
             icon: const Icon(Icons.delete_outline_rounded, color: Pal.muted, size: 20),
           ),
-        FilledButton(
+        Skeleton.leaf(
+          child: FilledButton(
           onPressed: () => openLink(context, account.url),
           style: FilledButton.styleFrom(
             backgroundColor: color,
@@ -199,6 +222,7 @@ class _AccountRow extends StatelessWidget {
             shape: const StadiumBorder(),
           ),
           child: const Text('Follow'),
+          ),
         ),
       ]),
     );
