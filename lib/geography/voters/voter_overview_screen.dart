@@ -10,6 +10,7 @@ import '../../organisation/data/org_session.dart';
 import '../../organisation/org_ui.dart';
 import '../geo_ui.dart';
 import '../screens/wards_screen.dart';
+import 'panchayat_voters_screen.dart' show PanchayatVotersScreen;
 import 'sample_overview.dart';
 import 'voter_data.dart';
 import 'voter_field_map.dart';
@@ -192,11 +193,11 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
   /// something in them).
   List<_Level> get _levels {
     final under = switch (_scope.level) {
-      _Level.state => const [_Level.district, _Level.taluk, _Level.ac, _Level.localBody, _Level.ward, _Level.booth],
-      _Level.district => const [_Level.taluk, _Level.ac, _Level.localBody, _Level.ward, _Level.booth],
-      _Level.taluk => const [_Level.ac, _Level.localBody, _Level.ward, _Level.booth],
-      _Level.ac => const [_Level.localBody, _Level.ward, _Level.booth],
-      _ => const [_Level.ward, _Level.booth],
+      _Level.state => const [_Level.district, _Level.taluk, _Level.ac, _Level.localBody, _Level.booth],
+      _Level.district => const [_Level.taluk, _Level.ac, _Level.localBody, _Level.booth],
+      _Level.taluk => const [_Level.ac, _Level.localBody, _Level.booth],
+      _Level.ac => const [_Level.localBody, _Level.booth],
+      _ => const [_Level.booth],
     };
     final booths = _inScope(_source);
     return [
@@ -395,6 +396,15 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
             )),
             icon: const Icon(Icons.groups_rounded),
             label: Text('All ${_scope.name} voters'),
+            style: orgOutlinedButton,
+          ),
+        ],
+        if (_isOffice && _accessPlace?.type == 'local_body') ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () => _push(PanchayatVotersScreen(localBodyId: _accessPlace!.id, name: _accessPlace!.name)),
+            icon: const Icon(Icons.account_tree_outlined),
+            label: const Text('Voters by party branch'),
             style: orgOutlinedButton,
           ),
         ],

@@ -7,20 +7,29 @@ import '../../backend/backend.dart';
 // database function that checks the person's area and records the read in
 // voter_access_log. Field updates are audited.
 
-/// Which list to show: one booth, a whole local body, or one ward.
+/// Which list to show: one booth, a whole local body, one ward, or one party
+/// branch's voters (all of them, or those inside a local body).
 class VoterScope {
-  const VoterScope.booth(String this.partId) : localBodyId = null, wardId = null;
-  const VoterScope.localBody(String this.localBodyId) : partId = null, wardId = null;
-  const VoterScope.ward(String this.wardId) : partId = null, localBodyId = null;
+  const VoterScope.booth(String this.partId) : localBodyId = null, wardId = null, branchId = null;
+  const VoterScope.localBody(String this.localBodyId) : partId = null, wardId = null, branchId = null;
+  const VoterScope.ward(String this.wardId) : partId = null, localBodyId = null, branchId = null;
+  const VoterScope.branch(this.localBodyId, String this.branchId) : partId = null, wardId = null;
+
+  /// Voters whose house is not linked to a branch yet.
+  static const String noBranch = 'none';
 
   final String? partId;
   final String? localBodyId;
   final String? wardId;
 
+  /// A branch (unit) id, or [noBranch].
+  final String? branchId;
+
   Map<String, dynamic> get params => {
         'p_part_id': partId,
         'p_local_body_id': localBodyId,
         'p_ward_id': wardId,
+        'p_branch_id': branchId,
       };
 }
 
@@ -204,6 +213,7 @@ class Voter {
         remark = r['remark'] as String? ?? '',
         updatedAt = DateTime.tryParse(r['updated_at'] as String? ?? '')?.toLocal(),
         updatedBy = r['updated_by_name'] as String?,
+        branchName = r['branch_name'] as String?,
         total = _i(r['total_count']);
 
   Voter._copy(
@@ -232,6 +242,7 @@ class Voter {
         isOverseas = v.isOverseas,
         householdId = v.householdId,
         householdLabel = v.householdLabel,
+        branchName = v.branchName,
         total = v.total;
 
   /// This voter after a save, without reloading the list.
@@ -265,6 +276,9 @@ class Voter {
   final bool isOverseas;
   final String? householdId;
   final String? householdLabel;
+
+  /// The party branch this voter's house is linked to.
+  final String? branchName;
 
   // Our side: what party workers recorded.
   final VoterLeaning? leaning;
@@ -531,6 +545,7 @@ class VoterData {
       'p_part_id': scope.partId,
       'p_local_body_id': scope.localBodyId,
       'p_search': search.trim().isEmpty ? null : search.trim(),
+      'p_branch_id': scope.branchId,
     }) as List;
     return [for (final r in rows) VoterHousehold.fromRow((r as Map).cast<String, dynamic>())];
   }

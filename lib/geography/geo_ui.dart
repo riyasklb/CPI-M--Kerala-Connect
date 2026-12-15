@@ -124,6 +124,12 @@ Future<void> openGeoLink(BuildContext context, String? url) async {
 /// Shows a save error from the database in plain words.
 String geoErrorText(Object error) {
   final text = error.toString();
+  for (final own in const [
+    'This booth is already loaded. Ask the committee above to link its houses to your branches.',
+    'Only the branch or local secretary, or a voter admin, can change this voter.',
+  ]) {
+    if (text.contains(own)) return own;
+  }
   if (text.contains('Only a verifier')) return 'Only a verifier for this area can mark it verified.';
   if (text.contains('row-level security') || text.contains('42501')) {
     return 'You can only change records in your own area.';

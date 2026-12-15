@@ -7,6 +7,8 @@ import '../../organisation/org_ui.dart';
 import '../../organisation/widgets/org_visuals.dart' show FadeSlideIn;
 import '../geo_repository.dart';
 import '../geo_ui.dart';
+import 'branch_data.dart';
+import 'branch_links_screen.dart';
 import 'crowded_houses_screen.dart';
 import 'duplicate_voters_screen.dart';
 import 'roll_upload_screen.dart';
@@ -21,8 +23,8 @@ import 'voter_widgets.dart';
 /// booths, and one "Add voters" button.
 ///
 /// Booth = Election Commission polling booth (Assembly roll, where the voter
-/// lists come from). Ward = panchayat ward (State Election Commission roll);
-/// wards show only once a ward roll has given voters a ward.
+/// lists come from). The same voters can be seen by party branch, once their
+/// houses are linked to branches.
 class PanchayatVotersScreen extends StatefulWidget {
   const PanchayatVotersScreen({super.key, required this.localBodyId, required this.name});
 
@@ -34,16 +36,14 @@ class PanchayatVotersScreen extends StatefulWidget {
   State<PanchayatVotersScreen> createState() => _PanchayatVotersScreenState();
 }
 
-enum _View { booths, wards }
+enum _View { booths, branches }
 
 class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
   List<BoothOverview>? _booths;
-  List<WardOverview> _wards = const [];
+  List<BranchSlice> _slices = const [];
   bool _failed = false;
   _View _view = _View.booths;
   String _query = '';
-
-  bool get _hasWardLists => _wards.any((w) => w.total > 0);
 
   /// The signed-in person can give access here (State office, or a
   /// coordinator whose area contains this panchayat).
@@ -60,7 +60,7 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
       final id = widget.localBodyId;
       final r = await Future.wait([
         VoterOverviewData.booths(),
-        VoterOverviewData.wards(),
+        if (id != null && AccessPlace.isReal(id)) BranchLinks.overview(id) else Future.value(const <BranchSlice>[]),
         if (id != null && AccessPlace.isReal(id)) canManageAccessAt(AccessPlace.localBody(id, widget.name)),
       ]);
       if (!mounted) return;
@@ -70,10 +70,7 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
           for (final b in r[0] as List<BoothOverview>)
             if (b.localBodyId == widget.localBodyId) b,
         ]..sort((a, b) => a.partNumber.compareTo(b.partNumber));
-        _wards = [
-          for (final w in r[1] as List<WardOverview>)
-            if (w.localBodyId == widget.localBodyId) w,
-        ]..sort((a, b) => a.number.compareTo(b.number));
+        _slices = r[1] as List<BranchSlice>;
         _failed = false;
       });
     } catch (_) {
@@ -103,8 +100,10 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
   void _openBooth(BoothOverview b) =>
       _push(VoterListScreen(scope: VoterScope.booth(b.partId), title: 'Booth ${b.partNumber} voters'));
 
-  void _openWard(WardOverview w) =>
-      _push(VoterListScreen(scope: VoterScope.ward(w.wardId), title: 'Ward ${w.number} voters'));
+  void _openBranch(BranchTotals b) => _push(VoterListScreen(
+        scope: VoterScope.branch(widget.localBodyId!, b.branchId ?? VoterScope.noBranch),
+        title: b.branchName ?? 'No branch yet',
+      ));
 
   @override
   Widget build(BuildContext context) {
@@ -195,14 +194,16 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
                       ],
                       const SizedBox(height: 22),
                       reveal(OrgSectionTitle(
-                        _view == _View.wards ? 'Wards' : 'Booths',
+                        _view == _View.branches ? 'Branches' : 'Booths',
                         trailing: Text(
-                          _view == _View.wards ? '${_wards.where((w) => w.total > 0).length}' : '${booths.length}',
+                          _view == _View.branches
+                              ? '${BranchTotals.of(_slices).where((b) => b.branchId != null).length}'
+                              : '${booths.length}',
                           style: const TextStyle(color: OrgColors.muted, fontSize: 14, fontWeight: FontWeight.w800),
                         ),
                       )),
                       const SizedBox(height: 10),
-                      if (widget.localBodyId != null && _hasWardLists) ...[
+                      if (_slices.isNotEmpty) ...[
                         _Switch(
                           view: _view,
                           onChanged: (v) => setState(() {
@@ -212,7 +213,7 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
                         ),
                         const SizedBox(height: 10),
                       ],
-                      if (_view == _View.wards && _hasWardLists) ..._wardList() else ..._boothList(booths, reveal),
+                      if (_view == _View.branches && _slices.isNotEmpty) ..._branchList(reveal) else ..._boothList(booths, reveal),
                       const SizedBox(height: 18),
                       reveal(_AddVotersCard(onTap: () => _push(const RollUploadScreen()))),
                     ],
@@ -252,24 +253,26 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
     ];
   }
 
-  List<Widget> _wardList() {
-    final loaded = _wards.where((w) => w.total > 0).toList();
-    final q = _query.trim().toLowerCase();
-    final shown = loaded
-        .where((w) => q.isEmpty || '${w.number}' == q || (w.name ?? '').toLowerCase().contains(q))
-        .toList();
+  List<Widget> _branchList(Widget Function(Widget) reveal) {
+    final branches = BranchTotals.of(_slices);
+    final linked = branches.where((b) => b.branchId != null).toList();
+    final canLink = _slices.any((s) => s.canLink);
     return [
-      if (loaded.length > 8) _search('Find a ward by name or number'),
-      if (shown.isEmpty)
-        const EmptyHint(icon: Icons.search_off_rounded, message: 'No wards match.')
-      else
-        for (final w in shown)
+      if (canLink) ...[
+        reveal(LinkHousesCard(
+          started: linked.isNotEmpty,
+          onTap: () => _push(BranchLinksScreen(localBodyId: widget.localBodyId!, name: widget.name)),
+        )),
+        const SizedBox(height: 10),
+      ],
+      if (linked.isEmpty && !canLink)
+        const EmptyHint(icon: Icons.account_tree_outlined, message: 'Houses here are not linked to party branches yet.')
+      else if (linked.isNotEmpty)
+        for (final b in branches)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: _WardCard(ward: w, onTap: () => _openWard(w)),
+            child: reveal(BranchVotersCard(branch: b, onTap: () => _openBranch(b))),
           ),
-      if (loaded.length < _wards.length)
-        GeoNote('${_wards.length - loaded.length} more wards appear once their ward roll is added.'),
     ];
   }
 }
@@ -833,15 +836,54 @@ class _BoothCard extends StatelessWidget {
   }
 }
 
-class _WardCard extends StatelessWidget {
-  const _WardCard({required this.ward, required this.onTap});
+/// Opens the page that links houses to branches.
+class LinkHousesCard extends StatelessWidget {
+  const LinkHousesCard({super.key, required this.started, required this.onTap});
 
-  final WardOverview ward;
+  /// Some houses are linked already.
+  final bool started;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => OrgCard(
+        onTap: onTap,
+        borderColor: OrgColors.brandRed.withValues(alpha: 0.35),
+        child: Row(
+          children: [
+            const Icon(Icons.add_link_rounded, color: OrgColors.brandRed),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Houses to branches',
+                      style: TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800)),
+                  Text(
+                      started
+                          ? 'See or change which houses each branch looks after'
+                          : 'Choose which branch looks after each booth\'s houses',
+                      style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
+          ],
+        ),
+      );
+}
+
+/// One branch's voters in this panchayat (or the ones with no branch yet).
+class BranchVotersCard extends StatelessWidget {
+  const BranchVotersCard({super.key, required this.branch, required this.onTap});
+
+  final BranchTotals branch;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final w = ward;
+    final b = branch;
+    final none = b.branchId == null;
+    final color = none ? OrgColors.warning : OrgColors.brandRed;
     return OrgCard(
       onTap: onTap,
       child: Row(
@@ -849,22 +891,34 @@ class _WardCard extends StatelessWidget {
           Container(
             width: 46,
             height: 46,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: OrgColors.brandRed.withValues(alpha: 0.08)),
-            child: Text('${w.number}',
-                style: const TextStyle(color: OrgColors.brandRed, fontSize: 16, fontWeight: FontWeight.w900)),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: color.withValues(alpha: 0.08)),
+            child: Icon(none ? Icons.link_off_rounded : Icons.account_tree_rounded, color: color, size: 22),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(w.name ?? 'Ward ${w.number}',
+                Text(b.branchName ?? 'No branch yet',
                     style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w800)),
-                Text('Ward ${w.number} · ${voterNum(w.total)} voters',
-                    style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    MetaText(icon: Icons.groups_outlined, text: '${voterNum(b.voters)} voters'),
+                    MetaText(icon: Icons.home_outlined, text: '${voterNum(b.families)} families'),
+                    if (b.withUs > 0)
+                      MetaText(
+                        icon: Icons.favorite_rounded,
+                        text: '${voterNum(b.withUs)} with us',
+                        color: VoterLeaning.supporter.color,
+                      ),
+                    MetaText(icon: Icons.how_to_vote_outlined, text: 'Booth ${b.booths.join(', ')}'),
+                  ],
+                ),
                 const SizedBox(height: 8),
-                UpdateProgress(done: w.updated, total: w.total, compact: true),
+                UpdateProgress(done: b.updated, total: b.voters, compact: true),
               ],
             ),
           ),
@@ -875,7 +929,7 @@ class _WardCard extends StatelessWidget {
   }
 }
 
-/// Booths | Wards, shown only when ward lists exist.
+/// By booth | By branch: the same voters, two ways.
 class _Switch extends StatelessWidget {
   const _Switch({required this.view, required this.onChanged});
 
@@ -922,7 +976,7 @@ class _Switch extends StatelessWidget {
         children: [
           tab(_View.booths, Icons.how_to_vote_rounded, 'By booth'),
           const SizedBox(width: 4),
-          tab(_View.wards, Icons.holiday_village_rounded, 'By ward'),
+          tab(_View.branches, Icons.account_tree_rounded, 'By branch'),
         ],
       ),
     );

@@ -8,7 +8,9 @@ import '../../organisation/org_ui.dart';
 import '../../organisation/widgets/org_visuals.dart' show FadeSlideIn;
 import '../../organisation/widgets/page_header.dart';
 import '../geo_repository.dart';
-import 'panchayat_voters_screen.dart' show PanchayatVotersScreen, VoterRing;
+import 'branch_data.dart';
+import 'branch_links_screen.dart';
+import 'panchayat_voters_screen.dart' show BranchVotersCard, LinkHousesCard, PanchayatVotersScreen, VoterRing;
 import 'roll_upload_screen.dart';
 import 'state_voters_view.dart';
 import 'voter_data.dart';
@@ -21,6 +23,8 @@ import 'voter_widgets.dart';
 /// The Voters tab: everything about voters in one place, apart from the
 /// committee work on the Party tab.
 ///
+/// For a committee secretary: their branches first, with how far each has
+/// got, and (local secretaries and above) linking houses to branches.
 /// For an area admin, one simple path: numbers and "Find a voter", then
 /// their panchayats (tap one for its booths or wards, then the voters),
 /// one "Add voters" button, and the latest house-visit updates.
@@ -35,7 +39,13 @@ class VotersTab extends StatefulWidget {
 class _VotersTabState extends State<VotersTab> {
   List<BoothOverview>? _booths;
   List<RecentUpdate> _recent = const [];
+  List<BranchSlice> _slices = const [];
   bool _failed = false;
+
+  VoterAccess get _access => GeoRepository.instance.voterAccess;
+
+  /// A branch secretary with no wider voter role: their branch is all there is.
+  bool get _branchOnly => _access.level == 'branch' && GeoRepository.instance.roles.isEmpty;
 
   bool get _isOffice => OrgRepository.instance.isStateOffice(OrgSession.instance.memberId);
 
@@ -51,12 +61,14 @@ class _VotersTabState extends State<VotersTab> {
       final r = await Future.wait([
         VoterOverviewData.booths(),
         VoterOverviewData.recent(limit: 8),
+        if (_access.secretary) BranchLinks.overview(null) else Future.value(const <BranchSlice>[]),
       ]);
       if (!mounted) return;
       final booths = r[0] as List<BoothOverview>;
       setState(() {
         _booths = booths;
         _recent = r[1] as List<RecentUpdate>;
+        _slices = r[2] as List<BranchSlice>;
         _failed = false;
       });
     } catch (_) {
@@ -143,6 +155,43 @@ class _VotersTabState extends State<VotersTab> {
     if (pick != null && mounted) _push(VoterListScreen(scope: pick.$1, title: pick.$2));
   }
 
+  List<Widget> _branchCards(Widget Function(Widget) reveal) {
+    if (_slices.isEmpty) {
+      return [
+        reveal(OrgCard(
+          child: EmptyHint(
+            icon: Icons.how_to_vote_outlined,
+            message: _access.canLink
+                ? 'No voter list for your area yet. Upload the Election Commission roll PDFs of your booths below. '
+                    'Then choose the branch for each booth.'
+                : 'Your local secretary links houses to your branch. Its voters will show here.',
+          ),
+        )),
+      ];
+    }
+    final branches = BranchTotals.of(_slices);
+    return [
+      if (_slices.any((s) => s.canLink)) ...[
+        reveal(LinkHousesCard(
+          started: branches.any((b) => b.branchId != null),
+          onTap: () => _push(BranchLinksScreen(localBodyId: null, name: _access.unitName ?? '')),
+        )),
+        const SizedBox(height: 10),
+      ],
+      for (final b in branches)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: reveal(BranchVotersCard(
+            branch: b,
+            onTap: () => _push(VoterListScreen(
+              scope: VoterScope.branch(null, b.branchId ?? VoterScope.noBranch),
+              title: b.branchName ?? 'No branch yet',
+            )),
+          )),
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     // The State Committee sees Kerala, districts and constituencies first.
@@ -159,7 +208,7 @@ class _VotersTabState extends State<VotersTab> {
         children: [
           OrgPageHeader(
             title: 'Voters',
-            subtitle: 'Your panchayats and house visits',
+            subtitle: _access.unitName ?? 'Your panchayats and house visits',
             icon: Icons.how_to_vote_rounded,
             bottom: _HeaderBottom(t: booths == null ? null : t, onFind: _findVoter),
           ),
@@ -182,20 +231,30 @@ class _VotersTabState extends State<VotersTab> {
                     ),
                   )
                 else ...[
-                  reveal(const OrgSectionTitle('Your panchayats')),
-                  const SizedBox(height: 10),
-                  for (final a in _areas(booths))
+                  if (_access.secretary) ...[
+                    reveal(OrgSectionTitle(_branchOnly ? 'Your branch' : 'Your branches')),
+                    const SizedBox(height: 10),
+                    ..._branchCards(reveal),
+                    const SizedBox(height: 12),
+                  ],
+                  if (!_branchOnly && (!_access.secretary || _areas(booths).isNotEmpty)) ...[
+                    reveal(OrgSectionTitle(_access.secretary ? 'By panchayat and booth' : 'Your panchayats')),
+                    const SizedBox(height: 10),
+                  ],
+                  if (!_branchOnly) for (final a in _areas(booths))
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: reveal(_AreaCard(area: a, onTap: () => _openArea(a))),
                     ),
-                  if (_areas(booths).isEmpty)
+                  if (_areas(booths).isEmpty && !_access.secretary)
                     reveal(const EmptyHint(
                       icon: Icons.how_to_vote_outlined,
                       message: 'No areas are assigned to you yet. The State office assigns them.',
                     )),
-                  const SizedBox(height: 8),
-                  reveal(_AddVotersTile(onTap: () => _push(const RollUploadScreen()))),
+                  if (!_branchOnly) ...[
+                    const SizedBox(height: 8),
+                    reveal(_AddVotersTile(onTap: () => _push(const RollUploadScreen()))),
+                  ],
                   const SizedBox(height: 22),
                   reveal(const OrgSectionTitle('Latest updates')),
                   const SizedBox(height: 10),

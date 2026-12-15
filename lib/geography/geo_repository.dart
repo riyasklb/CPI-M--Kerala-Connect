@@ -17,6 +17,39 @@ import 'geo_models.dart';
 ///   * Constituency role (e.g. Arif, Thavanur): the same for every local body
 ///     in the constituency and all its booths. With "can verify" they also
 ///     mark records verified.
+/// What a committee secretary may do with the voters of their branches.
+/// People with a voter role (admin, team lead, coordinator) are separate:
+/// see [GeoRepository.roles].
+class VoterAccess {
+  const VoterAccess._()
+      : secretary = false,
+        unitName = null,
+        level = null,
+        canLink = false,
+        uploadAcs = const {};
+
+  VoterAccess.fromJson(Map<String, dynamic> r)
+      : secretary = r['secretary'] as bool? ?? false,
+        unitName = r['unit_name'] as String?,
+        level = r['level'] as String?,
+        canLink = r['can_link'] as bool? ?? false,
+        uploadAcs = {for (final n in (r['upload_acs'] as List? ?? const [])) (n as num).toInt()};
+
+  static const VoterAccess none = VoterAccess._();
+
+  final bool secretary;
+  final String? unitName;
+
+  /// 'branch', 'local', 'area' or 'district'.
+  final String? level;
+
+  /// May link houses to branches (local secretaries and above).
+  final bool canLink;
+
+  /// Constituency numbers this person may upload rolls for.
+  final Set<int> uploadAcs;
+}
+
 class GeoRepository extends ChangeNotifier {
   GeoRepository._();
 
@@ -31,6 +64,10 @@ class GeoRepository extends ChangeNotifier {
   bool get loaded => _loaded;
 
   List<GeoRole> _roles = const [];
+  VoterAccess _access = VoterAccess.none;
+
+  /// Voter work that comes with being a committee secretary.
+  VoterAccess get voterAccess => _access;
 
   /// Every active role this person may see (all of them for the State office).
   List<GeoRole> _allRoles = const [];
@@ -82,6 +119,11 @@ class GeoRepository extends ChangeNotifier {
     _mappings = {for (final r in rows[8]) r['id'] as String: GeoMapping.fromRow(r)};
     _rolls = {for (final r in rows[9]) r['id'] as String: GeoRollDoc.fromRow(r)};
     _sources = {for (final r in rows[10]) r['id'] as String: GeoSource.fromRow(r)};
+    try {
+      _access = VoterAccess.fromJson((await _db.rpc('voter_my_access') as Map).cast<String, dynamic>());
+    } catch (e) {
+      debugPrint('voter_my_access: $e');
+    }
     _loaded = true;
     notifyListeners();
   }
@@ -99,6 +141,7 @@ class GeoRepository extends ChangeNotifier {
 
   void clear() {
     _loaded = false;
+    _access = VoterAccess.none;
     _roles = const [];
     _allRoles = const [];
     _localBodies = const {};
@@ -168,8 +211,9 @@ class GeoRepository extends ChangeNotifier {
     await load();
   }
 
-  /// Shows the Booths & wards screens at all.
-  bool get hasAccess => _roles.isNotEmpty || _isOffice;
+  /// Shows the Voters tab: voter roles, every committee secretary and the
+  /// State office.
+  bool get hasAccess => _roles.isNotEmpty || _isOffice || _access.secretary;
 
   /// May mark something verified somewhere.
   bool get isVerifier => _isOffice || _roles.any((r) => r.canVerify);

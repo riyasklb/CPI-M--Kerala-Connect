@@ -159,7 +159,10 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
   bool _uploading = false;
   Timer? _poll;
 
-  Set<int> get _allowedAcs => {for (final a in GeoRepository.instance.constituenciesInScope) a.number};
+  Set<int> get _allowedAcs => {
+        for (final a in GeoRepository.instance.constituenciesInScope) a.number,
+        ...GeoRepository.instance.voterAccess.uploadAcs,
+      };
 
   @override
   void initState() {
@@ -274,7 +277,7 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
 
   void _openBooth(RollImportJob j) {
     final repo = GeoRepository.instance;
-    final ac = repo.constituenciesInScope.where((a) => a.number == j.ac).firstOrNull;
+    final ac = repo.allConstituencies.where((a) => a.number == j.ac).firstOrNull;
     final booth = ac == null ? null : repo.boothsIn(ac.id).where((b) => b.partNumber == j.part).firstOrNull;
     if (booth == null) {
       showOrgSnack(context, 'Open Booths & wards to see this booth.');
