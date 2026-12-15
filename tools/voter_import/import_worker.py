@@ -60,6 +60,15 @@ def build_payload(pdf_path, file_name):
     unprinted = [p for p in problems if not set(p['missing']) - set(p.get('not_printed', []))]
     problems = [p for p in problems if p not in unprinted]
     notes = []
+    # On picture rolls one unreadable "father / husband / others" word must not
+    # stop a whole booth: it stays empty and is named in the note. Voter ID,
+    # name, age and gender are never let through like this.
+    if pictures:
+        unclear = [p for p in problems if p['missing'] == ['relation_type']]
+        if 0 < len(unclear) <= 3:
+            problems = [p for p in problems if p not in unclear]
+            notes.append('Serial ' + ', '.join(str(p['serial']) for p in unclear)
+                         + ': the relation (father, husband, others) could not be read.')
     if unprinted:
         g0 = Counter(v['gender'] for v in voters)
         short = {k: (cover.get(c) or 0) - g0[k] for k, c in
@@ -87,7 +96,7 @@ def build_payload(pdf_path, file_name):
         (not problems, f'{len(problems)} entries are missing a field ('
          + ', '.join(f"serial {p['serial']} page {p['page']}: {'/'.join(p['missing'])}" for p in problems[:5]) + ')'),
         (len({v['epic'] for v in voters}) == len(voters) or not pictures, 'the same voter ID was read twice'),
-        (all(v['relation_type'] in REL for v in voters), 'unknown relation type'),
+        (all(v['relation_type'] in REL or (pictures and not v['relation_type']) for v in voters), 'unknown relation type'),
     ]
     failed = [msg for ok, msg in checks if not ok]
     if failed:

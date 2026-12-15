@@ -11,7 +11,7 @@ agrees with the roll's own totals.
 Entries stamped DELETED (a letter before the serial number: E, S, R, M or Q)
 are returned separately and are not voters.
 """
-import concurrent.futures, importlib, io, os, re, shutil, subprocess, sys, tempfile, unicodedata
+import concurrent.futures, difflib, importlib, io, os, re, shutil, subprocess, sys, tempfile, unicodedata
 from collections import Counter
 
 # Page layout, in pixels of a 1187-pixel-wide page picture.
@@ -110,6 +110,22 @@ def _bands(dark, min_gap):
 
 
 RELATIONS = [('അച്ഛ', 'father'), ('അമ്മ', 'mother'), ('ഭർത്താ', 'husband'), ('ഭാര്യ', 'wife'), ('മറ്റു', 'other')]
+
+LABEL_WORDS = [('അച്ഛന്റെ', 'father'), ('അമ്മയുടെ', 'mother'), ('ഭർത്താവിന്റെ', 'husband'), ('ഭാര്യയുടെ', 'wife'),
+               ('മറ്റുള്ളവ', 'other'), ('മറ്റുള്ളവർ', 'other')]
+
+
+def _relation_word(text):
+    """Relation type of a line starting with its label, a letter or two misread or not."""
+    text = text.replace('ററ', 'റ്റ').strip()
+    exact = next((v for w, v in RELATIONS if text.startswith(w)), None)
+    if exact:
+        return exact
+    head = re.split(r'[\s:]', text, maxsplit=1)[0]
+    scored = sorted(((difflib.SequenceMatcher(None, head, w).ratio(), v) for w, v in LABEL_WORDS), reverse=True)
+    other = next((q for q, v in scored if v != scored[0][1]), 0)
+    return scored[0][1] if scored[0][0] >= .65 and scored[0][0] - other >= .15 else None
+
 
 # ------------------------------------------------------- fixed print shapes
 #
@@ -257,18 +273,27 @@ def _one_line(left, first, rows):
     out = []
     for k in range(rows):
         centre = first + ROW * k
-        own = [i for i in range(1, n) if stats[i][4] > 1 and stats[i][3] < 30 and abs(mid[i][1] - centre) <= ROW / 2 + .5
+        # Letters of two lines that touch: each line keeps its own half.
+        joint = [i for i in range(1, n) if stats[i][3] > 20
+                 and min(stats[i][1] + stats[i][3], centre + ROW / 2) - max(stats[i][1], centre - ROW / 2) > 5]
+        own = [i for i in range(1, n) if i not in joint and stats[i][4] > 1 and stats[i][3] < 30
+               and abs(mid[i][1] - centre) <= ROW / 2 + .5
                and not (stats[i][3] <= 2 and abs(mid[i][1] - centre) > 5)]      # rests of a wiped label
-        big = [i for i in own if stats[i][3] >= 5]
+        big = [i for i in own if stats[i][3] >= 5] + joint
         if not big:
             continue
         y0 = int(round(centre - 14))
         pic = np.full((28, left.shape[1]), 255, np.uint8)
         src = left[max(y0, 0):y0 + 28]
         keep = np.isin(marks[max(y0, 0):y0 + 28], own)
+        if joint:
+            half = np.isin(marks[max(y0, 0):y0 + 28], joint)
+            lines = np.arange(max(y0, 0), max(y0, 0) + half.shape[0])
+            half[(lines < centre - ROW / 2) | (lines > centre + ROW / 2)] = False
+            keep |= half
         off = max(-y0, 0)
         pic[off:off + src.shape[0]][keep] = src[keep]
-        x0, x1 = min(stats[i][0] for i in own), max(stats[i][0] + stats[i][2] for i in own)
+        x0, x1 = min(stats[i][0] for i in own + joint), max(stats[i][0] + stats[i][2] for i in own + joint)
         out += [pic[:, max(x0 - 1, 0):x1 + 1], np.full((28, 5), 255, np.uint8)]
     return np.hstack(out) if out else None
 
@@ -313,14 +338,27 @@ def _read_fields(pics, inside=()):
     tsv = subprocess.run(['tesseract', '-', '-', '-l', 'mal', '--oem', '1', '--psm', '6', 'tsv'], input=buf.getvalue(),
                          capture_output=True, env={**os.environ, 'OMP_THREAD_LIMIT': '1'}).stdout.decode('utf-8', 'ignore')
     out = {k: [] for k, _ in used}
+    boxes = {k: [] for k, _ in used}
     for line in tsv.splitlines()[1:]:
         f = line.split('\t')
         if len(f) == 12 and f[0] == '5' and f[11].strip():
             i = int(((int(f[7]) + int(f[9]) / 2) / 3 - 3) // 34)
-            out[used[min(max(i, 0), len(used) - 1)][0]].append((int(f[6]), f[11]))
+            key = used[min(max(i, 0), len(used) - 1)][0]
+            out[key].append((int(f[6]), f[11]))
+            boxes[key].append((int(f[6]) / 3 - 8, (int(f[6]) + int(f[8])) / 3 - 8))
     if inside:
         out['house'] += [((x + 8) * 3 - 9, t) for x, t in inside]
     out = {k: tidy(' '.join(t for _, t in sorted(v)).replace('+ ', '').replace('+', '')) for k, v in out.items()}
+    for k, p in used:           # print that no word covers: read again
+        ink = (p[4:24] < 130).any(0)
+        bare = ink.copy()
+        for a, b in boxes[k]:
+            bare[max(int(a) - 1, 0):int(b) + 2] = False
+        if bare.sum() > 5:
+            again = [tidy(_tess(p, 'mal', 7, size)) for size in (3, 4)]
+            best = max([out[k]] + again, key=lambda t: len(re.findall('[ഀ-ൿ]', t)))
+            if k != 'house' or not inside:
+                out[k] = best
     for k, p in used:           # a field the first reading missed: on its own
         if not re.search('[ഀ-ൿA-Za-z0-9]', out[k]):
             out[k] = tidy(_tess(p, 'mal', 7, 4))
@@ -391,7 +429,7 @@ def _card(job):
         left[max(hy - 2, 0):hy + 18, :stop] = 255
     else:
         hy = None
-    rel = {r: _find(ink[14:(hy if hy is not None else ay) + 4, :145], G[r]) for r in ('father', 'mother', 'husband')}
+    rel = {r: _find(ink[14:(hy if hy is not None else ay) + 4, :145], G[r]) for r in ('father', 'mother', 'husband', 'other')}
     r = max(rel, key=lambda k: rel[k][0])
     out['relation_type'], ry = None, None
     if rel[r][0] > .8:
@@ -405,14 +443,24 @@ def _card(job):
         pics = {k: _one_line(left, v, max(1, round((order[i + 1][1] - v) / ROW))) for i, (k, v) in enumerate(order[:-1])}
         if ry is None:          # a rarer label (wife, others): known by its first word
             rows = round((order[1][1] - order[0][1]) / ROW)
-            for k in range(1, rows):
-                label = tidy(_tess(left[max(int(order[0][1] + ROW * k) - 11, 0):int(order[0][1] + ROW * k) + 11], 'mal', 7, 3))
-                word = next((v for w, v in RELATIONS if label.startswith(w)), None)
-                if word:
-                    out['relation_type'] = word
-                    pics['name'] = _one_line(left, order[0][1], k)
-                    pics['relation'] = _one_line(left, order[0][1] + ROW * k, rows - k)
+            seen = {}
+            for size in (3, 4, 2):
+                for k in range(1, rows):
+                    mid = int(order[0][1] + ROW * k)
+                    seen.setdefault(k, tidy(_tess(left[max(mid - 11, 0):mid + 11], 'mal', 7, size)))
+                    word = _relation_word(tidy(_tess(left[max(mid - 11, 0):mid + 11], 'mal', 7, size)) if size != 3 else seen[k])
+                    if word:
+                        break
+                if rows < 2 or word:
                     break
+            else:
+                word = None
+            if rows > 1:
+                if not word:    # still unknown: the line with a colon, else the second one
+                    k = next((n for n in range(1, rows) if ':' in seen[n][:30]), 1)
+                out['relation_type'] = word
+                pics['name'] = _one_line(left, order[0][1], k)
+                pics['relation'] = _one_line(left, order[0][1] + ROW * k, rows - k)
         inside = _numbers_inside(pics['house']) if pics.get('house') is not None else []
         field = _read_fields(pics, inside)
         if ry is None and field.get('relation'):
@@ -424,6 +472,10 @@ def _card(job):
     if joined and name:          # 1/79A is printed without a space
         first, _, name = name.partition(' ')
         number += re.sub(r'[^ഀ-൥ൺ-ൿA-Za-z0-9/]', '', first)      # an unreadable letter is left out
+    if not number:              # "/ 2/168": the number follows a lone slash
+        hm = re.match(r'(\d+/\d+\S{0,3})(?:\s+(.*))?$', name)
+        if hm:
+            number, name = hm.group(1), (hm.group(2) or '').strip()
     out['house_no'], out['house_name'] = number or None, name or None
     out['house_raw'] = ' '.join(x for x in (number, name) if x) or None
     return out
