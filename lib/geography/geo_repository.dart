@@ -81,6 +81,7 @@ class GeoRepository extends ChangeNotifier {
   Map<String, GeoMapping> _mappings = const {};
   Map<String, GeoRollDoc> _rolls = const {};
   Map<String, GeoSource> _sources = const {};
+  Map<String, String> _districts = const {};
 
   // ------------------------------------------------------------- loading
 
@@ -100,6 +101,7 @@ class GeoRepository extends ChangeNotifier {
       _db.from('ward_polling_station_mappings').select(),
       _db.from('electoral_roll_documents').select().order('created_at', ascending: false),
       _db.from('data_sources').select().order('created_at'),
+      _db.from('districts').select('id, name'),
     ]);
     _allRoles = [for (final r in rows[0]) GeoRole.fromRow(r)];
     _roles = [
@@ -119,6 +121,7 @@ class GeoRepository extends ChangeNotifier {
     _mappings = {for (final r in rows[8]) r['id'] as String: GeoMapping.fromRow(r)};
     _rolls = {for (final r in rows[9]) r['id'] as String: GeoRollDoc.fromRow(r)};
     _sources = {for (final r in rows[10]) r['id'] as String: GeoSource.fromRow(r)};
+    _districts = {for (final r in rows[11]) r['id'] as String: r['name'] as String};
     try {
       _access = VoterAccess.fromJson((await _db.rpc('voter_my_access') as Map).cast<String, dynamic>());
     } catch (e) {
@@ -154,6 +157,7 @@ class GeoRepository extends ChangeNotifier {
     _mappings = const {};
     _rolls = const {};
     _sources = const {};
+    _districts = const {};
     notifyListeners();
   }
 
@@ -295,6 +299,10 @@ class GeoRepository extends ChangeNotifier {
 
   GeoLocalBody? localBody(String? id) => id == null ? null : _localBodies[id];
   GeoConstituency? constituency(String? id) => id == null ? null : _acs[id];
+  GeoConstituency? constituencyByNumber(int number) => _acs.values.where((a) => a.number == number).firstOrNull;
+
+  /// "Ernakulam" for a constituency in that district.
+  String? districtOf(GeoConstituency? ac) => _districts[ac?.districtId];
   GeoWard? ward(String id) => _wards[id];
   GeoPart? part(String id) => _parts[id];
   GeoSource? source(String? id) => id == null ? null : _sources[id];

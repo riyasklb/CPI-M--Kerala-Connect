@@ -51,6 +51,7 @@ class GeoConstituency {
   GeoConstituency.fromRow(Map<String, dynamic> r)
       : id = r['id'] as String,
         number = _int(r['ac_number'])!,
+        districtId = r['district_id'] as String?,
         name = r['name'] as String,
         nameMl = r['name_ml'] as String?,
         pcNumber = _int(r['pc_number']),
@@ -62,6 +63,7 @@ class GeoConstituency {
   final String? nameMl;
   final int? pcNumber;
   final String? pcName;
+  final String? districtId;
 
   String get label => '$number – $name';
 }
@@ -200,6 +202,7 @@ class GeoRollDoc {
         thirdGender = _int(r['electors_third_gender']),
         total = _int(r['electors_total']),
         status = GeoStatus.parse(r['status']),
+        importedAt = _date(r['imported_at'])?.toLocal(),
         createdAt = _date(r['created_at']) ?? DateTime.now();
 
   final String id;
@@ -220,6 +223,9 @@ class GeoRollDoc {
   final int? thirdGender;
   final int? total;
   final GeoStatus status;
+
+  /// When its voters were loaded; null when only the PDF is kept.
+  final DateTime? importedAt;
   final DateTime createdAt;
 }
 

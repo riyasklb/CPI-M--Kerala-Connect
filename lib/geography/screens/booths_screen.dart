@@ -276,8 +276,8 @@ class BoothDetailScreen extends StatelessWidget {
             ],
             const SizedBox(height: 22),
             const OrgSectionTitle('Roll PDFs'),
-            const GeoNote('Official rolls only. The app keeps the cover details and totals; '
-                'it does not read or store individual voters.', icon: Icons.lock_outline_rounded),
+            const GeoNote('Official Election Commission rolls only. Voters are loaded only when the numbers '
+                'match the first page.', icon: Icons.lock_outline_rounded),
             const SizedBox(height: 6),
             if (rolls.isEmpty)
               const EmptyHint(icon: Icons.picture_as_pdf_outlined, message: 'No roll PDF yet.')
@@ -345,6 +345,9 @@ class _RollCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final repo = GeoRepository.instance;
+    final part = repo.part(roll.partId);
+    final ac = repo.constituency(part?.acId);
     return OrgCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -363,9 +366,14 @@ class _RollCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          GeoFact('Revision', [ '${roll.revisionYear}', roll.revisionLabel].whereType<String>().join(' · ')),
+          GeoFact('Revision year', ['${roll.revisionYear}', roll.revisionLabel].whereType<String>().join(' · ')),
+          GeoFact('Roll type', roll.rollType),
+          GeoFact('District', repo.districtOf(ac)),
+          GeoFact('Constituency', ac == null ? null : '${ac.number} · ${ac.name}'),
+          GeoFact('Part number', part == null ? null : '${part.partNumber}'),
+          GeoFact('Publication date', _date(roll.publishedDate)),
+          GeoFact('Import date', roll.importedAt == null ? 'Voters not loaded yet' : _date(roll.importedAt)),
           GeoFact('Language', roll.language),
-          GeoFact('Published', _date(roll.publishedDate)),
           GeoFact('Qualifying date', _date(roll.qualifyingDate)),
           GeoFact('File', roll.fileName),
           Row(

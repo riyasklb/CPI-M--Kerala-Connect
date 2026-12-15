@@ -95,6 +95,9 @@ class RollImportJob {
         status = r['status'] as String,
         message = r['message'] as String? ?? '',
         voters = (r['voters_loaded'] as num?)?.toInt(),
+        revisionYear = (r['revision_year'] as num?)?.toInt(),
+        rollType = r['roll_type'] as String?,
+        publishedDate = DateTime.tryParse(r['published_date'] as String? ?? ''),
         createdAt = DateTime.tryParse(r['created_at'] as String? ?? '')?.toLocal() ?? DateTime.now(),
         finishedAt = DateTime.tryParse(r['finished_at'] as String? ?? '')?.toLocal();
 
@@ -105,6 +108,11 @@ class RollImportJob {
   final String status;
   final String message;
   final int? voters;
+  final int? revisionYear;
+  final String? rollType;
+
+  /// Printed inside the roll, so known only once it is loaded.
+  final DateTime? publishedDate;
   final DateTime createdAt;
   final DateTime? finishedAt;
 
@@ -139,6 +147,9 @@ class RollImportJob {
     };
   }
 }
+
+/// "23-03-2026"
+String _day(DateTime d) => '${d.day.toString().padLeft(2, '0')}-${d.month.toString().padLeft(2, '0')}-${d.year}';
 
 /// The latest import of one booth, or null.
 Future<RollImportJob?> latestRollImport(int ac, int part) async {
@@ -473,6 +484,8 @@ class _JobCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final j = job;
+    final repo = GeoRepository.instance;
+    final ac = repo.constituencyByNumber(j.ac);
     final (label, color, icon) = j.look;
     final times = j.finishedAt != null && j.done
         ? 'Uploaded ${_when(j.createdAt)} · added ${_when(j.finishedAt!)}'
@@ -491,6 +504,21 @@ class _JobCard extends StatelessWidget {
               children: [
                 Text('Constituency ${j.ac} · Booth ${j.part}',
                     style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      GeoFact('Revision year', j.revisionYear?.toString()),
+                      GeoFact('Roll type', j.rollType),
+                      GeoFact('District', repo.districtOf(ac)),
+                      GeoFact('Constituency', ac == null ? '${j.ac}' : '${ac.number} · ${ac.name}'),
+                      GeoFact('Part number', '${j.part}'),
+                      GeoFact('Publication date', j.publishedDate == null ? null : _day(j.publishedDate!)),
+                      GeoFact('Import date', j.done && j.finishedAt != null ? _day(j.finishedAt!) : null),
+                    ],
+                  ),
+                ),
                 if (j.done && j.message.isNotEmpty)
                   Text(j.message,
                       style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600)),

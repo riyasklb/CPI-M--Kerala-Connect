@@ -242,6 +242,14 @@ final Map<String, String> geoExact = {
   'Ward code': 'വാർഡ് കോഡ്',
   'Local body': 'തദ്ദേശ സ്ഥാപനം',
   'Constituency': 'മണ്ഡലം',
+  'Revision year': 'പുതുക്കിയ വർഷം',
+  'Roll type': 'പട്ടികയുടെ തരം',
+  'Part number': 'ഭാഗം നമ്പർ',
+  'Publication date': 'പ്രസിദ്ധീകരിച്ച തീയതി',
+  'Import date': 'ആപ്പിൽ ചേർത്ത തീയതി',
+  'Voters not loaded yet': 'വോട്ടർമാരെ ചേർത്തിട്ടില്ല',
+  'Official Election Commission rolls only. Voters are loaded only when the numbers match the first page.':
+      'തിരഞ്ഞെടുപ്പ് കമ്മീഷന്റെ ഔദ്യോഗിക പട്ടികകൾ മാത്രം. എണ്ണം ആദ്യ പേജുമായി ഒത്തുവന്നാൽ മാത്രമേ വോട്ടർമാരെ ചേർക്കൂ.',
   'Booth number': 'ബൂത്ത് നമ്പർ',
   'Police station': 'പോലീസ് സ്റ്റേഷൻ',
   'Post office': 'പോസ്റ്റ് ഓഫീസ്',
@@ -694,6 +702,8 @@ final Map<String, String> geoExact = {
 };
 
 final Map<String, String> geoPatterns = {
+  '{0} Final Roll {#1}': '{0} അന്തിമ പട്ടിക {#1}',
+  '{0} Draft Roll {#1}': '{0} കരട് പട്ടിക {#1}',
   'All {0} voters': '{0} — എല്ലാ വോട്ടർമാരും',
   '{#0} constituencies': '{#0} മണ്ഡലങ്ങൾ',
   'Local body · {0}': 'തദ്ദേശ സ്ഥാപനം · {0}',
