@@ -6,6 +6,7 @@ import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../geo_ui.dart';
 import 'life_fields.dart';
+import 'suspicious_votes.dart' show ReportVoteScreen;
 import 'voter_data.dart';
 import 'voter_widgets.dart';
 
@@ -396,6 +397,14 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
             const SizedBox(height: 12),
             const GeoNote('Seen only by booths & wards admins for this area. Every change is recorded.',
                 icon: Icons.lock_outline_rounded),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _saving ? null : () => ReportVoteScreen.open(context, v),
+                icon: const Icon(Icons.flag_outlined, size: 18, color: OrgColors.brandRed),
+                label: const Text('Report a suspicious vote', style: TextStyle(color: OrgColors.brandRed)),
+              ),
+            ),
             if (v.isUpdated) ...[
               const SizedBox(height: 4),
               Align(

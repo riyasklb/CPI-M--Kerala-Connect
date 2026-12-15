@@ -757,14 +757,23 @@ Future<bool> addFamilyByHand(BuildContext context, VoterScope scope) async {
     ));
   }
   if (id == null) return false;
-  try {
-    final all = await VoterData.households(VoterScope.booth(house.partId));
-    final made = all.where((h) => h.id == id).firstOrNull;
-    if (made != null && context.mounted) await FamilyScreen.open(context, scope, made);
-  } catch (_) {
-    // It is saved; the list shows it.
-  }
+  // If it cannot be opened now, it is saved and the list shows it.
+  if (context.mounted) await openFamilyById(context, partId: house.partId, familyId: id);
   return true;
+}
+
+/// Opens a family known only by its id. False if it is not there any more.
+Future<bool> openFamilyById(BuildContext context, {required String partId, required String familyId}) async {
+  try {
+    final scope = VoterScope.booth(partId);
+    final all = await VoterData.households(scope);
+    final house = all.where((h) => h.id == familyId).firstOrNull;
+    if (house == null || !context.mounted) return false;
+    await FamilyScreen.open(context, scope, house);
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 class _NewHouseSheet extends StatefulWidget {

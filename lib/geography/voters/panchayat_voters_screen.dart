@@ -9,9 +9,8 @@ import '../geo_repository.dart';
 import '../geo_ui.dart';
 import 'branch_data.dart';
 import 'branch_links_screen.dart';
-import 'crowded_houses_screen.dart';
-import 'duplicate_voters_screen.dart';
 import 'roll_upload_screen.dart';
+import 'roll_checks.dart';
 import 'voter_data.dart';
 import 'voter_list_screen.dart';
 import 'voter_widgets.dart';
@@ -171,25 +170,7 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
                         )),
                         if (widget.localBodyId != null) ...[
                           const SizedBox(height: 10),
-                          reveal(_CheckCard(
-                            icon: Icons.people_alt_outlined,
-                            title: 'Possible duplicates',
-                            subtitle: 'Same name, relative and age listed twice',
-                            onTap: () => _push(DuplicateVotersScreen(
-                              localBodyId: widget.localBodyId,
-                              name: widget.name,
-                            )),
-                          )),
-                          const SizedBox(height: 10),
-                          reveal(_CheckCard(
-                            icon: Icons.holiday_village_outlined,
-                            title: 'Crowded houses',
-                            subtitle: 'Many voters on one house number',
-                            onTap: () => _push(CrowdedHousesScreen(
-                              localBodyId: widget.localBodyId,
-                              name: widget.name,
-                            )),
-                          )),
+                          reveal(RollChecks(localBodyId: widget.localBodyId, name: widget.name, onOpen: _push)),
                         ],
                       ],
                       const SizedBox(height: 22),
@@ -1059,61 +1040,6 @@ class _AddVotersCard extends StatelessWidget {
           ),
           const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
         ],
-      ),
-    );
-  }
-}
-
-
-/// A roll check to open: possible duplicates, crowded houses.
-class _CheckCard extends StatelessWidget {
-  const _CheckCard({required this.icon, required this.title, required this.subtitle, required this.onTap});
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: OrgColors.cardTop,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: OrgColors.line),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: OrgColors.warning.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(icon, color: OrgColors.warning, size: 19),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
-                        style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
-                    Text(subtitle, style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
-            ],
-          ),
-        ),
       ),
     );
   }

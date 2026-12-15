@@ -10,7 +10,9 @@ import '../../organisation/widgets/page_header.dart';
 import '../geo_repository.dart';
 import 'branch_data.dart';
 import 'branch_links_screen.dart';
+import 'life_events_screen.dart';
 import 'panchayat_voters_screen.dart' show BranchVotersCard, LinkHousesCard, PanchayatVotersScreen, VoterRing;
+import 'roll_checks.dart';
 import 'roll_upload_screen.dart';
 import 'state_voters_view.dart';
 import 'voter_admins_screen.dart';
@@ -42,6 +44,7 @@ class _VotersTabState extends State<VotersTab> {
   List<BoothOverview>? _booths;
   List<RecentUpdate> _recent = const [];
   List<BranchSlice> _slices = const [];
+  List<LifeEvent> _events = const [];
   bool _failed = false;
 
   VoterAccess get _access => GeoRepository.instance.voterAccess;
@@ -66,6 +69,7 @@ class _VotersTabState extends State<VotersTab> {
         VoterOverviewData.booths(),
         VoterOverviewData.recent(limit: 8),
         if (_access.byBranch) BranchLinks.overview(null) else Future.value(const <BranchSlice>[]),
+        LifeEvent.load().catchError((Object _) => const <LifeEvent>[]),
       ]);
       if (!mounted) return;
       final booths = r[0] as List<BoothOverview>;
@@ -73,6 +77,7 @@ class _VotersTabState extends State<VotersTab> {
         _booths = booths;
         _recent = r[1] as List<RecentUpdate>;
         _slices = r[2] as List<BranchSlice>;
+        _events = r[3] as List<LifeEvent>;
         _failed = false;
       });
     } catch (_) {
@@ -239,6 +244,10 @@ class _VotersTabState extends State<VotersTab> {
                     ),
                   )
                 else ...[
+                  if (booths.isNotEmpty) ...[
+                    reveal(LifeEventsCard(events: _events, onTap: () => _push(const LifeEventsScreen()))),
+                    const SizedBox(height: 18),
+                  ],
                   if (_access.byBranch) ...[
                     if (_access.adminBranches.isNotEmpty) ...[
                       reveal(MyVoterAdminNote(branches: _access.adminBranches)),
@@ -268,6 +277,16 @@ class _VotersTabState extends State<VotersTab> {
                   if (!_branchOnly) ...[
                     const SizedBox(height: 8),
                     reveal(_AddVotersTile(onTap: () => _push(const RollUploadScreen()))),
+                  ],
+                  if (booths.isNotEmpty && (_access.byBranch || GeoRepository.instance.roles.isNotEmpty)) ...[
+                    const SizedBox(height: 22),
+                    reveal(const OrgSectionTitle('Check the roll')),
+                    const SizedBox(height: 10),
+                    reveal(RollChecks(
+                      localBodyId: null,
+                      name: _access.unitName ?? [for (final b in _access.adminBranches) tr(b.name)].join(' · '),
+                      onOpen: _push,
+                    )),
                   ],
                   const SizedBox(height: 22),
                   reveal(const OrgSectionTitle('Latest updates')),

@@ -4,14 +4,19 @@ import 'package:flutter/material.dart' as m show Text;
 import '../../backend/backend.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
+import '../../organisation/widgets/top_toast.dart';
 import '../geo_ui.dart';
+import 'family_screens.dart' show familyErrorText;
+import 'suspicious_votes.dart' show FlagStage;
 import 'voter_data.dart';
 import 'voter_list_screen.dart';
+import 'voter_widgets.dart';
 
-// Possible duplicate voters (rpc voter_duplicates): the same voter ID twice,
+// Possible duplicate voters (rpc voter_duplicate_list): the same voter ID twice,
 // or the same name + relative's name + gender with ages a year apart at
 // most. Only suggestions: two people can share a name, so each one is
-// checked on the ground before anything is filed.
+// checked on the ground before anything is filed. "Different people" takes a
+// pair off the list; "Same person" sends the extra entry to Suspicious votes.
 
 enum DupReason { epic, sameHouse, name }
 
@@ -28,7 +33,8 @@ class DupVoter {
         relationMl = '${r['relation_name_ml'] ?? ''}',
         house = '${r['house_raw'] ?? ''}',
         age = (r['age'] as num?)?.toInt(),
-        gender = r['gender'] as String?;
+        gender = r['gender'] as String?,
+        flag = r['flag'] == null ? null : FlagStage.parse(r['flag']);
 
   final String id;
   final String partId;
@@ -43,6 +49,9 @@ class DupVoter {
   final int? age;
   final String? gender;
 
+  /// Where the report on this entry stands, if there is one.
+  final FlagStage? flag;
+
   String get relationLabel => switch (relationType) {
         'father' => 'Father',
         'mother' => 'Mother',
@@ -53,28 +62,57 @@ class DupVoter {
 }
 
 class DupGroup {
-  DupGroup(this.number, this.reason, this.voters);
+  DupGroup.fromJson(Map<String, dynamic> r)
+      : number = (r['group_no'] as num).toInt(),
+        reason = r['reason'] == 'epic'
+            ? DupReason.epic
+            : (r['same_house'] == true ? DupReason.sameHouse : DupReason.name),
+        voters = [for (final v in r['voters'] as List) DupVoter.fromRow((v as Map).cast<String, dynamic>())],
+        checkId = r['check_id'] as String?,
+        note = r['note'] as String? ?? '',
+        checkedBy = r['checked_by'] as String?,
+        checkedAt = DateTime.tryParse(r['checked_at'] as String? ?? '')?.toLocal();
 
   final int number;
   final DupReason reason;
   final List<DupVoter> voters;
+
+  /// The decision, once someone made one.
+  final String? checkId;
+  final String note;
+  final String? checkedBy;
+  final DateTime? checkedAt;
 }
 
-Future<List<DupGroup>> loadDuplicateVoters(String? localBodyId) async {
-  final rows = await Backend.db.rpc('voter_duplicates', params: {
-    if (localBodyId != null) 'p_local_body_id': localBodyId,
-  }) as List<dynamic>;
-  final groups = <int, DupGroup>{};
-  for (final raw in rows) {
-    final r = Map<String, dynamic>.from(raw as Map);
-    final n = (r['group_no'] as num).toInt();
-    final reason = r['reason'] == 'epic'
-        ? DupReason.epic
-        : (r['same_house'] == true ? DupReason.sameHouse : DupReason.name);
-    groups.putIfAbsent(n, () => DupGroup(n, reason, [])).voters.add(DupVoter.fromRow(r));
-  }
-  return groups.values.toList()..sort((a, b) => a.number.compareTo(b.number));
+enum DupShow {
+  check('check', 'To check'),
+  same('same', 'Same person'),
+  different('different', 'Different people');
+
+  const DupShow(this.db, this.label);
+
+  final String db;
+  final String label;
 }
+
+class DupList {
+  DupList.fromJson(Map<String, dynamic> r)
+      : counts = {
+          DupShow.check: (r['to_check'] as num?)?.toInt() ?? 0,
+          DupShow.same: (r['same'] as num?)?.toInt() ?? 0,
+          DupShow.different: (r['different'] as num?)?.toInt() ?? 0,
+        },
+        groups = [
+          for (final g in r['groups'] as List? ?? const []) DupGroup.fromJson((g as Map).cast<String, dynamic>()),
+        ];
+
+  final Map<DupShow, int> counts;
+  final List<DupGroup> groups;
+}
+
+Future<DupList> loadDuplicateVoters(String? localBodyId, DupShow show) async => DupList.fromJson(
+    (await Backend.db.rpc('voter_duplicate_list', params: {'p_local_body_id': localBodyId, 'p_show': show.db}) as Map)
+        .cast<String, dynamic>());
 
 class DuplicateVotersScreen extends StatefulWidget {
   const DuplicateVotersScreen({super.key, this.localBodyId, required this.name});
@@ -87,8 +125,10 @@ class DuplicateVotersScreen extends StatefulWidget {
 }
 
 class _DuplicateVotersScreenState extends State<DuplicateVotersScreen> {
-  List<DupGroup>? _groups;
+  DupList? _list;
+  DupShow _show = DupShow.check;
   bool _failed = false;
+  bool _busy = false;
 
   @override
   void initState() {
@@ -97,19 +137,69 @@ class _DuplicateVotersScreenState extends State<DuplicateVotersScreen> {
   }
 
   Future<void> _load() async {
+    final show = _show;
     setState(() => _failed = false);
     try {
-      final g = await loadDuplicateVoters(widget.localBodyId);
-      if (mounted) setState(() => _groups = g);
+      final g = await loadDuplicateVoters(widget.localBodyId, show);
+      if (mounted && show == _show) setState(() => _list = g);
     } catch (e) {
-      debugPrint('voter_duplicates: $e');
+      debugPrint('voter_duplicate_list: $e');
       if (mounted) setState(() => _failed = true);
     }
   }
 
+  void _pick(DupShow s) {
+    if (s == _show) return;
+    setState(() {
+      _show = s;
+      _list = null;
+    });
+    _load();
+  }
+
+  Future<void> _run(Future<void> Function() action, String done) async {
+    setState(() => _busy = true);
+    try {
+      await action();
+      if (mounted) showOrgSnack(context, done, kind: ToastKind.success);
+      await _load();
+    } catch (e) {
+      if (mounted) showOrgSnack(context, familyErrorText(e), kind: ToastKind.error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _different(DupGroup g) => _run(
+        () => Backend.db.rpc('voter_duplicate_check', params: {
+          'p_voter_ids': [for (final v in g.voters) v.id],
+          'p_verdict': 'different',
+        }),
+        'Saved. They are off the list.',
+      );
+
+  Future<void> _same(DupGroup g) async {
+    final keep = await showOrgSheet<String>(context, _KeepSheet(group: g));
+    if (keep == null || !mounted) return;
+    await _run(
+      () => Backend.db.rpc('voter_duplicate_check', params: {
+        'p_voter_ids': [for (final v in g.voters) v.id],
+        'p_verdict': 'same',
+        'p_remove': [for (final v in g.voters) if (v.id != keep) v.id],
+      }),
+      'Saved. The extra entry is in Suspicious votes, to check.',
+    );
+  }
+
+  Future<void> _again(DupGroup g) => _run(
+        () => Backend.db.rpc('voter_duplicate_undo', params: {'p_check_id': g.checkId}),
+        'Back on the list to check.',
+      );
+
   @override
   Widget build(BuildContext context) {
-    final groups = _groups;
+    final list = _list;
+    final groups = list?.groups;
     final sure = groups?.where((g) => g.reason == DupReason.epic).length ?? 0;
     return GeoPage(
       title: 'Possible duplicates',
@@ -140,6 +230,19 @@ class _DuplicateVotersScreenState extends State<DuplicateVotersScreen> {
           ),
         ),
         const SizedBox(height: 14),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final s in DupShow.values)
+              SoftChip(
+                label: list == null ? tr(s.label) : '${tr(s.label)} (${list.counts[s]})',
+                selected: _show == s,
+                onTap: () => _pick(s),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
         if (groups == null && !_failed)
           const Padding(
             padding: EdgeInsets.only(top: 50),
@@ -152,12 +255,17 @@ class _DuplicateVotersScreenState extends State<DuplicateVotersScreen> {
                 icon: Icons.cloud_off_rounded, message: 'Could not load. Tap to try again.'),
           )
         else if (groups!.isEmpty)
-          const OrgCard(
+          OrgCard(
             child: EmptyHint(
-                icon: Icons.verified_rounded, message: 'No possible duplicates found in this roll.'),
+                icon: Icons.verified_rounded,
+                message: _show != DupShow.check
+                    ? 'Nothing here.'
+                    : (list!.counts[DupShow.same]! + list.counts[DupShow.different]! > 0
+                        ? 'All possible duplicates are checked.'
+                        : 'No possible duplicates found in this roll.')),
           )
         else ...[
-          Row(
+          if (_show == DupShow.check) Row(
             children: [
               _Count(value: groups.length, label: 'to check', color: OrgColors.warning),
               const SizedBox(width: 10),
@@ -174,7 +282,12 @@ class _DuplicateVotersScreenState extends State<DuplicateVotersScreen> {
           for (final g in groups)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: _GroupCard(group: g),
+              child: _GroupCard(
+                group: g,
+                onDifferent: _busy || _show != DupShow.check ? null : () => _different(g),
+                onSame: _busy || _show != DupShow.check ? null : () => _same(g),
+                onAgain: _busy || g.checkId == null ? null : () => _again(g),
+              ),
             ),
         ],
       ],
@@ -234,10 +347,46 @@ class _Count extends StatelessWidget {
       );
 }
 
-class _GroupCard extends StatelessWidget {
-  const _GroupCard({required this.group});
+/// Which of the entries is the right one? The others go to the check list.
+class _KeepSheet extends StatelessWidget {
+  const _KeepSheet({required this.group});
 
   final DupGroup group;
+
+  @override
+  Widget build(BuildContext context) => OrgSheet(
+        title: 'Which entry is correct?',
+        subtitle: 'The house where they really live. The other entry goes to the list to check.',
+        children: [
+          for (final v in group.voters)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: OrgCard(
+                onTap: () => Navigator.of(context).pop(v.id),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    m.Text('${v.nameMl}${v.age == null ? '' : ' · ${v.age}'}',
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                    if (v.house.isNotEmpty)
+                      m.Text(v.house, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+                    m.Text([tr('Booth ${v.partNumber} · Serial ${v.serial}'), if (v.epic.isNotEmpty) v.epic].join(' · '),
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      );
+}
+
+class _GroupCard extends StatelessWidget {
+  const _GroupCard({required this.group, this.onDifferent, this.onSame, this.onAgain});
+
+  final DupGroup group;
+  final VoidCallback? onDifferent;
+  final VoidCallback? onSame;
+  final VoidCallback? onAgain;
 
   @override
   Widget build(BuildContext context) {
@@ -280,6 +429,44 @@ class _GroupCard extends StatelessWidget {
                       if (i > 0) const Divider(height: 1, color: OrgColors.line),
                       _VoterRow(voter: v),
                     ],
+                    if (group.checkId == null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, bottom: 8),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: onDifferent,
+                                style: orgOutlinedButton,
+                                child: const FittedBox(child: Text('Different people')),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: FilledButton(
+                                onPressed: onSame,
+                                style: orgFilledButton,
+                                child: const FittedBox(child: Text('Same person')),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      Row(
+                        children: [
+                          Expanded(
+                            child: m.Text(
+                              [
+                                if (group.checkedBy != null) tr('Checked by ${group.checkedBy}'),
+                                if (group.checkedAt != null) tr(voterDay(group.checkedAt!)),
+                              ].join(' · '),
+                              style: const TextStyle(color: OrgColors.muted, fontSize: 12),
+                            ),
+                          ),
+                          TextButton(onPressed: onAgain, child: const Text('Check again')),
+                        ],
+                      ),
                   ],
                 ),
               ),
@@ -345,6 +532,10 @@ class _VoterRow extends StatelessWidget {
                     ].join(' · '),
                     style: const TextStyle(color: OrgColors.text, fontSize: 12, fontWeight: FontWeight.w600),
                   ),
+                  if (v.flag != null) ...[
+                    const SizedBox(height: 4),
+                    TextPill(text: v.flag!.label, color: v.flag!.color),
+                  ],
                 ],
               ),
             ),

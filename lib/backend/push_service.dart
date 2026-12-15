@@ -10,6 +10,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../chat/chat_screen.dart';
 import '../geography/geo_repository.dart';
+import '../geography/voters/life_events_screen.dart' show openLifeEvents;
 import '../media/media_area_screen.dart' show openMediaArea;
 import '../media/media_feed_screen.dart' show openMediaFeed;
 import '../media/media_store.dart' show MediaStore;
@@ -259,6 +260,8 @@ class PushService {
         openMediaFeed(context);
       case 'media_admin':
         unawaited(MediaStore.instance.load());
+      case 'voter_events':
+        openLifeEvents(context);
       case 'voter_admin':
         unawaited(GeoRepository.instance.load().catchError((_) {}));
       case 'media_removed':
