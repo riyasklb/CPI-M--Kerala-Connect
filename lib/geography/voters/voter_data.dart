@@ -58,6 +58,7 @@ enum VoterStatus {
   abroad('abroad', 'Abroad', Icons.flight_takeoff_rounded),
   away('away', 'Elsewhere in India', Icons.train_rounded),
   shifted('shifted', 'Shifted for good', Icons.moving_rounded),
+  married('married', 'Moved after marriage', Icons.favorite_border_rounded),
   died('died', 'Died', Icons.do_not_disturb_on_outlined),
   duplicate('duplicate', 'Duplicate entry', Icons.copy_all_rounded);
 
@@ -68,9 +69,73 @@ enum VoterStatus {
   final IconData icon;
 
   /// Cannot vote from this booth: shown greyed out.
-  bool get gone => this == died || this == duplicate || this == shifted;
+  bool get gone => this == died || this == duplicate || this == shifted || this == married;
+
+  /// Lives somewhere else: a place can be noted.
+  bool get hasPlace => this == abroad || this == away || this == shifted || this == married;
+
+  /// Still votes here, so it matters whether they will come.
+  bool get mayCome => this == abroad || this == away;
 
   static VoterStatus? parse(Object? v) => values.where((s) => s.db == v).firstOrNull;
+}
+
+/// Someone away from home: will they come to vote?
+enum VotePlan {
+  coming('coming', 'Coming to vote'),
+  notComing('not_coming', 'Not coming'),
+  notSure('not_sure', 'Not sure');
+
+  const VotePlan(this.db, this.label);
+
+  final String db;
+  final String label;
+
+  static VotePlan? parse(Object? v) => values.where((s) => s.db == v).firstOrNull;
+}
+
+/// "2026-03-01" for the database.
+String? dbDate(DateTime? d) => d == null
+    ? null
+    : '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// The dates and places behind a voter's life: since when and where they
+/// moved, when they died, birthday and wedding.
+class VoterLife {
+  const VoterLife({this.statusOn, this.statusPlace = '', this.votePlan, this.bornOn, this.weddingOn});
+
+  VoterLife.fromRow(Map<String, dynamic> r)
+      : statusOn = DateTime.tryParse(r['status_on'] as String? ?? ''),
+        statusPlace = r['status_place'] as String? ?? '',
+        votePlan = VotePlan.parse(r['vote_plan']),
+        bornOn = DateTime.tryParse(r['born_on'] as String? ?? ''),
+        weddingOn = DateTime.tryParse(r['wedding_on'] as String? ?? '');
+
+  final DateTime? statusOn;
+  final String statusPlace;
+  final VotePlan? votePlan;
+  final DateTime? bornOn;
+  final DateTime? weddingOn;
+
+  Map<String, dynamic> get params => {
+        'status_on': dbDate(statusOn),
+        'status_place': statusPlace.trim(),
+        'vote_plan': votePlan?.db,
+        'born_on': dbDate(bornOn),
+        'wedding_on': dbDate(weddingOn),
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      other is VoterLife &&
+      other.statusOn == statusOn &&
+      other.statusPlace.trim() == statusPlace.trim() &&
+      other.votePlan == votePlan &&
+      other.bornOn == bornOn &&
+      other.weddingOn == weddingOn;
+
+  @override
+  int get hashCode => Object.hash(statusOn, statusPlace.trim(), votePlan, bornOn, weddingOn);
 }
 
 /// Practical help for polling day and the roll.
@@ -214,6 +279,7 @@ class Voter {
         updatedAt = DateTime.tryParse(r['updated_at'] as String? ?? '')?.toLocal(),
         updatedBy = r['updated_by_name'] as String?,
         branchName = r['branch_name'] as String?,
+        life = VoterLife.fromRow(r),
         total = _i(r['total_count']);
 
   Voter._copy(
@@ -224,6 +290,7 @@ class Voter {
     required this.phone,
     required this.employment,
     required this.remark,
+    required this.life,
     required this.updatedAt,
     required this.updatedBy,
   })  : id = v.id,
@@ -254,6 +321,7 @@ class Voter {
         phone: u.phone.isEmpty ? null : u.phone,
         employment: u.employment.isEmpty ? null : u.employment,
         remark: u.remark,
+        life: u.life,
         updatedAt: u.isEmpty ? null : DateTime.now(),
         updatedBy: u.isEmpty ? null : by,
       );
@@ -287,6 +355,7 @@ class Voter {
   final String? phone;
   final String? employment;
   final String remark;
+  final VoterLife life;
   final DateTime? updatedAt;
   final String? updatedBy;
 
@@ -303,6 +372,7 @@ class Voter {
         phone: phone ?? '',
         employment: employment ?? '',
         remark: remark,
+        life: life,
       );
 
   String get relationLabel => switch (relationType) {
@@ -337,6 +407,7 @@ class VoterUpdate {
     this.phone = '',
     this.employment = '',
     this.remark = '',
+    this.life = const VoterLife(),
   });
 
   final VoterLeaning? leaning;
@@ -345,8 +416,11 @@ class VoterUpdate {
   final String phone;
   final String employment;
   final String remark;
+  final VoterLife life;
 
   bool get isEmpty =>
+      life.bornOn == null &&
+      life.weddingOn == null &&
       leaning == null &&
       status == null &&
       needs.isEmpty &&
@@ -363,10 +437,11 @@ class VoterUpdate {
       other.needs.containsAll(needs) &&
       other.phone.trim() == phone.trim() &&
       other.employment.trim() == employment.trim() &&
-      other.remark.trim() == remark.trim();
+      other.remark.trim() == remark.trim() &&
+      other.life == life;
 
   @override
-  int get hashCode => Object.hash(leaning, status, needs.length, phone.trim(), employment.trim(), remark.trim());
+  int get hashCode => Object.hash(leaning, status, needs.length, phone.trim(), employment.trim(), remark.trim(), life);
 }
 
 class VoterHousehold {
@@ -393,7 +468,9 @@ class VoterHousehold {
         tharavadId = r['tharavad_id'] as String?,
         tharavadName = r['tharavad_name'] as String?,
         keyName = r['key_name'] as String?,
-        influencerCount = _i(r['influencer_count']);
+        influencerCount = _i(r['influencer_count']),
+        others = _i(r['others']),
+        maybeOnRoll = _i(r['maybe_on_roll']);
 
   final String id;
   final String partId;
@@ -430,7 +507,13 @@ class VoterHousehold {
   /// People recorded as able to influence this family.
   final int influencerCount;
 
-  bool get allUpdated => updated >= members;
+  /// People added by hand who are not on the roll.
+  final int others;
+
+  /// How many of them may have come on the roll since.
+  final int maybeOnRoll;
+
+  bool get allUpdated => members > 0 && updated >= members;
 
   /// Grouped by our side, not guessed from the roll.
   bool get isChecked => !isGuess;
@@ -579,6 +662,7 @@ class VoterData {
         'p_phone': u.phone.trim(),
         'p_employment': u.employment.trim(),
         'p_remark': u.remark.trim(),
+        'p_life': u.life.params,
       });
 }
 

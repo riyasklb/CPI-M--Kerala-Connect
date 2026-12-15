@@ -171,7 +171,16 @@ class VoterTile extends StatelessWidget {
     );
     final badges = <Widget>[
       if (v.leaning != null) LeaningPill(v.leaning!),
-      if (v.status != null) IconPill(icon: v.status!.icon, text: v.status!.label, color: OrgColors.warning),
+      if (v.status != null)
+        IconPill(
+          icon: v.status!.icon,
+          text: [
+            v.status!.label,
+            if (v.life.statusPlace.isNotEmpty) v.life.statusPlace,
+            if (v.life.votePlan != null) v.life.votePlan!.label,
+          ].join(' · '),
+          color: OrgColors.warning,
+        ),
       if (v.isOverseas && v.status == null)
         const IconPill(icon: Icons.public_rounded, text: 'Overseas list', color: OrgColors.info),
       for (final n in v.needs) _NeedIcon(n),

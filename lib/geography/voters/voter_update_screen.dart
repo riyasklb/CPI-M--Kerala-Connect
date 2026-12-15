@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../geo_ui.dart';
+import 'life_fields.dart';
 import 'voter_data.dart';
 import 'voter_widgets.dart';
 
@@ -51,6 +52,11 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
   final _phone = TextEditingController();
   final _job = TextEditingController();
   final _remark = TextEditingController();
+  final _place = TextEditingController();
+  DateTime? _statusOn;
+  VotePlan? _plan;
+  DateTime? _bornOn;
+  DateTime? _weddingOn;
   VoterLeaning? _leaning;
   VoterStatus? _status;
   Set<VoterNeed> _needs = {};
@@ -67,6 +73,13 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
         phone: _phone.text,
         employment: _job.text,
         remark: _remark.text,
+        life: VoterLife(
+          statusOn: _status == null || _status == VoterStatus.duplicate ? null : _statusOn,
+          statusPlace: _status?.hasPlace ?? false ? _place.text : '',
+          votePlan: _status?.mayCome ?? false ? _plan : null,
+          bornOn: _bornOn,
+          weddingOn: _weddingOn,
+        ),
       );
 
   bool get _dirty => _draft != _v.update;
@@ -75,7 +88,7 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
   void initState() {
     super.initState();
     _fill();
-    for (final c in [_phone, _job, _remark]) {
+    for (final c in [_phone, _job, _remark, _place]) {
       c.addListener(() => setState(() {}));
     }
   }
@@ -86,6 +99,7 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
     _phone.dispose();
     _job.dispose();
     _remark.dispose();
+    _place.dispose();
     super.dispose();
   }
 
@@ -97,6 +111,24 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
     _phone.text = u.phone;
     _job.text = u.employment;
     _remark.text = u.remark;
+    _place.text = u.life.statusPlace;
+    _statusOn = u.life.statusOn;
+    _plan = u.life.votePlan;
+    _bornOn = u.life.bornOn;
+    _weddingOn = u.life.weddingOn;
+  }
+
+  /// A different answer to "Where is the voter now?": the old date and
+  /// place no longer fit.
+  void _setStatus(VoterStatus? s) {
+    if (s == _status) return;
+    final back = s == _v.status;
+    setState(() {
+      _status = s;
+      _statusOn = back ? _v.life.statusOn : null;
+      _plan = back ? _v.life.votePlan : null;
+    });
+    _place.text = back ? _v.life.statusPlace : '';
   }
 
   String? _phoneProblem(String text) {
@@ -265,7 +297,7 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
                   label: 'Living here',
                   icon: Icons.home_outlined,
                   selected: _status == null,
-                  onTap: () => setState(() => _status = null),
+                  onTap: () => _setStatus(null),
                 ),
                 for (final s in VoterStatus.values)
                   SoftChip(
@@ -273,10 +305,19 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
                     icon: s.icon,
                     color: OrgColors.warning,
                     selected: _status == s,
-                    onTap: () => setState(() => _status = s),
+                    onTap: () => _setStatus(s),
                   ),
               ],
             ),
+            if (_status != null && _status != VoterStatus.duplicate)
+              StatusDetails(
+                status: _status!,
+                on: _statusOn,
+                onDate: (d) => setState(() => _statusOn = d),
+                place: _place,
+                plan: _plan,
+                onPlan: (p) => setState(() => _plan = p),
+              ),
             const SmallHeading('Needs'),
             Wrap(
               spacing: 8,
@@ -328,6 +369,22 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
                   ),
               ],
             ),
+            const SmallHeading('Birthday and wedding (optional)'),
+            DateField(
+              label: 'Date of birth',
+              icon: Icons.cake_outlined,
+              value: _bornOn,
+              start: DateTime(DateTime.now().year - (_v.age ?? 40)),
+              onChanged: (d) => setState(() => _bornOn = d),
+            ),
+            const SizedBox(height: 10),
+            DateField(
+              label: 'Wedding day',
+              icon: Icons.celebration_outlined,
+              value: _weddingOn,
+              future: true,
+              onChanged: (d) => setState(() => _weddingOn = d),
+            ),
             const SmallHeading('Remark'),
             TextField(
               controller: _remark,
@@ -351,7 +408,12 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
                             _leaning = null;
                             _status = null;
                             _needs = {};
+                            _statusOn = null;
+                            _plan = null;
+                            _bornOn = null;
+                            _weddingOn = null;
                           });
+                          _place.clear();
                           _phone.clear();
                           _job.clear();
                           _remark.clear();

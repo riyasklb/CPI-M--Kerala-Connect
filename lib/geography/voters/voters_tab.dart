@@ -13,6 +13,7 @@ import 'branch_links_screen.dart';
 import 'panchayat_voters_screen.dart' show BranchVotersCard, LinkHousesCard, PanchayatVotersScreen, VoterRing;
 import 'roll_upload_screen.dart';
 import 'state_voters_view.dart';
+import 'voter_admins_screen.dart';
 import 'voter_data.dart';
 import 'voter_field_map.dart';
 import 'voter_list_screen.dart';
@@ -24,7 +25,8 @@ import 'voter_widgets.dart';
 /// committee work on the Party tab.
 ///
 /// For a committee secretary: their branches first, with how far each has
-/// got, and (local secretaries and above) linking houses to branches.
+/// got, (local secretaries and above) linking houses to branches, and
+/// choosing voter admins. A voter admin sees the branches chosen for them.
 /// For an area admin, one simple path: numbers and "Find a voter", then
 /// their panchayats (tap one for its booths or wards, then the voters),
 /// one "Add voters" button, and the latest house-visit updates.
@@ -44,8 +46,10 @@ class _VotersTabState extends State<VotersTab> {
 
   VoterAccess get _access => GeoRepository.instance.voterAccess;
 
-  /// A branch secretary with no wider voter role: their branch is all there is.
-  bool get _branchOnly => _access.level == 'branch' && GeoRepository.instance.roles.isEmpty;
+  /// A branch secretary, or a voter admin chosen for some branches, with no
+  /// wider voter role: those branches are all there is.
+  bool get _branchOnly =>
+      _access.byBranch && (_access.level ?? 'branch') == 'branch' && GeoRepository.instance.roles.isEmpty;
 
   bool get _isOffice => OrgRepository.instance.isStateOffice(OrgSession.instance.memberId);
 
@@ -61,7 +65,7 @@ class _VotersTabState extends State<VotersTab> {
       final r = await Future.wait([
         VoterOverviewData.booths(),
         VoterOverviewData.recent(limit: 8),
-        if (_access.secretary) BranchLinks.overview(null) else Future.value(const <BranchSlice>[]),
+        if (_access.byBranch) BranchLinks.overview(null) else Future.value(const <BranchSlice>[]),
       ]);
       if (!mounted) return;
       final booths = r[0] as List<BoothOverview>;
@@ -167,6 +171,7 @@ class _VotersTabState extends State<VotersTab> {
                 : 'Your local secretary links houses to your branch. Its voters will show here.',
           ),
         )),
+        const SizedBox(height: 10),
       ];
     }
     final branches = BranchTotals.of(_slices);
@@ -208,7 +213,10 @@ class _VotersTabState extends State<VotersTab> {
         children: [
           OrgPageHeader(
             title: 'Voters',
-            subtitle: _access.unitName ?? 'Your panchayats and house visits',
+            subtitle: _access.unitName ??
+                (_access.adminBranches.isEmpty
+                    ? 'Your panchayats and house visits'
+                    : [for (final b in _access.adminBranches) tr(b.name)].join(' · ')),
             icon: Icons.how_to_vote_rounded,
             bottom: _HeaderBottom(t: booths == null ? null : t, onFind: _findVoter),
           ),
@@ -231,14 +239,20 @@ class _VotersTabState extends State<VotersTab> {
                     ),
                   )
                 else ...[
-                  if (_access.secretary) ...[
-                    reveal(OrgSectionTitle(_branchOnly ? 'Your branch' : 'Your branches')),
+                  if (_access.byBranch) ...[
+                    if (_access.adminBranches.isNotEmpty) ...[
+                      reveal(MyVoterAdminNote(branches: _access.adminBranches)),
+                      const SizedBox(height: 18),
+                    ],
+                    reveal(OrgSectionTitle(
+                        _branchOnly && BranchTotals.of(_slices).length < 2 ? 'Your branch' : 'Your branches')),
                     const SizedBox(height: 10),
                     ..._branchCards(reveal),
-                    const SizedBox(height: 12),
+                    if (_access.secretary) reveal(VoterAdminsCard(onTap: () => _push(const VoterAdminsScreen()))),
+                    const SizedBox(height: 22),
                   ],
-                  if (!_branchOnly && (!_access.secretary || _areas(booths).isNotEmpty)) ...[
-                    reveal(OrgSectionTitle(_access.secretary ? 'By panchayat and booth' : 'Your panchayats')),
+                  if (!_branchOnly && (!_access.byBranch || _areas(booths).isNotEmpty)) ...[
+                    reveal(OrgSectionTitle(_access.byBranch ? 'By panchayat and booth' : 'Your panchayats')),
                     const SizedBox(height: 10),
                   ],
                   if (!_branchOnly) for (final a in _areas(booths))
@@ -246,7 +260,7 @@ class _VotersTabState extends State<VotersTab> {
                       padding: const EdgeInsets.only(bottom: 10),
                       child: reveal(_AreaCard(area: a, onTap: () => _openArea(a))),
                     ),
-                  if (_areas(booths).isEmpty && !_access.secretary)
+                  if (_areas(booths).isEmpty && !_access.byBranch)
                     reveal(const EmptyHint(
                       icon: Icons.how_to_vote_outlined,
                       message: 'No areas are assigned to you yet. The State office assigns them.',

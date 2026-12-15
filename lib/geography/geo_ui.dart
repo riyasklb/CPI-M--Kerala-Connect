@@ -128,6 +128,11 @@ String geoErrorText(Object error) {
     'This booth is already loaded. Ask the committee above to link its houses to your branches.',
     'A newer roll is already loaded for this booth. This older one was not added.',
     'Only the branch or local secretary, or a voter admin, can change this voter.',
+    'You can choose voter admins only for your own branches.',
+    'Choose an active member from your own area.',
+    'You already look after these voters.',
+    'Only the branch or local secretary, or a voter admin, can change this family.',
+    'That date is in the future.',
   ]) {
     if (text.contains(own)) return own;
   }

@@ -6,7 +6,9 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../geo_ui.dart';
+import 'branch_data.dart';
 import 'family_circle.dart';
+import 'family_people.dart';
 import 'voter_data.dart';
 import 'voter_update_screen.dart';
 import 'voter_widgets.dart';
@@ -76,6 +78,9 @@ class FamilyScreen extends StatefulWidget {
 
 class _FamilyScreenState extends State<FamilyScreen> {
   List<Voter>? _members;
+
+  /// Children and others who are not on the roll.
+  List<FamilyPerson> _others = const [];
   bool _changed = false;
   bool _busy = false;
 
@@ -95,8 +100,15 @@ class _FamilyScreenState extends State<FamilyScreen> {
 
   Future<void> _load() async {
     try {
-      final list = await VoterData.list(_booth, VoterFilter(householdId: widget.house.id));
-      if (mounted) setState(() => _members = list);
+      final r = await Future.wait([
+        VoterData.list(_booth, VoterFilter(householdId: widget.house.id)),
+        FamilyPerson.load(widget.house.id).catchError((Object _) => const <FamilyPerson>[]),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _members = r[0] as List<Voter>;
+        _others = r[1] as List<FamilyPerson>;
+      });
     } catch (_) {
       if (mounted) setState(() => _members = const []);
     }
@@ -183,6 +195,32 @@ class _FamilyScreenState extends State<FamilyScreen> {
         ids.length == 1 ? 'Added to this family.' : '${ids.length} people added to this family.');
   }
 
+  /// Someone not on the roll: add, or change.
+  Future<void> _editOther([FamilyPerson? p]) async {
+    final done = await Navigator.of(context).push<String>(MaterialPageRoute(
+      builder: (_) => FamilyPersonScreen.member(
+        familyId: widget.house.id,
+        voters: _members ?? const [],
+        person: p,
+      ),
+    ));
+    if (done == null || !mounted) return;
+    _changed = true;
+    setState(() {
+      _checked = true;
+      _checkedBy ??= tr('you');
+    });
+    showOrgSnack(context, 'Saved.');
+    await _load();
+    // The last person of a house with no voters was removed: it is gone.
+    if (mounted && _others.isEmpty && (_members?.isEmpty ?? false)) Navigator.of(context).pop(true);
+  }
+
+  Future<void> _answer(FamilyPerson p, bool same) => _run(
+        () => FamilyPerson.answerMatch(p.id, same: same),
+        same ? 'Joined with the voter on the roll.' : 'Saved.',
+      );
+
   Future<void> _memberActions(Voter v) async {
     final action = await showOrgSheet<String>(
       context,
@@ -243,6 +281,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
     final m = _members;
     final done = m?.where((v) => v.isUpdated).length ?? 0;
     final firstOpen = m == null ? -1 : m.indexWhere((v) => !v.isUpdated);
+    final noVoters = m == null ? widget.house.members == 0 : m.isEmpty;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -288,15 +327,17 @@ class _FamilyScreenState extends State<FamilyScreen> {
                             style: const TextStyle(color: OrgColors.text, fontSize: 12.5, fontWeight: FontWeight.w700)),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    UpdateProgress(done: done, total: m?.length ?? widget.house.members, compact: true),
-                    const SizedBox(height: 12),
-                    FilledButton.icon(
-                      onPressed: m == null || m.isEmpty ? null : () => _openVoter(firstOpen < 0 ? 0 : firstOpen),
-                      style: orgFilledButton,
-                      icon: const Icon(Icons.how_to_reg_rounded),
-                      label: Text(firstOpen < 0 && m != null ? 'Review this family' : 'Update this family'),
-                    ),
+                    if (!noVoters) ...[
+                      const SizedBox(height: 12),
+                      UpdateProgress(done: done, total: m?.length ?? widget.house.members, compact: true),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: m == null || m.isEmpty ? null : () => _openVoter(firstOpen < 0 ? 0 : firstOpen),
+                        style: orgFilledButton,
+                        icon: const Icon(Icons.how_to_reg_rounded),
+                        label: Text(firstOpen < 0 && m != null ? 'Review this family' : 'Update this family'),
+                      ),
+                    ],
                     if (!_checked) ...[
                       const SizedBox(height: 8),
                       OutlinedButton.icon(
@@ -309,13 +350,15 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
-              _Segments(
-                showTree: _showTree,
-                membersLabel: m == null ? 'Members' : 'Members (${m.length})',
-                onChanged: (v) => setState(() => _showTree = v),
-              ),
-              if (_showTree) ...[
+              if (!noVoters) ...[
+                const SizedBox(height: 14),
+                _Segments(
+                  showTree: _showTree,
+                  membersLabel: m == null ? 'Members' : 'Members (${m.length + _others.length})',
+                  onChanged: (v) => setState(() => _showTree = v),
+                ),
+              ],
+              if (_showTree && !noVoters) ...[
                 if (m == null)
                   const Padding(
                     padding: EdgeInsets.all(24),
@@ -339,7 +382,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   ),
               ] else ...[
                 SmallHeading(
-                  m == null ? 'Members' : 'Members (${m.length})',
+                  m == null ? 'On the roll' : 'On the roll (${m.length})',
                   trailing: TextButton.icon(
                     onPressed: _busy || m == null ? null : _addPeople,
                     icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
@@ -353,7 +396,12 @@ class _FamilyScreenState extends State<FamilyScreen> {
                     child: SkeletonList(),
                   )
                 else if (m.isEmpty)
-                  const EmptyHint(icon: Icons.group_off_rounded, message: 'Nobody is in this family now.')
+                  EmptyHint(
+                    icon: Icons.group_off_rounded,
+                    message: _others.isEmpty
+                        ? 'Nobody is in this family now.'
+                        : 'Nobody in this house is on this booth\'s roll.',
+                  )
                 else
                   for (var i = 0; i < m.length; i++)
                     Padding(
@@ -372,6 +420,28 @@ class _FamilyScreenState extends State<FamilyScreen> {
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                SmallHeading(
+                  _others.isEmpty ? 'Not on the roll' : 'Not on the roll (${_others.length})',
+                  trailing: TextButton.icon(
+                    onPressed: _busy || m == null ? null : _editOther,
+                    icon: const Icon(Icons.add_rounded, size: 19),
+                    label: const Text('Add'),
+                    style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
+                  ),
+                ),
+                if (_others.isEmpty)
+                  const Text('Children, and adults whose name is not on this roll.',
+                      style: TextStyle(color: OrgColors.muted, fontSize: 12.5))
+                else
+                  for (final p in _others)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: FamilyPersonTile(
+                        person: p,
+                        onTap: () => _editOther(p),
+                        onAnswer: _busy ? null : (same) => _answer(p, same),
                       ),
                     ),
               ],
@@ -417,7 +487,8 @@ class _ActionRow extends StatelessWidget {
 class _AddPeopleSheet extends StatefulWidget {
   const _AddPeopleSheet({required this.familyId, required this.partId, required this.memberIds});
 
-  final String familyId;
+  /// Null for a family that is only being made now.
+  final String? familyId;
   final String partId;
   final Set<String> memberIds;
 
@@ -481,8 +552,13 @@ class _AddPeopleSheetState extends State<_AddPeopleSheet> {
   }
 
   Future<void> _loadSuggestions() async {
+    final id = widget.familyId;
+    if (id == null) {
+      _suggested = const [];
+      return;
+    }
     try {
-      final s = await VoterData.familySuggestions(widget.familyId);
+      final s = await VoterData.familySuggestions(id);
       if (mounted) setState(() => _suggested = [for (final x in s) _Person.fromSuggestion(x)]);
     } catch (_) {
       if (mounted) setState(() => _failed = true);
@@ -650,6 +726,149 @@ class _AddPeopleSheetState extends State<_AddPeopleSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+// ---------------------------------------------------------- add a family
+
+/// Adds a family by hand: the house, then its voters from the roll, or, when
+/// nobody there is on the roll, its first person. Opens the new family.
+/// True when one was added.
+Future<bool> addFamilyByHand(BuildContext context, VoterScope scope) async {
+  final (house, onRoll) = await showOrgSheet<(NewHouse, bool)>(context, _NewHouseSheet(scope: scope)) ?? (null, false);
+  if (house == null || !context.mounted) return false;
+  String? id;
+  if (onRoll) {
+    final ids = await showOrgSheet<List<String>>(
+      context,
+      _AddPeopleSheet(familyId: null, partId: house.partId, memberIds: const {}),
+    );
+    if (ids == null || ids.isEmpty) return false;
+    try {
+      id = await VoterData.familyNew(ids, label: house.label);
+    } catch (e) {
+      if (context.mounted) showOrgSnack(context, familyErrorText(e));
+      return false;
+    }
+  } else {
+    id = await Navigator.of(context).push<String>(MaterialPageRoute(
+      builder: (_) => FamilyPersonScreen.newHouse(house: house),
+    ));
+  }
+  if (id == null) return false;
+  try {
+    final all = await VoterData.households(VoterScope.booth(house.partId));
+    final made = all.where((h) => h.id == id).firstOrNull;
+    if (made != null && context.mounted) await FamilyScreen.open(context, scope, made);
+  } catch (_) {
+    // It is saved; the list shows it.
+  }
+  return true;
+}
+
+class _NewHouseSheet extends StatefulWidget {
+  const _NewHouseSheet({required this.scope});
+
+  final VoterScope scope;
+
+  @override
+  State<_NewHouseSheet> createState() => _NewHouseSheetState();
+}
+
+class _NewHouseSheetState extends State<_NewHouseSheet> {
+  final _label = TextEditingController();
+
+  /// Each booth and branch the house can be in.
+  List<BranchSlice>? _places;
+  BranchSlice? _place;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _label.addListener(() => setState(() {}));
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _label.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final s = widget.scope;
+    try {
+      final all = await BranchLinks.overview(s.localBodyId);
+      final branch = s.branchId == VoterScope.noBranch ? null : s.branchId;
+      final places = [
+        for (final x in all)
+          if ((s.partId == null || x.partId == s.partId) && (s.branchId == null || x.branchId == branch)) x,
+      ];
+      if (!mounted) return;
+      setState(() {
+        _places = places;
+        _place = places.length == 1 ? places.first : null;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  void _done(bool onRoll) {
+    final p = _place!;
+    Navigator.of(context).pop((NewHouse(partId: p.partId, branchId: p.branchId, label: _label.text.trim()), onRoll));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final places = _places;
+    final ready = _place != null && _label.text.trim().isNotEmpty;
+    return OrgSheet(
+      title: 'Add a family',
+      children: [
+        TextField(
+          controller: _label,
+          textCapitalization: TextCapitalization.words,
+          decoration: orgInput('House name and number', hint: 'e.g. 12/341 നെടിയോടത്ത് വളപ്പിൽ', icon: Icons.home_outlined),
+        ),
+        if (_failed)
+          const EmptyHint(icon: Icons.cloud_off_rounded, message: 'Could not load. Close this and try again.')
+        else if (places == null)
+          const Padding(
+            padding: EdgeInsets.all(20),
+            child: Center(child: CircularProgressIndicator(color: OrgColors.brandRed)),
+          )
+        else if (places.length > 1) ...[
+          const SmallHeading('Where is the house?'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final p in places)
+                SoftChip(
+                  label: 'Booth ${p.partNumber} · ${p.branchName ?? 'No branch yet'}',
+                  selected: _place == p,
+                  onTap: () => setState(() => _place = p),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 18),
+        FilledButton.icon(
+          onPressed: ready ? () => _done(true) : null,
+          style: orgFilledButton,
+          icon: const Icon(Icons.how_to_vote_outlined),
+          label: const Text('Choose its voters from the roll'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton(
+          onPressed: ready ? () => _done(false) : null,
+          style: orgOutlinedButton,
+          child: const Text('Nobody there is on this roll'),
+        ),
+      ],
     );
   }
 }

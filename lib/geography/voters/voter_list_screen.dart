@@ -729,7 +729,7 @@ class _FilterSheetState extends State<_FilterSheet> {
 
 // ---------------------------------------------------------------- families
 
-enum _FamilyView { all, toCheck, checked, notStarted, partly, done, visitAgain }
+enum _FamilyView { all, toCheck, checked, notStarted, partly, done, visitAgain, offRoll, maybeOnRoll }
 
 class _FamiliesTab extends StatefulWidget {
   const _FamiliesTab({required this.scope, required this.revision, required this.onChanged});
@@ -782,10 +782,12 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
         _FamilyView.all => true,
         _FamilyView.toCheck => !h.isChecked,
         _FamilyView.checked => h.isChecked,
-        _FamilyView.notStarted => h.updated == 0,
+        _FamilyView.notStarted => h.members > 0 && h.updated == 0,
         _FamilyView.partly => h.updated > 0 && !h.allUpdated,
         _FamilyView.done => h.allUpdated,
         _FamilyView.visitAgain => h.followUp > 0,
+        _FamilyView.offRoll => h.others > 0,
+        _FamilyView.maybeOnRoll => h.maybeOnRoll > 0,
       };
 
   Future<void> _open(VoterHousehold h) async {
@@ -796,10 +798,19 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
     }
   }
 
+  Future<void> _addFamily() async {
+    if (await addFamilyByHand(context, widget.scope) && mounted) {
+      _load();
+      widget.onChanged();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final houses = _houses;
+    final withVoters = houses?.where((h) => h.members > 0).length ?? 0;
+    final maybe = houses?.where((h) => h.maybeOnRoll > 0).length ?? 0;
     final shown = houses?.where(_shows).toList();
     final done = houses?.where((h) => h.allUpdated).length ?? 0;
     final started = houses?.where((h) => h.updated > 0).length ?? 0;
@@ -825,7 +836,7 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
                     ],
                   ),
                   const SizedBox(height: 8),
-                  UpdateProgress(done: done, total: houses.length, compact: true),
+                  UpdateProgress(done: done, total: withVoters, compact: true),
                   const SizedBox(height: 4),
                   const Text('A family counts as done when every member is updated.',
                       style: TextStyle(color: OrgColors.muted, fontSize: 11.5)),
@@ -846,6 +857,27 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
                         ),
                     ],
                   ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (maybe > 0 && _view != _FamilyView.maybeOnRoll) ...[
+            OrgCard(
+              onTap: () => setState(() => _view = _FamilyView.maybeOnRoll),
+              borderColor: OrgColors.success.withValues(alpha: 0.5),
+              child: Row(
+                children: [
+                  const Icon(Icons.how_to_reg_rounded, color: OrgColors.success),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                        maybe == 1
+                            ? 'Someone you added may now be on the roll. Check the family.'
+                            : 'People you added may now be on the roll. Check $maybe families.',
+                        style: const TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w700)),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
                 ],
               ),
             ),
@@ -873,6 +905,8 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
                   (_FamilyView.partly, 'Partly done'),
                   (_FamilyView.done, 'Done'),
                   (_FamilyView.visitAgain, 'Visit again'),
+                  (_FamilyView.offRoll, 'Not on the roll'),
+                  (_FamilyView.maybeOnRoll, 'Now on the roll?'),
                 ])
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
@@ -893,9 +927,24 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
               child: SkeletonList(),
             )
           else if (shown.isEmpty)
-            const EmptyHint(icon: Icons.home_outlined, message: 'No families match.')
+            OrgCard(
+              onTap: _addFamily,
+              child: const EmptyHint(icon: Icons.add_home_outlined, message: 'No families match. Tap to add a family.'),
+            )
           else ...[
-            Text('${shown.length} families', style: const TextStyle(color: OrgColors.muted, fontSize: 13)),
+            Row(
+              children: [
+                Expanded(
+                  child: Text('${shown.length} families', style: const TextStyle(color: OrgColors.muted, fontSize: 13)),
+                ),
+                TextButton.icon(
+                  onPressed: _addFamily,
+                  icon: const Icon(Icons.add_home_outlined, size: 19),
+                  label: const Text('Add a family'),
+                  style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
+                ),
+              ],
+            ),
             const SizedBox(height: 8),
             for (final h in shown)
               Padding(
@@ -942,7 +991,9 @@ class _FamilyTile extends StatelessWidget {
                 ),
                 h.allUpdated
                     ? const Icon(Icons.check_rounded, color: OrgColors.success, size: 22)
-                    : Text('${h.members}', style: TextStyle(color: color, fontSize: 15, fontWeight: FontWeight.w800)),
+                    : h.members == 0
+                        ? const Icon(Icons.home_outlined, color: OrgColors.info, size: 22)
+                        : Text('${h.members}', style: TextStyle(color: color, fontSize: 15, fontWeight: FontWeight.w800)),
               ],
             ),
           ),
@@ -984,12 +1035,14 @@ class _FamilyTile extends StatelessWidget {
                 Text(
                   [
                     if (showBooth) 'Booth ${h.partNumber}',
-                    '${h.members} voters',
-                    '${h.updated} of ${h.members} updated',
+                    if (h.members == 0) 'Nobody on the roll' else ...[
+                      '${h.members} voters',
+                      '${h.updated} of ${h.members} updated',
+                    ],
                   ].join(' · '),
                   style: const TextStyle(color: OrgColors.muted, fontSize: 12),
                 ),
-                if (h.withUs + h.undecided + h.against + h.followUp + h.firstTime > 0) ...[
+                if (h.withUs + h.undecided + h.against + h.followUp + h.firstTime + h.others > 0) ...[
                   const SizedBox(height: 5),
                   Wrap(
                     spacing: 5,
@@ -1000,6 +1053,8 @@ class _FamilyTile extends StatelessWidget {
                       if (h.against > 0) _Mini(color: VoterLeaning.opposed.color, text: 'Against', count: h.against),
                       if (h.followUp > 0) const _Mini(color: OrgColors.brandRed, text: 'Visit again'),
                       if (h.firstTime > 0) _Mini(color: OrgColors.success, text: 'First-time', count: h.firstTime),
+                      if (h.others > 0) _Mini(color: OrgColors.info, text: 'Not on the roll', count: h.others),
+                      if (h.maybeOnRoll > 0) const _Mini(color: OrgColors.success, text: 'Now on the roll?'),
                     ],
                   ),
                 ],

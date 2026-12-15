@@ -9,6 +9,7 @@ import 'package:flutter/material.dart' show MaterialPageRoute, Navigator;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../chat/chat_screen.dart';
+import '../geography/geo_repository.dart';
 import '../media/media_area_screen.dart' show openMediaArea;
 import '../media/media_feed_screen.dart' show openMediaFeed;
 import '../media/media_store.dart' show MediaStore;
@@ -179,6 +180,8 @@ class PushService {
     }
     if (type == 'poll') unawaited(Polls.instance.load());
     if (type == 'media' || type == 'media_admin' || type == 'media_removed') unawaited(MediaStore.instance.load());
+    // A secretary chose me for some branches: the Voters tab appears at once.
+    if (type == 'voter_admin') unawaited(GeoRepository.instance.load().catchError((_) {}));
     if (type == 'study' || type == 'study_review' || type == 'study_admin') unawaited(StudyStore.instance.load());
     final n = message.notification;
     if (n == null) return;
@@ -256,6 +259,8 @@ class PushService {
         openMediaFeed(context);
       case 'media_admin':
         unawaited(MediaStore.instance.load());
+      case 'voter_admin':
+        unawaited(GeoRepository.instance.load().catchError((_) {}));
       case 'media_removed':
         // A committee above removed your post: see your area's posts.
         unawaited(MediaStore.instance.load().then((_) {

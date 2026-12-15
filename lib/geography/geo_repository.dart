@@ -26,14 +26,19 @@ class VoterAccess {
         unitName = null,
         level = null,
         canLink = false,
-        uploadAcs = const {};
+        uploadAcs = const {},
+        adminBranches = const [];
 
   VoterAccess.fromJson(Map<String, dynamic> r)
       : secretary = r['secretary'] as bool? ?? false,
         unitName = r['unit_name'] as String?,
         level = r['level'] as String?,
         canLink = r['can_link'] as bool? ?? false,
-        uploadAcs = {for (final n in (r['upload_acs'] as List? ?? const [])) (n as num).toInt()};
+        uploadAcs = {for (final n in (r['upload_acs'] as List? ?? const [])) (n as num).toInt()},
+        adminBranches = [
+          for (final b in (r['admin_branches'] as List? ?? const []))
+            AdminBranch((b as Map)['id'] as String, b['name'] as String? ?? '', b['given_by'] as String?),
+        ];
 
   static const VoterAccess none = VoterAccess._();
 
@@ -48,6 +53,20 @@ class VoterAccess {
 
   /// Constituency numbers this person may upload rolls for.
   final Set<int> uploadAcs;
+
+  /// Branches a secretary chose this person to look after the voters of.
+  final List<AdminBranch> adminBranches;
+
+  /// Has voters by branch: as a secretary, or as a chosen voter admin.
+  bool get byBranch => secretary || adminBranches.isNotEmpty;
+}
+
+class AdminBranch {
+  const AdminBranch(this.id, this.name, this.givenBy);
+
+  final String id;
+  final String name;
+  final String? givenBy;
 }
 
 class GeoRepository extends ChangeNotifier {
@@ -240,9 +259,9 @@ class GeoRepository extends ChangeNotifier {
     await load();
   }
 
-  /// Shows the Voters tab: voter roles, every committee secretary and the
-  /// State office.
-  bool get hasAccess => _roles.isNotEmpty || _isOffice || _access.secretary;
+  /// Shows the Voters tab: voter roles, every committee secretary, the voter
+  /// admins they choose, and the State office.
+  bool get hasAccess => _roles.isNotEmpty || _isOffice || _access.byBranch;
 
   /// May mark something verified somewhere.
   bool get isVerifier => _isOffice || _roles.any((r) => r.canVerify);
