@@ -332,35 +332,4 @@ class StudyStore extends ChangeNotifier {
       ];
     }
   }
-
-  // ---------------------------------------------------------------- admins
-
-  Future<List<StudyAdmin>> admins() => _guard(() async {
-        final rows = await Backend.db
-            .from('study_admins')
-            .select('id, member_id, unit_id, granted_by, created_at')
-            .isFilter('revoked_at', null)
-            .order('created_at', ascending: false);
-        return [
-          for (final r in rows)
-            StudyAdmin(
-              id: '${r['id']}',
-              memberId: '${r['member_id']}',
-              unitId: '${r['unit_id']}',
-              grantedBy: r['granted_by'] as String?,
-              since: DateTime.tryParse('${r['created_at']}')?.toLocal() ?? DateTime.now(),
-            ),
-        ];
-      });
-
-  Future<void> appointAdmin(String memberId, String unitId) => _guard(() async {
-        await Backend.db.rpc('appoint_study_admin', params: {'p_member': memberId, 'p_unit': unitId});
-        await load();
-      });
-
-  Future<void> removeAdmin(String id) => _guard(() async {
-        await Backend.db.rpc('remove_study_admin', params: {'p_id': id});
-        await load();
-      });
 }
-

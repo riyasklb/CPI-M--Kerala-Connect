@@ -5,7 +5,7 @@ import 'package:skeletonizer/skeletonizer.dart' show Skeleton;
 import '../home/party_style.dart';
 import '../l10n/l10n.dart';
 import '../organisation/utils/org_format.dart';
-import 'media_admins_screen.dart' show openMediaAdmins;
+import '../access/access_hub_screen.dart' show AccessJob, AccessService;
 import 'media_feed_screen.dart' show MediaEmpty, showPostOptions;
 import 'media_reach_screen.dart' show openMediaReach;
 import 'media_skeletons.dart';
@@ -51,7 +51,7 @@ class _MediaAreaScreenState extends State<MediaAreaScreen> {
         actions: [
           IconButton(
             tooltip: tr('Media admins'),
-            onPressed: () => openMediaAdmins(context),
+            onPressed: () => AccessService.open(context, job: AccessJob.media),
             icon: const Icon(Icons.manage_accounts_outlined),
           ),
         ],

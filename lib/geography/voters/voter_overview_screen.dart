@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart' hide Text;
 
-import '../../access/place_access_screen.dart';
+import '../../access/access_hub_screen.dart';
 import '../geo_repository.dart';
 
 import '../../app_features.dart';
@@ -415,7 +415,7 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
         if (_isOffice && _accessPlace != null) ...[
           const SizedBox(height: 10),
           OutlinedButton.icon(
-            onPressed: () => PlaceAccessScreen.open(context, _accessPlace!),
+            onPressed: () => AccessService.open(context, place: _accessPlace!),
             icon: const Icon(Icons.admin_panel_settings_outlined),
             label: Text('Who has access to ${_scope.name}'),
             style: orgOutlinedButton,

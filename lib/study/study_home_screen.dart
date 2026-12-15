@@ -6,7 +6,7 @@ import '../home/party_style.dart';
 import '../l10n/l10n.dart';
 import '../organisation/data/org_session.dart';
 import '../organisation/widgets/skeleton.dart';
-import 'study_admins_screen.dart';
+import '../access/access_hub_screen.dart' show AccessJob, AccessService;
 import 'study_assistant_screen.dart';
 import 'study_form_screen.dart';
 import 'study_item_screen.dart';
@@ -745,7 +745,7 @@ class _Work extends StatelessWidget {
         line(Icons.mark_email_unread_outlined, 'Material requests', 'Topics members asked the library for',
             () => openStudyRequests(context)),
       if (r.isAdmin || r.canAdd || OrgSession.instance.isSecretary)
-        line(Icons.admin_panel_settings_outlined, 'Study admins', 'Who adds and approves material', () => openStudyAdmins(context)),
+        line(Icons.admin_panel_settings_outlined, 'Study admins', 'Who adds and approves material', () => AccessService.open(context, job: AccessJob.study)),
     ];
     if (lines.isEmpty) return const SizedBox.shrink();
     return Column(

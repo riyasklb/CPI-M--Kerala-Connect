@@ -293,15 +293,6 @@ class Reach {
   final List<ReachName>? names;
 }
 
-class MediaAdmin {
-  const MediaAdmin({required this.id, required this.memberId, required this.unitId, required this.since});
-
-  final String id;
-  final String memberId;
-  final String unitId;
-  final DateTime since;
-}
-
 /// An official account of the party (a link, never a password).
 class MediaAccount {
   const MediaAccount({required this.id, required this.unitId, required this.platform, required this.url, this.label = ''});
@@ -541,33 +532,6 @@ class MediaStore extends ChangeNotifier {
 
   Future<void> removeAccount(String id) => _guard(() async {
         await Backend.db.rpc('remove_media_account', params: {'p_id': id});
-      });
-
-  // ------------------------------------------------------------ admins
-
-  Future<List<MediaAdmin>> admins() => _guard(() async {
-        final rows = await Backend.db
-            .from('media_admins')
-            .select('id, member_id, unit_id, created_at')
-            .isFilter('revoked_at', null)
-            .order('created_at', ascending: false);
-        return [
-          for (final r in rows)
-            MediaAdmin(
-              id: '${r['id']}',
-              memberId: '${r['member_id']}',
-              unitId: '${r['unit_id']}',
-              since: DateTime.tryParse('${r['created_at']}')?.toLocal() ?? DateTime.now(),
-            ),
-        ];
-      });
-
-  Future<void> appointAdmin(String memberId, String unitId) => _guard(() async {
-        await Backend.db.rpc('appoint_media_admin', params: {'p_member': memberId, 'p_unit': unitId});
-      });
-
-  Future<void> removeAdmin(String id) => _guard(() async {
-        await Backend.db.rpc('remove_media_admin', params: {'p_id': id});
       });
 
   // ---------------------------------------------------------------- share

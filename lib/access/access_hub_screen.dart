@@ -1,141 +1,64 @@
-import 'package:flutter/foundation.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/material.dart' as m show Text;
 
 import '../backend/backend.dart';
 import '../l10n/l10n.dart';
-import '../organisation/data/org_models.dart';
-import '../organisation/data/org_repository.dart';
 import '../organisation/org_ui.dart';
-import 'place_access_screen.dart';
+import '../organisation/utils/org_format.dart';
+import 'access_data.dart';
+import 'give_access_sheet.dart';
 
-// One place to give and manage access: People, Places, History, and one
-// "Give access" sheet. Modules (Voters now; Members, Committees, Circulars,
-// News later) are roles in the database, so new ones appear here by themselves.
+export 'access_data.dart' show AccessService, AccessPlace, AccessJob, canManageAccessAt;
 
-/// Whether the signed-in person can give any access. Drives the Access
-/// shortcuts on the Party tab and Profile.
-class AccessService {
-  AccessService._();
-
-  static final canGive = ValueNotifier<bool>(false);
-
-  static Future<void> refresh() async {
-    try {
-      final rows = await Backend.db.rpc('my_grantable_roles') as List;
-      canGive.value = rows.any((r) => (r as Map)['can_give'] == true);
-    } catch (_) {
-      canGive.value = false;
-    }
-  }
-
-  static Future<void> open(BuildContext context, {int tab = 0}) => Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => AccessHubScreen(initialTab: tab)));
-}
-
-String accessDate(DateTime d) =>
-    '${d.day.toString().padLeft(2, '0')}-${d.month.toString().padLeft(2, '0')}-${d.year}';
-
-String _when(DateTime t) {
-  final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
-  final day = DateTime(t.year, t.month, t.day);
-  final hm = '${t.hour % 12 == 0 ? 12 : t.hour % 12}:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'AM' : 'PM'}';
-  if (day == today) return '${tr('Today')} $hm';
-  if (day == today.subtract(const Duration(days: 1))) return '${tr('Yesterday')} $hm';
-  return accessDate(t);
-}
-
-String accessErrorText(Object e) {
-  final t = e.toString();
-  if (t.contains('already_has_access')) return 'They already have this access here.';
-  if (t.contains('to yourself')) return 'You cannot give access to yourself.';
-  if (t.contains('cannot give this access') || t.contains('cannot remove this access')) {
-    return 'You can only give access below your own, inside your area.';
-  }
-  if (t.contains('end date')) return 'Pick an end date in the future.';
-  if (t.contains('SocketException') || t.contains('Failed host lookup')) return 'No internet connection. Try again.';
-  return 'Could not save. Try again.';
-}
-
-/// Colour and icon for each module.
-({Color color, IconData icon, String label}) accessModule(String module) => switch (module) {
-      'voters' => (color: const Color(0xFF0F6E56), icon: Icons.how_to_vote_rounded, label: 'Voters'),
-      'members' => (color: const Color(0xFF534AB7), icon: Icons.badge_rounded, label: 'Members'),
-      'committees' => (color: const Color(0xFF534AB7), icon: Icons.account_tree_rounded, label: 'Committees'),
-      'circulars' => (color: const Color(0xFF854F0B), icon: Icons.mark_email_unread_rounded, label: 'Circulars'),
-      'news' => (color: const Color(0xFF993C1D), icon: Icons.newspaper_rounded, label: 'News'),
-      _ => (color: OrgColors.muted, icon: Icons.key_rounded, label: module),
-    };
-
-/// One live grant, as the People tab sees it.
-class AccessGrant {
-  AccessGrant.fromRow(Map<String, dynamic> r)
-      : grantId = r['grant_id'] as String,
-        memberId = r['member_id'] as String,
-        memberName = r['member_name'] as String,
-        roleCode = r['role_code'] as String,
-        roleName = r['role_name'] as String,
-        module = r['module'] as String? ?? 'voters',
-        placeType = r['place_type'] as String,
-        placeId = r['place_id'] as String?,
-        placeName = r['place_name'] as String? ?? '',
-        endsAt = DateTime.tryParse(r['ends_at'] as String? ?? '')?.toLocal(),
-        grantedBy = r['granted_by_name'] as String?,
-        canRemove = r['can_remove'] as bool? ?? false,
-        isMe = r['is_me'] as bool? ?? false;
-
-  final String grantId;
-  final String memberId;
-  final String memberName;
-  final String roleCode;
-  final String roleName;
-  final String module;
-  final String placeType;
-  final String? placeId;
-  final String placeName;
-  final DateTime? endsAt;
-  final String? grantedBy;
-  final bool canRemove;
-  final bool isMe;
-}
-
-Member _memberFor(String id, String name) {
-  final repo = OrgRepository.instance;
-  return repo.knowsMember(id)
-      ? repo.member(id)
-      : Member(id: id, name: name, occupation: '', memberSince: 0, phoneSuffix: '••');
-}
+// The one Access screen: who can do what (People), which places still have
+// nobody (Places) and everything that was given or ended (History). Voters,
+// Media and Study open this same screen on their own job.
 
 class AccessHubScreen extends StatefulWidget {
-  const AccessHubScreen({super.key, this.initialTab = 0});
+  const AccessHubScreen({super.key, this.job, this.place});
 
-  final int initialTab;
+  final String? job;
+  final AccessPlace? place;
 
   @override
   State<AccessHubScreen> createState() => _AccessHubScreenState();
 }
 
 class _AccessHubScreenState extends State<AccessHubScreen> {
+  late String? _job = widget.place == null ? widget.job : null;
+  late AccessPlace? _place = widget.place;
   int _rev = 0;
+  bool _ready = AccessService.jobs.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    AccessService.refresh().then((_) {
+      if (mounted) setState(() => _ready = true);
+    });
+  }
 
   void _changed() {
     setState(() => _rev++);
     AccessService.refresh();
   }
 
-  Future<void> _give({Member? person}) async {
-    final saved = await GiveAccessSheet.show(context, person: person);
-    if (saved == true && mounted) {
-      showOrgSnack(context, 'Access given.');
-      _changed();
-    }
+  Future<void> _give() async {
+    final place = _place;
+    final saved = await GiveAccessSheet.show(
+      context,
+      job: place != null ? AccessJob.electoral : _job,
+      placeId: place?.code,
+    );
+    if (saved && mounted) _changed();
   }
 
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 3,
-      initialIndex: widget.initialTab,
       child: Scaffold(
         backgroundColor: OrgColors.background,
         appBar: AppBar(
@@ -150,54 +73,136 @@ class _AccessHubScreenState extends State<AccessHubScreen> {
             tabs: [Tab(text: tr('People')), Tab(text: tr('Places')), Tab(text: tr('History'))],
           ),
         ),
-        floatingActionButton: FloatingActionButton.extended(
-          backgroundColor: OrgColors.brandRed,
-          foregroundColor: Colors.white,
-          onPressed: () => _give(),
-          icon: const Icon(Icons.person_add_alt_1_rounded),
-          label: const Text('Give access'),
+        floatingActionButton: ValueListenableBuilder<bool>(
+          valueListenable: AccessService.canGive,
+          builder: (context, can, _) => !can
+              ? const SizedBox.shrink()
+              : FloatingActionButton.extended(
+                  backgroundColor: OrgColors.brandRed,
+                  foregroundColor: Colors.white,
+                  onPressed: _give,
+                  icon: const Icon(Icons.person_add_alt_1_rounded),
+                  label: const Text('Give access'),
+                ),
         ),
-        body: TabBarView(
-          children: [
-            _PeopleTab(key: ValueKey('p$_rev'), onChanged: _changed, onGive: (m) => _give(person: m)),
-            _PlacesTab(key: ValueKey('pl$_rev'), onChanged: _changed),
-            _HistoryTab(key: ValueKey('h$_rev')),
-          ],
-        ),
+        body: !_ready
+            ? const SkeletonList(padding: EdgeInsets.all(16))
+            : TabBarView(
+                children: [
+                  _PeopleTab(
+                    key: ValueKey('p$_rev$_job${_place?.code}'),
+                    job: _job,
+                    place: _place,
+                    onJob: (j) => setState(() => _job = j),
+                    onClearPlace: () => setState(() => _place = null),
+                    onChanged: _changed,
+                  ),
+                  _PlacesTab(key: ValueKey('pl$_rev'), job: _job, onChanged: _changed),
+                  _HistoryTab(key: ValueKey('h$_rev')),
+                ],
+              ),
       ),
     );
   }
 }
 
+EdgeInsets _pagePadding(BuildContext context) =>
+    EdgeInsets.fromLTRB(16, 14, 16, 110 + MediaQuery.paddingOf(context).bottom);
+
+class _JobChip extends StatelessWidget {
+  const _JobChip({required this.label, required this.selected, required this.onTap, this.count});
+
+  final String label;
+  final int? count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: ChoiceChip(
+          label: m.Text(count == null ? tr(label) : '${tr(label)} · $count'),
+          selected: selected,
+          onSelected: (_) => onTap(),
+          showCheckmark: false,
+          selectedColor: OrgColors.brandRed,
+          backgroundColor: Colors.white,
+          side: BorderSide(color: selected ? OrgColors.brandRed : OrgColors.line),
+          shape: const StadiumBorder(),
+          labelStyle: TextStyle(
+            color: selected ? Colors.white : OrgColors.text,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      );
+}
+
+/// Search that asks the server once the typing pauses.
+mixin _Search<T extends StatefulWidget> on State<T> {
+  String query = '';
+  Timer? _typing;
+
+  Future<void> load();
+
+  void search(String v) {
+    query = v.trim();
+    _typing?.cancel();
+    _typing = Timer(const Duration(milliseconds: 350), load);
+  }
+
+  @override
+  void dispose() {
+    _typing?.cancel();
+    super.dispose();
+  }
+}
+
+Widget _loadFailed(VoidCallback retry) => OrgCard(
+      onTap: retry,
+      child: const EmptyHint(icon: Icons.cloud_off_rounded, message: 'Could not load. Tap to try again.'),
+    );
+
 // ------------------------------------------------------------------ people
 
 class _PeopleTab extends StatefulWidget {
-  const _PeopleTab({super.key, required this.onChanged, required this.onGive});
+  const _PeopleTab({
+    super.key,
+    required this.job,
+    required this.place,
+    required this.onJob,
+    required this.onClearPlace,
+    required this.onChanged,
+  });
 
+  final String? job;
+  final AccessPlace? place;
+  final ValueChanged<String?> onJob;
+  final VoidCallback onClearPlace;
   final VoidCallback onChanged;
-  final ValueChanged<Member> onGive;
 
   @override
   State<_PeopleTab> createState() => _PeopleTabState();
 }
 
-class _PeopleTabState extends State<_PeopleTab> {
-  List<AccessGrant>? _grants;
+class _PeopleTabState extends State<_PeopleTab> with _Search {
+  AccessList? _list;
   bool _failed = false;
-  String _query = '';
 
   @override
   void initState() {
     super.initState();
-    _load();
+    load();
   }
 
-  Future<void> _load() async {
+  @override
+  Future<void> load() async {
+    final q = query;
     try {
-      final rows = await Backend.db.rpc('access_people') as List;
-      if (mounted) {
+      final l = await AccessList.load(job: widget.job, query: q, place: widget.place);
+      if (mounted && q == query) {
         setState(() {
-          _grants = [for (final r in rows) AccessGrant.fromRow((r as Map).cast<String, dynamic>())];
+          _list = l;
           _failed = false;
         });
       }
@@ -206,80 +211,165 @@ class _PeopleTabState extends State<_PeopleTab> {
     }
   }
 
+  Future<void> _review() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _ReviewScreen()));
+    if (mounted) widget.onChanged();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final grants = _grants;
-    if (grants == null) {
-      return Center(
-        child: _failed
-            ? OrgCard(onTap: _load, child: const EmptyHint(icon: Icons.cloud_off_rounded, message: 'Could not load. Tap to try again.'))
-            : const CircularProgressIndicator(color: OrgColors.brandRed),
-      );
-    }
+    final list = _list;
     final byPerson = <String, List<AccessGrant>>{};
-    for (final g in grants) {
+    for (final g in list?.rows ?? const <AccessGrant>[]) {
       byPerson.putIfAbsent(g.memberId, () => []).add(g);
     }
-    final q = _query.trim().toLowerCase();
-    final people = byPerson.values
-        .where((l) => q.isEmpty || l.first.memberName.toLowerCase().contains(q))
-        .toList()
-      ..sort((a, b) {
-        if (a.first.isMe != b.first.isMe) return a.first.isMe ? 1 : -1;
-        return a.first.memberName.compareTo(b.first.memberName);
-      });
+    // The signed-in person's own access comes last.
+    final people = [
+      ...byPerson.values.where((l) => !l.first.isMe),
+      ...byPerson.values.where((l) => l.first.isMe),
+    ];
+    final jobs = [
+      for (final j in AccessService.jobs)
+        if (j.canGive || (list?.counts[j.code] ?? 0) > 0 || j.code == widget.job) j,
+    ];
+    final picked = jobs.where((j) => j.code == widget.job).firstOrNull;
     return RefreshIndicator(
       color: OrgColors.brandRed,
-      onRefresh: _load,
+      onRefresh: load,
       child: ListView(
-        padding: EdgeInsets.fromLTRB(16, 12, 16, 110 + MediaQuery.paddingOf(context).bottom),
+        padding: _pagePadding(context),
         children: [
+          ValueListenableBuilder<int>(
+            valueListenable: AccessService.review,
+            builder: (context, n, _) => n == 0
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: OrgCard(
+                      onTap: _review,
+                      borderColor: OrgColors.warning,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.rule_rounded, color: OrgColors.warning),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(n == 1 ? '1 access to check' : '$n access to check',
+                                    style: const TextStyle(
+                                        color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800)),
+                                const Text('Given before you became secretary. Keep or remove each one.',
+                                    style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
+                        ],
+                      ),
+                    ),
+                  ),
+          ),
+          if (widget.place != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: InputChip(
+                  avatar: const Icon(Icons.location_on_rounded, size: 18, color: OrgColors.brandRed),
+                  label: m.Text(widget.place!.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  backgroundColor: Colors.white,
+                  side: const BorderSide(color: OrgColors.line),
+                  onDeleted: widget.onClearPlace,
+                ),
+              ),
+            ),
           TextField(
-            onChanged: (v) => setState(() => _query = v),
-            decoration: orgInput('Search a person', icon: Icons.search_rounded),
+            onChanged: search,
+            decoration: orgInput('Search a person or place', icon: Icons.search_rounded),
+          ),
+          const SizedBox(height: 10),
+          if (jobs.length > 1)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _JobChip(
+                      label: 'All', count: list?.people, selected: widget.job == null, onTap: () => widget.onJob(null)),
+                  for (final j in jobs)
+                    _JobChip(
+                      label: j.name,
+                      count: list?.counts[j.code] ?? (list == null ? null : 0),
+                      selected: widget.job == j.code,
+                      onTap: () => widget.onJob(j.code),
+                    ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 8),
+          Text(
+            picked == null
+                ? 'Secretaries already have access to their own committee. Here you give a job to someone else.'
+                : picked.description,
+            style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, height: 1.35),
           ),
           const SizedBox(height: 12),
-          if (people.isEmpty)
-            const EmptyHint(icon: Icons.person_off_outlined, message: 'No one has access in your area yet. Use "Give access" below.')
-          else
-            for (final list in people)
+          if (_failed)
+            _loadFailed(load)
+          else if (list == null)
+            const SkeletonList(count: 4)
+          else if (people.isEmpty)
+            OrgCard(
+              child: EmptyHint(
+                icon: Icons.person_off_outlined,
+                message: query.isNotEmpty
+                    ? 'Nobody matches.'
+                    : 'No one has access here yet. Use "Give access" below.',
+              ),
+            )
+          else ...[
+            for (final rows in people)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: _PersonCard(
-                  grants: list,
+                  grants: rows,
                   onTap: () async {
-                    final changed = await showOrgSheet<bool>(context, _PersonSheet(grants: list, onGive: widget.onGive));
-                    if (changed == true) widget.onChanged();
+                    final changed = await openAccessPerson(context, rows.first.memberId, rows.first.memberName);
+                    if (changed && mounted) widget.onChanged();
                   },
                 ),
               ),
+            if (list.rows.length >= 300)
+              const Text('Type a name to see more people.', style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+          ],
         ],
       ),
     );
   }
 }
 
-class _GrantChip extends StatelessWidget {
-  const _GrantChip({required this.grant});
+/// "Voter admin · Veli Branch".
+class AccessGrantChip extends StatelessWidget {
+  const AccessGrantChip({super.key, required this.grant});
 
   final AccessGrant grant;
 
   @override
   Widget build(BuildContext context) {
-    final m = accessModule(grant.module);
+    final look = accessJobLook(grant.job);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(color: m.color.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(color: look.color.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(8)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(m.icon, size: 13, color: m.color),
+          Icon(look.icon, size: 13, color: look.color),
           const SizedBox(width: 4),
           Flexible(
-            child: Text(
-              '${tr(m.label)} · ${tr(grant.roleName)} · ${grant.placeName}',
+            child: m.Text(
+              '${tr(grant.jobName)} · ${tr(grant.place)}',
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: m.color, fontSize: 11.5, fontWeight: FontWeight.w700),
+              style: TextStyle(color: look.color, fontSize: 11.5, fontWeight: FontWeight.w700),
             ),
           ),
         ],
@@ -297,15 +387,14 @@ class _PersonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = grants.first;
-    final repo = OrgRepository.instance;
-    final seat = repo.knowsMember(g.memberId) ? repo.seatsOf(g.memberId).firstOrNull : null;
+    final seat = accessSeatLine(g.memberId);
     return OrgCard(
       onTap: onTap,
       padding: const EdgeInsets.all(12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          InitialsAvatar(member: _memberFor(g.memberId, g.memberName), size: 40),
+          InitialsAvatar(member: accessMember(g.memberId, g.memberName), size: 40),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -314,7 +403,7 @@ class _PersonCard extends StatelessWidget {
                 Row(
                   children: [
                     Flexible(
-                      child: Text(g.memberName,
+                      child: m.Text(g.memberName,
                           style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800)),
                     ),
                     if (g.isMe) ...[
@@ -323,13 +412,13 @@ class _PersonCard extends StatelessWidget {
                     ],
                   ],
                 ),
-                if (seat != null)
-                  Text('${seat.role.labelAt(seat.unit.level)} · ${seat.unit.name}',
+                if (seat.isNotEmpty)
+                  m.Text(seat,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
                 const SizedBox(height: 8),
-                Wrap(spacing: 6, runSpacing: 6, children: [for (final x in grants) _GrantChip(grant: x)]),
+                Wrap(spacing: 6, runSpacing: 6, children: [for (final x in grants) AccessGrantChip(grant: x)]),
               ],
             ),
           ),
@@ -340,112 +429,192 @@ class _PersonCard extends StatelessWidget {
   }
 }
 
-/// One person: each grant, with remove where allowed, and "Give more access".
-class _PersonSheet extends StatefulWidget {
-  const _PersonSheet({required this.grants, required this.onGive});
+/// One job at one place: who gave it, since when, until when, the work done.
+class _GrantRow extends StatelessWidget {
+  const _GrantRow({required this.grant, this.trailing, this.below});
 
-  final List<AccessGrant> grants;
-  final ValueChanged<Member> onGive;
+  final AccessGrant grant;
+  final Widget? trailing;
+  final Widget? below;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = grant;
+    final look = accessJobLook(g.job);
+    const small = TextStyle(color: OrgColors.muted, fontSize: 12, height: 1.35);
+    return OrgCard(
+      padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(padding: const EdgeInsets.only(top: 2), child: Icon(look.icon, color: look.color, size: 22)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(g.jobName,
+                        style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w800)),
+                    m.Text([tr(g.place), if (g.detail.isNotEmpty) tr(g.detail)].join(' · '),
+                        style: const TextStyle(color: OrgColors.text, fontSize: 13)),
+                    m.Text(
+                      [
+                        g.givenBy == null ? tr('Set up by the app team') : tr('Given by ${g.givenBy}'),
+                        if (g.givenAt != null) accessDate(g.givenAt!),
+                      ].join(' · '),
+                      style: small,
+                    ),
+                    if (g.endsAt != null)
+                      m.Text('${tr('Until')} ${accessDate(g.endsAt!)}',
+                          style: small.copyWith(color: OrgColors.warning, fontWeight: FontWeight.w700)),
+                    if (g.updated != null)
+                      m.Text(
+                        g.updated == 0
+                            ? tr('No voters updated yet')
+                            : [
+                                tr(g.updated == 1 ? '1 voter updated' : '${g.updated} voters updated'),
+                                if (g.lastUpdate != null) tr('Last on ${formatDayMonth(g.lastUpdate!)}'),
+                              ].join(' · '),
+                        style: small,
+                      ),
+                  ],
+                ),
+              ),
+              if (trailing != null) trailing!,
+            ],
+          ),
+          if (below != null) below!,
+        ],
+      ),
+    );
+  }
+}
+
+/// Asks first, then removes. True when it was removed.
+Future<bool> _confirmRemove(BuildContext context, AccessGrant g) async {
+  final yes = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('Remove ${g.memberName}\'s access?'),
+      content: Text('${g.memberName} will no longer be able to use ${g.jobName} in ${g.place}. '
+          'The record stays in the history.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
+          child: const Text('Remove'),
+        ),
+      ],
+    ),
+  );
+  if (yes != true) return false;
+  try {
+    await g.remove();
+    if (context.mounted) showOrgSnack(context, 'Access removed.');
+    return true;
+  } catch (e) {
+    if (context.mounted) showOrgSnack(context, accessErrorText(e));
+    return false;
+  }
+}
+
+/// Everything one person can do, with remove and "Give more access".
+/// True when something changed.
+Future<bool> openAccessPerson(BuildContext context, String memberId, String name) async =>
+    await showOrgSheet<bool>(context, _PersonSheet(memberId: memberId, name: name)) ?? false;
+
+class _PersonSheet extends StatefulWidget {
+  const _PersonSheet({required this.memberId, required this.name});
+
+  final String memberId;
+  final String name;
 
   @override
   State<_PersonSheet> createState() => _PersonSheetState();
 }
 
 class _PersonSheetState extends State<_PersonSheet> {
-  late final List<AccessGrant> _grants = [...widget.grants];
+  List<AccessGrant>? _grants;
+  bool _failed = false;
   bool _changed = false;
 
-  Future<void> _remove(AccessGrant g) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Remove ${g.memberName}\'s access?'),
-        content: Text('${g.memberName} will no longer be able to use ${g.roleName} in ${g.placeName}. '
-            'The record stays in the history.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
-    );
-    if (yes != true) return;
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
     try {
-      await Backend.db.rpc('remove_access', params: {'p_grant_id': g.grantId});
-      if (!mounted) return;
-      setState(() {
-        _grants.remove(g);
-        _changed = true;
-      });
-      showOrgSnack(context, 'Access removed.');
-      if (_grants.isEmpty) Navigator.of(context).pop(true);
-    } catch (e) {
-      if (mounted) showOrgSnack(context, accessErrorText(e));
+      final l = await AccessList.load(memberId: widget.memberId);
+      if (mounted) {
+        setState(() {
+          _grants = l.rows;
+          _failed = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
     }
+  }
+
+  Future<void> _give() async {
+    final saved = await GiveAccessSheet.show(context, person: accessMember(widget.memberId, widget.name));
+    if (!saved || !mounted) return;
+    _changed = true;
+    _load();
   }
 
   @override
   Widget build(BuildContext context) {
-    final first = widget.grants.first;
+    final grants = _grants;
+    final isMe = grants?.firstOrNull?.isMe ?? false;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) Navigator.of(context).pop(_changed);
       },
       child: OrgSheet(
-        title: first.memberName,
-        subtitle: first.isMe ? tr('What you can do') : tr('What they can do'),
+        title: widget.name,
+        subtitle: isMe ? tr('What you can do') : tr('What they can do'),
         children: [
-          for (final g in _grants)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: OrgCard(
-                padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
-                child: Row(
-                  children: [
-                    Icon(accessModule(g.module).icon, color: accessModule(g.module).color),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(g.roleName,
-                              style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w800)),
-                          Text('${g.placeName} ${tr('and everything in it')}',
-                              style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
-                          Text(
-                            [
-                              if (g.endsAt != null) '${tr('Until')} ${accessDate(g.endsAt!)}',
-                              g.grantedBy == null ? tr('Set up by the app team') : '${tr('Given by')} ${g.grantedBy}',
-                            ].join(' · '),
-                            style: const TextStyle(color: OrgColors.muted, fontSize: 11.5),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (g.canRemove)
-                      IconButton(
-                        tooltip: tr('Remove access'),
-                        onPressed: () => _remove(g),
-                        icon: const Icon(Icons.remove_circle_outline_rounded, color: OrgColors.muted),
-                      ),
-                  ],
+          if (_failed)
+            _loadFailed(_load)
+          else if (grants == null)
+            const SkeletonList(count: 2)
+          else if (grants.isEmpty)
+            const EmptyHint(icon: Icons.person_off_outlined, message: 'No extra access now.')
+          else
+            for (final g in grants)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _GrantRow(
+                  grant: g,
+                  trailing: !g.canRemove
+                      ? null
+                      : IconButton(
+                          tooltip: tr('Remove access'),
+                          onPressed: () async {
+                            if (await _confirmRemove(context, g) && mounted) {
+                              _changed = true;
+                              _load();
+                            }
+                          },
+                          icon: const Icon(Icons.remove_circle_outline_rounded, color: OrgColors.brandRed),
+                        ),
                 ),
               ),
-            ),
-          if (!first.isMe) ...[
+          if (!isMe && AccessService.canGive.value && grants != null) ...[
             const SizedBox(height: 6),
             OutlinedButton.icon(
-              onPressed: () {
-                Navigator.of(context).pop(_changed);
-                widget.onGive(_memberFor(first.memberId, first.memberName));
-              },
+              onPressed: _give,
               style: orgOutlinedButton,
               icon: const Icon(Icons.add_rounded),
-              label: Text('Give ${first.memberName} more access'),
+              label: Text(grants.isEmpty ? 'Give access' : 'Give ${widget.name} more access'),
             ),
           ],
         ],
@@ -454,127 +623,244 @@ class _PersonSheetState extends State<_PersonSheet> {
   }
 }
 
-// ------------------------------------------------------------------ places
+// ------------------------------------------------------------------ review
 
-class _ManagedPlace {
-  _ManagedPlace.fromRow(Map<String, dynamic> r)
-      : type = r['place_type'] as String,
-        id = r['place_id'] as String,
-        name = r['place_name'] as String,
-        detail = r['detail'] as String? ?? '';
+/// For a new secretary: what the one before them gave. Keep or remove each.
+class _ReviewScreen extends StatefulWidget {
+  const _ReviewScreen();
 
-  final String type;
-  final String id;
-  final String name;
-  final String detail;
-
-  AccessPlace get place =>
-      type == 'local_body' ? AccessPlace.localBody(id, name) : AccessPlace.constituency(id, name);
+  @override
+  State<_ReviewScreen> createState() => _ReviewScreenState();
 }
 
-Future<List<_ManagedPlace>> _managedPlaces({String? role}) async {
-  // The server sends at most 1,000 rows at a time; the State office has more.
-  const step = 1000;
-  final out = <_ManagedPlace>[];
-  while (true) {
-    final rows = await Backend.db
-        .rpc('my_manageable_places', params: {'p_role': role})
-        .order('place_type', ascending: true)
-        .order('place_name', ascending: true)
-        .order('place_id', ascending: true)
-        .range(out.length, out.length + step - 1) as List;
-    out.addAll([for (final r in rows) _ManagedPlace.fromRow((r as Map).cast<String, dynamic>())]);
-    if (rows.length < step) return out;
+class _ReviewScreenState extends State<_ReviewScreen> {
+  List<AccessGrant>? _rows;
+  bool _failed = false;
+  String? _busy;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final l = await AccessList.load(review: true);
+      if (mounted) {
+        setState(() {
+          _rows = l.rows;
+          _failed = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  Future<void> _keep(AccessGrant g) async {
+    setState(() => _busy = g.id);
+    try {
+      await g.keep();
+      if (mounted) setState(() => _rows!.remove(g));
+    } catch (e) {
+      if (mounted) showOrgSnack(context, accessErrorText(e));
+    }
+    if (mounted) setState(() => _busy = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = _rows;
+    return Scaffold(
+      backgroundColor: OrgColors.background,
+      appBar: AppBar(
+        backgroundColor: OrgColors.background,
+        surfaceTintColor: Colors.transparent,
+        title: const Text('Keep or remove', style: TextStyle(fontWeight: FontWeight.w800)),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+        children: [
+          const Text(
+            'These people got access before you became secretary. Their access works until you remove it.',
+            style: TextStyle(color: OrgColors.muted, fontSize: 13, height: 1.4),
+          ),
+          const SizedBox(height: 14),
+          if (_failed)
+            _loadFailed(_load)
+          else if (rows == null)
+            const SkeletonList(count: 3)
+          else if (rows.isEmpty)
+            const OrgCard(child: EmptyHint(icon: Icons.task_alt_rounded, message: 'All checked.'))
+          else
+            for (final g in rows)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    m.Text(g.memberName,
+                        style: const TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 6),
+                    _GrantRow(
+                      grant: g,
+                      below: Padding(
+                        padding: const EdgeInsets.fromLTRB(0, 12, 6, 2),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                style: orgOutlinedButton,
+                                onPressed: _busy != null
+                                    ? null
+                                    : () async {
+                                        if (await _confirmRemove(context, g) && mounted) {
+                                          setState(() => _rows!.remove(g));
+                                        }
+                                      },
+                                child: const Text('Remove'),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: FilledButton(
+                                style: orgFilledButton,
+                                onPressed: _busy != null ? null : () => _keep(g),
+                                child: const Text('Keep'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+        ],
+      ),
+    );
   }
 }
 
-class _PlacesTab extends StatefulWidget {
-  const _PlacesTab({super.key, required this.onChanged});
+// ------------------------------------------------------------------ places
 
+/// Where a job can be given, and the places where nobody has it yet.
+class _PlacesTab extends StatefulWidget {
+  const _PlacesTab({super.key, required this.job, required this.onChanged});
+
+  final String? job;
   final VoidCallback onChanged;
 
   @override
   State<_PlacesTab> createState() => _PlacesTabState();
 }
 
-class _PlacesTabState extends State<_PlacesTab> {
-  List<_ManagedPlace>? _places;
-  String _query = '';
+class _PlacesTabState extends State<_PlacesTab> with _Search {
+  late String? _job = AccessService.givable.any((j) => j.code == widget.job)
+      ? widget.job
+      : AccessService.givable.firstOrNull?.code;
+  bool _onlyEmpty = false;
+  JobPlaces? _places;
+  bool _failed = false;
 
   @override
   void initState() {
     super.initState();
-    _managedPlaces().then((p) {
-      if (mounted) setState(() => _places = p);
-    }).catchError((Object _) {
-      if (mounted) setState(() => _places = const []);
+    load();
+  }
+
+  @override
+  Future<void> load() async {
+    final job = _job;
+    if (job == null) return;
+    final q = query;
+    final empty = _onlyEmpty;
+    try {
+      final p = await JobPlaces.load(job, query: q, onlyEmpty: empty);
+      if (mounted && job == _job && q == query && empty == _onlyEmpty) {
+        setState(() {
+          _places = p;
+          _failed = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  void _pick(String job) {
+    setState(() {
+      _job = job;
+      _places = null;
     });
+    load();
   }
 
   @override
   Widget build(BuildContext context) {
+    final jobs = AccessService.givable;
+    if (jobs.isEmpty) {
+      return const EmptyHint(icon: Icons.lock_outline_rounded, message: 'Only secretaries and admins can give access.');
+    }
     final places = _places;
-    if (places == null) return const SkeletonList(padding: EdgeInsets.all(16));
-    final q = _query.trim().toLowerCase();
-    final matching = places.where((p) => q.isEmpty || p.name.toLowerCase().contains(q)).toList();
-    final shown = matching.take(50).toList();
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 110 + MediaQuery.paddingOf(context).bottom),
+      padding: _pagePadding(context),
       children: [
-        if (places.length > 8) ...[
-          TextField(
-            onChanged: (v) => setState(() => _query = v),
-            decoration: orgInput('Find a constituency or panchayat', icon: Icons.search_rounded),
-          ),
-          const SizedBox(height: 12),
-        ],
-        const Text('Places where you can give access. Tap one to see who works there.',
-            style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+        TextField(
+          onChanged: search,
+          decoration: orgInput(
+              _job == AccessJob.electoral ? 'Find a constituency or panchayat' : 'Find a place',
+              icon: Icons.search_rounded),
+        ),
         const SizedBox(height: 10),
-        if (shown.isEmpty)
-          const EmptyHint(icon: Icons.location_off_outlined, message: 'No places match.')
+        if (jobs.length > 1)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final j in jobs) _JobChip(label: j.name, selected: j.code == _job, onTap: () => _pick(j.code)),
+            ]),
+          ),
+        const SizedBox(height: 6),
+        if (places != null && places.total > 0)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            activeColor: OrgColors.brandRed,
+            value: _onlyEmpty,
+            onChanged: (v) {
+              setState(() => _onlyEmpty = v);
+              load();
+            },
+            title: const Text('Only places with no one',
+                style: TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+            subtitle: Text('${places.empty} of ${places.total} places have no one',
+                style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+          ),
+        const SizedBox(height: 6),
+        if (_failed)
+          _loadFailed(load)
+        else if (places == null)
+          const SkeletonList(count: 5)
+        else if (places.rows.isEmpty)
+          EmptyHint(
+            icon: _onlyEmpty ? Icons.task_alt_rounded : Icons.location_off_outlined,
+            message: _onlyEmpty ? 'Every place has someone.' : 'No places match.',
+          )
         else
-          for (final p in shown)
+          for (final p in places.rows)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: OrgCard(
+              child: _PlaceCard(
+                place: p,
+                job: _job!,
                 onTap: () async {
-                  await PlaceAccessScreen.open(context, p.place);
-                  widget.onChanged();
+                  final saved = await GiveAccessSheet.show(context, job: _job, placeId: p.id);
+                  if (saved && mounted) widget.onChanged();
                 },
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: OrgColors.brandRed.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        p.type == 'local_body' ? Icons.holiday_village_rounded : Icons.how_to_vote_rounded,
-                        color: OrgColors.brandRed,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(p.name,
-                              style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800)),
-                          Text(p.detail, style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
-                        ],
-                      ),
-                    ),
-                    const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
-                  ],
-                ),
               ),
             ),
-        if (matching.length > shown.length)
+        if (places != null && places.rows.length >= 60)
           const Text('More places match. Type more of the name to find one.',
               style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
       ],
@@ -582,7 +868,76 @@ class _PlacesTabState extends State<_PlacesTab> {
   }
 }
 
+class _PlaceCard extends StatelessWidget {
+  const _PlaceCard({required this.place, required this.job, required this.onTap});
+
+  final JobPlace place;
+  final String job;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = place;
+    final color = accessJobLook(job).color;
+    return OrgCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
+            child: Icon(
+              p.isLocalBody
+                  ? Icons.holiday_village_rounded
+                  : p.isConstituency
+                      ? Icons.account_balance_rounded
+                      : Icons.groups_rounded,
+              color: color,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(p.name, style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800)),
+                m.Text(
+                  [if (p.subtitle.isNotEmpty) p.subtitle, if ((p.voters ?? 0) > 0) tr('${p.voters} voters')].join(' · '),
+                  style: const TextStyle(color: OrgColors.muted, fontSize: 12),
+                ),
+                const SizedBox(height: 3),
+                if (p.people.isEmpty)
+                  const Text('No one yet',
+                      style: TextStyle(color: OrgColors.warning, fontSize: 12.5, fontWeight: FontWeight.w700))
+                else
+                  m.Text(p.people.map((x) => x.name).join(', '),
+                      style: const TextStyle(color: OrgColors.success, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                if (p.voters == 0)
+                  const Text('No houses linked yet', style: TextStyle(color: OrgColors.muted, fontSize: 12)),
+              ],
+            ),
+          ),
+          const Icon(Icons.person_add_alt_1_outlined, color: OrgColors.muted, size: 20),
+        ],
+      ),
+    );
+  }
+}
+
 // ----------------------------------------------------------------- history
+
+String _when(DateTime t) {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(t.year, t.month, t.day);
+  final hm = '${t.hour % 12 == 0 ? 12 : t.hour % 12}:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'AM' : 'PM'}';
+  if (day == today) return '${tr('Today')} $hm';
+  if (day == today.subtract(const Duration(days: 1))) return '${tr('Yesterday')} $hm';
+  return accessDate(t);
+}
 
 class _HistoryTab extends StatefulWidget {
   const _HistoryTab({super.key});
@@ -593,33 +948,59 @@ class _HistoryTab extends StatefulWidget {
 
 class _HistoryTabState extends State<_HistoryTab> {
   List<Map<String, dynamic>>? _rows;
+  bool _failed = false;
 
   @override
   void initState() {
     super.initState();
-    Backend.db.rpc('access_history', params: {'p_limit': 80}).then((rows) {
-      if (mounted) setState(() => _rows = [for (final r in rows as List) (r as Map).cast<String, dynamic>()]);
-    }).catchError((Object _) {
-      if (mounted) setState(() => _rows = const []);
-    });
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final rows = await Backend.db.rpc('access_log', params: {'p_limit': 120}) as List;
+      if (mounted) {
+        setState(() {
+          _rows = [for (final r in rows) (r as Map).cast<String, dynamic>()];
+          _failed = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  String _line(Map<String, dynamic> r) {
+    final by = r['by'] as String? ?? tr('The app team');
+    final name = r['name'] as String? ?? '';
+    final job = tr(r['job'] as String? ?? '');
+    final place = tr(r['place'] as String? ?? '');
+    if (r['what'] == 'given') return tr('$by gave $name $job at $place');
+    return switch (r['reason']) {
+      'ended' => tr('$name: $job at $place reached its end date'),
+      'transferred' => tr('$name moved to another area. $job at $place stopped.'),
+      'membership' => tr('$name is not an active member now. $job at $place stopped.'),
+      'replaced' => tr('$name: $job at $place was changed'),
+      _ => tr('$by removed $name\'s $job at $place'),
+    };
   }
 
   @override
   Widget build(BuildContext context) {
     final rows = _rows;
+    if (_failed) return ListView(padding: const EdgeInsets.all(16), children: [_loadFailed(_load)]);
     if (rows == null) return const SkeletonList(padding: EdgeInsets.all(16));
     if (rows.isEmpty) {
       return const EmptyHint(icon: Icons.history_rounded, message: 'Access given or removed in your area shows here.');
     }
     return ListView.separated(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 110 + MediaQuery.paddingOf(context).bottom),
+      padding: _pagePadding(context),
       itemCount: rows.length,
       separatorBuilder: (_, __) => const Divider(height: 1, color: OrgColors.line),
       itemBuilder: (context, i) {
         final r = rows[i];
-        final given = r['action'] == 'given';
-        final by = r['by_name'] as String? ?? tr('The app team');
-        final at = DateTime.tryParse(r['happened_at'] as String? ?? '')?.toLocal();
+        final given = r['what'] == 'given';
+        final at = DateTime.tryParse(r['at'] as String? ?? '')?.toLocal();
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
@@ -640,14 +1021,8 @@ class _HistoryTabState extends State<_HistoryTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      given
-                          ? '$by gave ${r['member_name']} ${r['role_name']} at ${r['place_name']}'
-                          : '$by removed ${r['member_name']}\'s ${r['role_name']} at ${r['place_name']}',
-                      style: const TextStyle(color: OrgColors.text, fontSize: 13.5, height: 1.35),
-                    ),
-                    if (at != null)
-                      Text(_when(at), style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
+                    m.Text(_line(r), style: const TextStyle(color: OrgColors.text, fontSize: 13.5, height: 1.35)),
+                    if (at != null) m.Text(_when(at), style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
                   ],
                 ),
               ),
@@ -655,305 +1030,6 @@ class _HistoryTabState extends State<_HistoryTab> {
           ),
         );
       },
-    );
-  }
-}
-
-// -------------------------------------------------------------- give sheet
-
-class _RoleOption {
-  _RoleOption.fromRow(Map<String, dynamic> r)
-      : code = r['code'] as String,
-        name = r['name'] as String,
-        description = r['description'] as String? ?? '',
-        module = r['module'] as String? ?? 'voters',
-        canGive = r['can_give'] as bool? ?? false;
-
-  final String code;
-  final String name;
-  final String description;
-  final String module;
-  final bool canGive;
-}
-
-/// Who → What → Where → Until. Used from the Access screen, a person, or a
-/// place (then [place] is filled in).
-class GiveAccessSheet extends StatefulWidget {
-  const GiveAccessSheet({super.key, this.person, this.place});
-
-  final Member? person;
-  final AccessPlace? place;
-
-  static Future<bool?> show(BuildContext context, {Member? person, AccessPlace? place}) =>
-      showOrgSheet<bool>(context, GiveAccessSheet(person: person, place: place));
-
-  @override
-  State<GiveAccessSheet> createState() => _GiveAccessSheetState();
-}
-
-class _GiveAccessSheetState extends State<GiveAccessSheet> {
-  late Member? _person = widget.person;
-  String _query = '';
-  List<_RoleOption>? _roles;
-  String? _module;
-  String? _role;
-  List<_ManagedPlace>? _places;
-  String? _placeId;
-  DateTime? _until;
-  bool _saving = false;
-
-  @override
-  void initState() {
-    super.initState();
-    Backend.db.rpc('my_grantable_roles').then((rows) {
-      if (!mounted) return;
-      final roles = [for (final r in rows as List) _RoleOption.fromRow((r as Map).cast<String, dynamic>())];
-      setState(() {
-        _roles = roles;
-        _module = roles.where((r) => r.canGive).firstOrNull?.module ?? roles.firstOrNull?.module;
-        final givable = roles.where((r) => r.canGive && r.module == _module).toList();
-        if (givable.length == 1) _pickRole(givable.first.code);
-      });
-    }).catchError((Object _) {
-      if (mounted) setState(() => _roles = const []);
-    });
-  }
-
-  void _pickRole(String code) {
-    setState(() {
-      _role = code;
-      _places = null;
-      _placeId = null;
-    });
-    _managedPlaces(role: code).then((p) {
-      if (!mounted || _role != code) return;
-      setState(() {
-        _places = p;
-        final want = widget.place?.id;
-        if (want != null && p.any((x) => x.id == want)) {
-          _placeId = want;
-        } else if (p.length == 1) {
-          _placeId = p.first.id;
-        }
-      });
-    }).catchError((Object _) {
-      if (mounted) setState(() => _places = const []);
-    });
-  }
-
-  static const int _fewPlaces = 12;
-  String _placeQuery = '';
-
-  /// The chosen place first, then what the search finds, a few at a time.
-  List<_ManagedPlace> _placesShown(List<_ManagedPlace> all) {
-    if (all.length <= _fewPlaces) return all;
-    final q = _placeQuery.trim().toLowerCase();
-    return [
-      ...all.where((p) => p.id == _placeId),
-      ...all.where((p) => p.id != _placeId && (q.isEmpty || p.name.toLowerCase().contains(q))).take(_fewPlaces),
-    ];
-  }
-
-  Future<void> _pickDate() async {
-    final now = DateTime.now();
-    final d = await showDatePicker(
-      context: context,
-      initialDate: _until ?? now.add(const Duration(days: 90)),
-      firstDate: now.add(const Duration(days: 1)),
-      lastDate: now.add(const Duration(days: 365 * 3)),
-    );
-    if (d != null && mounted) setState(() => _until = d);
-  }
-
-  Future<void> _save() async {
-    final person = _person;
-    final place = _places?.where((p) => p.id == _placeId).firstOrNull;
-    if (person == null || _role == null || place == null) return;
-    setState(() => _saving = true);
-    try {
-      await Backend.db.rpc('give_access', params: {
-        'p_member_id': person.id,
-        'p_role_code': _role,
-        'p_place_type': place.type,
-        'p_place_id': place.id,
-        'p_ends_at': _until == null
-            ? null
-            : DateTime(_until!.year, _until!.month, _until!.day, 23, 59).toUtc().toIso8601String(),
-      });
-      if (mounted) Navigator.of(context).pop(true);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _saving = false);
-      showOrgSnack(context, accessErrorText(e));
-    }
-  }
-
-  Widget _step(String text) => Padding(
-        padding: const EdgeInsets.only(top: 16, bottom: 8),
-        child: Text(text, style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w800)),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final repo = OrgRepository.instance;
-    final found = _query.trim().length < 2 ? const <Member>[] : repo.search(_query).members.take(6).toList();
-    final roles = _roles;
-    final modules = <String>{for (final r in roles ?? const <_RoleOption>[]) r.module}.toList();
-    final places = _places;
-    return OrgSheet(
-      title: 'Give access',
-      subtitle: widget.place?.name,
-      children: [
-        _step('1. Who'),
-        if (_person != null)
-          OrgCard(
-            padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-            child: Row(
-              children: [
-                InitialsAvatar(member: _person!, size: 36),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(_person!.name,
-                      style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800)),
-                ),
-                TextButton(
-                  onPressed: () => setState(() => _person = null),
-                  child: const Text('Change', style: TextStyle(color: OrgColors.brandRed)),
-                ),
-              ],
-            ),
-          )
-        else ...[
-          TextField(
-            onChanged: (v) => setState(() => _query = v),
-            decoration: orgInput('Search a member by name', icon: Icons.search_rounded),
-          ),
-          for (final m in found)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: InitialsAvatar(member: m, size: 36),
-              title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text([for (final s in repo.seatsOf(m.id).take(1)) s.unit.name].join(),
-                  style: const TextStyle(fontSize: 12)),
-              onTap: () => setState(() => _person = m),
-            ),
-          if (_query.trim().length >= 2 && found.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text('No member with that name.', style: TextStyle(color: OrgColors.muted)),
-            ),
-        ],
-        _step('2. What they can do'),
-        if (roles == null)
-          const SkeletonList(count: 3)
-        else ...[
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final m in modules)
-                ChoiceChip(
-                  label: Text(accessModule(m).label),
-                  selected: _module == m,
-                  onSelected: (_) => setState(() {
-                    _module = m;
-                    _role = null;
-                    _places = null;
-                    _placeId = null;
-                  }),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          for (final r in roles.where((r) => r.module == _module))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Opacity(
-                opacity: r.canGive ? 1 : 0.55,
-                child: OrgCard(
-                  onTap: r.canGive ? () => _pickRole(r.code) : null,
-                  borderColor: _role == r.code ? OrgColors.brandRed : null,
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    children: [
-                      Icon(
-                        !r.canGive
-                            ? Icons.lock_outline_rounded
-                            : _role == r.code
-                                ? Icons.radio_button_checked_rounded
-                                : Icons.radio_button_off_rounded,
-                        color: _role == r.code ? OrgColors.brandRed : OrgColors.muted,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(r.name,
-                                style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w800)),
-                            Text(
-                              r.canGive ? r.description : tr('You cannot give this. Someone above you can.'),
-                              style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-        if (_role != null) ...[
-          _step('3. Where'),
-          if (places == null)
-            const SkeletonList(count: 3)
-          else if (places.isEmpty)
-            const Text('There is no place where you can give this.', style: TextStyle(color: OrgColors.muted))
-          else ...[
-            if (places.length > _fewPlaces)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: TextField(
-                  onChanged: (v) => setState(() => _placeQuery = v),
-                  decoration: orgInput('Find a constituency or panchayat', icon: Icons.search_rounded),
-                ),
-              ),
-            for (final p in _placesShown(places))
-              RadioListTile<String>(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                value: p.id,
-                groupValue: _placeId,
-                activeColor: OrgColors.brandRed,
-                onChanged: (v) => setState(() => _placeId = v),
-                title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('${tr(p.detail)} · ${tr('and everything in it')}', style: const TextStyle(fontSize: 12)),
-              ),
-          ],
-          _step('4. Until (optional)'),
-          OutlinedButton.icon(
-            onPressed: _pickDate,
-            style: orgOutlinedButton,
-            icon: const Icon(Icons.event_rounded),
-            label: Text(_until == null ? 'No end date' : '${tr('Until')} ${accessDate(_until!)}'),
-          ),
-          if (_until != null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () => setState(() => _until = null),
-                child: const Text('Remove end date', style: TextStyle(color: OrgColors.muted)),
-              ),
-            ),
-        ],
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: _saving || _person == null || _role == null || _placeId == null ? null : _save,
-          style: orgFilledButton,
-          child: Text(_saving ? 'Saving…' : 'Give access'),
-        ),
-      ],
     );
   }
 }

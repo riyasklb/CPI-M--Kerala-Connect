@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cpim_digital_connect/geography/geo_ui.dart';
 import 'package:flutter/material.dart' hide Text;
 
+import '../../access/access_hub_screen.dart' show AccessJob, AccessService;
 import '../../l10n/l10n.dart';
 import '../../organisation/data/org_repository.dart';
 import '../../organisation/data/org_session.dart';
@@ -272,7 +273,7 @@ class _VotersTabState extends State<VotersTab> {
                         _branchOnly && BranchTotals.of(_slices).length < 2 ? 'Your branch' : 'Your branches')),
                     const SizedBox(height: 10),
                     ..._branchCards(reveal),
-                    if (_access.secretary) reveal(VoterAdminsCard(onTap: () => _push(const VoterAdminsScreen()))),
+                    if (_access.secretary) reveal(VoterAdminsCard(onTap: () => AccessService.open(context, job: AccessJob.voter))),
                     const SizedBox(height: 22),
                   ],
                   if (!_branchOnly && (!_access.byBranch || _areas(booths).isNotEmpty)) ...[

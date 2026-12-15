@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
-import '../../access/place_access_screen.dart';
+import '../../access/access_hub_screen.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../../organisation/widgets/org_visuals.dart' show FadeSlideIn;
@@ -328,7 +328,7 @@ class _Hero extends StatelessWidget {
                     shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.3))),
                     child: InkWell(
                       customBorder: const StadiumBorder(),
-                      onTap: () => PlaceAccessScreen.open(context, AccessPlace.localBody(localBodyId!, name)),
+                      onTap: () => AccessService.open(context, place: AccessPlace.localBody(localBodyId!, name)),
                       child: const Padding(
                         padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         child: Row(

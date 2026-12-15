@@ -231,7 +231,11 @@ class _OrgProfileScreenState extends State<OrgProfileScreen> {
                                 onPressed: () => AccessService.open(context),
                                 style: orgOutlinedButton,
                                 icon: const Icon(Icons.key_rounded),
-                                label: const Text('Manage access'),
+                                label: ValueListenableBuilder<int>(
+                                  valueListenable: AccessService.review,
+                                  builder: (context, n, _) =>
+                                      Text(n == 0 ? 'Manage access' : 'Manage access · $n to check'),
+                                ),
                               ),
                             ),
                     ),

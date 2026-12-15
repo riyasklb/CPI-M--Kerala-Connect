@@ -240,16 +240,6 @@ class StudyRights {
       );
 }
 
-class StudyAdmin {
-  const StudyAdmin({required this.id, required this.memberId, required this.unitId, this.grantedBy, required this.since});
-
-  final String id;
-  final String memberId;
-  final String unitId;
-  final String? grantedBy;
-  final DateTime since;
-}
-
 class StudyProgress {
   const StudyProgress({required this.itemId, required this.page, this.pages, required this.updatedAt, this.finished = false});
 

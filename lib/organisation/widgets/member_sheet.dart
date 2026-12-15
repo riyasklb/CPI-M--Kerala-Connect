@@ -13,8 +13,7 @@ import 'member_photo.dart';
 import '../data/org_api.dart';
 import '../utils/org_format.dart';
 import 'member_manage.dart';
-import '../../geography/geo_models.dart';
-import '../../geography/geo_repository.dart';
+import '../../access/member_access.dart';
 import '../../l10n/l10n.dart';
 
 enum ContactMethod {
@@ -88,7 +87,7 @@ class _MemberSheet extends StatelessWidget {
     final repo = OrgRepository.instance;
     final session = OrgSession.instance;
     return ListenableBuilder(
-      listenable: Listenable.merge([repo, GeoRepository.instance]),
+      listenable: repo,
       builder: (context, _) {
         final member = repo.member(memberId);
         final seats = repo.seatsOf(memberId);
@@ -105,8 +104,6 @@ class _MemberSheet extends StatelessWidget {
             ((home != null && session.manages(home.id)) ||
                 seats.any((s) => session.manages(s.unit.id)) ||
                 (office && unattached));
-        final geo = GeoRepository.instance;
-        final geoRoles = geo.rolesOf(memberId);
         final canSetPosition = current != null && session.manages(current.id) && !isMe;
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
@@ -244,10 +241,7 @@ class _MemberSheet extends StatelessWidget {
                   }),
                 ),
               ],
-              if (geoRoles.isNotEmpty || (office && !isMe)) ...[
-                const SizedBox(height: 20),
-                _GeoRolesSection(member: member, roles: geoRoles, canManage: office && !isMe),
-              ],
+              if (!isMe) MemberAccess(key: ValueKey('access-$memberId'), member: member),
               if (seats.isNotEmpty) ...[
                 const SizedBox(height: 20),
                 const OrgSectionTitle('Positions held'),
@@ -619,161 +613,6 @@ class _UnattachedCard extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-/// Booths & wards areas someone looks after; the State office can change them.
-class _GeoRolesSection extends StatelessWidget {
-  const _GeoRolesSection({required this.member, required this.roles, required this.canManage});
-
-  final Member member;
-  final List<GeoRole> roles;
-  final bool canManage;
-
-  Future<void> _run(BuildContext context, Future<void> Function() action, String done) async {
-    try {
-      await action();
-      if (context.mounted) showOrgSnack(context, done);
-    } catch (_) {
-      if (context.mounted) showOrgSnack(context, 'Could not save. Check your connection and try again.');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final geo = GeoRepository.instance;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const OrgSectionTitle('Booths & wards'),
-        const SizedBox(height: 10),
-        if (roles.isEmpty)
-          const Text('No booth or ward areas.', style: TextStyle(color: OrgColors.muted, fontSize: 13)),
-        for (final r in roles)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: OrgCard(
-              padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
-              child: Row(
-                children: [
-                  Icon(r.localBodyId != null ? Icons.location_city_rounded : Icons.how_to_vote_rounded,
-                      color: OrgColors.brandRed),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(geo.roleAreaName(r),
-                            style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
-                        Text(
-                          r.canVerify ? 'Can add, edit and approve' : 'Can add and edit · someone else approves',
-                          style: TextStyle(
-                            color: r.canVerify ? OrgColors.success : OrgColors.muted,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (canManage)
-                    PopupMenuButton<String>(
-                      icon: const Icon(Icons.more_vert_rounded, color: OrgColors.muted),
-                      onSelected: (v) => switch (v) {
-                        'approve' => _run(context, () => geo.setRoleCanVerify(r, !r.canVerify),
-                            r.canVerify ? '${member.name} can no longer approve.' : '${member.name} can now approve.'),
-                        _ => _run(context, () => geo.removeRole(r), 'Area removed.'),
-                      },
-                      itemBuilder: (_) => [
-                        PopupMenuItem(
-                          value: 'approve',
-                          child: Text(r.canVerify ? 'Stop approving' : 'Allow approving'),
-                        ),
-                        const PopupMenuItem(value: 'remove', child: Text('Remove this area')),
-                      ],
-                    ),
-                ],
-              ),
-            ),
-          ),
-        if (canManage)
-          OutlinedButton.icon(
-            onPressed: () async {
-              final picked = await showOrgSheet<(String?, String?, bool)>(context, const _AreaPickSheet());
-              if (picked == null || !context.mounted) return;
-              await _run(
-                context,
-                () => geo.assignRole(member.id, localBodyId: picked.$1, acId: picked.$2, canVerify: picked.$3),
-                'Area given to ${member.name}.',
-              );
-            },
-            icon: const Icon(Icons.add_location_alt_outlined),
-            label: const Text('Give a booth or ward area'),
-            style: orgOutlinedButton,
-          ),
-      ],
-    );
-  }
-}
-
-/// Pick a local body or constituency, and whether they may approve.
-class _AreaPickSheet extends StatefulWidget {
-  const _AreaPickSheet();
-
-  @override
-  State<_AreaPickSheet> createState() => _AreaPickSheetState();
-}
-
-class _AreaPickSheetState extends State<_AreaPickSheet> {
-  String _q = '';
-  bool _approve = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final geo = GeoRepository.instance;
-    final q = _q.trim().toLowerCase();
-    // Over a thousand places: a few at a time, and search for the rest.
-    final lbs = geo.allLocalBodies.where((l) => q.isEmpty || GeoRepository.localBodyMatches(l, q)).take(20).toList();
-    final acs = geo.allConstituencies
-        .where((a) => q.isEmpty || a.name.toLowerCase().contains(q) || '${a.number}' == q)
-        .take(20)
-        .toList();
-    return OrgSheet(
-      title: 'Give an area',
-      subtitle: 'They can then add and fix wards, booths and roll PDFs there',
-      children: [
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          value: _approve,
-          activeColor: OrgColors.brandRed,
-          onChanged: (v) => setState(() => _approve = v),
-          title: const Text('Can also approve', style: TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: const Text('Off: someone else checks their work'),
-        ),
-        TextField(
-          onChanged: (v) => setState(() => _q = v),
-          decoration: orgInput('Search local body or constituency', icon: Icons.search_rounded),
-        ),
-        const SizedBox(height: 8),
-        if (lbs.isEmpty && acs.isEmpty)
-          const EmptyHint(icon: Icons.map_outlined, message: 'No area matches.'),
-        for (final l in lbs)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.location_city_rounded, color: OrgColors.brandRed),
-            title: Text(l.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text(geo.localBodyDetail(l)),
-            onTap: () => Navigator.of(context).pop((l.id, null, _approve)),
-          ),
-        for (final a in acs)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.how_to_vote_rounded, color: OrgColors.brandRed),
-            title: Text('${a.number} ${a.name}', style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: const Text('Assembly constituency'),
-            onTap: () => Navigator.of(context).pop((null, a.id, _approve)),
-          ),
-      ],
     );
   }
 }

@@ -6,14 +6,15 @@ import '../organisation/data/org_models.dart';
 import '../organisation/data/org_repository.dart';
 import '../organisation/org_ui.dart';
 import '../organisation/widgets/member_sheet.dart';
-import 'access_hub_screen.dart' show AccessService;
+import 'access_data.dart' show AccessJob, AccessService;
 
 /// One thing the signed-in person may do, and where: a role at a place.
-/// Read from the database's my_access(), which only ever returns the
-/// caller's own live grants.
+/// Read from the database's my_jobs(), which only ever returns the
+/// caller's own live access.
 class MyGrant {
   MyGrant.fromRow(Map<String, dynamic> r)
       : id = r['grant_id'] as String,
+        roleCode = r['role_code'] as String? ?? '',
         roleName = r['role_name'] as String,
         roleDescription = r['role_description'] as String? ?? '',
         placeName = r['place_name'] as String? ?? '',
@@ -28,6 +29,7 @@ class MyGrant {
         isNew = r['is_new'] as bool? ?? false;
 
   final String id;
+  final String roleCode;
   final String roleName;
   final String roleDescription;
   final String placeName;
@@ -42,13 +44,13 @@ class MyGrant {
   final bool isNew;
 
   static Future<List<MyGrant>> load() async {
-    final rows = await Backend.db.rpc('my_access') as List;
+    final rows = await Backend.db.rpc('my_jobs') as List;
     return [for (final r in rows) MyGrant.fromRow((r as Map).cast<String, dynamic>())];
   }
 
   static Future<void> markSeen(Iterable<String> ids) async {
     try {
-      await Backend.db.rpc('mark_access_seen', params: {'p_grant_ids': ids.toList()});
+      await Backend.db.rpc('my_jobs_seen', params: {'p_ids': ids.toList()});
     } catch (_) {
       // Shown again next time; nothing else depends on it.
     }
@@ -191,7 +193,8 @@ class _Header extends StatelessWidget {
                   const Icon(Icons.location_on_outlined, size: 14, color: OrgColors.muted),
                   const SizedBox(width: 3),
                   Expanded(
-                    child: Text('${grant.placeName} and everything in it',
+                    child: Text(
+                        grant.roleCode == AccessJob.voter ? grant.placeName : '${grant.placeName} and everything in it',
                         style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
                   ),
                 ],
@@ -204,7 +207,7 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// "Given by Arif · Voter coordinator · 47 Thavanur · 08-12-2026". Tap to
+/// "Given by E. Harikumar · Fort Kochi Local Committee · 08-12-2026". Tap to
 /// see the giver and call them.
 class _GivenBy extends StatelessWidget {
   const _GivenBy({required this.grant});

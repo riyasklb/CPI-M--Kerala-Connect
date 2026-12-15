@@ -119,7 +119,7 @@ class _OrgSearchScreenState extends State<OrgSearchScreen> {
                                     ),
                                     if (GeoRepository.instance.rolesOf(m.id).isNotEmpty)
                                       Text(
-                                        'Booths & wards · ${GeoRepository.instance.rolesOf(m.id).map(GeoRepository.instance.roleAreaName).join(', ')}',
+                                        '${tr('Electoral admin')} · ${GeoRepository.instance.rolesOf(m.id).map(GeoRepository.instance.roleAreaName).join(', ')}',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(

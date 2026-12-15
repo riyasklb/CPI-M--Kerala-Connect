@@ -59,6 +59,7 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
       Backend.loadCircularDrafts();
     }
     AccessService.canGive.addListener(_onAccess);
+    AccessService.review.addListener(_onAccess);
     AccessService.refresh();
   }
 
@@ -69,6 +70,7 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
   @override
   void dispose() {
     AccessService.canGive.removeListener(_onAccess);
+    AccessService.review.removeListener(_onAccess);
     super.dispose();
   }
 
@@ -250,6 +252,7 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                             color: Pal.gold,
                             title: 'Access',
                             subtitle: 'Who can do what',
+                            count: AccessService.review.value,
                             onTap: () => AccessService.open(context),
                           ),
                       ])),
