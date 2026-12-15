@@ -30,6 +30,23 @@ class GeographyHomeScreen extends StatefulWidget {
 class _GeographyHomeScreenState extends State<GeographyHomeScreen> {
   final _repo = GeoRepository.instance;
   bool _failed = false;
+  String _query = '';
+
+  /// With many local bodies (the State office sees all 1,034): the ones with
+  /// booths or wards, or whatever the search finds.
+  static const int _few = 20;
+
+  List<GeoLocalBody> _shown(List<GeoLocalBody> all) {
+    if (all.length <= _few) return all;
+    final q = _query.trim().toLowerCase();
+    if (q.isNotEmpty) return all.where((l) => GeoRepository.localBodyMatches(l, q)).take(_few).toList();
+    final started = {
+      for (final ac in _repo.constituenciesInScope)
+        for (final b in _repo.boothsIn(ac.id))
+          if (b.localBodyId != null) b.localBodyId!,
+    };
+    return all.where((l) => started.contains(l.id) || _repo.wardsOf(l.id).isNotEmpty).take(_few).toList();
+  }
 
   @override
   void initState() {
@@ -94,7 +111,17 @@ class _GeographyHomeScreenState extends State<GeographyHomeScreen> {
                         if (localBodies.isNotEmpty) ...[
                           reveal(const OrgSectionTitle('Local bodies and wards')),
                           const SizedBox(height: 10),
-                          for (final lb in localBodies)
+                          if (localBodies.length > _few) ...[
+                            TextField(
+                              onChanged: (v) => setState(() => _query = v),
+                              decoration: orgInput('Find a panchayat, municipality or corporation',
+                                  icon: Icons.search_rounded),
+                            ),
+                            const SizedBox(height: 10),
+                            if (_shown(localBodies).isEmpty)
+                              const EmptyHint(icon: Icons.location_off_outlined, message: 'No places match.'),
+                          ],
+                          for (final lb in _shown(localBodies))
                             Padding(
                               padding: const EdgeInsets.only(bottom: 10),
                               child: reveal(_LocalBodyCard(
@@ -179,7 +206,7 @@ class _LocalBodyCard extends StatelessWidget {
                       style: const TextStyle(color: OrgColors.text, fontSize: 17, fontWeight: FontWeight.w800),
                     ),
                     Text(
-                      [localBody.bodyType, if (acs.isNotEmpty) '$acs constituency'].join(' · '),
+                      [repo.localBodyDetail(localBody), if (acs.isNotEmpty) '$acs constituency'].join(' · '),
                       style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
                     ),
                   ],

@@ -126,6 +126,7 @@ String geoErrorText(Object error) {
   final text = error.toString();
   for (final own in const [
     'This booth is already loaded. Ask the committee above to link its houses to your branches.',
+    'A newer roll is already loaded for this booth. This older one was not added.',
     'Only the branch or local secretary, or a voter admin, can change this voter.',
   ]) {
     if (text.contains(own)) return own;

@@ -73,7 +73,9 @@ class GeoRepository extends ChangeNotifier {
   List<GeoRole> _allRoles = const [];
   Map<String, GeoLocalBody> _localBodies = const {};
   Map<String, GeoConstituency> _acs = const {};
-  List<({String localBodyId, String acId})> _lbAcs = const [];
+  /// Where each local body lies. [partOnly]: a city or town split between
+  /// constituencies; such a link gives a constituency role nothing in it.
+  List<({String localBodyId, String acId, bool partOnly})> _lbAcs = const [];
   Map<String, GeoWard> _wards = const {};
   Map<String, GeoStation> _stations = const {};
   Map<String, GeoPart> _parts = const {};
@@ -85,21 +87,40 @@ class GeoRepository extends ChangeNotifier {
 
   // ------------------------------------------------------------- loading
 
+  /// Every row of a list. The server sends at most 1,000 rows at a time, and
+  /// Kerala has 1,034 local bodies.
+  Future<List<Map<String, dynamic>>> _all(PostgrestTransformBuilder<PostgrestList> Function() query) async {
+    const step = 1000;
+    final out = <Map<String, dynamic>>[];
+    while (true) {
+      final page = await query().range(out.length, out.length + step - 1);
+      out.addAll(page);
+      if (page.length < step) return out;
+    }
+  }
+
   /// Reads everything this person may see. Safe to call again to refresh.
   Future<void> load() async {
     final memberId = OrgSession.instance.memberId;
     final rows = await Future.wait([
       // Old geo_admins rows and the new access grants, in one shape.
       _db.from('geo_roles').select().eq('active', true),
-      _db.from('local_bodies').select(),
+      _all(() => _db
+          .from('local_bodies')
+          .select('id, district_id, name, name_ml, sec_code, body_type, block, taluk, ward_count')
+          .order('id')),
       _db.from('assembly_constituencies').select(),
-      _db.from('local_body_constituencies').select('local_body_id, ac_id'),
-      _db.from('wards').select().eq('is_current', true).order('ward_number'),
-      _db.from('polling_stations').select().order('station_code'),
-      _db.from('ac_polling_parts').select().order('part_number'),
-      _db.from('ac_part_sections').select().order('section_number'),
-      _db.from('ward_polling_station_mappings').select(),
-      _db.from('electoral_roll_documents').select().order('created_at', ascending: false),
+      _all(() => _db
+          .from('local_body_constituencies')
+          .select('local_body_id, ac_id, part_only')
+          .order('local_body_id')
+          .order('ac_id')),
+      _all(() => _db.from('wards').select().eq('is_current', true).order('ward_number').order('id')),
+      _all(() => _db.from('polling_stations').select().order('station_code').order('id')),
+      _all(() => _db.from('ac_polling_parts').select().order('part_number').order('id')),
+      _all(() => _db.from('ac_part_sections').select().order('section_number').order('id')),
+      _all(() => _db.from('ward_polling_station_mappings').select().order('id')),
+      _all(() => _db.from('electoral_roll_documents').select().order('created_at', ascending: false).order('id')),
       _db.from('data_sources').select().order('created_at'),
       _db.from('districts').select('id, name'),
     ]);
@@ -112,7 +133,11 @@ class GeoRepository extends ChangeNotifier {
     _acs = {for (final r in rows[2]) r['id'] as String: GeoConstituency.fromRow(r)};
     _lbAcs = [
       for (final r in rows[3])
-        (localBodyId: r['local_body_id'] as String, acId: r['ac_id'] as String),
+        (
+          localBodyId: r['local_body_id'] as String,
+          acId: r['ac_id'] as String,
+          partOnly: r['part_only'] as bool? ?? false,
+        ),
     ];
     _wards = {for (final r in rows[4]) r['id'] as String: GeoWard.fromRow(r)};
     _stations = {for (final r in rows[5]) r['id'] as String: GeoStation.fromRow(r)};
@@ -236,7 +261,7 @@ class GeoRepository extends ChangeNotifier {
       for (final r in _roles)
         if (r.localBodyId != null && (r.canVerify || !verify)) r.localBodyId!,
       for (final l in _lbAcs)
-        if (acs.contains(l.acId)) l.localBodyId,
+        if (!l.partOnly && acs.contains(l.acId)) l.localBodyId,
     };
   }
 
@@ -252,6 +277,9 @@ class GeoRepository extends ChangeNotifier {
 
   /// New booths can be added in a constituency role, or for a local body.
   bool canAddBoothIn(String acId) => _acScope(false).contains(acId) || _lbScope(false).isNotEmpty;
+
+  /// The whole constituency, not only one panchayat in it.
+  bool canAddBoothAnywhereIn(String acId) => _acScope(false).contains(acId);
 
   bool canEditMapping(GeoMapping m) {
     final w = _wards[m.wardId];
@@ -296,6 +324,20 @@ class GeoRepository extends ChangeNotifier {
         .toList()
       ..sort((a, b) => a.number.compareTo(b.number));
   }
+
+  /// Every local body lying in a constituency, split cities included.
+  List<GeoLocalBody> localBodiesOf(String acId) => [
+        for (final l in _lbAcs)
+          if (l.acId == acId && _localBodies[l.localBodyId] != null) _localBodies[l.localBodyId]!,
+      ]..sort((a, b) => a.name.compareTo(b.name));
+
+  /// "Grama Panchayat · Ernakulam": tells apart places with the same name.
+  String localBodyDetail(GeoLocalBody lb) =>
+      [lb.bodyType, _districts[lb.districtId]].whereType<String>().join(' · ');
+
+  /// Local bodies whose English or Malayalam name has [query] in it.
+  static bool localBodyMatches(GeoLocalBody lb, String query) =>
+      lb.name.toLowerCase().contains(query) || (lb.nameMl ?? '').contains(query);
 
   GeoLocalBody? localBody(String? id) => id == null ? null : _localBodies[id];
   GeoConstituency? constituency(String? id) => id == null ? null : _acs[id];

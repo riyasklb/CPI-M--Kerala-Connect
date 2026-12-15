@@ -33,6 +33,7 @@ class GeoLocalBody {
         nameMl = r['name_ml'] as String?,
         secCode = r['sec_code'] as String?,
         bodyType = r['body_type'] as String,
+        districtId = r['district_id'] as String?,
         block = r['block'] as String?,
         taluk = r['taluk'] as String?,
         wardCount = _int(r['ward_count']);
@@ -42,6 +43,7 @@ class GeoLocalBody {
   final String? nameMl;
   final String? secCode;
   final String bodyType;
+  final String? districtId;
   final String? block;
   final String? taluk;
   final int? wardCount;

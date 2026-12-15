@@ -473,8 +473,19 @@ class _ManagedPlace {
 }
 
 Future<List<_ManagedPlace>> _managedPlaces({String? role}) async {
-  final rows = await Backend.db.rpc('my_manageable_places', params: {'p_role': role}) as List;
-  return [for (final r in rows) _ManagedPlace.fromRow((r as Map).cast<String, dynamic>())];
+  // The server sends at most 1,000 rows at a time; the State office has more.
+  const step = 1000;
+  final out = <_ManagedPlace>[];
+  while (true) {
+    final rows = await Backend.db
+        .rpc('my_manageable_places', params: {'p_role': role})
+        .order('place_type', ascending: true)
+        .order('place_name', ascending: true)
+        .order('place_id', ascending: true)
+        .range(out.length, out.length + step - 1) as List;
+    out.addAll([for (final r in rows) _ManagedPlace.fromRow((r as Map).cast<String, dynamic>())]);
+    if (rows.length < step) return out;
+  }
 }
 
 class _PlacesTab extends StatefulWidget {
@@ -505,7 +516,8 @@ class _PlacesTabState extends State<_PlacesTab> {
     final places = _places;
     if (places == null) return const SkeletonList(padding: EdgeInsets.all(16));
     final q = _query.trim().toLowerCase();
-    final shown = places.where((p) => q.isEmpty || p.name.toLowerCase().contains(q)).toList();
+    final matching = places.where((p) => q.isEmpty || p.name.toLowerCase().contains(q)).toList();
+    final shown = matching.take(50).toList();
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 12, 16, 110 + MediaQuery.paddingOf(context).bottom),
       children: [
@@ -562,6 +574,9 @@ class _PlacesTabState extends State<_PlacesTab> {
                 ),
               ),
             ),
+        if (matching.length > shown.length)
+          const Text('More places match. Type more of the name to find one.',
+              style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
       ],
     );
   }
@@ -726,6 +741,19 @@ class _GiveAccessSheetState extends State<GiveAccessSheet> {
     });
   }
 
+  static const int _fewPlaces = 12;
+  String _placeQuery = '';
+
+  /// The chosen place first, then what the search finds, a few at a time.
+  List<_ManagedPlace> _placesShown(List<_ManagedPlace> all) {
+    if (all.length <= _fewPlaces) return all;
+    final q = _placeQuery.trim().toLowerCase();
+    return [
+      ...all.where((p) => p.id == _placeId),
+      ...all.where((p) => p.id != _placeId && (q.isEmpty || p.name.toLowerCase().contains(q))).take(_fewPlaces),
+    ];
+  }
+
   Future<void> _pickDate() async {
     final now = DateTime.now();
     final d = await showDatePicker(
@@ -882,8 +910,16 @@ class _GiveAccessSheetState extends State<GiveAccessSheet> {
             const SkeletonList(count: 3)
           else if (places.isEmpty)
             const Text('There is no place where you can give this.', style: TextStyle(color: OrgColors.muted))
-          else
-            for (final p in places)
+          else ...[
+            if (places.length > _fewPlaces)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: TextField(
+                  onChanged: (v) => setState(() => _placeQuery = v),
+                  decoration: orgInput('Find a constituency or panchayat', icon: Icons.search_rounded),
+                ),
+              ),
+            for (final p in _placesShown(places))
               RadioListTile<String>(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
@@ -894,6 +930,7 @@ class _GiveAccessSheetState extends State<GiveAccessSheet> {
                 title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text('${tr(p.detail)} · ${tr('and everything in it')}', style: const TextStyle(fontSize: 12)),
               ),
+          ],
           _step('4. Until (optional)'),
           OutlinedButton.icon(
             onPressed: _pickDate,

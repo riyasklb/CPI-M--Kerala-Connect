@@ -242,6 +242,11 @@ final Map<String, String> geoExact = {
   'Ward code': 'വാർഡ് കോഡ്',
   'Local body': 'തദ്ദേശ സ്ഥാപനം',
   'Constituency': 'മണ്ഡലം',
+  'Municipality': 'നഗരസഭ',
+  'Panchayat, municipality or corporation': 'പഞ്ചായത്ത്, നഗരസഭ അല്ലെങ്കിൽ കോർപ്പറേഷൻ',
+  'Find a panchayat, municipality or corporation': 'പഞ്ചായത്തോ നഗരസഭയോ കോർപ്പറേഷനോ കണ്ടെത്തുക',
+  'More places match. Type more of the name to find one.': 'കൂടുതൽ സ്ഥലങ്ങളുണ്ട്. കണ്ടെത്താൻ പേര് കൂടുതൽ ടൈപ്പ് ചെയ്യുക.',
+  'A newer roll is already loaded for this booth. This older one was not added.': 'ഈ ബൂത്തിൽ ഇതിലും പുതിയ പട്ടിക ചേർത്തിട്ടുണ്ട്. ഈ പഴയ പട്ടിക ചേർത്തില്ല.',
   'Kochi Corporation': 'കൊച്ചി കോർപ്പറേഷൻ',
   'Kumbalangi': 'കുമ്പളങ്ങി',
   'Chellanam': 'ചെല്ലാനം',
@@ -707,6 +712,10 @@ final Map<String, String> geoExact = {
 };
 
 final Map<String, String> geoPatterns = {
+  'Older roll, not loaded. This one was published on {0}. The booth already has the roll published on {1}.':
+      'പഴയ പട്ടികയായതിനാൽ ചേർത്തില്ല. ഇത് പ്രസിദ്ധീകരിച്ചത് {0}. ബൂത്തിൽ ഇപ്പോഴുള്ള പട്ടിക പ്രസിദ്ധീകരിച്ചത് {1}.',
+  'Older roll, not loaded. This one is from {0}. The booth already has the roll of {1}.':
+      'പഴയ പട്ടികയായതിനാൽ ചേർത്തില്ല. ഇത് {0}-ലേതാണ്. ബൂത്തിൽ ഇപ്പോഴുള്ളത് {1}-ലെ പട്ടികയാണ്.',
   '{0} Final Roll {#1}': '{0} അന്തിമ പട്ടിക {#1}',
   '{0} Draft Roll {#1}': '{0} കരട് പട്ടിക {#1}',
   'All {0} voters': '{0} — എല്ലാ വോട്ടർമാരും',

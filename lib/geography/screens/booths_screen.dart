@@ -419,10 +419,12 @@ class _AddBoothSheetState extends State<_AddBoothSheet> {
 
   List<GeoLocalBody> get _localBodies {
     final repo = GeoRepository.instance;
-    return [
-      for (final lb in repo.localBodiesInScope)
-        if (repo.constituenciesOf(lb.id).any((a) => a.id == widget.acId)) lb,
-    ];
+    final all = repo.localBodiesOf(widget.acId);
+    // Someone who looks after the constituency picks from all of it; someone
+    // with only a panchayat, from their own.
+    if (repo.canAddBoothAnywhereIn(widget.acId)) return all;
+    final mine = {for (final lb in repo.localBodiesInScope) lb.id};
+    return [for (final lb in all) if (mine.contains(lb.id)) lb];
   }
 
   @override
@@ -483,7 +485,7 @@ class _AddBoothSheetState extends State<_AddBoothSheet> {
         DropdownButtonFormField<String?>(
           initialValue: _localBodyId,
           isExpanded: true,
-          decoration: orgInput('Panchayat on the roll', icon: Icons.holiday_village_outlined),
+          decoration: orgInput('Panchayat, municipality or corporation', icon: Icons.holiday_village_outlined),
           items: [
             for (final lb in lbs) DropdownMenuItem<String?>(value: lb.id, child: Text(lb.name)),
           ],

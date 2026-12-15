@@ -732,9 +732,11 @@ class _AreaPickSheetState extends State<_AreaPickSheet> {
   Widget build(BuildContext context) {
     final geo = GeoRepository.instance;
     final q = _q.trim().toLowerCase();
-    final lbs = geo.allLocalBodies.where((l) => q.isEmpty || l.name.toLowerCase().contains(q)).toList();
+    // Over a thousand places: a few at a time, and search for the rest.
+    final lbs = geo.allLocalBodies.where((l) => q.isEmpty || GeoRepository.localBodyMatches(l, q)).take(20).toList();
     final acs = geo.allConstituencies
         .where((a) => q.isEmpty || a.name.toLowerCase().contains(q) || '${a.number}' == q)
+        .take(20)
         .toList();
     return OrgSheet(
       title: 'Give an area',
@@ -760,7 +762,7 @@ class _AreaPickSheetState extends State<_AreaPickSheet> {
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.location_city_rounded, color: OrgColors.brandRed),
             title: Text(l.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: const Text('Local body'),
+            subtitle: Text(geo.localBodyDetail(l)),
             onTap: () => Navigator.of(context).pop((l.id, null, _approve)),
           ),
         for (final a in acs)
