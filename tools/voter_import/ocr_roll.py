@@ -582,11 +582,22 @@ def read_cover(im):
     rows = [_tess(im[462 + round(24.2 * i):462 + round(24.2 * (i + 1)), 828:1150], 'mal' if i < 7 else 'eng', 7) for i in range(8)]
     for (key, _), value in zip(keys, rows):
         v = tidy(value)
-        out[key] = v if re.search(r'\w{2}', v) else None
+        out[key] = v if len(re.findall('[ക-ഹൺ-ൿഅ-ഔA-Za-z0-9]', v)) > 1 else None
+    # City and town booths have nothing printed here. Print that could not be
+    # read is something else, and is said so instead of being taken as blank.
+    y = 462 + round(24.2 * 3)
+    out['panchayat_unclear'] = out['panchayat_ml'] is None and bool((im[y + 2:y + 22, 832:1150] < 120).sum() > 25)
     out['pincode'] = (re.search(r'\d{6}', out['pincode'] or '') or [None])[0]
-    m = re.search(r'(\d+)\s*[-–]\s*(.+)', _tess(im[862:912, 28:500], 'mal', 6).replace('\n', ' '))
+    # Polling station: name lines, then the address label, then address lines.
+    # How far down they sit depends on how long the name is.
+    top, low = max([w for w in wide if w < 880], default=820), min([w for w in wide if w > 900], default=1000)
+    lines = [tidy(_tess(im[top + a + 1:top + b + 8, 28:500], 'mal', 7))
+             for a, b in _bands((im[top + 4:low - 2, 28:500] < 130).sum(1) > 0, 4) if b - a > 6]
+    at = next((i for i, t in enumerate(lines) if 'വിലാസ' in t), None)
+    name = ' '.join(lines[1:at])
+    m = re.search(r'(\d+)\s*[-–]\s*(.+)', name)
     out['station_number'], out['station_name_ml'] = (int(m.group(1)), tidy(m.group(2))) if m else (None, None)
-    out['station_address_ml'] = tidy(_tess(im[965:998, 28:500], 'mal', 7)) or None
+    out['station_address_ml'] = (tidy(' '.join(lines[at + 1:])) or None) if at is not None else None
     kind = tidy(_tess(im[828:856, 960:1155], 'mal', 7))
     out['station_type_ml'] = kind
     out['station_type'] = 'General' if 'ജന' in kind else 'Male' if 'പുരു' in kind else 'Female' if 'സ്ത്ര' in kind else None
