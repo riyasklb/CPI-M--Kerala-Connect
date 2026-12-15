@@ -867,6 +867,25 @@ final Map<String, String> geoExact = {
   'Which entry is correct?': 'ഏത് എൻട്രിയാണ് ശരി?',
   'The house where they really live. The other entry goes to the list to check.': 'അവർ ശരിക്കും താമസിക്കുന്ന വീട്. മറ്റേ എൻട്രി പരിശോധിക്കാനുള്ള പട്ടികയിലേക്ക് പോകും.',
   'Check again': 'വീണ്ടും പരിശോധിക്കുക',
+  // Today's work, counts of checks
+  'Today\'s work': 'ഇന്നത്തെ ജോലി',
+  'Houses to visit': 'സന്ദർശിക്കാനുള്ള വീടുകൾ',
+  'Every house is visited': 'എല്ലാ വീടുകളും സന്ദർശിച്ചു',
+  'Houses someone marked to visit again': 'വീണ്ടും പോകണമെന്ന് അടയാളപ്പെടുത്തിയ വീടുകൾ',
+  'Same person or different people?': 'ഒരേ ആളോ വ്യത്യസ്ത ആളുകളോ?',
+  'Suspicious votes to check': 'പരിശോധിക്കാനുള്ള സംശയകരമായ വോട്ടുകൾ',
+  'Go there and check': 'സ്ഥലത്ത് പോയി പരിശോധിക്കുക',
+  'People you added may now be voters': 'നിങ്ങൾ ചേർത്തവർ ഇപ്പോൾ വോട്ടർമാരായിരിക്കാം',
+  'Family events today': 'ഇന്നത്തെ കുടുംബ വിശേഷങ്ങൾ',
+  'Family events this week': 'ഈ ആഴ്ചത്തെ കുടുംബ വിശേഷങ്ങൾ',
+  'Nothing this week': 'ഈ ആഴ്ച ഒന്നുമില്ല',
+  '1 birthday': '1 ജന്മദിനം',
+  '1 wedding': '1 വിവാഹം',
+  '1 wedding anniversary': '1 വിവാഹ വാർഷികം',
+  '1 turning 18': '1 ആൾക്ക് 18 തികയുന്നു',
+  'Nothing left here. Well done.': 'ഇവിടെ ഇനി ഒന്നും ബാക്കിയില്ല. നന്നായി.',
+  'Tap a house to open the family.': 'കുടുംബം തുറക്കാൻ വീട് തൊടുക.',
+  '1 duplicate': '1 ഇരട്ടിപ്പ് സാധ്യത',
 };
 
 final Map<String, String> geoPatterns = {
@@ -1079,4 +1098,12 @@ final Map<String, String> geoPatterns = {
   // Duplicates checked, suspicious votes
   'Everyone on the roll in this house ({#0})': 'ഈ വീട്ടിൽ പട്ടികയിലുള്ള എല്ലാവരും ({#0})',
   'Same person as booth {#0}, serial {#1}': 'ബൂത്ത് {#0}, ക്രമനമ്പർ {#1}-ലെ അതേ ആൾ',
+  // Today's work, counts of checks
+  '{#0} birthdays': '{#0} ജന്മദിനങ്ങൾ',
+  '{#0} weddings': '{#0} വിവാഹങ്ങൾ',
+  '{#0} wedding anniversaries': '{#0} വിവാഹ വാർഷികങ്ങൾ',
+  '{#0} turning 18': '{#0} പേർക്ക് 18 തികയുന്നു',
+  '{#0} duplicates': '{#0} ഇരട്ടിപ്പ് സാധ്യത',
+  '{#0} suspicious': '{#0} സംശയം',
+  'The next {#0} of {#1} houses. Tap one to open the family.': '{#1} വീടുകളിൽ അടുത്ത {#0} എണ്ണം. കുടുംബം തുറക്കാൻ ഒന്ന് തൊടുക.',
 };

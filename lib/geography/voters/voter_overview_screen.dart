@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart' hide Text;
 
 import '../../access/place_access_screen.dart';
@@ -12,6 +14,7 @@ import '../geo_ui.dart';
 import '../screens/wards_screen.dart';
 import 'panchayat_voters_screen.dart' show PanchayatVotersScreen;
 import 'sample_overview.dart';
+import 'roll_checks.dart';
 import 'voter_data.dart';
 import 'voter_field_map.dart';
 import 'voter_list_screen.dart';
@@ -136,6 +139,7 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
   }
 
   Future<void> _load() async {
+    unawaited(VoterChecks.instance.load());
     try {
       final r = await Future.wait([
         VoterOverviewData.booths(),
@@ -421,6 +425,15 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
         _LeaningCard(t: t),
         const SizedBox(height: 12),
         _ActionCard(t: t, onTap: (a) => _showWhere(a, booths)),
+        const SizedBox(height: 22),
+        const OrgSectionTitle('Check the roll'),
+        const SizedBox(height: 10),
+        RollChecks(
+          localBodyId: _scope.level == _Level.localBody && AccessPlace.isReal(_scope.id) ? _scope.id : null,
+          parts: _scope.level == _Level.state ? null : partIds,
+          name: _scope.name,
+          onOpen: _push,
+        ),
         const SizedBox(height: 24),
         Row(
           children: [
@@ -781,6 +794,7 @@ class _AreaRow extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           UpdateProgress(done: t.updated, total: t.total, compact: true),
+          CheckPills(parts: {for (final b in a.booths) b.partId}),
           if (t.assessed > 0) ...[
             const SizedBox(height: 8),
             _MiniLeaning(counts: t.leanings),
@@ -1483,6 +1497,7 @@ class _BoothRow extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           UpdateProgress(done: b.updated, total: b.total, compact: true),
+          CheckPills(parts: {b.partId}),
           if (b.assessed > 0) ...[
             const SizedBox(height: 8),
             ClipRRect(

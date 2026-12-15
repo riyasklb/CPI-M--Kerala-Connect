@@ -115,9 +115,13 @@ Future<DupList> loadDuplicateVoters(String? localBodyId, DupShow show) async => 
         .cast<String, dynamic>());
 
 class DuplicateVotersScreen extends StatefulWidget {
-  const DuplicateVotersScreen({super.key, this.localBodyId, required this.name});
+  const DuplicateVotersScreen({super.key, this.localBodyId, this.parts, required this.name});
 
   final String? localBodyId;
+
+  /// Only groups with an entry in one of these booths (a district or a
+  /// constituency). Null: all.
+  final Set<String>? parts;
   final String name;
 
   @override
@@ -199,7 +203,10 @@ class _DuplicateVotersScreenState extends State<DuplicateVotersScreen> {
   @override
   Widget build(BuildContext context) {
     final list = _list;
-    final groups = list?.groups;
+    final only = widget.parts;
+    final groups = only == null
+        ? list?.groups
+        : list?.groups.where((g) => g.voters.any((v) => only.contains(v.partId))).toList();
     final sure = groups?.where((g) => g.reason == DupReason.epic).length ?? 0;
     return GeoPage(
       title: 'Possible duplicates',
@@ -236,7 +243,9 @@ class _DuplicateVotersScreenState extends State<DuplicateVotersScreen> {
           children: [
             for (final s in DupShow.values)
               SoftChip(
-                label: list == null ? tr(s.label) : '${tr(s.label)} (${list.counts[s]})',
+                label: list == null || (only != null && s != _show)
+                    ? tr(s.label)
+                    : '${tr(s.label)} (${only == null ? list.counts[s] : groups!.length})',
                 selected: _show == s,
                 onTap: () => _pick(s),
               ),

@@ -428,9 +428,12 @@ class _SaveBar extends StatelessWidget {
 // ------------------------------------------------------------------- list
 
 class SuspiciousVotesScreen extends StatefulWidget {
-  const SuspiciousVotesScreen({super.key, this.localBodyId, required this.name});
+  const SuspiciousVotesScreen({super.key, this.localBodyId, this.parts, required this.name});
 
   final String? localBodyId;
+
+  /// Only these booths (a district or a constituency). Null: all.
+  final Set<String>? parts;
   final String name;
 
   @override
@@ -450,7 +453,11 @@ class _SuspiciousVotesScreenState extends State<SuspiciousVotesScreen> {
 
   Future<void> _load() async {
     try {
-      final f = await VoteFlag.load(localBodyId: widget.localBodyId);
+      final only = widget.parts;
+      final f = [
+        for (final x in await VoteFlag.load(localBodyId: widget.localBodyId))
+          if (only == null || only.contains(x.partId)) x,
+      ];
       if (mounted) {
         setState(() {
           _flags = f;

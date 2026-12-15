@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cpim_digital_connect/geography/geo_ui.dart';
 import 'package:flutter/material.dart' hide Text;
 
@@ -15,6 +17,7 @@ import 'panchayat_voters_screen.dart' show BranchVotersCard, LinkHousesCard, Pan
 import 'roll_checks.dart';
 import 'roll_upload_screen.dart';
 import 'state_voters_view.dart';
+import 'todays_work.dart';
 import 'voter_admins_screen.dart';
 import 'voter_data.dart';
 import 'voter_field_map.dart';
@@ -45,6 +48,9 @@ class _VotersTabState extends State<VotersTab> {
   List<RecentUpdate> _recent = const [];
   List<BranchSlice> _slices = const [];
   List<LifeEvent> _events = const [];
+
+  /// Null for those who only look on (area and district secretaries).
+  TodaysWork? _today;
   bool _failed = false;
 
   VoterAccess get _access => GeoRepository.instance.voterAccess;
@@ -64,12 +70,14 @@ class _VotersTabState extends State<VotersTab> {
 
   Future<void> _load() async {
     if (_isOffice) return; // StateVotersView loads its own.
+    unawaited(VoterChecks.instance.load());
     try {
       final r = await Future.wait([
         VoterOverviewData.booths(),
         VoterOverviewData.recent(limit: 8),
         if (_access.byBranch) BranchLinks.overview(null) else Future.value(const <BranchSlice>[]),
         LifeEvent.load().catchError((Object _) => const <LifeEvent>[]),
+        TodaysWork.load().then<Object>((w) => w ?? false).catchError((Object _) => false),
       ]);
       if (!mounted) return;
       final booths = r[0] as List<BoothOverview>;
@@ -78,6 +86,8 @@ class _VotersTabState extends State<VotersTab> {
         _recent = r[1] as List<RecentUpdate>;
         _slices = r[2] as List<BranchSlice>;
         _events = r[3] as List<LifeEvent>;
+        final today = r[4];
+        _today = today is TodaysWork && today.families > 0 ? today : null;
         _failed = false;
       });
     } catch (_) {
@@ -89,6 +99,8 @@ class _VotersTabState extends State<VotersTab> {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
     if (mounted) _load();
   }
+
+  String get _areaName => _access.unitName ?? [for (final b in _access.adminBranches) tr(b.name)].join(' · ');
 
   void _openArea(_Area a) => _push(PanchayatVotersScreen(localBodyId: a.localBodyId, name: a.name));
 
@@ -245,7 +257,10 @@ class _VotersTabState extends State<VotersTab> {
                   )
                 else ...[
                   if (booths.isNotEmpty) ...[
-                    reveal(LifeEventsCard(events: _events, onTap: () => _push(const LifeEventsScreen()))),
+                    if (_today != null)
+                      reveal(TodaysWorkCard(work: _today!, name: _areaName, onOpen: _push))
+                    else
+                      reveal(LifeEventsCard(events: _events, onTap: () => _push(const LifeEventsScreen()))),
                     const SizedBox(height: 18),
                   ],
                   if (_access.byBranch) ...[
@@ -284,7 +299,7 @@ class _VotersTabState extends State<VotersTab> {
                     const SizedBox(height: 10),
                     reveal(RollChecks(
                       localBodyId: null,
-                      name: _access.unitName ?? [for (final b in _access.adminBranches) tr(b.name)].join(' · '),
+                      name: _areaName,
                       onOpen: _push,
                     )),
                   ],
@@ -498,6 +513,7 @@ class _AreaCard extends StatelessWidget {
                 stat(voterNum(t.withUs), 'With us'),
               ],
             ),
+            CheckPills(parts: {for (final b in area.booths) b.partId}),
           ],
         ],
       ),

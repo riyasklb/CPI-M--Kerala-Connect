@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cpim_digital_connect/geography/geo_ui.dart';
 import 'package:flutter/material.dart' hide Text;
 
@@ -9,6 +11,7 @@ import '../../organisation/widgets/page_header.dart';
 import '../geo_repository.dart';
 import '../screens/geography_home_screen.dart';
 import 'sample_overview.dart';
+import 'roll_checks.dart';
 import 'voter_data.dart';
 import 'voter_field_map.dart';
 import 'voter_overview_screen.dart';
@@ -86,6 +89,7 @@ class _StateVotersViewState extends State<StateVotersView> {
   }
 
   Future<void> _load() async {
+    unawaited(VoterChecks.instance.load());
     try {
       final r = await Future.wait([
         VoterOverviewData.booths(),
@@ -185,6 +189,10 @@ class _StateVotersViewState extends State<StateVotersView> {
                       reveal(const OrgSectionTitle('At a glance')),
                       const SizedBox(height: 10),
                       reveal(_Insights(t: t, districts: _districts, acs: _acs, onDistrict: _openDistrict)),
+                      const SizedBox(height: 22),
+                      reveal(const OrgSectionTitle('Check the roll')),
+                      const SizedBox(height: 10),
+                      reveal(RollChecks(localBodyId: null, name: tr('Kerala'), onOpen: _push)),
                       const SizedBox(height: 22),
                       reveal(VoterFieldMap(
                         districts: {for (final d in _districts) fieldMapKey(d.first.districtName): d.t},
@@ -567,6 +575,7 @@ class _DistrictList extends StatelessWidget {
                                   const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
                           Text('${voterCompact(d.t.total)} ${tr('voters')}',
                               style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
+                          CheckPills(parts: {for (final b in d.booths) b.partId}),
                         ],
                       ),
                     ),

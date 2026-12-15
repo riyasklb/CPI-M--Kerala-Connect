@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
@@ -55,6 +57,7 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
   }
 
   Future<void> _load() async {
+    unawaited(VoterChecks.instance.load());
     try {
       final id = widget.localBodyId;
       final r = await Future.wait([
@@ -170,7 +173,12 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
                         )),
                         if (widget.localBodyId != null) ...[
                           const SizedBox(height: 10),
-                          reveal(RollChecks(localBodyId: widget.localBodyId, name: widget.name, onOpen: _push)),
+                          reveal(RollChecks(
+                            localBodyId: widget.localBodyId,
+                            parts: {for (final b in booths) b.partId},
+                            name: widget.name,
+                            onOpen: _push,
+                          )),
                         ],
                       ],
                       const SizedBox(height: 22),
@@ -806,6 +814,7 @@ class _BoothCard extends StatelessWidget {
                         style: const TextStyle(color: OrgColors.muted, fontSize: 11.5, fontWeight: FontWeight.w700)),
                   ],
                 ),
+                CheckPills(parts: {b.partId}),
               ],
             ),
           ),
@@ -900,6 +909,8 @@ class BranchVotersCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 UpdateProgress(done: b.updated, total: b.voters, compact: true),
+                if (b.branchId != null)
+                  CheckPills(parts: {for (final s in b.slices) s.partId}, branchId: b.branchId),
               ],
             ),
           ),
