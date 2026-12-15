@@ -25,7 +25,19 @@ final RegExp _rollName = RegExp(r'^\d{4}-(?:[A-Z]+-)?EROLLGEN-S11-(\d+)-.*-(\d+)
   return (ac: int.parse(m.group(1)!), part: int.parse(m.group(2)!));
 }
 
-/// The importer is a scheduled job that runs every hour at :07 UTC
+/// True when an upload starts the importer by itself within a minute
+/// (private.start_roll_import in the database). Otherwise the hourly run is used.
+bool rollImportStartsItself = false;
+
+Future<void> checkRollImportStart() async {
+  try {
+    rollImportStartsItself = await Backend.db.rpc('roll_import_starts_itself') == true;
+  } catch (_) {
+    // Keep the last answer; the hourly time is always safe to show.
+  }
+}
+
+/// The hourly run of the importer, at :07 UTC
 /// (tools/voter_import/import-rolls.yml), which is :37 in India.
 /// Returns the next run in local time.
 DateTime nextRollImportCheck([DateTime? now]) {
@@ -116,9 +128,11 @@ class RollImportJob {
   String get explanation {
     if (late) return 'This is taking longer than usual. Tell the State office.';
     return switch (status) {
+      'queued' when rollImportStartsItself =>
+        'Starts by itself in about a minute. The voters are usually added within 10 minutes. You can close the app.',
       'queued' => 'Waiting for the next automatic check at about ${rollClock(nextRollImportCheck())}. '
           'Nothing to do. You can close the app.',
-      'processing' => 'Being read now. This takes about a minute.',
+      'processing' => 'Being read now. This takes a few minutes.',
       'done' => '',
       _ => 'Nothing was loaded from this file. Check that it is the right roll PDF and upload it again, '
           'or send this message to the State office.',
@@ -180,6 +194,7 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
 
   Future<void> _loadJobs() async {
     try {
+      await checkRollImportStart();
       final rows = await Backend.db
           .from('roll_import_jobs')
           .select()
@@ -258,7 +273,9 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
       final at = rollClock(nextRollImportCheck());
       showOrgSnack(
         context,
-        ok == 1
+        rollImportStartsItself
+            ? 'Uploaded. The voters are usually added within 10 minutes. You can close the app.'
+            : ok == 1
             ? 'Uploaded. The voters will be added by about $at. You can close the app.'
             : '$ok rolls uploaded. The voters will be added by about $at. You can close the app.',
       );
@@ -270,7 +287,12 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
     try {
       await Backend.db.rpc('roll_import_retry', params: {'p_job_id': j.id});
       if (!mounted) return;
-      showOrgSnack(context, 'Added back to the queue. It will be read again at the next check.');
+      showOrgSnack(
+        context,
+        rollImportStartsItself
+            ? 'Added back to the queue. It will be read again in a few minutes.'
+            : 'Added back to the queue. It will be read again at the next check.',
+      );
       _loadJobs();
     } catch (e) {
       if (mounted) showOrgSnack(context, geoErrorText(e));
@@ -320,8 +342,11 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
               _Step(
                 n: 3,
                 title: 'Voters are added automatically',
-                body: 'The app checks for new rolls once an hour. Next check: about $next. '
-                    'Each roll is checked against the totals on its first page before it is added.',
+                body: rollImportStartsItself
+                    ? 'Reading starts in about a minute and usually finishes within 10 minutes. '
+                        'Each roll is checked against the totals on its first page before it is added.'
+                    : 'The app checks for new rolls once an hour. Next check: about $next. '
+                        'Each roll is checked against the totals on its first page before it is added.',
                 last: true,
               ),
               const SizedBox(height: 4),
@@ -405,7 +430,11 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
           _Banner(
             icon: Icons.schedule_rounded,
             color: OrgColors.info,
-            text: waiting == 1
+            text: rollImportStartsItself
+                ? (waiting == 1
+                    ? '1 roll is being added. Nothing to do.'
+                    : '$waiting rolls are being added. Nothing to do.')
+                : waiting == 1
                 ? '1 roll waiting. Next automatic check: about $next.'
                 : '$waiting rolls waiting. Next automatic check: about $next.',
           ),
@@ -608,6 +637,7 @@ class _RollImportStatusLineState extends State<RollImportStatusLine> {
 
   Future<void> _load() async {
     try {
+      await checkRollImportStart();
       final job = await latestRollImport(widget.ac, widget.part);
       if (!mounted) return;
       final wasWaiting = _job?.waiting ?? false;
@@ -626,7 +656,10 @@ class _RollImportStatusLineState extends State<RollImportStatusLine> {
     if (j == null || j.done) return const SizedBox.shrink();
     final (_, color, icon) = j.look;
     final text = j.waiting && !j.late
-        ? 'A roll for this booth was uploaded at ${_when(j.createdAt)}. '
+        ? rollImportStartsItself
+            ? 'A roll for this booth was uploaded at ${_when(j.createdAt)}. '
+                'Its voters are usually added within 10 minutes.'
+            : 'A roll for this booth was uploaded at ${_when(j.createdAt)}. '
             'Its voters will be added at about ${rollClock(nextRollImportCheck())}.'
         : j.late
             ? 'A roll for this booth is taking longer than usual. Tell the State office.'

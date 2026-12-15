@@ -30,7 +30,18 @@ final Map<String, String> geoExact = {
   'Delayed': 'വൈകുന്നു',
   'Not loaded': 'ചേർത്തില്ല',
   'Open voter list →': 'വോട്ടർ പട്ടിക തുറക്കുക →',
-  'Being read now. This takes about a minute.': 'ഇപ്പോൾ വായിക്കുന്നു. ഏകദേശം ഒരു മിനിറ്റ് എടുക്കും.',
+  'Being read now. This takes a few minutes.': 'ഇപ്പോൾ വായിക്കുന്നു. കുറച്ച് മിനിറ്റ് എടുക്കും.',
+  'Starts by itself in about a minute. The voters are usually added within 10 minutes. You can close the app.':
+      'ഏകദേശം ഒരു മിനിറ്റിനുള്ളിൽ തനിയെ തുടങ്ങും. സാധാരണ 10 മിനിറ്റിനുള്ളിൽ വോട്ടർമാരെ ചേർക്കും. ആപ്പ് അടയ്ക്കാം.',
+  'Uploaded. The voters are usually added within 10 minutes. You can close the app.':
+      'അപ്‌ലോഡ് ചെയ്തു. സാധാരണ 10 മിനിറ്റിനുള്ളിൽ വോട്ടർമാരെ ചേർക്കും. ആപ്പ് അടയ്ക്കാം.',
+  'Added back to the queue. It will be read again in a few minutes.':
+      'വീണ്ടും ക്യൂവിൽ ചേർത്തു. കുറച്ച് മിനിറ്റിനുള്ളിൽ വീണ്ടും വായിക്കും.',
+  'Reading starts in about a minute and usually finishes within 10 minutes. Each roll is checked against the totals on its first page before it is added.':
+      'ഏകദേശം ഒരു മിനിറ്റിനുള്ളിൽ വായന തുടങ്ങും; സാധാരണ 10 മിനിറ്റിനുള്ളിൽ തീരും. ചേർക്കുന്നതിനു മുമ്പ് ഓരോ പട്ടികയും അതിന്റെ ആദ്യ പേജിലെ ആകെ എണ്ണവുമായി ഒത്തുനോക്കും.',
+  '1 roll is being added. Nothing to do.': '1 പട്ടിക ചേർത്തുകൊണ്ടിരിക്കുന്നു. ഒന്നും ചെയ്യേണ്ടതില്ല.',
+  'Roll PDF added. Its voters are usually added within 10 minutes.':
+      'പട്ടിക PDF ചേർത്തു. സാധാരണ 10 മിനിറ്റിനുള്ളിൽ വോട്ടർമാരെ ചേർക്കും.',
   'This is taking longer than usual. Tell the State office.':
       'സാധാരണയിലും കൂടുതൽ സമയം എടുക്കുന്നു. സംസ്ഥാന ഓഫീസിനെ അറിയിക്കുക.',
   'Nothing was loaded from this file. Check that it is the right roll PDF and upload it again, or send this message to the State office.':
@@ -727,6 +738,9 @@ final Map<String, String> geoPatterns = {
       'ഏകദേശം {0}-ന്റെ അടുത്ത സ്വയം പരിശോധനയ്ക്കായി കാത്തിരിക്കുന്നു. ഒന്നും ചെയ്യേണ്ടതില്ല. ആപ്പ് അടയ്ക്കാം.',
   '1 roll waiting. Next automatic check: about {0}.':
       '1 പട്ടിക കാത്തിരിക്കുന്നു. അടുത്ത സ്വയം പരിശോധന: ഏകദേശം {0}.',
+  '{#0} rolls are being added. Nothing to do.': '{#0} പട്ടികകൾ ചേർത്തുകൊണ്ടിരിക്കുന്നു. ഒന്നും ചെയ്യേണ്ടതില്ല.',
+  'A roll for this booth was uploaded at {0}. Its voters are usually added within 10 minutes.':
+      'ഈ ബൂത്തിന്റെ പട്ടിക {0}-ന് അപ്‌ലോഡ് ചെയ്തു. സാധാരണ 10 മിനിറ്റിനുള്ളിൽ വോട്ടർമാരെ ചേർക്കും.',
   '{#0} rolls waiting. Next automatic check: about {1}.':
       '{#0} പട്ടികകൾ കാത്തിരിക്കുന്നു. അടുത്ത സ്വയം പരിശോധന: ഏകദേശം {1}.',
   'Loaded {#0} voters in {#1} families.': '{#1} കുടുംബങ്ങളിലായി {#0} വോട്ടർമാരെ ചേർത്തു.',

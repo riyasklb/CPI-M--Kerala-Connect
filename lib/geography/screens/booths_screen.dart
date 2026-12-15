@@ -581,11 +581,14 @@ class _AddRollSheetState extends State<_AddRollSheet> {
         female: int.tryParse(_female.text.trim()),
         thirdGender: int.tryParse(_third.text.trim()),
       );
+      if (queued) await checkRollImportStart();
       if (!mounted) return;
       Navigator.of(context).pop();
       showOrgSnack(
         context,
-        queued
+        queued && rollImportStartsItself
+            ? 'Roll PDF added. Its voters are usually added within 10 minutes.'
+            : queued
             ? 'Roll PDF added. Its voters will be added by about ${rollClock(nextRollImportCheck())}.'
             : 'Roll PDF added.',
       );
