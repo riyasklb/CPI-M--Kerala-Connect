@@ -104,7 +104,7 @@ class Backend {
     switch (error.code) {
       case 'otp_expired':
       case 'invalid_credentials':
-        return 'That code is not right. Try again.';
+        return 'That OTP is not right. Try again.';
       case 'phone_provider_disabled':
       case 'sms_provider_disabled':
         return 'Phone login is not switched on yet. Please try again later.';
@@ -112,16 +112,16 @@ class Backend {
       case 'over_request_rate_limit':
         return 'Too many tries. Wait a minute and try again.';
       case 'sms_send_failed':
-        return 'Could not send a code to this number. Check the number and try again.';
+        return 'Could not send an OTP to this number. Check the number and try again.';
     }
     final text = error.message.toLowerCase();
     if (text.contains('expired') || text.contains('invalid')) {
-      return 'That code is not right. Try again.';
+      return 'That OTP is not right. Try again.';
     }
     if (text.contains('rate') || text.contains('too many') || text.contains('seconds')) {
       return 'Too many tries. Wait a minute and try again.';
     }
-    return 'Could not send a code to this number. Check the number and try again.';
+    return 'Could not send an OTP to this number. Check the number and try again.';
   }
 
   /// With a saved login: loads the person's data and sets who they are.

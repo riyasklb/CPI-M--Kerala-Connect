@@ -3,6 +3,16 @@
 // shown; a key already in ml_strings.dart must not be repeated here.
 
 final Map<String, String> geoExact = {
+  // Login
+  'Enter your mobile number': 'മൊബൈൽ നമ്പർ നൽകുക',
+  '10-digit number': '10 അക്ക നമ്പർ',
+  'Enter the 6-digit OTP': '6 അക്ക OTP നൽകുക',
+  'Change number': 'നമ്പർ മാറ്റുക',
+  'Explore without login': 'ലോഗിൻ ഇല്ലാതെ കാണുക',
+  'OTP sent. Test numbers use 123456.': 'OTP അയച്ചു. ടെസ്റ്റ് നമ്പറുകൾക്ക് 123456.',
+  'Only party members registered with a branch can log in. Ask your branch secretary to add your number.': 'ബ്രാഞ്ചിൽ രജിസ്റ്റർ ചെയ്ത പാർട്ടി അംഗങ്ങൾക്ക് മാത്രമേ ലോഗിൻ ചെയ്യാനാകൂ. നിങ്ങളുടെ നമ്പർ ചേർക്കാൻ ബ്രാഞ്ച് സെക്രട്ടറിയോട് പറയുക.',
+  'That OTP is not right. Try again.': 'ഈ OTP ശരിയല്ല. വീണ്ടും ശ്രമിക്കുക.',
+  'Could not send an OTP to this number. Check the number and try again.': 'ഈ നമ്പറിലേക്ക് OTP അയയ്ക്കാനായില്ല. നമ്പർ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
   'Demo data. These are not real voters.': 'ഡെമോ വിവരങ്ങൾ. ഇവർ യഥാർത്ഥ വോട്ടർമാരല്ല.',
   'Show real': 'യഥാർത്ഥം കാണുക',
   'Show demo': 'ഡെമോ കാണുക',
@@ -1062,6 +1072,7 @@ final Map<String, String> geoExact = {
 };
 
 final Map<String, String> geoPatterns = {
+  'Sent to +91 {0}': '+91 {0}-ലേക്ക് അയച്ചു',
   'Voter lists are loaded for {#0} of 140 constituencies.': '140 മണ്ഡലങ്ങളിൽ {#0} എണ്ണത്തിലെ വോട്ടർ പട്ടിക ചേർത്തിട്ടുണ്ട്.',
   '{0} of {1} voters have a branch': '{1} വോട്ടർമാരിൽ {0} പേർക്ക് ബ്രാഞ്ചുണ്ട്',
   'Fewest house visits: {0}': 'ഏറ്റവും കുറഞ്ഞ ഭവന സന്ദർശനം: {0}',

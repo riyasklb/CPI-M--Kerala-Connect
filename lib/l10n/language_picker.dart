@@ -139,37 +139,43 @@ class _Option extends StatelessWidget {
 
 /// Small glassy chip that shows the current language and opens the picker.
 class LanguageChip extends StatelessWidget {
-  const LanguageChip({super.key, this.fontSize = 9});
+  const LanguageChip({super.key, this.fontSize = 9, this.onLight = false});
 
   final double fontSize;
+
+  /// White with dark text, for the white pages.
+  final bool onLight;
 
   @override
   Widget build(BuildContext context) {
     LanguageScope.watch(context);
+    final ink = onLight ? const Color(0xFF17110F) : Colors.white;
     return GestureDetector(
       onTap: () => showLanguagePicker(context),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        padding: onLight
+            ? const EdgeInsets.symmetric(horizontal: 13, vertical: 10)
+            : const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.10),
+          color: Colors.white.withValues(alpha: onLight ? 0.96 : 0.10),
           borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.75)),
+          border: Border.all(color: onLight ? const Color(0xFFEFE8E4) : Colors.white.withValues(alpha: 0.75)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.translate_rounded, color: Colors.white, size: fontSize + 3),
+            Icon(Icons.translate_rounded, color: ink, size: fontSize + 3),
             const SizedBox(width: 4),
             Text(
               AppLanguage.instance.lang.label,
               style: TextStyle(
-                color: Colors.white,
+                color: ink,
                 fontSize: fontSize,
                 fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(width: 2),
-            Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: fontSize + 4),
+            Icon(Icons.keyboard_arrow_down_rounded, color: ink, size: fontSize + 4),
           ],
         ),
       ),
