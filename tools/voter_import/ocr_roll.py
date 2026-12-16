@@ -10,15 +10,20 @@ agrees with the roll's own totals.
 
 Entries stamped DELETED (a letter before the serial number: E, S, R, M or Q)
 are returned separately and are not voters.
+
+A card has room for six lines. When a name or a house is long, the roll itself
+leaves out the last line, with the age and gender. Such a field is reported as
+"not printed", which is something else than not readable.
 """
 import concurrent.futures, difflib, importlib, io, os, re, shutil, subprocess, sys, tempfile, unicodedata
 from collections import Counter
 
-# Page layout, in pixels of a 1187-pixel-wide page picture.
+# Page layout, in pixels of a 1187-pixel-wide page picture. The columns are
+# found on the page: they differ when one voter has a very long name.
 PAGE_W = 1187
-COLS = [28, 407, 786]
 ROW0, ROW_STEP, ROWS = 55, 158.25, 10
-CARD_W, CARD_H = 370, 149
+CARD_H = 149
+PHOTO_W = range(79, 90)       # between the two upright lines of the photo box
 
 
 def has_text(path):
@@ -210,7 +215,7 @@ def _voter_id(top):
     """(last seven digits, how unlike, picture of the letters before them).
     Read from the right edge, where every voter ID ends."""
     import cv2, numpy as np
-    ink = 255. - top[:, 257:].astype(np.float32)
+    ink = 255. - top.astype(np.float32)
     pic = cv2.warpAffine(ink[:, :105], np.float32([[UP, 0, 0], [0, UP, 0]]), (105 * UP, ink.shape[0] * UP), flags=cv2.INTER_CUBIC).clip(0)
     pic = np.pad(pic, ((0, 0), (0, 20)))
     on = np.where(pic[8:80, :416].sum(0) > 700)[0]
@@ -256,6 +261,13 @@ def _letters(cards):
         for c in g['cards'][:12]:
             t, n = _digits(c['id_top'], 'ABCDEFGHIJKLMNOPQRSTUVWXYZ')
             votes[t[:3] if len(t) >= 3 else t] += n
+        # Letters that few voters have: the whole voter ID is read as well.
+        if len(g['cards']) < 6 or len(votes.most_common(1)[0][0] if votes else '') != 3:
+            for c in g['cards'][:4]:
+                for z in (2, 3, 4):
+                    m = re.match(r'\W*([A-Z]{3})\s?' + (c['epic'] or r'\d{7}'), re.sub(r'^\W*1(?=[A-Z])', 'I', _tess(c['id_whole'], 'eng', 7, z).replace('¥', 'Y')))
+                    if m:
+                        votes[m.group(1)] += 3
         word = votes.most_common(1)[0][0] if votes else ''
         for c in g['cards']:
             c['epic'] = word + c['epic']
@@ -367,33 +379,94 @@ def _read_fields(pics, inside=()):
     return out
 
 
-def _card(job):
-    """One card cut out of a page, or None when that place holds no voter."""
+def _stamped(cell):
+    """True for a card stamped DELETED, or DELETED 2 (second supplement). The
+    stamp decides, not the small letter in front of the serial number."""
     import numpy as np
-    page_no, row, col, cell = job
+    ink = 255. - cell[8:100, 80:220].astype(np.float32)
+    return _find(ink, _shapes()['stamp'])[0] > .4 or _find(ink, _shapes()['stamp2'])[0] > .36
+
+
+def _plain_line(body, centre):
+    """A name read from its printed line as it stands, label and all. For the
+    few names that cannot be read once the label is wiped out."""
+    y = int(round(centre))
+    for z in (3, 4, 2, 5):
+        t = tidy(_tess(body[max(y - 11, 0):y + 12], 'mal', 7, z))
+        t = _trim(t.split(':', 1)[1] if ':' in t else re.sub(r'^.*?പേര്\S*', '', t))
+        if len(re.findall('[ക-ഹൺ-ൿഅ-ഔA-Za-z]', t)) > 1:
+            return t
+    return ''
+
+
+def _cards_on(page_no, im):
+    """Every card on a page: (page, row, column, picture, photo box in it)."""
+    import numpy as np
+    out = []
+    for r in range(ROWS):
+        y0 = round(ROW0 + ROW_STEP * r)
+        band = im[y0 + 42:y0 + 108]
+        if band.shape[0] < 60:
+            break
+        lines = _bands((band < 170).mean(0) > .9, 1)
+        i = c = 0
+        # From left to right: the frame, the photo box (two lines), the frame.
+        while i + 3 < len(lines):
+            left, p1, p2, end = (lines[i + k] for k in range(4))
+            if p2[1] - p1[0] in PHOTO_W and 3 <= end[0] - p2[1] <= 16 and p1[0] - left[1] > 100:
+                x0, x1 = left[0], end[1]
+                tops = (im[max(y0 - 12, 0):y0 + 9, x0 + 10:x1 - 10] < 130).mean(1)     # the last line: not the card above
+                if tops.max() > .85:
+                    y = max(y0 - 12, 0) + int(np.where(tops > .85)[0][-1])
+                    while im[y - 1, x0 + 10:x1 - 10].mean() < 130:
+                        y -= 1
+                    cell = im[y:y + CARD_H, x0:x1]
+                    if cell.shape[0] >= CARD_H - 8:
+                        out.append((page_no, r, c, cell, (p1[0] - x0, p2[1] - x0)))
+                        c += 1
+                i += 4
+            else:
+                i += 1
+    return out
+
+
+def _card(job):
+    """One card cut out of a page."""
+    import numpy as np
+    page_no, row, col, cell, photo = job
     G = _shapes()
-    body = cell[26:147, 3:276]
+    right = photo[1] - 105                    # the voter ID ends where the photo box ends
+    body = cell[26:147, 3:photo[0] - 3]
     ink = 255. - body.astype(np.float32)
     aq, ax, ay = _find(ink[:, :150], G['age'])
-    if aq < .6:
+    written = np.where((body < 110).sum(1) > 2)[0]
+    if not len(written):
         return None
+    out = {'not_printed': []}
+    no_age = aq < .8
+    if no_age:
+        ay = min(int(written[-1]) + 2, body.shape[0])
+        # The card is full: the roll has no room for this line.
+        if written[-1] > 88:
+            out['not_printed'] += ['age', 'gender']
     top = cell[4:27]
-    digits, unlike, letters = _voter_id(top)
-    out = {'page': page_no, 'place': (page_no, row, col), 'epic': digits if unlike < .2 else '',
-           'id_letters': letters, 'id_top': None}
+    digits, unlike, letters = _voter_id(top[:, right:])
+    out.update({'page': page_no, 'place': (page_no, row, col), 'epic': digits if unlike < .2 else '',
+                'id_letters': letters, 'id_top': None})
     if letters is not None:
-        end = 257 + (np.where((255. - top[:, 257:362]).sum(0) > 150)[0].max() if digits else 60)
+        end = right + (np.where((255. - top[:, right:photo[1]]).sum(0) > 150)[0].max() if digits else 60)
         wide = int(round(sum(ID_WIDTH[int(d)] for d in digits) / UP))
-        out['id_top'] = top[:, 262:max(end - wide + 2, 270)]
+        out['id_whole'] = top[:, max(right - 4, 0):photo[1] + 1]
+        out['id_top'] = top[:, max(right + 2, 0):max(end - wide + 2, right + 13)]
 
     # The serial box, and on added lists a second small box with the section.
     dark = top[3:20, :] < 120
-    walls = [i for i in range(100, 255) if dark[:, i].mean() > .9]
+    walls = [i for i in range(60, right - 2) if dark[:, i].mean() > .9]
     raw = _tess(top[2:21, 7:(walls[0] if walls else 133) - 1], 'eng', 7, 4)
     sm = re.search(r'^\W*([ESRMQ]\s?\d?(?=\s+\d)|#\s?\d(?=\s+\d))?\s*(\d+)', raw)
     out['serial'] = int(sm.group(2)) if sm else None
     out['mark'] = (sm.group(1) or '').replace(' ', '') if sm else ''
-    out['deleted'] = bool(out['mark']) and out['mark'][0] != '#'
+    out['deleted'] = _stamped(cell)
     out['box_section'] = None
     if len(walls) > 1 and walls[-1] - walls[0] > 40:
         second = [w for w in walls if w - walls[0] > 8]
@@ -401,16 +474,25 @@ def _card(job):
         out['box_section'] = int(s) if s else None
 
     # Age and gender
-    pic, _ = _after_colon(ink, ax, ay, G['age'], 40)
-    text, _, _ = _number(pic, '0123456789')
-    out['age'] = int(text) if text and 17 < int(text) < 126 else None
-    last = ink[max(ay - 3, 0):ay + 25, 120:]
-    alike = {g: _find(last, G[g])[0] for g in ('male', 'female')}
-    g = max(alike, key=alike.get)
-    out['gender'] = g if alike[g] > .8 and alike[g] - min(alike.values()) > .1 else None
-    if out['gender'] is None and not out['deleted']:
-        t = _tess(body[max(ay - 2, 0):ay + 22, 120:], 'mal', 7)
-        out['gender'] = 'third_gender' if 'മൂന്നാം' in t or 'ട്രാൻസ്' in t or 'മറ്റു' in t else None
+    out['age'] = out['gender'] = None
+    if not no_age:
+        pic, _ = _after_colon(ink, ax, ay, G['age'], 40)
+        text, _, _ = _number(pic, '0123456789')
+        if len(text) < 2:       # the line sits a little off the grid behind a line in another type
+            text, _, _ = _number(pic, '0123456789', .26)
+        out['age'] = int(text) if text and 17 < int(text) < 126 else None
+        # The gender word; on a narrow card it stands on the next line.
+        for last in (ink[max(ay - 3, 0):ay + 25, 105:], ink[ay + 12:ay + 48]):
+            alike = {g: _find(last, G[g])[0] for g in ('male', 'female')}
+            g = max(alike, key=alike.get)
+            if alike[g] > .8 and alike[g] - min(alike.values()) > .1:
+                out['gender'] = g
+                break
+        if out['gender'] is None and not out['deleted']:
+            t = _tess(body[max(ay - 2, 0):ay + 22, 105:], 'mal', 7)
+            out['gender'] = 'third_gender' if 'മൂന്നാം' in t or 'ട്രാൻസ്' in t or 'മറ്റു' in t else None
+            if out['gender'] is None and ay > 70 and written[-1] < ay + 26 and re.search(r'[:;.]\W*$', t):
+                out['not_printed'].append('gender')         # the line ends at "Gender :"
 
     # Where each field starts; the labels and the number are then wiped out
     # so that only the names are left to read.
@@ -436,7 +518,7 @@ def _card(job):
         out['relation_type'], ry = r, rel[r][2] + 14
         left[max(ry - 1, 0):ry + G[r].shape[0] + 1, :rel[r][1] + G[r].shape[1] + 2] = 255
     left = left[:max(ay - 1, 1)]
-    field = {}
+    field, pics = {}, {}
     if not out['deleted']:
         start = {'name': ny + 9, 'relation': ry + 8 if ry is not None else None, 'house': hy + 7 if hy is not None else None}
         order = [(k, v) for k, v in start.items() if v is not None] + [('age', ay + 9)]
@@ -466,9 +548,17 @@ def _card(job):
         if ry is None and field.get('relation'):
             field['relation'] = re.sub(r'^(?:.*?പേ\S*\s*:?|\S+\s*:)', '', field['relation'], count=1)
         field = {k: _trim(v) for k, v in field.items()}
+        for k, at in (('name', ny + 9), ('relation', ry + 8 if ry is not None else None)):
+            if at is not None and pics.get(k) is not None and not re.search('[ഀ-ൿA-Za-z]', field.get(k) or ''):
+                field[k] = _plain_line(body, at)
     out['name'], out['relation_name'] = field.get('name') or None, field.get('relation') or None
     number = number if re.search(r'\d', number) else ''
     name = field.get('house') or ''
+    # English letters ("A", "Old 10/528") look like Malayalam digits, which
+    # the rolls never use: such a house is read again as English.
+    if re.search('[൦-൯]', name) and len(re.findall('[അ-ഹൺ-ൿ]', name)) < 2:
+        t = re.sub(r'[^A-Za-z0-9()/.,\- ]', '', _tess(pics['house'], 'eng', 7, 3)).strip(' .,-')
+        name = re.sub(r'\s+', ' ', t) or re.sub('[൦-൯]', '', name).strip()
     if joined and name:          # 1/79A is printed without a space
         first, _, name = name.partition(' ')
         number += re.sub(r'[^ഀ-൥ൺ-ൿA-Za-z0-9/]', '', first)      # an unreadable letter is left out
@@ -478,6 +568,9 @@ def _card(job):
             number, name = hm.group(1), (hm.group(2) or '').strip()
     out['house_no'], out['house_name'] = number or None, name or None
     out['house_raw'] = ' '.join(x for x in (number, name) if x) or None
+    rest = pics.get('house')
+    if not out['house_raw'] and not out['deleted'] and (rest is None or (rest < 130).any(0).sum() < 8):
+        out['not_printed'].append('house_raw')              # only "/" or nothing behind the label
     return out
 
 
@@ -501,22 +594,8 @@ def read_roll(path):
     cover['pages'] = len(pages)
     jobs, head = [], {}
     for n, im in enumerate(pages[1:], 2):
-        found = 0
-        for r in range(ROWS):
-            y0 = round(ROW0 + ROW_STEP * r)
-            for c, x0 in enumerate(COLS):
-                # The printed frame: its top line, then its left line.
-                tops = (im[y0 - 7:y0 + 8, x0 + 10:x0 + 360] < 130).mean(1)
-                if tops.size == 0 or tops.max() < .85:
-                    continue
-                y = y0 - 7 + int(tops.argmax())
-                x = x0 - 7 + int((im[y + 30:y + 140, x0 - 7:x0 + 8] < 130).mean(0).argmax())
-                cell = im[y:y + CARD_H, x:min(x + CARD_W + 2, PAGE_W)]
-                # A card has the photo box on its right.
-                if cell.shape[0] < CARD_H - 8 or (cell[40:110, 268:292] < 130).mean(0).max() < .85:
-                    continue
-                jobs.append((n, r, c, cell))
-                found += 1
+        found = _cards_on(n, im)
+        jobs += found
         if found:
             h = _tess(im[22:48, 20:900], 'eng', 7)
             hm = re.search(r'(\d{1,3})\s*[-–—]', h)
@@ -528,7 +607,8 @@ def read_roll(path):
     # it is put right only when the cards before and after agree on it.
     first = cover.get('serial_from') or 1
     offsets = Counter(c['serial'] - i for i, c in enumerate(cards) if c['serial'])
-    if offsets and offsets.most_common(1)[0][0] == first and offsets.most_common(1)[0][1] > .9 * len(cards):
+    if (offsets and offsets.most_common(1)[0][0] == first and offsets.most_common(1)[0][1] > .9 * len(cards)) \
+            or (len(cards) > 5 and len(cards) == (cover.get('serial_to') or 0) - first + 1 and offsets[first] > .5 * len(cards)):
         for i, c in enumerate(cards):
             c['serial'] = first + i
     names = {s['number']: s['name_ml'] for s in cover.get('sections', [])}
@@ -536,79 +616,133 @@ def read_roll(path):
     voters, deleted, problems = [], [], []
     for c in cards:
         c.pop('id_top', None)
+        c.pop('id_whole', None)
         s = c.pop('box_section') or head.get(c['page'])
         c['section_number'] = s if s in names or s == 999 else (only or s)
         c['section_name'] = names.get(c['section_number'])
         if c['deleted']:
             deleted.append(c)
             continue
+        blank = c.pop('not_printed')
         missing = [k for k in ('name', 'age', 'gender', 'house_raw', 'relation_type') if not c.get(k)]
         if not re.fullmatch(r'[A-Z]{3}\d{7}', c['epic'] or ''):
             missing.append('voter ID')
         if missing:
-            problems.append({'serial': c['serial'], 'page': c['page'], 'missing': missing, 'not_printed': []})
+            problems.append({'serial': c['serial'], 'page': c['page'], 'missing': missing,
+                             'not_printed': [k for k in blank if k in missing]})
         voters.append(c)
     return cover, voters, deleted, problems
 
 
+def _walls(im, y0, y1):
+    """Where the upright lines of the table stand between two heights."""
+    return [(a + b) // 2 for a, b in _bands((im[y0:y1] < 130).mean(0) > .9, 3)]
+
+
+def _number_at_end(cell):
+    """The number at the right end of a cell ("Part number : 5"): read on its
+    own and together with the label, and the answer most readings agree on."""
+    words = _bands((cell < 130).any(0), 7)       # the space around the colon is wider than between digits
+    if not words:
+        return None
+    alone = cell[:, max(words[-1][0] - 3, 0):words[-1][1] + 3]
+    seen = Counter(t for t in (_tess(alone, 'eng', 7, z, '0123456789').replace(' ', '') for z in (2, 3, 4, 5)) if t)
+    for lang, z in (('mal', 3), ('mal', 4), ('eng', 3), ('eng', 4)):
+        m = re.search(r'(?:^|\D)(\d+)\s*$', _tess(cell, lang, 7, z))
+        if m:
+            seen[m.group(1)] += 1
+    return int(seen.most_common(1)[0][0]) if seen else None
+
+
 def read_cover(im):
-    """Constituency, booth, places, dates and totals from page 1."""
+    """Constituency, booth, places, dates and totals from page 1.
+
+    The columns of the cover are as wide as their text, so they differ from
+    booth to booth: every place is found from the printed lines."""
     dark = im < 120
     wide = [b[0] for b in _bands(dark[:, 30:1160].mean(1) > .95, 3)]
     out = {'sections': []}
-    top = _tess(im[112:148, 30:945], 'mal', 7)
+    w = [x for x in _walls(im, 116, 146) if 600 < x < 1120]
+    wall = w[-1] if w else 953
+    top = _tess(im[114:148, 30:wall - 4], 'mal', 7)
     m = re.search(r':\s*(\d{1,3})\s*[-–]\s*([^()]+)', top)
     out['ac_number'] = int(m.group(1)) if m else None
-    out['ac_name_ml'] = tidy(m.group(2)) if m else None
-    m = re.search(r'(\d+)\s*$', _tess(im[112:148, 960:1155], 'mal', 7))
-    out['part_number'] = int(m.group(1)) if m else None
-    t = _tess(im[152:184, 30:1155], 'mal', 7)
+    out['ac_name_ml'] = re.sub(r'\s+(?:ജനറൽ|എസ്.*)$', '', tidy(m.group(2))) if m else None
+    cell = im[114:148, wall + 4:1158]
+    out['part_number'] = _number_at_end(cell)
+    t = _tess(im[154:183, 30:1155], 'mal', 7)
     m = re.search(r':\s*(\d{1,2})\s*[-–]\s*([^()]+)', t)
     out['pc_number'], out['pc_name_ml'] = (int(m.group(1)), tidy(m.group(2))) if m else (None, None)
-    left = _tess(im[226:370, 245:500], 'eng', 6)
+    w = [x for x in _walls(im, 230, 368) if 300 < x < 900]
+    wall = w[0] if w else 503
+    block = im[226:370, 28:wall - 4]
+    words = _bands((block < 130).any(0), 12)
+    left = _tess(block[:, max(words[1][0] - 5, 0):] if len(words) > 1 else block[:, 217:], 'eng', 6)
     dates = re.findall(r'(\d{2})-(\d{2})-(\d{4})', left)
     iso = [f'{y}-{mo}-{d}' for d, mo, y in dates]
     m = re.search(r'\b(20\d\d)\b', left)
     out['revision_year'] = int(m.group(1)) if m else None
     out['qualifying_date'], out['published_date'] = (iso + [None, None])[:2]
-    for line in _tess(im[445:780, 28:500], 'mal', 6).splitlines():
+    # The box with the places: its left line, then the column of colons.
+    w = [x for x in _walls(im, 470, 740) if 300 < x < 900]
+    box = w[0] if w else 508
+    for line in _tess(im[445:780, 28:box - 8], 'mal', 6).splitlines():
         m = re.match(r'^\W*(\d+)\s*[-–]\s*(.+)$', line.strip())
         if m:
             out['sections'].append({'number': int(m.group(1)), 'name_ml': tidy(m.group(2))})
-    right = [tidy(l) for l in _tess(im[458:660, 815:1150], 'mal', 6).splitlines()]
-    labels = [tidy(l) for l in _tess(im[458:660, 512:790], 'mal', 6).splitlines() if l.strip()]
-    keys = [('main_town_ml', 'വില്ല'), ('post_office_ml', 'പോസ്റ്റ്'), ('police_station_ml', 'പോലീസ്'), ('panchayat_ml', 'പഞ്ചായ'),
-            ('block_ml', 'ബ്ലോ'), ('taluk_ml', 'താലൂ'), ('district_ml', 'ജില്ല'), ('pincode', 'പിൻ')]
-    rows = [_tess(im[462 + round(24.2 * i):462 + round(24.2 * (i + 1)), 828:1150], 'mal' if i < 7 else 'eng', 7) for i in range(8)]
-    for (key, _), value in zip(keys, rows):
+    gaps = _bands((im[462:656, box + 6:1150] < 130).any(0), 25)
+    colon = box + 6 + gaps[1][0] if len(gaps) > 1 else 822
+    rows = [_tess(im[462 + round(24.2 * i):462 + round(24.2 * (i + 1)), colon + 7:1150], 'mal' if i < 7 else 'eng', 7)
+            for i in range(8)]
+    keys = ['main_town_ml', 'post_office_ml', 'police_station_ml', 'panchayat_ml', 'block_ml', 'taluk_ml', 'district_ml', 'pincode']
+    for key, value in zip(keys, rows):
         v = tidy(value)
         out[key] = v if len(re.findall('[ക-ഹൺ-ൿഅ-ഔA-Za-z0-9]', v)) > 1 else None
     # City and town booths have nothing printed here. Print that could not be
     # read is something else, and is said so instead of being taken as blank.
     y = 462 + round(24.2 * 3)
-    out['panchayat_unclear'] = out['panchayat_ml'] is None and bool((im[y + 2:y + 22, 832:1150] < 120).sum() > 25)
+    out['panchayat_unclear'] = out['panchayat_ml'] is None and bool((im[y + 2:y + 22, colon + 10:1150] < 120).sum() > 25)
     out['pincode'] = (re.search(r'\d{6}', out['pincode'] or '') or [None])[0]
     # Polling station: name lines, then the address label, then address lines.
     # How far down they sit depends on how long the name is.
     top, low = max([w for w in wide if w < 880], default=820), min([w for w in wide if w > 900], default=1000)
-    lines = [tidy(_tess(im[top + a + 1:top + b + 8, 28:500], 'mal', 7))
-             for a, b in _bands((im[top + 4:low - 2, 28:500] < 130).sum(1) > 0, 4) if b - a > 6]
+    w = [x for x in _walls(im, top + 6, low - 4) if 300 < x < 900]
+    wall = w[0] if w else 503
+    w = [x for x in _walls(im, top + 6, low - 4) if x > wall + 100 and x < 1140]
+    last = w[-1] if w else 953
+    lines = [tidy(_tess(im[top + a + 1:top + b + 8, 28:wall - 3], 'mal', 7))
+             for a, b in _bands((im[top + 4:low - 2, 28:wall - 3] < 130).sum(1) > 0, 4) if b - a > 6]
     at = next((i for i, t in enumerate(lines) if 'വിലാസ' in t), None)
     name = ' '.join(lines[1:at])
     m = re.search(r'(\d+)\s*[-–]\s*(.+)', name)
     out['station_number'], out['station_name_ml'] = (int(m.group(1)), tidy(m.group(2))) if m else (None, None)
+    # The station number stands in front of the name, before a dash.
+    if len(lines) > 1:
+        y0, y1 = next((top + a + 1, top + b + 8) for i, (a, b) in enumerate(
+            [x for x in _bands((im[top + 4:low - 2, 28:wall - 3] < 130).sum(1) > 0, 4) if x[1] - x[0] > 6]) if i == 1)
+        line = im[y0:y1, 28:wall - 3]
+        words = _bands((line < 130).any(0), 4)
+        n = _digits(line[:, :words[0][1] + 3])[0] if words and words[0][1] - words[0][0] < 48 else ''
+        if n and (out['station_number'] is None or len(n) == len(str(out['station_number']))):
+            out['station_number'] = int(n)
     out['station_address_ml'] = (tidy(' '.join(lines[at + 1:])) or None) if at is not None else None
-    kind = tidy(_tess(im[828:856, 960:1155], 'mal', 7))
+    cut = [b for b in _bands(dark[top + 10:low - 10, last + 10:1150].mean(1) > .95, 3)]
+    mid = top + 10 + cut[0][0] if cut else top + 66
+    kind = tidy(_tess(im[top + 4:min(top + 34, mid - 2), last + 6:1155], 'mal', 7))
     out['station_type_ml'] = kind
     out['station_type'] = 'General' if 'ജന' in kind else 'Male' if 'പുരു' in kind else 'Female' if 'സ്ത്ര' in kind else None
-    aux, _ = _digits(im[895:940, 960:1155])
+    aux, _ = _digits(im[mid + 5:min(mid + 50, low - 2), last + 6:1155])
     out['auxiliary_count'] = int(aux) if aux else 0
     # Totals: the last row of the bottom table.
     low = wide[-2:] if len(wide) > 1 else []
     if len(low) == 2 and 25 < low[1] - low[0] < 90:
         row = im[low[0] + 4:low[1] - 2]
         walls = [b[0] for b in _bands((row < 120).mean(0) > .9, 3)]
-        cells = [_digits(row[:, a + 4:b - 2])[0] for a, b in zip(walls, walls[1:])]
+        cells = []
+        for a, b in zip(walls, walls[1:]):
+            cell = row[:, a + 4:b - 2]
+            v, _ = _digits(cell)
+            cells.append(v or _digits(cell, psm=10)[0] or _digits(cell, psm=8)[0])
         if len(cells) == 6 and all(c.isdigit() for c in cells):
             for key, v in zip(('serial_from', 'serial_to', 'male', 'female', 'third_gender', 'total'), cells):
                 out[key] = int(v)

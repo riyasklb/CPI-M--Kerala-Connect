@@ -142,8 +142,8 @@ class RollImportJob {
           'Nothing to do. You can close the app.',
       'processing' => 'Being read now. This takes a few minutes.',
       'done' => '',
-      _ => 'Nothing was loaded from this file. Check that it is the right roll PDF and upload it again, '
-          'or send this message to the State office.',
+      _ => 'Nothing was loaded from this file. You don\'t need to upload it again: press "Try again". '
+          'If it still does not load, send this message to the State office.',
     };
   }
 }
@@ -184,6 +184,7 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
   final List<_Pick> _picks = [];
   List<RollImportJob>? _jobs;
   bool _uploading = false;
+  bool _retrying = false;
   Timer? _poll;
 
   Set<int> get _allowedAcs => {
@@ -308,6 +309,40 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
     } catch (e) {
       if (mounted) showOrgSnack(context, geoErrorText(e));
     }
+  }
+
+  /// Uploads that did not load, leaving out booths loaded since.
+  List<RollImportJob> _unloaded(List<RollImportJob> jobs) => [
+        for (final j in jobs)
+          if (j.problem &&
+              !jobs.any((x) => x.ac == j.ac && x.part == j.part && x.createdAt.isAfter(j.createdAt)))
+            j,
+      ]..sort((a, b) => a.ac != b.ac ? a.ac.compareTo(b.ac) : a.part.compareTo(b.part));
+
+  Future<void> _retryAll(List<RollImportJob> jobs) async {
+    if (_retrying) return;
+    setState(() => _retrying = true);
+    var sent = 0;
+    Object? problem;
+    for (final j in jobs) {
+      try {
+        await Backend.db.rpc('roll_import_retry', params: {'p_job_id': j.id});
+        sent++;
+      } catch (e) {
+        problem = e;
+      }
+    }
+    if (!mounted) return;
+    setState(() => _retrying = false);
+    showOrgSnack(
+      context,
+      sent == 0 && problem != null
+          ? geoErrorText(problem)
+          : sent == 1
+              ? '1 roll will be read again. You can close the app.'
+              : '$sent rolls will be read again. You can close the app.',
+    );
+    _loadJobs();
   }
 
   void _openBooth(RollImportJob j) {
@@ -448,6 +483,29 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
                 : waiting == 1
                 ? '1 roll waiting. Next automatic check: about $next.'
                 : '$waiting rolls waiting. Next automatic check: about $next.',
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (jobs != null && _unloaded(jobs).length > 1) ...[
+          OrgCard(
+            borderColor: OrgColors.warning.withValues(alpha: 0.6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('${_unloaded(jobs).length} rolls were not loaded',
+                    style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 2),
+                Text('Booths ${_unloaded(jobs).map((j) => j.part).join(', ')}',
+                    style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, height: 1.35)),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: _retrying ? null : () => _retryAll(_unloaded(jobs)),
+                  style: orgOutlinedButton,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: Text(_retrying ? 'Sending…' : 'Try all again'),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
         ],

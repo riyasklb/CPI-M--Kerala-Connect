@@ -932,6 +932,10 @@ final Map<String, String> geoExact = {
   'Every place has someone.': 'എല്ലായിടത്തും ആളുണ്ട്.',
   'No one yet': 'ഇതുവരെ ആരുമില്ല',
   'Give or remove access': 'അനുമതി നൽകുക / നീക്കുക',
+  // Rolls that did not load
+  'Try all again': 'എല്ലാം വീണ്ടും ശ്രമിക്കുക',
+  '1 roll will be read again. You can close the app.': '1 പട്ടിക വീണ്ടും വായിക്കും. ആപ്പ് അടയ്ക്കാം.',
+  'Nothing was loaded from this file. You don\'t need to upload it again: press "Try again". If it still does not load, send this message to the State office.': 'ഈ ഫയലിൽ നിന്ന് ഒന്നും ചേർത്തിട്ടില്ല. വീണ്ടും അപ്‌ലോഡ് ചെയ്യേണ്ട: "വീണ്ടും ശ്രമിക്കുക" അമർത്തുക. എന്നിട്ടും ചേർന്നില്ലെങ്കിൽ ഈ സന്ദേശം സംസ്ഥാന ഓഫീസിലേക്ക് അയയ്ക്കുക.',
 };
 
 final Map<String, String> geoPatterns = {
@@ -1160,4 +1164,8 @@ final Map<String, String> geoPatterns = {
   '{0} moved to another area. {1} at {2} stopped.': '{0} മറ്റൊരു മേഖലയിലേക്ക് മാറി. {2}-ലെ {1} അനുമതി നിന്നു.',
   '{0} is not an active member now. {1} at {2} stopped.': '{0} ഇപ്പോൾ സജീവ അംഗമല്ല. {2}-ലെ {1} അനുമതി നിന്നു.',
   '{0}: {1} at {2} was changed': '{0}: {2}-ലെ {1} അനുമതി മാറ്റി',
+  // Rolls that did not load
+  '{#0} rolls were not loaded': '{#0} പട്ടികകൾ ചേർത്തിട്ടില്ല',
+  '{#0} rolls will be read again. You can close the app.': '{#0} പട്ടികകൾ വീണ്ടും വായിക്കും. ആപ്പ് അടയ്ക്കാം.',
+  'Booths {0}': 'ബൂത്തുകൾ {0}',
 };
