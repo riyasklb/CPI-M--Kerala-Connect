@@ -3,14 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
 
-import '../../app_features.dart';
-import '../../backend/backend.dart';
+import 'voter_demo.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/data/org_models.dart';
 import '../../organisation/data/org_repository.dart';
 import '../../organisation/org_ui.dart';
 import '../../organisation/widgets/member_sheet.dart' show showMemberSheet;
-import '../geo_ui.dart';
 import 'voter_data.dart';
 import 'voter_list_screen.dart';
 import 'voter_widgets.dart';
@@ -40,7 +38,11 @@ class TreeUnit {
         firstTime = _i(r['first_time']),
         seniors = _i(r['seniors']),
         away = _i(r['away']),
-        gone = _i(r['gone']),
+        died = _i(r['died']),
+        moved = _i(r['moved']),
+        notOnList = _i(r['not_on_list']),
+        turning18 = _i(r['turning18']),
+        children = _i(r['children']),
         transport = _i(r['transport']),
         homeVote = _i(r['home_vote']),
         followUp = _i(r['follow_up']),
@@ -69,9 +71,17 @@ class TreeUnit {
   final int firstTime;
   final int seniors;
 
-  /// Abroad or elsewhere in India; shifted, married away, died or a duplicate.
+  /// Abroad or elsewhere in India.
   final int away;
-  final int gone;
+
+  /// Still on the voters list; moved is shifted or married away.
+  final int died;
+  final int moved;
+
+  /// In its families but not on the list: adults, and those under 18.
+  final int notOnList;
+  final int turning18;
+  final int children;
   final int transport;
   final int homeVote;
   final int followUp;
@@ -86,6 +96,8 @@ class TreeUnit {
   final int suspicious;
 
   int get marked => withUs + undecided + against;
+  int get toAdd => notOnList + turning18;
+  int get toTakeOff => died + moved;
   int get toCheck => duplicates + suspicious;
   int get pollingDay => transport + homeVote + away + followUp;
   double get updatedRate => voters == 0 ? 0 : updated / voters;
@@ -108,7 +120,7 @@ class TreeLevel {
 
   /// Null id: the person's own committee. Null answer: they have none.
   static Future<TreeLevel?> load(String? unitId) async {
-    final r = await Backend.db.rpc('voter_tree', params: {'p_unit_id': unitId});
+    final r = await voterRpc('voter_tree', params: {'p_unit_id': unitId});
     return r == null ? null : TreeLevel.fromJson((r as Map).cast<String, dynamic>());
   }
 }
@@ -118,6 +130,7 @@ enum TreeMeasure {
   fieldWork('House visits', 'Least visited first'),
   withUs('With us', 'Weakest first, among marked voters'),
   week('This week', 'Quiet committees first'),
+  votersList('Voters list', 'Most to add or take off first'),
   pollingDay('Polling day', 'Most help needed first'),
   toCheck('To check', 'Most duplicates and suspicious votes first');
 
@@ -132,6 +145,7 @@ enum TreeMeasure {
           // Nobody marked yet: after those with something to compare.
           withUs => (a.withUsRate ?? 2).compareTo(b.withUsRate ?? 2),
           week => a.week.compareTo(b.week),
+          votersList => (b.toAdd + b.toTakeOff).compareTo(a.toAdd + a.toTakeOff),
           pollingDay => b.pollingDay.compareTo(a.pollingDay),
           toCheck => b.toCheck.compareTo(a.toCheck),
         };
@@ -274,12 +288,6 @@ class _CommitteeTreeState extends State<CommitteeTree> {
             ],
           ),
         ),
-        // The State page still mixes sample places into its other figures.
-        if (AppFeatures.voterOverviewSample && u.level == OrgLevel.state) ...[
-          const SizedBox(height: 8),
-          const GeoNote('This tree counts only the real rolls loaded so far. The other figures on this page include '
-              'sample places.'),
-        ],
       ],
     );
   }
@@ -442,6 +450,11 @@ class _UnitRow extends StatelessWidget {
                         ? tr('No house visits yet')
                         : '${tr('Last visit')}: ${tr(voterDay(u.lastUpdate!))}',
               ),
+            TreeMeasure.votersList => (
+                voterNum(u.toAdd + u.toTakeOff),
+                u.toAdd + u.toTakeOff > 0 ? OrgColors.brandRed : OrgColors.muted,
+                '${tr('To add')} ${voterNum(u.toAdd)} · ${tr('Died or moved')} ${voterNum(u.toTakeOff)}',
+              ),
             TreeMeasure.pollingDay => (
                 voterNum(u.pollingDay),
                 u.pollingDay > 0 ? OrgColors.info : OrgColors.muted,
@@ -565,7 +578,11 @@ class _Figures extends StatelessWidget {
       ('Age 18 to 21', u.firstTime, OrgColors.info),
       ('Age 60 and above', u.seniors, OrgColors.info),
       if (u.away > 0) ('Abroad or away', u.away, OrgColors.warning),
-      if (u.gone > 0) ('Moved or died', u.gone, OrgColors.muted),
+      if (u.notOnList > 0) ('Adults to add', u.notOnList, OrgColors.brandRed),
+      if (u.turning18 > 0) ('Turning 18', u.turning18, OrgColors.warning),
+      if (u.children > 0) ('Children', u.children, OrgColors.info),
+      if (u.died > 0) ('Died', u.died, OrgColors.text),
+      if (u.moved > 0) ('Moved away', u.moved, OrgColors.warning),
       if (u.transport > 0) ('Need transport', u.transport, OrgColors.info),
       if (u.homeVote > 0) ('Home voting', u.homeVote, OrgColors.info),
       if (u.followUp > 0) ('Visit again', u.followUp, OrgColors.brandRed),

@@ -1,4 +1,4 @@
-import '../../backend/backend.dart';
+import 'voter_demo.dart';
 
 // Which party branch each house belongs to. A booth and a branch do not share
 // the same border, so a booth has one main branch, and some house numbers (or
@@ -210,20 +210,20 @@ class BranchLinks {
   // Null panchayat: every booth this secretary looks after.
 
   static Future<List<BranchOption>> options(String? localBodyId) async => [
-        for (final r in _rows(await Backend.db.rpc('voter_branch_options', params: {'p_local_body_id': localBodyId})))
+        for (final r in _rows(await voterRpc('voter_branch_options', params: {'p_local_body_id': localBodyId})))
           BranchOption.fromRow(r),
       ];
 
   static Future<List<BranchSlice>> overview(String? localBodyId) async => [
-        for (final r in _rows(await Backend.db.rpc('voter_branch_overview', params: {'p_local_body_id': localBodyId})))
+        for (final r in _rows(await voterRpc('voter_branch_overview', params: {'p_local_body_id': localBodyId})))
           BranchSlice.fromRow(r),
       ];
 
   static Future<BranchBooth> booth(String partId) async => BranchBooth.fromJson(
-      (await Backend.db.rpc('voter_branch_booth', params: {'p_part_id': partId}) as Map).cast<String, dynamic>());
+      (await voterRpc('voter_branch_booth', params: {'p_part_id': partId}) as Map).cast<String, dynamic>());
 
   static Future<({int families, int voters})> preview(String partId, {int? prefix, int? from, int? to}) async {
-    final r = _rows(await Backend.db.rpc('voter_branch_preview', params: {
+    final r = _rows(await voterRpc('voter_branch_preview', params: {
       'p_part_id': partId,
       'p_prefix': prefix,
       'p_from': from,
@@ -234,7 +234,7 @@ class BranchLinks {
 
   /// No numbers and no first part: the booth's main branch.
   static Future<void> setRule(String partId, String branchId, {int? prefix, int? from, int? to}) =>
-      Backend.db.rpc('voter_branch_rule_set', params: {
+      voterRpc('voter_branch_rule_set', params: {
         'p_part_id': partId,
         'p_branch_id': branchId,
         'p_prefix': prefix,
@@ -243,11 +243,11 @@ class BranchLinks {
       });
 
   static Future<void> removeRule(String ruleId) =>
-      Backend.db.rpc('voter_branch_rule_remove', params: {'p_rule_id': ruleId});
+      voterRpc('voter_branch_rule_remove', params: {'p_rule_id': ruleId});
 
   static Future<List<BranchHouse>> houses(String partId, BranchHouseShow show, {String search = '', int offset = 0}) async =>
       [
-        for (final r in _rows(await Backend.db.rpc('voter_branch_houses', params: {
+        for (final r in _rows(await voterRpc('voter_branch_houses', params: {
           'p_part_id': partId,
           'p_show': show.db,
           'p_search': search.trim().isEmpty ? null : search.trim(),
@@ -259,5 +259,5 @@ class BranchLinks {
 
   /// Null branch: undo the hand pick, back to the booth's own rules.
   static Future<void> setHouses(List<String> familyIds, String? branchId) =>
-      Backend.db.rpc('voter_branch_set_houses', params: {'p_family_ids': familyIds, 'p_branch_id': branchId});
+      voterRpc('voter_branch_set_houses', params: {'p_family_ids': familyIds, 'p_branch_id': branchId});
 }

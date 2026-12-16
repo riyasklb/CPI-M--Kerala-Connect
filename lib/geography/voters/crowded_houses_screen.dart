@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
 
-import '../../backend/backend.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../geo_ui.dart';
 import 'voter_data.dart';
 import 'voter_list_screen.dart';
+import 'voter_demo.dart';
 
 // House numbers with many voters on them (rpc voter_crowded_houses). A big
 // joint family is normal; many voters under several different house names
@@ -74,7 +74,7 @@ class CrowdedHouse {
 }
 
 Future<List<CrowdedHouse>> loadCrowdedHouses(String? localBodyId, int min) async {
-  final rows = await Backend.db.rpc('voter_crowded_houses', params: {
+  final rows = await voterRpc('voter_crowded_houses', params: {
     if (localBodyId != null) 'p_local_body_id': localBodyId,
     'p_min': min,
   }) as List<dynamic>;

@@ -2,12 +2,12 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../backend/backend.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../../organisation/utils/org_format.dart';
 import '../geo_ui.dart';
 import 'family_screens.dart' show openFamilyById;
+import 'voter_demo.dart';
 
 // What is happening in the families: birthdays and weddings of the next 7
 // days, people turning 18 in the next 30, and deaths of the last 14. The
@@ -65,7 +65,7 @@ class LifeEvent {
   }
 
   static Future<List<LifeEvent>> load() async {
-    final rows = await Backend.db.rpc('voter_life_events') as List;
+    final rows = await voterRpc('voter_life_events') as List;
     return [for (final r in rows) LifeEvent.fromRow((r as Map).cast<String, dynamic>())];
   }
 }

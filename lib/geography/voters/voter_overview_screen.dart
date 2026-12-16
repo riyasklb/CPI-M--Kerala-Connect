@@ -5,7 +5,6 @@ import 'package:flutter/material.dart' hide Text;
 import '../../access/access_hub_screen.dart';
 import '../geo_repository.dart';
 
-import '../../app_features.dart';
 import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/data/org_repository.dart';
@@ -14,13 +13,14 @@ import '../../organisation/org_ui.dart';
 import '../geo_ui.dart';
 import '../screens/wards_screen.dart';
 import 'panchayat_voters_screen.dart' show PanchayatVotersScreen;
-import 'sample_overview.dart';
+import 'voter_demo_bar.dart';
 import 'roll_checks.dart';
 import 'voter_data.dart';
 import 'voter_field_map.dart';
+import 'voter_groups.dart';
 import 'voter_list_screen.dart';
-import 'voter_update_screen.dart';
 import 'voter_widgets.dart';
+import 'voters_ui.dart';
 
 /// Field work from the whole state down to one booth.
 ///
@@ -29,16 +29,13 @@ import 'voter_widgets.dart';
 /// bodies, wards, booths); tapping a row narrows to it, the trail at the top
 /// widens again. Every booth opens its voter list.
 class VoterOverviewScreen extends StatefulWidget {
-  const VoterOverviewScreen({super.key, this.startDistrict, this.startAc, this.sample});
+  const VoterOverviewScreen({super.key, this.startDistrict, this.startAc});
 
   /// Open straight at this constituency (its id).
   final String? startAc;
 
   /// Open straight at this district (map key, e.g. 'd-malappuram').
   final String? startDistrict;
-
-  /// Live or sample figures; null follows the app setting.
-  final bool? sample;
 
   @override
   State<VoterOverviewScreen> createState() => _VoterOverviewScreenState();
@@ -87,29 +84,22 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
   List<BoothOverview>? _all;
   List<WorkerBooth> _workers = const [];
   List<WardOverview> _wards = const [];
-  List<RecentUpdate> _recent = const [];
   bool _failed = false;
   final List<_Scope> _trail = [];
   _Level? _show;
+
+  /// The places under this one instead of the groups of people.
+  bool _places = false;
   _Sort _sort = _Sort.name;
 
-  /// Showing the made-up demo figures instead of the loaded rolls.
-  /// Made-up figures fill the rest of Kerala for the State office only.
-  /// Everyone else sees just the booths their own areas allow.
-  late bool _sample = AppFeatures.voterOverviewSample && _isOffice && (widget.sample ?? true);
   bool _started = false;
-  SampleOverview? _demo;
 
   bool get _isOffice => OrgRepository.instance.isStateOffice(OrgSession.instance.memberId);
   _Scope get _scope => _trail.last;
 
-  _Scope get _top => _Scope(_Level.state, null, _isOffice || _sample ? 'Kerala' : 'Your areas');
+  _Scope get _top => _Scope(_Level.state, null, _isOffice ? 'Kerala' : 'Your areas');
 
-  /// The booths, wards and workers being shown: real, or the sample state
-  /// with the real booths placed inside it.
-  List<BoothOverview> get _source => _sample ? (_demo?.booths ?? const []) : (_all ?? const []);
-  List<WardOverview> get _wardSource => _sample ? (_demo?.wards ?? const []) : _wards;
-  List<WorkerBooth> get _workerSource => _sample ? [...?_demo?.workers, ..._workers] : _workers;
+  List<BoothOverview> get _source => _all ?? const [];
 
   /// Once, after the first load: narrow to the district the map was opened at.
   void _startAtDistrict() {
@@ -143,21 +133,17 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
     unawaited(VoterChecks.instance.load());
     try {
       final r = await Future.wait([
-        VoterOverviewData.booths(),
+        VoterOverviewData.booths(people: true),
         VoterOverviewData.workers(),
         VoterOverviewData.wards(),
-        VoterOverviewData.recent(limit: 50),
       ]);
       if (!mounted) return;
       final all = r[0] as List<BoothOverview>;
       final wards = r[2] as List<WardOverview>;
-      final demo = _sample ? SampleOverview.build(real: all, realWards: wards) : null;
       setState(() {
         _all = all;
         _workers = r[1] as List<WorkerBooth>;
         _wards = wards;
-        _recent = r[3] as List<RecentUpdate>;
-        _demo = demo;
         _failed = false;
         _startAtDistrict();
       });
@@ -169,16 +155,6 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
   Future<void> _push(Widget page) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
     if (mounted) _load();
-  }
-
-  Future<void> _openUpdate(RecentUpdate u) async {
-    final v = await VoterOverviewData.voter(u);
-    if (!mounted) return;
-    if (v == null) {
-      showOrgSnack(context, 'Could not open this voter.');
-      return;
-    }
-    if (await VoterUpdateScreen.open(context, [v], 0)) _load();
   }
 
   // ------------------------------------------------------------ scope
@@ -298,7 +274,7 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
     final lbs = _scope.level == _Level.localBody
         ? {_scope.id}
         : {for (final b in booths) b.localBodyId};
-    return _wardSource.where((w) => lbs.contains(w.localBodyId)).toList()
+    return _wards.where((w) => lbs.contains(w.localBodyId)).toList()
       ..sort((a, b) => a.number.compareTo(b.number));
   }
 
@@ -336,6 +312,7 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
         surfaceTintColor: Colors.transparent,
         title: Text('Voters by place', style: Pal.serif(size: 21)),
         actions: [
+          const DemoTag(),
           IconButton(
             tooltip: tr('Refresh'),
             onPressed: _load,
@@ -363,7 +340,7 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
                   ),
                 ),
               ])
-            : all.isEmpty && !_sample
+            : all.isEmpty
                 ? ListView(padding: const EdgeInsets.all(16), children: const [
                     EmptyHint(
                       icon: Icons.how_to_vote_outlined,
@@ -380,8 +357,7 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
     final t = OverviewTotals(booths);
     final level = _shown;
     final partIds = {for (final b in booths) b.partId};
-    final workers = VoterWorker.forBooths(_workerSource, partIds);
-    final recent = _recent.where((u) => partIds.contains(u.partId)).take(20).toList();
+    final workers = VoterWorker.forBooths(_workers, partIds);
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 40 + MediaQuery.paddingOf(context).bottom),
       children: [
@@ -423,19 +399,21 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
           ),
         ],
         const SizedBox(height: 12),
-        _LeaningCard(t: t),
-        const SizedBox(height: 12),
-        _ActionCard(t: t, onTap: (a) => _showWhere(a, booths)),
-        const SizedBox(height: 22),
-        const OrgSectionTitle('Check the roll'),
-        const SizedBox(height: 10),
-        RollChecks(
-          localBodyId: _scope.level == _Level.localBody && AccessPlace.isReal(_scope.id) ? _scope.id : null,
-          parts: _scope.level == _Level.state ? null : partIds,
-          name: _scope.name,
-          onOpen: _push,
+        if (t.assessed > 0) ...[StandCard(t: t), const SizedBox(height: 18)] else const SizedBox(height: 6),
+        VotersSwitch(
+          labels: const [(Icons.groups_rounded, 'People'), (Icons.place_rounded, 'Places')],
+          selected: _places ? 1 : 0,
+          onChanged: (i) => setState(() => _places = i == 1),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 18),
+        if (!_places)
+          VoterGroupCards(
+            booths: booths,
+            name: _scope.name,
+            localBodyId: _scope.level == _Level.localBody && AccessPlace.isReal(_scope.id) ? _scope.id : null,
+            wholeArea: _scope.level == _Level.state,
+          )
+        else ...[
         Row(
           children: [
             const Expanded(
@@ -481,12 +459,10 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
         ),
         const SizedBox(height: 12),
         ..._rows(level, booths),
-        const SizedBox(height: 14),
-        const OrgSectionTitle('Field workers'),
-        const SizedBox(height: 8),
-        if (workers.isEmpty)
-          const EmptyHint(icon: Icons.groups_outlined, message: 'No house visits here yet.')
-        else
+        if (workers.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          const OrgSectionTitle('Field workers'),
+          const SizedBox(height: 8),
           OrgCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
@@ -498,21 +474,10 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
               ],
             ),
           ),
-        const SizedBox(height: 22),
-        const OrgSectionTitle('Latest visits'),
+        ],
+        ],
         const SizedBox(height: 8),
-        if (recent.isEmpty)
-          const EmptyHint(icon: Icons.history_rounded, message: 'Updates from house visits will show here.')
-        else
-          for (final u in recent)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: VoterRecentTile(update: u, onTap: () => _openUpdate(u)),
-            ),
-        const SizedBox(height: 8),
-        const GeoNote('Counts cover every booth whose roll is loaded in your area. '
-              'Opening the latest updates is recorded.',
-              icon: Icons.lock_outline_rounded),
+        const GeoNote('Counts cover every booth whose roll is loaded in your area.', icon: Icons.lock_outline_rounded),
       ],
     );
   }
@@ -540,7 +505,7 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
       final wards = _wardsInScope(booths);
       final loaded = wards.any((w) => w.total > 0);
       return [
-        if (!loaded && !_sample)
+        if (!loaded)
           const Padding(
             padding: EdgeInsets.only(bottom: 10),
             child: GeoNote('Ward-wise counts come from the State Election Commission ward rolls, '
@@ -584,80 +549,6 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
   /// Booth rows listed at once; past this the person narrows the area.
   static const _boothCap = 100;
 
-  /// "Where?" for one action: the booths with the most of it, each opening
-  /// its voter list already filtered. One booth in scope: straight in.
-  void _showWhere(_Action a, List<BoothOverview> booths) {
-    final ranked = [
-      for (final b in booths)
-        if (a.countIn(b) > 0) b,
-    ]..sort((x, y) => a.countIn(y).compareTo(a.countIn(x)));
-    if (ranked.isEmpty) {
-      showOrgSnack(context, 'Nothing here yet for "${tr(a.title)}".');
-      return;
-    }
-    void open(BoothOverview b) {
-      if (b.isSample) {
-        showOrgSnack(context, 'Booth ${b.partNumber}: voter list not loaded yet.');
-        return;
-      }
-      _push(VoterListScreen(
-        scope: VoterScope.booth(b.partId),
-        title: 'Booth ${b.partNumber} voters',
-        filter: a.filter,
-      ));
-    }
-
-    if (booths.length == 1) {
-      open(booths.first);
-      return;
-    }
-    final top = ranked.take(15).toList();
-    showOrgSheet<void>(
-      context,
-      OrgSheet(
-        title: a.title,
-        children: [
-          Text(
-            ranked.length > top.length
-                ? 'Booths with the most, top ${top.length} of ${_n(ranked.length)}. Tap one to see the voters.'
-                : 'Booths with the most first. Tap one to see the voters.',
-            style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
-          ),
-          const SizedBox(height: 8),
-          for (final b in top)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              onTap: () {
-                Navigator.of(context).pop();
-                open(b);
-              },
-              leading: Container(
-                width: 42,
-                height: 42,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: a.color.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text('${b.partNumber}',
-                    style: TextStyle(color: a.color, fontSize: 15, fontWeight: FontWeight.w900)),
-              ),
-              title: Text(b.stationName ?? 'Booth ${b.partNumber}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-              subtitle: Text(
-                [if (b.localBodyName != null) b.localBodyName!, '${b.acNumber} ${b.acName}'].join(' · '),
-                style: const TextStyle(fontSize: 12),
-              ),
-              trailing: Text(_n(a.countIn(b)),
-                  style: TextStyle(color: a.color, fontSize: 16, fontWeight: FontWeight.w900)),
-            ),
-        ],
-      ),
-    );
-  }
-
   void _openBooth(String partId, int number, {required bool sample}) {
     if (sample) {
       showOrgSnack(context, 'Booth $number: voter list not loaded yet.');
@@ -677,7 +568,6 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
       ids[key] = b.districtId;
     }
     return VoterFieldMap(
-      sample: _sample,
       districts: {for (final e in groups.entries) e.key: OverviewTotals(e.value)},
       names: names,
       onOpen: (key) {
@@ -1144,299 +1034,6 @@ class _Ring extends StatelessWidget {
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Where people stand, among the voters a worker has marked.
-class _LeaningCard extends StatelessWidget {
-  const _LeaningCard({required this.t});
-
-  final OverviewTotals t;
-
-  @override
-  Widget build(BuildContext context) {
-    final marked = t.assessed;
-    final withUs = t.withUs;
-    final against = (t.leanings[VoterLeaning.leaningAway] ?? 0) + (t.leanings[VoterLeaning.opposed] ?? 0);
-    final undecided = t.leanings[VoterLeaning.undecided] ?? 0;
-    final lead = withUs - against;
-    Widget big(String value, String label, Color color) => Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(value, style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.w900, height: 1.1)),
-              Text(label, style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
-            ],
-          ),
-        );
-    return OrgCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text('Where people stand',
-                    style: TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800)),
-              ),
-              Text('${_n(marked)} marked · ${voterPct(marked, t.total)}%',
-                  style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
-            ],
-          ),
-          if (marked == 0) ...[
-            const SizedBox(height: 8),
-            const Text('No one marked yet. Workers mark leaning during house visits.',
-                style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
-          ] else ...[
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                big('${voterPct(withUs, marked)}%', 'With us', VoterLeaning.supporter.color),
-                big('${voterPct(undecided, marked)}%', 'Undecided', VoterLeaning.undecided.color),
-                big('${voterPct(against, marked)}%', 'Against', VoterLeaning.opposed.color),
-              ],
-            ),
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: SizedBox(
-                height: 12,
-                child: Row(
-                  children: [
-                    for (final l in VoterLeaning.values)
-                      if ((t.leanings[l] ?? 0) > 0) Expanded(flex: t.leanings[l]!, child: Container(color: l.color)),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            for (final l in VoterLeaning.values)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(
-                  children: [
-                    Container(width: 10, height: 10, decoration: BoxDecoration(color: l.color, shape: BoxShape.circle)),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(l.label, style: const TextStyle(color: OrgColors.text, fontSize: 13))),
-                    Text(_n(t.leanings[l] ?? 0),
-                        style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w800)),
-                    SizedBox(
-                      width: 44,
-                      child: Text('${voterPct(t.leanings[l] ?? 0, marked)}%',
-                          textAlign: TextAlign.right,
-                          style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
-                    ),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-              decoration: BoxDecoration(
-                color: (lead >= 0 ? OrgColors.success : OrgColors.brandRed).withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  Icon(lead >= 0 ? Icons.trending_up_rounded : Icons.trending_down_rounded,
-                      size: 20, color: lead >= 0 ? OrgColors.success : OrgColors.brandRed),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      lead >= 0
-                          ? 'Ahead by ${_n(lead)} among marked voters'
-                          : 'Behind by ${_n(-lead)} among marked voters',
-                      style: TextStyle(
-                        color: lead >= 0 ? OrgColors.success : OrgColors.brandRed,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '${_n(undecided)} undecided can still be won. Only what workers heard in person; '
-              '${_n(t.total - marked)} not marked yet.',
-              style: const TextStyle(color: OrgColors.muted, fontSize: 11.5, height: 1.35),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// One job from the field data, and where it is.
-class _Action {
-  const _Action({
-    required this.icon,
-    required this.title,
-    required this.hint,
-    required this.color,
-    required this.countIn,
-    required this.filter,
-  });
-
-  final IconData icon;
-  final String title;
-  final String hint;
-  final Color color;
-  final int Function(BoothOverview) countIn;
-
-  /// Opens the booth's voter list with these filters on.
-  final VoterFilter filter;
-
-  static final List<_Action> all = [
-    _Action(
-      icon: Icons.door_front_door_outlined,
-      title: 'Not visited yet',
-      hint: 'No update yet. Plan the next house visits here.',
-      color: OrgColors.brandRed,
-      countIn: (b) => b.total - b.updated,
-      filter: const VoterFilter(updated: false),
-    ),
-    _Action(
-      icon: Icons.help_outline_rounded,
-      title: 'Undecided',
-      hint: 'Can still be won. Worth another visit.',
-      color: VoterLeaning.undecided.color,
-      countIn: (b) => b.leanings[VoterLeaning.undecided] ?? 0,
-      filter: const VoterFilter(leaning: 'undecided'),
-    ),
-    _Action(
-      icon: VoterNeed.followUp.icon,
-      title: 'Visit again',
-      hint: 'A worker asked for another visit.',
-      color: OrgColors.brandRed,
-      countIn: (b) => b.needs[VoterNeed.followUp] ?? 0,
-      filter: const VoterFilter(need: 'follow_up'),
-    ),
-    _Action(
-      icon: VoterNeed.transport.icon,
-      title: 'Transport to booth',
-      hint: 'Arrange vehicles for polling day.',
-      color: OrgColors.info,
-      countIn: (b) => b.needs[VoterNeed.transport] ?? 0,
-      filter: const VoterFilter(need: 'transport'),
-    ),
-    _Action(
-      icon: VoterNeed.homeVote.icon,
-      title: 'Home voting',
-      hint: "Can't reach the booth. Apply for home voting in time.",
-      color: OrgColors.info,
-      countIn: (b) => b.needs[VoterNeed.homeVote] ?? 0,
-      filter: const VoterFilter(need: 'home_vote'),
-    ),
-    _Action(
-      icon: Icons.flight_takeoff_rounded,
-      title: 'Abroad',
-      hint: 'Reach them by phone before polling day.',
-      color: OrgColors.warning,
-      countIn: (b) => b.statuses[VoterStatus.abroad] ?? 0,
-      filter: const VoterFilter(status: 'abroad'),
-    ),
-    _Action(
-      icon: VoterNeed.correction.icon,
-      title: 'Roll correction',
-      hint: 'Wrong details on the roll. Fix in the next revision.',
-      color: OrgColors.warning,
-      countIn: (b) => b.needs[VoterNeed.correction] ?? 0,
-      filter: const VoterFilter(need: 'correction'),
-    ),
-    _Action(
-      icon: Icons.moving_rounded,
-      title: 'Shifted for good',
-      hint: 'Still on the roll here. Report for deletion.',
-      color: OrgColors.muted,
-      countIn: (b) => b.statuses[VoterStatus.shifted] ?? 0,
-      filter: const VoterFilter(status: 'shifted'),
-    ),
-  ];
-
-  int countInTotals(OverviewTotals t) => switch (title) {
-        'Not visited yet' => t.total - t.updated,
-        'Undecided' => t.leanings[VoterLeaning.undecided] ?? 0,
-        'Visit again' => t.needs[VoterNeed.followUp] ?? 0,
-        'Transport to booth' => t.needs[VoterNeed.transport] ?? 0,
-        'Home voting' => t.needs[VoterNeed.homeVote] ?? 0,
-        'Abroad' => t.statuses[VoterStatus.abroad] ?? 0,
-        'Roll correction' => t.needs[VoterNeed.correction] ?? 0,
-        _ => t.statuses[VoterStatus.shifted] ?? 0,
-      };
-}
-
-/// What to do next, from the field data. Each row shows where.
-class _ActionCard extends StatelessWidget {
-  const _ActionCard({required this.t, required this.onTap});
-
-  final OverviewTotals t;
-  final ValueChanged<_Action> onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = [
-      for (final a in _Action.all)
-        if (a.countInTotals(t) > 0) (a, a.countInTotals(t)),
-    ];
-    return OrgCard(
-      padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text('What to do next',
-              style: TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800)),
-          const Text('Tap a line to see which booths, then the voters.',
-              style: TextStyle(color: OrgColors.muted, fontSize: 12)),
-          const SizedBox(height: 6),
-          if (rows.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 10),
-              child: Text('Nothing pending here.', style: TextStyle(color: OrgColors.muted, fontSize: 13)),
-            ),
-          for (final (a, n) in rows)
-            InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => onTap(a),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 9),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: a.color.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: Icon(a.icon, size: 20, color: a.color),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(a.title,
-                              style:
-                                  const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
-                          Text(a.hint,
-                              maxLines: 2,
-                              style: const TextStyle(color: OrgColors.muted, fontSize: 11.5, height: 1.3)),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(_n(n), style: TextStyle(color: a.color, fontSize: 16, fontWeight: FontWeight.w900)),
-                    const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
-                  ],
-                ),
-              ),
-            ),
         ],
       ),
     );

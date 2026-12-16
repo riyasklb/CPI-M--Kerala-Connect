@@ -2,7 +2,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
 import 'package:flutter/services.dart';
 
-import '../../backend/backend.dart';
+import 'voter_demo.dart';
 import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
@@ -117,22 +117,22 @@ class FamilyPerson {
   }
 
   static Future<List<FamilyPerson>> load(String familyId) async {
-    final rows = await Backend.db.rpc('voter_family_people', params: {'p_household_id': familyId}) as List;
+    final rows = await voterRpc('voter_family_people', params: {'p_household_id': familyId}) as List;
     return [for (final r in rows) FamilyPerson.fromJson((r as Map).cast<String, dynamic>())];
   }
 
   static Future<void> save(String familyId, Map<String, dynamic> data, {String? id}) =>
-      Backend.db.rpc('voter_person_save', params: {'p_household_id': familyId, 'p_data': data, 'p_id': id});
+      voterRpc('voter_person_save', params: {'p_household_id': familyId, 'p_data': data, 'p_id': id});
 
-  static Future<void> remove(String id) => Backend.db.rpc('voter_person_remove', params: {'p_id': id});
+  static Future<void> remove(String id) => voterRpc('voter_person_remove', params: {'p_id': id});
 
   static Future<void> answerMatch(String id, {required bool same}) =>
-      Backend.db.rpc('voter_person_match', params: {'p_id': id, 'p_same': same});
+      voterRpc('voter_person_match', params: {'p_id': id, 'p_same': same});
 
   /// A house with nobody on the roll, and its first person. Returns the
   /// family's id.
   static Future<String> addFamily(NewHouse house, Map<String, dynamic> person) async =>
-      await Backend.db.rpc('voter_family_add', params: {
+      await voterRpc('voter_family_add', params: {
         'p_part_id': house.partId,
         'p_branch_id': house.branchId,
         'p_label': house.label,

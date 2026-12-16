@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
 
-import '../../backend/backend.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../../organisation/widgets/top_toast.dart';
@@ -11,6 +10,7 @@ import 'suspicious_votes.dart' show FlagStage;
 import 'voter_data.dart';
 import 'voter_list_screen.dart';
 import 'voter_widgets.dart';
+import 'voter_demo.dart';
 
 // Possible duplicate voters (rpc voter_duplicate_list): the same voter ID twice,
 // or the same name + relative's name + gender with ages a year apart at
@@ -111,7 +111,7 @@ class DupList {
 }
 
 Future<DupList> loadDuplicateVoters(String? localBodyId, DupShow show) async => DupList.fromJson(
-    (await Backend.db.rpc('voter_duplicate_list', params: {'p_local_body_id': localBodyId, 'p_show': show.db}) as Map)
+    (await voterRpc('voter_duplicate_list', params: {'p_local_body_id': localBodyId, 'p_show': show.db}) as Map)
         .cast<String, dynamic>());
 
 class DuplicateVotersScreen extends StatefulWidget {
@@ -175,7 +175,7 @@ class _DuplicateVotersScreenState extends State<DuplicateVotersScreen> {
   }
 
   Future<void> _different(DupGroup g) => _run(
-        () => Backend.db.rpc('voter_duplicate_check', params: {
+        () => voterRpc('voter_duplicate_check', params: {
           'p_voter_ids': [for (final v in g.voters) v.id],
           'p_verdict': 'different',
         }),
@@ -186,7 +186,7 @@ class _DuplicateVotersScreenState extends State<DuplicateVotersScreen> {
     final keep = await showOrgSheet<String>(context, _KeepSheet(group: g));
     if (keep == null || !mounted) return;
     await _run(
-      () => Backend.db.rpc('voter_duplicate_check', params: {
+      () => voterRpc('voter_duplicate_check', params: {
         'p_voter_ids': [for (final v in g.voters) v.id],
         'p_verdict': 'same',
         'p_remove': [for (final v in g.voters) if (v.id != keep) v.id],
@@ -196,7 +196,7 @@ class _DuplicateVotersScreenState extends State<DuplicateVotersScreen> {
   }
 
   Future<void> _again(DupGroup g) => _run(
-        () => Backend.db.rpc('voter_duplicate_undo', params: {'p_check_id': g.checkId}),
+        () => voterRpc('voter_duplicate_undo', params: {'p_check_id': g.checkId}),
         'Back on the list to check.',
       );
 

@@ -14,6 +14,7 @@ import '../geo_ui.dart';
 import 'family_screens.dart' show familyErrorText;
 import 'voter_data.dart';
 import 'voter_widgets.dart';
+import 'voter_demo.dart';
 
 // Suspicious votes: someone reports an entry with a reason and what they saw
 // (a photo for anything about the house). It is then checked on the ground,
@@ -110,12 +111,12 @@ class VoteFlag {
   static const String bucket = 'voter-evidence';
 
   static Future<List<VoteFlag>> load({String? localBodyId}) async {
-    final rows = await Backend.db.rpc('voter_flag_list', params: {'p_local_body_id': localBodyId}) as List;
+    final rows = await voterRpc('voter_flag_list', params: {'p_local_body_id': localBodyId}) as List;
     return [for (final r in rows) VoteFlag.fromJson((r as Map).cast<String, dynamic>())];
   }
 
   static Future<int> report(List<String> voterIds, FlagReason reason, String note, String? photo) async =>
-      (await Backend.db.rpc('voter_flag_add', params: {
+      (await voterRpc('voter_flag_add', params: {
         'p_voter_ids': voterIds,
         'p_reason': reason.db,
         'p_note': note,
@@ -124,7 +125,7 @@ class VoteFlag {
           .toInt();
 
   static Future<void> step(String id, FlagStage stage, String note, String? photo) =>
-      Backend.db.rpc('voter_flag_step', params: {
+      voterRpc('voter_flag_step', params: {
         'p_flag_id': id,
         'p_stage': stage.db,
         'p_note': note,
@@ -132,6 +133,7 @@ class VoteFlag {
       });
 
   static Future<String> uploadPhoto(String partId, Uint8List bytes) async {
+    await VoterDemo.instance.refuseChange();
     final path = '$partId/${Backend.newId()}.jpg';
     await Backend.db.storage.from(bucket).uploadBinary(
           path,

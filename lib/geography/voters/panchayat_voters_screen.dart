@@ -198,7 +198,7 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
                                   ),
                         )),
                         const SizedBox(height: 14),
-                        reveal(_StandCard(t: t)),
+                        reveal(StandCard(t: t)),
                         const SizedBox(height: 24),
                         if (_slices.isEmpty) ...[
                           reveal(const StarTitle('Booths')),
@@ -366,75 +366,6 @@ class VoterRing extends StatelessWidget {
                   Text(caption!, style: TextStyle(color: OrgColors.muted, fontSize: size / 8)),
               ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// With us / undecided / against, among the voters marked so far.
-class _StandCard extends StatelessWidget {
-  const _StandCard({required this.t});
-
-  final OverviewTotals t;
-
-  @override
-  Widget build(BuildContext context) {
-    final marked = t.assessed;
-    final undecided = t.leanings[VoterLeaning.undecided] ?? 0;
-    final against = (t.leanings[VoterLeaning.leaningAway] ?? 0) + (t.leanings[VoterLeaning.opposed] ?? 0);
-    Widget big(int n, String label, Color color) => Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(voterNum(n), style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.w900, height: 1.1)),
-              Text(label, style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
-            ],
-          ),
-        );
-    return OrgCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(child: Text('Where people stand', style: Pal.serif(size: 18))),
-              Text('${voterNum(marked)} marked',
-                  style: const TextStyle(color: OrgColors.muted, fontSize: 12, fontWeight: FontWeight.w600)),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              big(t.withUs, 'With us', VoterLeaning.supporter.color),
-              big(undecided, 'Undecided', VoterLeaning.undecided.color),
-              big(against, 'Against', VoterLeaning.opposed.color),
-            ],
-          ),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: SizedBox(
-              height: 10,
-              child: marked == 0
-                  ? Container(color: OrgColors.line)
-                  : Row(
-                      children: [
-                        for (final l in VoterLeaning.values)
-                          if ((t.leanings[l] ?? 0) > 0)
-                            Expanded(flex: t.leanings[l]!, child: Container(color: l.color)),
-                      ],
-                    ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            marked == 0
-                ? 'No one marked yet. Workers mark this during house visits.'
-                : 'Only what workers saw or heard in person. ${voterNum(t.total - marked)} not marked yet.',
-            style: const TextStyle(color: OrgColors.muted, fontSize: 11.5, height: 1.35),
           ),
         ],
       ),

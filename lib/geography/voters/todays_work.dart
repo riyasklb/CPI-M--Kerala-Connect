@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
 
-import '../../backend/backend.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../geo_ui.dart';
@@ -10,6 +9,7 @@ import 'family_screens.dart' show openFamilyById;
 import 'life_events_screen.dart';
 import 'suspicious_votes.dart';
 import 'voter_widgets.dart';
+import 'voter_demo.dart';
 
 // "Today's work" for someone who updates voters (a voter admin, the branch or
 // local secretary, an area voter role): houses to visit, houses to visit
@@ -91,7 +91,7 @@ class TodaysWork {
 
   /// Null for someone who does not update voters.
   static Future<TodaysWork?> load() async {
-    final r = await Backend.db.rpc('voter_today');
+    final r = await voterRpc('voter_today');
     return r == null ? null : TodaysWork.fromJson((r as Map).cast<String, dynamic>());
   }
 }

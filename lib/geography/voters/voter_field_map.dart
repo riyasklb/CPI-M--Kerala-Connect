@@ -37,7 +37,8 @@ const Color _gold = Color(0xFFFFD27A);
 
 double? _rate(OverviewTotals t, FieldMapMetric m) => switch (m) {
       FieldMapMetric.updated => t.total == 0 ? null : t.updated / t.total,
-      FieldMapMetric.withUs => t.assessed == 0 ? null : t.withUs / t.assessed,
+      // A share of a handful of people misleads.
+      FieldMapMetric.withUs => t.assessed < 50 ? null : t.withUs / t.assessed,
     };
 
 Color _colour(double? rate, FieldMapMetric m) {
@@ -55,7 +56,13 @@ class VoterFieldMap extends StatefulWidget {
     required this.names,
     required this.onOpen,
     this.sample = false,
+    this.metric,
+    this.onMetric,
   });
+
+  /// Chosen outside, so a list beside the map can follow it.
+  final FieldMapMetric? metric;
+  final ValueChanged<FieldMapMetric>? onMetric;
 
   /// Map key ('d-malappuram') -> totals over that district's booths.
   final Map<String, OverviewTotals> districts;
@@ -73,7 +80,8 @@ class _VoterFieldMapState extends State<VoterFieldMap> with SingleTickerProvider
   late final AnimationController _intro =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..forward();
   String? _selected;
-  FieldMapMetric _metric = FieldMapMetric.updated;
+  FieldMapMetric _own = FieldMapMetric.updated;
+  FieldMapMetric get _metric => widget.metric ?? _own;
 
   @override
   void dispose() {
@@ -89,7 +97,8 @@ class _VoterFieldMapState extends State<VoterFieldMap> with SingleTickerProvider
   void _setMetric(FieldMapMetric m) {
     if (m == _metric) return;
     HapticFeedback.selectionClick();
-    setState(() => _metric = m);
+    setState(() => _own = m);
+    widget.onMetric?.call(m);
     _intro.forward(from: 0.35);
   }
 
@@ -213,7 +222,7 @@ class _VoterFieldMapState extends State<VoterFieldMap> with SingleTickerProvider
               ],
             ),
           ),
-          if (widget.districts.length > 1) ...[
+          if (widget.onMetric == null && widget.districts.length > 1) ...[
             const SizedBox(height: 12),
             _Lowest(
               rates: rates,

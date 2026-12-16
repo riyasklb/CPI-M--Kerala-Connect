@@ -9,6 +9,7 @@ import '../geo_repository.dart';
 import '../geo_ui.dart';
 import 'family_screens.dart';
 import 'voter_data.dart';
+import 'voter_demo_bar.dart';
 import 'voter_update_screen.dart';
 import 'voter_widgets.dart';
 
@@ -18,13 +19,22 @@ export 'voter_widgets.dart' show VoterTile;
 /// Only people with a booths & wards role for this area (and the State
 /// office) get here; the database checks again and logs every list.
 class VoterListScreen extends StatefulWidget {
-  const VoterListScreen({super.key, required this.scope, required this.title, this.filter = const VoterFilter()});
+  const VoterListScreen({
+    super.key,
+    required this.scope,
+    required this.title,
+    this.filter = const VoterFilter(),
+    this.offRollFamilies = false,
+  });
 
   final VoterScope scope;
   final String title;
 
   /// Filters already on when the list opens (e.g. "Needs transport").
   final VoterFilter filter;
+
+  /// Opens on the families with someone who is not on the roll.
+  final bool offRollFamilies;
 
   @override
   State<VoterListScreen> createState() => _VoterListScreenState();
@@ -66,12 +76,14 @@ class _VoterListScreenState extends State<VoterListScreen> {
     final isWard = widget.scope.wardId != null;
     return DefaultTabController(
       length: 2,
+      initialIndex: widget.offRollFamilies ? 1 : 0,
       child: Scaffold(
         backgroundColor: OrgColors.background,
         appBar: AppBar(
           backgroundColor: OrgColors.background,
           surfaceTintColor: Colors.transparent,
           title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 21)),
+          actions: const [DemoTag()],
           bottom: isWard && s != null && s.total == 0
               ? null
               : TabBar(
@@ -107,6 +119,7 @@ class _VoterListScreenState extends State<VoterListScreen> {
                       ),
                       _FamiliesTab(
                         scope: widget.scope,
+                        offRoll: widget.offRollFamilies,
                         revision: _familiesRevision,
                         onChanged: () {
                           _loadSummary();
@@ -518,6 +531,10 @@ class _FilterSheetState extends State<_FilterSheet> {
           SoftChip(label: 'Any', selected: f.status == null, onTap: () => _set(f.copyWith(status: null))),
           SoftChip(label: 'Living here', icon: Icons.home_outlined, selected: f.status == 'none',
               onTap: () => _set(f.copyWith(status: 'none'))),
+          // Two groups in one, as opened from the State and district pages.
+          if (f.status == 'moved') SoftChip(label: 'Moved away', selected: true, onTap: () => _set(f.copyWith(status: null))),
+          if (f.status == 'not_here')
+            SoftChip(label: 'Abroad or away', selected: true, onTap: () => _set(f.copyWith(status: null))),
           for (final s in VoterStatus.values)
             SoftChip(label: s.label, icon: s.icon, color: OrgColors.warning, selected: f.status == s.db,
                 onTap: () => _set(f.copyWith(status: s.db))),
@@ -590,7 +607,9 @@ class _FilterSheetState extends State<_FilterSheet> {
 enum _FamilyView { all, toCheck, notStarted, partly, done, visitAgain, offRoll, maybeOnRoll }
 
 class _FamiliesTab extends StatefulWidget {
-  const _FamiliesTab({required this.scope, required this.revision, required this.onChanged});
+  const _FamiliesTab({required this.scope, required this.offRoll, required this.revision, required this.onChanged});
+
+  final bool offRoll;
 
   final VoterScope scope;
   final ValueNotifier<int> revision;
@@ -604,7 +623,7 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
   List<VoterHousehold>? _houses;
   bool _failed = false;
   String _search = '';
-  _FamilyView _view = _FamilyView.all;
+  late _FamilyView _view = widget.offRoll ? _FamilyView.offRoll : _FamilyView.all;
   Timer? _debounce;
   int _request = 0;
 

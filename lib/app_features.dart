@@ -22,8 +22,9 @@ class AppFeatures {
   /// links). Hidden for now: the screen stays in place.
   static const bool voterHelp = false;
 
-  /// Voter overview: fill the rest of Kerala with made-up figures (real place
-  /// names) around the real loaded booths, shown together without a label.
-  /// TURN OFF (false) before real use, so only real rolls are counted.
-  static const bool voterOverviewSample = true;
+  /// Voters for the State office: a demo with made-up voters and numbers for
+  /// all of Kerala, switched on and off on the Voters page, where it is marked
+  /// as demo. The real voter lists are not touched by it.
+  /// TURN OFF (false) before real use.
+  static const bool voterDemo = true;
 }

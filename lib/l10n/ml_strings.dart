@@ -1858,7 +1858,7 @@ final Map<String, String> _exact = {
   'Choose your date of birth': 'ജനനത്തീയതി തിരഞ്ഞെടുക്കുക',
 
   // ---- Volunteer
-  'House visits': 'ഗൃഹസന്ദർശനം',
+  'House visits': 'ഭവന സന്ദർശനം',
   'Campaigns': 'പ്രചാരണം',
   'Relief work': 'ദുരിതാശ്വാസം',
   'Blood donation': 'രക്തദാനം',

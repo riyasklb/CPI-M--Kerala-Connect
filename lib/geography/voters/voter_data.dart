@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart' show Color, IconData, Icons;
+import 'voter_demo.dart';
 
-import '../../backend/backend.dart';
 
 // Voters from official roll PDFs, plus what party workers record about them.
 // The app never reads the voter tables directly: every call goes through a
@@ -176,7 +176,8 @@ class VoterFilter {
   final int? ageMax;
   final bool overseasOnly;
 
-  /// A [VoterStatus] db value, 'none' for living here, or null for any.
+  /// A [VoterStatus] db value, 'none' for living here, 'moved' (shifted or
+  /// married), 'not_here' (abroad or elsewhere), or null for any.
   final String? status;
 
   /// A [VoterLeaning] db value, 'none' for not assessed, or null for any.
@@ -609,12 +610,12 @@ class VoterData {
   static const int pageSize = 200;
 
   static Future<VoterSummary> summary(VoterScope scope) async {
-    final rows = await Backend.db.rpc('voter_summary', params: scope.params) as List;
+    final rows = await voterRpc('voter_summary', params: scope.params) as List;
     return VoterSummary.fromRow((rows.first as Map).cast<String, dynamic>());
   }
 
   static Future<List<Voter>> list(VoterScope scope, VoterFilter filter, {int offset = 0}) async {
-    final rows = await Backend.db.rpc('voter_list', params: {
+    final rows = await voterRpc('voter_list', params: {
       ...scope.params,
       ...filter.params,
       'p_limit': pageSize,
@@ -624,7 +625,7 @@ class VoterData {
   }
 
   static Future<List<VoterHousehold>> households(VoterScope scope, {String search = ''}) async {
-    final rows = await Backend.db.rpc('voter_households', params: {
+    final rows = await voterRpc('voter_households', params: {
       'p_part_id': scope.partId,
       'p_local_body_id': scope.localBodyId,
       'p_search': search.trim().isEmpty ? null : search.trim(),
@@ -636,25 +637,25 @@ class VoterData {
   // ------------------------------------------------------------ families
 
   static Future<List<FamilySuggestion>> familySuggestions(String familyId) async {
-    final rows = await Backend.db.rpc('voter_family_suggestions', params: {'p_household_id': familyId}) as List;
+    final rows = await voterRpc('voter_family_suggestions', params: {'p_household_id': familyId}) as List;
     return [for (final r in rows) FamilySuggestion.fromRow((r as Map).cast<String, dynamic>())];
   }
 
   /// Moves people into a family of the same booth. The family becomes ours.
   static Future<void> familyMove(List<String> voterIds, String familyId) =>
-      Backend.db.rpc('voter_family_move', params: {'p_voter_ids': voterIds, 'p_household_id': familyId});
+      voterRpc('voter_family_move', params: {'p_voter_ids': voterIds, 'p_household_id': familyId});
 
   /// Starts a new family with these people. Returns its id.
   static Future<String> familyNew(List<String> voterIds, {String? label}) async =>
-      await Backend.db.rpc('voter_family_new', params: {'p_voter_ids': voterIds, 'p_label': label}) as String;
+      await voterRpc('voter_family_new', params: {'p_voter_ids': voterIds, 'p_label': label}) as String;
 
   /// Renames a family and marks it as checked.
   static Future<void> familyUpdate(String familyId, {String? label}) =>
-      Backend.db.rpc('voter_family_update', params: {'p_household_id': familyId, 'p_label': label, 'p_checked': true});
+      voterRpc('voter_family_update', params: {'p_household_id': familyId, 'p_label': label, 'p_checked': true});
 
   /// Saves our side's update. An empty update removes it, so the voter
   /// shows as not updated again.
-  static Future<void> save(String voterId, VoterUpdate u) => Backend.db.rpc('voter_set_note', params: {
+  static Future<void> save(String voterId, VoterUpdate u) => voterRpc('voter_set_note', params: {
         'p_voter_id': voterId,
         'p_leaning': u.leaning?.db,
         'p_status': u.status?.db,
@@ -669,6 +670,25 @@ class VoterData {
 // ----------------------------------------------------------- overview
 
 /// One booth's totals for the overview (counts only).
+/// People noted in the families of a booth who are not on its roll.
+class OffRollCounts {
+  const OffRollCounts({this.adults = 0, this.turning18 = 0, this.children = 0});
+
+  OffRollCounts.fromRow(Map<String, dynamic> r)
+      : adults = _i(r['adults']),
+        turning18 = _i(r['turning18']),
+        children = _i(r['children']);
+
+  /// Adults not enrolled anywhere.
+  final int adults;
+
+  /// Children who turn 18 in the next 12 months.
+  final int turning18;
+
+  /// Everyone under 18.
+  final int children;
+}
+
 class BoothOverview {
   BoothOverview.fromRow(Map<String, dynamic> r)
       : partId = r['part_id'] as String,
@@ -757,7 +777,7 @@ class BoothOverview {
         lastUpdate: lastUpdate,
         taluk: taluk,
         isSample: false,
-      );
+      )..offRoll = offRoll;
 
   final String partId;
   final String? districtId;
@@ -787,6 +807,9 @@ class BoothOverview {
 
   /// Made-up figures for the demo, not from a roll.
   final bool isSample;
+
+  /// Only loaded where the page shows them.
+  OffRollCounts offRoll = const OffRollCounts();
 
   double get progress => total == 0 ? 0 : updated / total;
   int get withUs => (leanings[VoterLeaning.supporter] ?? 0) + (leanings[VoterLeaning.leaningUs] ?? 0);
@@ -1003,23 +1026,35 @@ class RecentUpdate {
 class VoterOverviewData {
   VoterOverviewData._();
 
-  static Future<List<BoothOverview>> booths() async {
-    final rows = await Backend.db.rpc('voter_overview') as List;
-    return [for (final r in rows) BoothOverview.fromRow((r as Map).cast<String, dynamic>())];
+  /// [people]: also the people noted who are not on the roll.
+  static Future<List<BoothOverview>> booths({bool people = false}) async {
+    final r = await Future.wait([
+      voterRpc('voter_overview').then((v) => v as List),
+      if (people) voterRpc('voter_off_roll_counts').then((v) => v as List),
+    ]);
+    final off = {
+      if (people)
+        for (final x in r[1]) (x as Map)['part_id'] as String: OffRollCounts.fromRow(x.cast<String, dynamic>()),
+    };
+    return [
+      for (final x in r[0])
+        if (BoothOverview.fromRow((x as Map).cast<String, dynamic>()) case final b)
+          b..offRoll = off[b.partId] ?? const OffRollCounts(),
+    ];
   }
 
   static Future<List<WorkerBooth>> workers() async {
-    final rows = await Backend.db.rpc('voter_workers') as List;
+    final rows = await voterRpc('voter_workers') as List;
     return [for (final r in rows) WorkerBooth.fromRow((r as Map).cast<String, dynamic>())];
   }
 
   static Future<List<WardOverview>> wards() async {
-    final rows = await Backend.db.rpc('voter_overview_wards') as List;
+    final rows = await voterRpc('voter_overview_wards') as List;
     return [for (final r in rows) WardOverview.fromRow((r as Map).cast<String, dynamic>())];
   }
 
   static Future<List<RecentUpdate>> recent({int limit = 30}) async {
-    final rows = await Backend.db.rpc('voter_recent_updates', params: {'p_limit': limit}) as List;
+    final rows = await voterRpc('voter_recent_updates', params: {'p_limit': limit}) as List;
     return [for (final r in rows) RecentUpdate.fromRow((r as Map).cast<String, dynamic>())];
   }
 

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
 
-import '../../backend/backend.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/data/org_session.dart';
 import '../../organisation/org_ui.dart';
@@ -9,6 +8,7 @@ import 'crowded_houses_screen.dart';
 import 'duplicate_voters_screen.dart';
 import 'suspicious_votes.dart';
 import 'voter_widgets.dart';
+import 'voter_demo.dart';
 
 /// How many possible duplicates nobody has checked, and how many suspicious
 /// votes are still open, for any set of booths or one branch. Numbers only,
@@ -28,7 +28,7 @@ class VoterChecks extends ChangeNotifier {
   Future<void> load() async {
     final me = OrgSession.instance.memberId;
     try {
-      final r = (await Backend.db.rpc('voter_check_counts') as Map).cast<String, dynamic>();
+      final r = (await voterRpc('voter_check_counts') as Map).cast<String, dynamic>();
       _dups = _Count.list(r['dups']);
       _flags = _Count.list(r['flags']);
       _of = me;

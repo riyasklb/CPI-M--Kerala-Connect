@@ -1,0 +1,912 @@
+import 'dart:collection';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+
+import '../../app_features.dart';
+import '../../backend/backend.dart';
+import '../../organisation/data/org_models.dart';
+import '../../organisation/data/org_repository.dart';
+import '../../organisation/data/org_session.dart';
+import '../geo_models.dart';
+import '../geo_repository.dart';
+import 'voter_field_map.dart' show fieldMapKey;
+
+// Demo data for showing the Voters pages to others.
+//
+// Places and committees are the real ones; every voter, family and number is
+// made up on the phone, the same way each time. While the demo is on, every
+// voter page asks [voterRpc], which answers from here: the real voter
+// database is neither read nor written. Only the State office has it.
+
+/// The one way the voter pages reach the database.
+Future<dynamic> voterRpc(String name, {Map<String, dynamic>? params}) async {
+  final demo = VoterDemo.instance;
+  await demo.ready();
+  if (demo.active) return demo._answer(name, params ?? const {});
+  return Backend.db.rpc(name, params: params);
+}
+
+class VoterDemo extends ChangeNotifier {
+  VoterDemo._();
+
+  static final VoterDemo instance = VoterDemo._();
+  static const _prefKey = 'voters_demo';
+
+  bool _on = true;
+  Future<void>? _loading;
+
+  /// Remembers on this phone whether the demo was left on.
+  Future<void> ready() => _loading ??= () async {
+        try {
+          _on = (await SharedPreferences.getInstance()).getBool(_prefKey) ?? true;
+        } catch (_) {
+          // Not readable: as it starts.
+        }
+      }();
+
+  /// This person may switch it on and off.
+  bool get offered =>
+      AppFeatures.voterDemo && OrgRepository.instance.isStateOffice(OrgSession.instance.memberId);
+  bool get active => offered && _on;
+
+  Future<void> set(bool on) async {
+    await ready();
+    if (on == _on) return;
+    _on = on;
+    _notes.clear();
+    notifyListeners();
+    try {
+      await (await SharedPreferences.getInstance()).setBool(_prefKey, on);
+    } catch (_) {
+      // Still applies until the app is closed.
+    }
+  }
+
+  /// For changes that do not go through [voterRpc] (a photo).
+  Future<void> refuseChange() async {
+    await ready();
+    if (active) throw _noChange;
+  }
+
+  static const _noChange =
+      PostgrestException(message: 'This is demo data. Nothing is changed.', code: 'P0001');
+
+  // --------------------------------------------------------------- answers
+
+  Future<dynamic> _answer(String name, Map<String, dynamic> p) async {
+    // A moment, as from the database, so the page can draw first.
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    switch (name) {
+      case 'voter_overview':
+        return _Rows(_all.length, (i) => _all[i].overview);
+      case 'voter_off_roll_counts':
+        return _Rows(_all.length, (i) => _all[i].offRoll);
+      case 'voter_workers':
+        return _workers();
+      case 'voter_check_counts':
+        return {
+          'dups': [for (final b in _checked) {'p': [b.id], 'b': const <String>[], 'n': b.dups}],
+          'flags': [for (final b in _checked) {'p': [b.id], 'b': const <String>[], 'n': b.flags}],
+        };
+      case 'voter_tree':
+        return _tree(p['p_unit_id'] as String?);
+      case 'voter_summary':
+        return [_summary(_scope(p))];
+      case 'voter_list':
+        return _list(p);
+      case 'voter_households':
+        return _households(p);
+      case 'voter_family_people':
+        final id = p['p_household_id'] as String;
+        return _peopleOf(id)?.others[id] ?? const <Map<String, dynamic>>[];
+      case 'voter_family_circle':
+        final h = _householdRow(p['p_household_id'] as String);
+        return {
+          'family': {
+            'id': h['id'], 'part_id': h['ac_part_id'], 'part_number': h['part_number'], 'label': h['label_ml'],
+            'is_checked': h['is_guess'] != true, 'members': h['members'], 'names': h['member_names'],
+            'with_us': h['with_us'], 'undecided': h['undecided'], 'against': h['against'], 'updated': h['updated'],
+          },
+        };
+      case 'voter_duplicate_list':
+        return _duplicates(p);
+      case 'voter_flag_list':
+        return _flagList(p);
+      case 'voter_set_note':
+        _notes[p['p_voter_id'] as String] = p;
+        return null;
+      case 'voter_today':
+        return null;
+      case 'voter_overview_wards' ||
+            'voter_recent_updates' ||
+            'voter_family_suggestions' ||
+            'voter_crowded_houses' ||
+            'voter_life_events' ||
+            'voter_branch_overview' ||
+            'voter_branch_options':
+        return const <Map<String, dynamic>>[];
+    }
+    // Everything else would change something.
+    throw _noChange;
+  }
+
+  // ---------------------------------------------------------------- booths
+
+  late final List<_Booth> _all = _makeBooths();
+  late final Map<String, _Booth> _byId = {for (final b in _all) b.id: b};
+  late final List<_Booth> _checked = [for (final b in _all) if (b.dups > 0) b];
+
+  static List<_Booth> _makeBooths() {
+    final repo = GeoRepository.instance;
+    final bodies = <String, List<GeoLocalBody>>{};
+    for (final lb in repo.allLocalBodies) {
+      for (final ac in repo.constituenciesOf(lb.id)) {
+        bodies.putIfAbsent(ac.id, () => []).add(lb);
+      }
+    }
+    final now = DateTime.now();
+    final out = <_Booth>[];
+    for (final ac in repo.allConstituencies) {
+      final district = repo.districtOf(ac) ?? '';
+      final key = fieldMapKey(district);
+      // Each district moves at its own pace, so the map has colour.
+      final dr = math.Random(key.codeUnits.fold<int>(7, (a, c) => (a * 31 + c) & 0xffffff));
+      final districtPace = 0.06 + dr.nextDouble() * 0.66;
+      final withUs = 0.30 + dr.nextDouble() * 0.22;
+      final abroad = const {'d-malappuram', 'd-kozhikode', 'd-kannur'}.contains(key) ? 0.08 : 0.035;
+      final r = math.Random(ac.number * 7919);
+      final acPace = (districtPace + (r.nextDouble() - 0.5) * 0.22).clamp(0.02, 0.92);
+      final here = bodies[ac.id] ?? const <GeoLocalBody>[];
+      final count = 150 + r.nextInt(42);
+      for (var n = 1; n <= count; n++) {
+        out.add(_Booth(
+          ac: ac,
+          districtName: district,
+          body: here.isEmpty ? null : here[(n - 1) * here.length ~/ count],
+          number: n,
+          pace: (acPace + (r.nextDouble() - 0.5) * 0.3).clamp(0.0, 0.97),
+          withUs: withUs,
+          abroadRate: abroad,
+          r: r,
+          now: now,
+        ));
+      }
+    }
+    return out;
+  }
+
+  List<_Booth> _scope(Map<String, dynamic> p) {
+    if (p['p_part_id'] case final String id) return [if (_byId[id] case final b?) b];
+    if (p['p_branch_id'] case final String id) return _nodes[id]?.booths ?? const [];
+    if (p['p_local_body_id'] case final String id) return [for (final b in _all) if (b.body?.id == id) b];
+    return const [];
+  }
+
+  List<Map<String, dynamic>> _workers() {
+    final out = <Map<String, dynamic>>[];
+    final now = DateTime.now();
+    final byAc = <int, List<_Booth>>{};
+    for (final b in _all) {
+      byAc.putIfAbsent(b.ac.number, () => []).add(b);
+    }
+    for (final e in byAc.entries) {
+      final r = math.Random(e.key * 131);
+      for (var w = 0; w < 8; w++) {
+        for (var k = 0; k < 3; k++) {
+          final b = e.value[r.nextInt(e.value.length)];
+          if (b.updated == 0) continue;
+          out.add({
+            'member_name': _workerNames[(e.key * 5 + w * 3) % _workerNames.length],
+            'part_id': b.id,
+            'updated': b.updated ~/ 2,
+            'today': b.week ~/ 12,
+            'this_week': b.week ~/ 2,
+            'last_at': now.subtract(Duration(minutes: 20 + r.nextInt(2800))).toIso8601String(),
+          });
+        }
+      }
+    }
+    return out;
+  }
+
+  static Map<String, dynamic> _summary(List<_Booth> booths) {
+    final out = <String, dynamic>{};
+    for (final b in booths) {
+      b.counts.forEach((k, v) => out[k] = ((out[k] as int?) ?? 0) + v);
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------- committees
+
+  final Map<String, _Node> _nodes = {};
+
+  Map<String, dynamic>? _tree(String? id) {
+    final repo = OrgRepository.instance;
+    final root = _nodes.putIfAbsent(repo.root.id, () => _Node(repo.root.id, repo.root.name, OrgLevel.state, _all));
+    final node = id == null ? root : _nodes[id];
+    if (node == null) return null;
+    final under = node.under ??= _under(node);
+    for (final u in under) {
+      _nodes[u.id] = u;
+    }
+    return {
+      'unit': node.json,
+      'children': [for (final u in under) u.json],
+    };
+  }
+
+  /// The real committees first; where the app has none yet, made-up ones, so
+  /// that every level can be opened. One booth to a branch.
+  static List<_Node> _under(_Node n) {
+    final repo = OrgRepository.instance;
+    final real = repo.hasUnit(n.id) ? repo.childrenOf(n.id) : const <OrgUnit>[];
+    if (n.level == OrgLevel.branch) return const [];
+    if (n.level == OrgLevel.state) {
+      final by = <String, List<_Booth>>{};
+      for (final b in n.booths) {
+        by.putIfAbsent(fieldMapKey(b.districtName), () => []).add(b);
+      }
+      return [for (final u in real) _Node(u.id, u.name, OrgLevel.district, by[u.id] ?? const [])];
+    }
+    final level = OrgLevel.values[n.level.index + 1];
+    final groups = <(String, List<_Booth>)>[];
+    if (level == OrgLevel.branch) {
+      for (final (i, b) in n.booths.indexed) {
+        final again = i ~/ _places.length;
+        groups.add(('${_places[i % _places.length]}${again == 0 ? '' : ' ${again + 1}'}', [b]));
+      }
+    } else {
+      final by = <String, List<_Booth>>{};
+      for (final b in n.booths) {
+        by.putIfAbsent(level == OrgLevel.area ? b.ac.name : (b.body?.name ?? b.ac.name), () => []).add(b);
+      }
+      for (final e in by.entries) {
+        // A city is too much for one local committee.
+        final size = level == OrgLevel.local && e.value.length > 24 ? 16 : e.value.length;
+        for (var i = 0; i < e.value.length; i += size) {
+          groups.add((
+            size == e.value.length ? e.key : '${e.key} ${i ~/ size + 1}',
+            e.value.sublist(i, math.min(i + size, e.value.length)),
+          ));
+        }
+      }
+    }
+    // A real committee takes the group with its name, or else the next free one.
+    final of = <int, OrgUnit>{};
+    final rest = <OrgUnit>[];
+    for (final u in real) {
+      final i = groups.indexWhere((g) => u.name.startsWith(g.$1));
+      if (i >= 0 && !of.containsKey(i)) {
+        of[i] = u;
+      } else {
+        rest.add(u);
+      }
+    }
+    for (var i = 0; i < groups.length && rest.isNotEmpty; i++) {
+      if (!of.containsKey(i)) of[i] = rest.removeAt(0);
+    }
+    return [
+      for (final (i, g) in groups.indexed)
+        if (of[i] case final u?)
+          _Node(u.id, u.name, level, g.$2)
+        else
+          _Node('demo:${n.id}:$i', level == OrgLevel.branch ? '${g.$1} Branch' : '${g.$1} ${level.title}', level, g.$2),
+      for (final u in rest) _Node(u.id, u.name, level, const []),
+    ];
+  }
+
+  // ---------------------------------------------------------------- people
+
+  final LinkedHashMap<String, _People> _cache = LinkedHashMap();
+
+  /// What was noted during the demo, until it is switched off or closed.
+  final Map<String, Map<String, dynamic>> _notes = {};
+
+  _People _people(_Booth b) {
+    final p = _cache.remove(b.id) ?? _People(b);
+    _cache[b.id] = p;
+    if (_cache.length > 30) _cache.remove(_cache.keys.first);
+    return p;
+  }
+
+  /// 'dh:80-12:5' and 'dv:80-12:340' name their booth.
+  _People? _peopleOf(String id) {
+    final b = _byId['demo-${id.split(':').elementAtOrNull(1)}'];
+    return b == null ? null : _people(b);
+  }
+
+  Map<String, dynamic> _noted(Map<String, dynamic> v) {
+    final n = _notes[v['id']];
+    if (n == null) return v;
+    final life = (n['p_life'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
+    String? text(String k) => (n[k] as String?)?.trim().isEmpty ?? true ? null : n[k] as String;
+    final empty = n['p_leaning'] == null &&
+        n['p_status'] == null &&
+        (n['p_needs'] as List? ?? const []).isEmpty &&
+        text('p_phone') == null &&
+        text('p_employment') == null &&
+        text('p_remark') == null;
+    return {
+      ...v,
+      'leaning': n['p_leaning'],
+      'status': n['p_status'],
+      'needs': n['p_needs'],
+      'phone': text('p_phone'),
+      'employment': text('p_employment'),
+      'remark': text('p_remark'),
+      ...life,
+      'updated_at': empty ? null : DateTime.now().toIso8601String(),
+      'updated_by_name': empty ? null : 'You',
+    };
+  }
+
+  Future<List<Map<String, dynamic>>> _list(Map<String, dynamic> p) async {
+    final q = (p['p_search'] as String? ?? '').trim().toLowerCase();
+    final status = p['p_status'] as String?;
+    final leaning = p['p_leaning'] as String?;
+    bool has(Map<String, dynamic> v, String k) => (v[k] as String? ?? '').toLowerCase().contains(q);
+    bool ok(Map<String, dynamic> v) {
+      final age = v['age'] as int;
+      final st = v['status'] as String?;
+      if (p['p_household_id'] != null && v['household_id'] != p['p_household_id']) return false;
+      if (p['p_section'] != null) return false;
+      if (p['p_gender'] != null && v['gender'] != p['p_gender']) return false;
+      if (p['p_age_min'] case final int a when age < a) return false;
+      if (p['p_age_max'] case final int a when age > a) return false;
+      if (status != null &&
+          !switch (status) {
+            'none' => st == null,
+            'moved' => st == 'shifted' || st == 'married',
+            'not_here' => st == 'abroad' || st == 'away',
+            _ => st == status,
+          }) {
+        return false;
+      }
+      if (leaning != null && (leaning == 'none' ? v['leaning'] != null : v['leaning'] != leaning)) return false;
+      if (p['p_need'] != null && !(v['needs'] as List? ?? const []).contains(p['p_need'])) return false;
+      if (p['p_updated'] case final bool u when (v['updated_at'] != null) != u) return false;
+      if (p['p_has_phone'] case final bool u when (v['phone'] != null) != u) return false;
+      return q.isEmpty ||
+          '${v['serial_no']}' == q ||
+          has(v, 'name_ml') ||
+          has(v, 'name_en') ||
+          has(v, 'relation_name_ml') ||
+          has(v, 'house_raw') ||
+          (v['epic'] as String).toLowerCase().startsWith(q);
+    }
+
+    final found = <Map<String, dynamic>>[];
+    for (final (i, b) in _scope(p).indexed) {
+      if (i % 3 == 2) await Future<void>.delayed(Duration.zero);
+      for (final raw in _people(b).voters) {
+        final v = _noted(raw);
+        if (ok(v)) found.add(v);
+      }
+    }
+    final from = math.min(p['p_offset'] as int? ?? 0, found.length);
+    return [
+      for (final v in found.sublist(from, math.min(from + (p['p_limit'] as int? ?? 200), found.length)))
+        {...v, 'total_count': found.length},
+    ];
+  }
+
+  Future<List<Map<String, dynamic>>> _households(Map<String, dynamic> p) async {
+    final q = (p['p_search'] as String? ?? '').trim().toLowerCase();
+    final out = <Map<String, dynamic>>[];
+    for (final (i, b) in _scope(p).indexed) {
+      if (i % 3 == 2) await Future<void>.delayed(Duration.zero);
+      for (final id in _people(b).houses.keys) {
+        final h = _householdRow(id);
+        if (q.isEmpty ||
+            (h['label_ml'] as String).toLowerCase().contains(q) ||
+            (h['_search'] as String).toLowerCase().contains(q)) {
+          out.add(h);
+        }
+      }
+    }
+    return out;
+  }
+
+  Map<String, dynamic> _householdRow(String id) {
+    final people = _peopleOf(id)!;
+    final m = [for (final v in people.houses[id]!) _noted(v)];
+    int n(bool Function(Map<String, dynamic>) f) => m.where(f).length;
+    final done = n((v) => v['updated_at'] != null);
+    return {
+      'id': id,
+      'ac_part_id': people.booth.id,
+      'part_number': people.booth.number,
+      'label_ml': m.first['house_raw'],
+      'house_no': m.first['house_no'],
+      'is_guess': done == 0,
+      'members': m.length,
+      'men': n((v) => v['gender'] == 'male'),
+      'women': n((v) => v['gender'] == 'female'),
+      'first_time': n((v) => (v['age'] as int) <= 21),
+      'oldest': m.map((v) => v['age'] as int).reduce(math.max),
+      'updated': done,
+      'with_us': n((v) => v['leaning'] == 'supporter' || v['leaning'] == 'leaning_us'),
+      'undecided': n((v) => v['leaning'] == 'undecided'),
+      'against': n((v) => v['leaning'] == 'leaning_away' || v['leaning'] == 'opposed'),
+      'follow_up': n((v) => (v['needs'] as List? ?? const []).contains('follow_up')),
+      'member_names': m.take(3).map((v) => v['name_ml']).join(', '),
+      'checked_by_name': done == 0 ? null : m.firstWhere((v) => v['updated_at'] != null)['updated_by_name'],
+      'others': people.others[id]?.length ?? 0,
+      '_search': m.map((v) => '${v['name_ml']} ${v['name_en']}').join(' '),
+    };
+  }
+
+  Future<Map<String, dynamic>> _duplicates(Map<String, dynamic> p) async {
+    final body = p['p_local_body_id'];
+    final groups = <Map<String, dynamic>>[];
+    for (final b in _checked) {
+      if (body != null && b.body?.id != body) continue;
+      await Future<void>.delayed(Duration.zero);
+      for (final pair in _people(b).dups) {
+        groups.add({'group_no': groups.length + 1, 'reason': 'name', 'same_house': false, 'voters': pair});
+      }
+    }
+    return {
+      'to_check': groups.length,
+      'same': 0,
+      'different': 0,
+      'groups': p['p_show'] == 'check' ? groups : const <Object>[],
+    };
+  }
+
+  Future<List<Map<String, dynamic>>> _flagList(Map<String, dynamic> p) async {
+    const reasons = ['empty_house', 'not_seen', 'not_a_home', 'too_many', 'no_such_house'];
+    const notes = [
+      'The house is locked and the well is dry. Neighbours say nobody lives here.',
+      'Neighbours have not seen this person for years.',
+      'There is a shop at this address, not a home.',
+      'Fourteen voters are listed at this one house.',
+      'This house number is not on the road.',
+    ];
+    const stages = ['suspected', 'suspected', 'checked', 'filed'];
+    final body = p['p_local_body_id'];
+    final out = <Map<String, dynamic>>[];
+    for (final b in _checked) {
+      if (body != null && b.body?.id != body) continue;
+      await Future<void>.delayed(Duration.zero);
+      for (final v in _people(b).flagged) {
+        final i = out.length;
+        final upTo = stages[i % stages.length];
+        final at = DateTime.now().subtract(Duration(days: 3 + i % 20));
+        out.add({
+          'id': 'df:$i',
+          'reason': reasons[i % reasons.length],
+          'stage': upTo,
+          'part_id': b.id,
+          'part_number': b.number,
+          'epic': v['epic'],
+          'serial': v['serial_no'],
+          'name': v['name_ml'],
+          'age': v['age'],
+          'house': v['house_raw'],
+          'relation_name': v['relation_name_ml'],
+          'on_roll': true,
+          'steps': [
+            for (final (k, s) in const ['suspected', 'checked', 'filed'].indexed)
+              if (k <= const ['suspected', 'checked', 'filed'].indexOf(upTo))
+                {
+                  'stage': s,
+                  'note': k == 0 ? notes[i % notes.length] : '',
+                  'by': _workerNames[(i + k) % _workerNames.length],
+                  'at': at.add(Duration(days: k)).toIso8601String(),
+                },
+          ],
+        });
+      }
+    }
+    return out;
+  }
+}
+
+/// Rows made one at a time, as they are read: there are about 24,000 booths.
+class _Rows extends ListBase<Map<String, dynamic>> {
+  _Rows(this.length, this.at);
+
+  @override
+  final int length;
+  final Map<String, dynamic> Function(int) at;
+
+  @override
+  set length(int _) => throw UnsupportedError('fixed');
+
+  @override
+  Map<String, dynamic> operator [](int index) => at(index);
+
+  @override
+  void operator []=(int index, Map<String, dynamic> value) => throw UnsupportedError('fixed');
+}
+
+class _Booth {
+  _Booth({
+    required this.ac,
+    required this.districtName,
+    required this.body,
+    required this.number,
+    required double pace,
+    required double withUs,
+    required double abroadRate,
+    required math.Random r,
+    required DateTime now,
+  })  : id = 'demo-${ac.number}-$number',
+        total = 720 + r.nextInt(640) {
+    women = (total * (0.505 + r.nextDouble() * 0.035)).round();
+    updated = (total * pace).round();
+    firstTime = (total * (0.022 + r.nextDouble() * 0.018)).round();
+    seniors = (total * (0.16 + r.nextDouble() * 0.06)).round();
+    households = (total / (3.4 + r.nextDouble() * 0.6)).round();
+    int share(double f) => (updated * f).round();
+    supporter = share(withUs * (0.75 + r.nextDouble() * 0.2));
+    leaningUs = share(0.06 + r.nextDouble() * 0.07);
+    undecided = share(0.14 + r.nextDouble() * 0.10);
+    leaningAway = share(0.06 + r.nextDouble() * 0.07);
+    opposed = math.max(0, updated - supporter - leaningUs - undecided - leaningAway - share(0.04));
+    abroad = share(abroadRate * (0.6 + r.nextDouble() * 0.8));
+    away = share(0.015);
+    shifted = share(0.01);
+    married = share(0.007);
+    died = share(0.008);
+    transport = share(0.03);
+    homeVote = share(0.015);
+    correction = share(0.02);
+    followUp = share(0.06);
+    adults = share(0.014 + r.nextDouble() * 0.01);
+    children = share(0.16 + r.nextDouble() * 0.06);
+    turning18 = math.min(children, share(0.011));
+    week = r.nextInt(100) < 18 ? 0 : (updated * (0.04 + r.nextDouble() * 0.14)).round();
+    lastUpdate = updated == 0
+        ? null
+        : now.subtract(week > 0 ? Duration(minutes: 10 + r.nextInt(60 * 72)) : Duration(days: 8 + r.nextInt(30)));
+    if (ac.number % 3 == 0 && number == 7 + ac.number % 20) {
+      dups = 1 + r.nextInt(3);
+      flags = 1 + r.nextInt(2);
+    }
+  }
+
+  final String id;
+  final GeoConstituency ac;
+  final String districtName;
+  final GeoLocalBody? body;
+  final int number;
+  final int total;
+  late final int women, updated, firstTime, seniors, households;
+  late final int supporter, leaningUs, undecided, leaningAway, opposed;
+  late final int abroad, away, shifted, married, died;
+  late final int transport, homeVote, correction, followUp;
+  late final int adults, children, turning18, week;
+  late final DateTime? lastUpdate;
+  int dups = 0;
+  int flags = 0;
+
+  static const _schools = ['Govt. LP School', 'Govt. UP School', 'Govt. High School', 'AMLP School', 'Anganwadi', 'Community Hall'];
+  String get station => '${_schools[number % _schools.length]}, ${body?.name ?? ac.name}';
+
+  Map<String, int> get counts => {
+        'total': total, 'men': total - women, 'women': women, 'first_time': firstTime, 'seniors': seniors,
+        'households': households, 'updated': updated, 'supporter': supporter, 'leaning_us': leaningUs,
+        'undecided': undecided, 'leaning_away': leaningAway, 'opposed': opposed, 'abroad': abroad, 'away': away,
+        'shifted': shifted, 'married': married, 'died': died, 'transport': transport, 'home_vote': homeVote,
+        'correction': correction, 'follow_up': followUp,
+      };
+
+  Map<String, dynamic> get overview => {
+        ...counts,
+        'part_id': id, 'district_id': ac.districtId, 'district_name': districtName, 'ac_id': ac.id,
+        'ac_number': ac.number, 'ac_name': ac.name, 'local_body_id': body?.id, 'local_body_name': body?.name,
+        'part_number': number, 'station_name': station, 'last_update': lastUpdate?.toIso8601String(),
+      };
+
+  Map<String, dynamic> get offRoll =>
+      {'part_id': id, 'adults': adults, 'turning18': turning18, 'children': children};
+}
+
+class _Node {
+  _Node(this.id, this.name, this.level, this.booths);
+
+  final String id;
+  final String name;
+  final OrgLevel level;
+  final List<_Booth> booths;
+  List<_Node>? under;
+
+  late final Map<String, dynamic> json = _json();
+
+  Map<String, dynamic> _json() {
+    int sum(int Function(_Booth) f) => booths.fold(0, (a, b) => a + f(b));
+    DateTime? last;
+    for (final b in booths) {
+      final at = b.lastUpdate;
+      if (at != null && (last == null || at.isAfter(last))) last = at;
+    }
+    return {
+      'id': id, 'name': name, 'level': level.name,
+      'branches': booths.length, 'started': booths.length, 'active': booths.where((b) => b.week > 0).length,
+      'voters': sum((b) => b.total), 'families': sum((b) => b.households), 'updated': sum((b) => b.updated),
+      'with_us': sum((b) => b.supporter + b.leaningUs), 'undecided': sum((b) => b.undecided),
+      'against': sum((b) => b.leaningAway + b.opposed), 'first_time': sum((b) => b.firstTime),
+      'seniors': sum((b) => b.seniors), 'away': sum((b) => b.abroad + b.away), 'died': sum((b) => b.died),
+      'moved': sum((b) => b.shifted + b.married), 'not_on_list': sum((b) => b.adults),
+      'turning18': sum((b) => b.turning18), 'children': sum((b) => b.children),
+      'transport': sum((b) => b.transport), 'home_vote': sum((b) => b.homeVote),
+      'follow_up': sum((b) => b.followUp), 'week': sum((b) => b.week), 'last_update': last?.toIso8601String(),
+      'no_branch': 0, 'dups': sum((b) => b.dups), 'flags': sum((b) => b.flags),
+    };
+  }
+}
+
+// ------------------------------------------------------- one booth's people
+
+class _Person {
+  _Person(this.house, this.role, this.male, this.age);
+
+  final int house;
+
+  /// 0 head, 1 wife, 2 child, 3 the head's mother.
+  final int role;
+  bool male;
+  int age;
+  int name = 0;
+  String? leaning;
+  String? status;
+  final Set<String> needs = {};
+  DateTime? at;
+}
+
+/// The voters and families of one booth, made to fit its numbers exactly.
+class _People {
+  _People(this.booth) {
+    _make();
+  }
+
+  final _Booth booth;
+  final List<Map<String, dynamic>> voters = [];
+  final Map<String, List<Map<String, dynamic>>> houses = {};
+  final Map<String, List<Map<String, dynamic>>> others = {};
+  final List<List<Map<String, dynamic>>> dups = [];
+  final List<Map<String, dynamic>> flagged = [];
+
+  void _make() {
+    final b = booth;
+    final key = '${b.ac.number}-${b.number}';
+    final r = math.Random(b.ac.number * 1009 + b.number);
+    final now = DateTime.now();
+
+    final sizes = List.filled(b.households, 2);
+    for (var left = b.total - 2 * b.households; left > 0;) {
+      final i = r.nextInt(sizes.length);
+      if (sizes[i] < 7) {
+        sizes[i]++;
+        left--;
+      }
+    }
+    final all = <_Person>[];
+    for (final (h, size) in sizes.indexed) {
+      final head = 44 + r.nextInt(28);
+      all.add(_Person(h, 0, true, head));
+      all.add(_Person(h, 1, false, head - 2 - r.nextInt(6)));
+      for (var k = 2; k < size; k++) {
+        if (k == 4) {
+          all.add(_Person(h, 3, false, math.min(94, head + 20)));
+        } else {
+          all.add(_Person(h, 2, r.nextBool(), 22 + r.nextInt(math.max(1, math.min(18, head - 41)))));
+        }
+      }
+    }
+
+    // Fit the booth's own counts: young, old, women.
+    final mixed = [...all]..shuffle(r);
+    void fit(int want, bool Function(_Person) counted, bool Function(_Person) canAdd, void Function(_Person) add,
+        bool Function(_Person) canDrop, void Function(_Person) drop) {
+      var have = all.where(counted).length;
+      for (final p in mixed) {
+        if (have == want) return;
+        if (have < want && !counted(p) && canAdd(p)) {
+          add(p);
+          have++;
+        } else if (have > want && counted(p) && canDrop(p)) {
+          drop(p);
+          have--;
+        }
+      }
+    }
+
+    fit(b.firstTime, (p) => p.age <= 21, (p) => p.role == 2, (p) => p.age = 18 + r.nextInt(4), (_) => false, (_) {});
+    fit(b.seniors, (p) => p.age >= 60, (p) => p.role < 2, (p) => p.age = 60 + r.nextInt(18), (p) => p.role < 2,
+        (p) => p.age = 48 + r.nextInt(12));
+    fit(b.women, (p) => !p.male, (p) => p.role == 2, (p) => p.male = false, (p) => p.role == 2, (p) => p.male = true);
+    for (final p in all) {
+      p.name = r.nextInt(p.male ? _men.length : _women.length);
+    }
+
+    // House visits: whole families, one after another.
+    final order = [for (var i = 0; i < sizes.length; i++) i]..shuffle(r);
+    final members = <int, List<_Person>>{};
+    for (final p in all) {
+      members.putIfAbsent(p.house, () => []).add(p);
+    }
+    final seen = [for (final h in order) ...members[h]!].take(b.updated).toList();
+    for (final (i, p) in seen.indexed) {
+      p.at = now.subtract(i < b.week
+          ? Duration(minutes: 30 + r.nextInt(60 * 24 * 6))
+          : Duration(days: 8 + r.nextInt(50), minutes: r.nextInt(600)));
+    }
+    // Families mostly lean together: in threes.
+    final threes = <List<String>>[];
+    for (final (l, n) in [
+      ('supporter', b.supporter),
+      ('leaning_us', b.leaningUs),
+      ('undecided', b.undecided),
+      ('leaning_away', b.leaningAway),
+      ('opposed', b.opposed),
+    ]) {
+      for (var i = 0; i < n; i += 3) {
+        threes.add(List.filled(math.min(3, n - i), l));
+      }
+    }
+    threes.shuffle(r);
+    for (final (i, l) in [for (final t in threes) ...t].indexed) {
+      if (i < seen.length) seen[i].leaning = l;
+    }
+    final pool = [...seen]..shuffle(r);
+    void pick(int n, bool Function(_Person) fits, bool Function(_Person) free, void Function(_Person) mark) {
+      var left = n;
+      for (final likely in const [true, false]) {
+        for (final p in pool) {
+          if (left == 0) return;
+          if (free(p) && (!likely || fits(p))) {
+            mark(p);
+            left--;
+          }
+        }
+      }
+    }
+
+    bool here(_Person p) => p.status == null;
+    pick(b.died, (p) => p.age >= 60, here, (p) => p.status = 'died');
+    pick(b.abroad, (p) => p.male && p.age >= 22 && p.age < 55, here, (p) => p.status = 'abroad');
+    pick(b.married, (p) => !p.male && p.role == 2, here, (p) => p.status = 'married');
+    pick(b.away, (p) => p.age < 40, here, (p) => p.status = 'away');
+    pick(b.shifted, (p) => p.age < 60, here, (p) => p.status = 'shifted');
+    void need(String n, int count, bool Function(_Person) fits) =>
+        pick(count, (p) => here(p) && fits(p), (p) => !p.needs.contains(n), (p) => p.needs.add(n));
+    need('home_vote', b.homeVote, (p) => p.age >= 75);
+    need('transport', b.transport, (p) => p.age >= 60 && p.needs.isEmpty);
+    need('correction', b.correction, (_) => true);
+    need('follow_up', b.followUp, (p) => p.leaning == 'undecided');
+
+    for (final (i, p) in all.indexed) {
+      final (ml, en) = p.male ? _men[p.name] : _women[p.name];
+      final (houseMl, _) = _houses[(p.house * 7 + b.number) % _houses.length];
+      final no = '${1 + (b.number + p.house ~/ 90) % 22}/${101 + p.house}';
+      final head = members[p.house]!.first;
+      final id = 'dh:$key:${p.house}';
+      final v = <String, dynamic>{
+        'id': 'dv:$key:${i + 1}',
+        'ac_part_id': b.id,
+        'part_number': b.number,
+        'section_number': 1 + p.house * 4 ~/ sizes.length,
+        'serial_no': i + 1,
+        // Not a form the Election Commission uses, so nobody takes it for real.
+        'epic': 'DEMO${b.ac.number.toString().padLeft(3, '0')}${b.number.toString().padLeft(3, '0')}${(i + 1).toString().padLeft(4, '0')}',
+        'name_ml': ml,
+        'name_en': en,
+        'relation_type': p.role == 1 ? 'husband' : (p.role == 3 ? 'husband' : 'father'),
+        'relation_name_ml': p.role == 1 || p.role == 2 ? _men[head.name].$1 : _men[(p.house * 5 + 3) % _men.length].$1,
+        'house_raw': '$no $houseMl',
+        'house_no': no,
+        'age': p.age,
+        'gender': p.male ? 'male' : 'female',
+        'household_id': id,
+        'household_label': '$no $houseMl',
+        'needs': p.needs.toList(),
+      };
+      if (p.leaning != null) v['leaning'] = p.leaning;
+      if (p.at != null) {
+        v['updated_at'] = p.at!.toIso8601String();
+        v['updated_by_name'] = _workerNames[(b.ac.number * 5 + p.house % 8 * 3) % _workerNames.length];
+      }
+      if (p.status != null) {
+        v['status'] = p.status;
+        v['status_on'] = p.at!.subtract(Duration(days: 20 + i % 300)).toIso8601String().substring(0, 10);
+        v['status_place'] = switch (p.status) {
+          'abroad' => const ['Dubai', 'Riyadh', 'Doha', 'Muscat', 'Kuwait'][i % 5],
+          'away' => const ['Bengaluru', 'Chennai', 'Mumbai', 'Delhi'][i % 4],
+          'shifted' || 'married' => const ['Thrissur', 'Kozhikode', 'Kollam', 'Palakkad'][i % 4],
+          _ => '',
+        };
+        if (p.status == 'abroad' || p.status == 'away') {
+          v['vote_plan'] = const ['coming', 'not_coming', 'not_sure'][i % 3];
+        }
+      }
+      voters.add(v);
+      houses.putIfAbsent(id, () => []).add(v);
+    }
+
+    // Two entries that look like one person.
+    final spare = [for (final (i, p) in all.indexed) if (p.role == 2 && p.male && p.age > 24 && p.status == null) voters[i]];
+    for (var k = 0; k < b.dups && k * 2 + 1 < spare.length; k++) {
+      final one = spare[k], two = spare[spare.length - 1 - k];
+      for (final f in const ['name_ml', 'name_en', 'relation_type', 'relation_name_ml', 'age']) {
+        two[f] = one[f];
+      }
+      dups.add([one, two]);
+    }
+    for (var k = 0; k < b.flags && k < spare.length ~/ 3; k++) {
+      flagged.add(spare[spare.length ~/ 2 + k]);
+    }
+
+    // Not on the roll: children, and adults not enrolled.
+    final visited = {for (final p in seen) p.house}.toList();
+    if (visited.isEmpty) return;
+    for (var k = 0; k < b.children + b.adults; k++) {
+      final child = k < b.children;
+      final h = visited[(k * 3 + k ~/ visited.length) % visited.length];
+      final head = members[h]!.first;
+      final male = r.nextBool();
+      final (ml, _) = male ? _men[r.nextInt(_men.length)] : _women[r.nextInt(_women.length)];
+      final turning = k < b.turning18;
+      final age = turning ? 17 : (child ? 1 + r.nextInt(16) : 19 + r.nextInt(16));
+      others.putIfAbsent('dh:$key:$h', () => []).add({
+        'id': 'dp:$key:$k',
+        'name': ml,
+        'gender': male ? 'male' : 'female',
+        if (turning)
+          'born_on': DateTime(now.year - 17, now.month, now.day - 1 - r.nextInt(355)).toIso8601String().substring(0, 10),
+        'born_year': now.year - age,
+        'relation': child ? 'grandchild' : (male ? 'son' : 'daughter'),
+        'relative_id': houses['dh:$key:$h']!.first['id'],
+        'relative_name': _men[head.name].$1,
+        'study_work': age < 4 ? '' : (child ? 'Class ${math.min(12, math.max(1, age - 5))}' : 'Private job'),
+        if (!child) 'vote_place': 'not_enrolled',
+        'updated_by': _workerNames[h % _workerNames.length],
+      });
+    }
+  }
+}
+
+const _workerNames = [
+  'Sreejith K', 'Fathima P', 'Anoop M', 'Shabna T', 'Rajeev V', 'Nisha C', 'Muhammed Rafi', 'Divya S',
+  'Suresh Babu', 'Ramla K', 'Akhil Dev', 'Sajitha N', 'Haris V P', 'Bindu R', 'Vishnu P', 'Jaseela M',
+  'Manoj K', 'Remya T', 'Abdul Salam', 'Anitha V', 'Prasanth E', 'Sameera K', 'Sudheesh A', 'Lekha M',
+];
+
+const _men = [
+  ('രാജൻ', 'Rajan'), ('സുരേഷ്', 'Suresh'), ('അനിൽകുമാർ', 'Anilkumar'), ('മുഹമ്മദ് റഫീഖ്', 'Muhammed Rafeeq'),
+  ('ജോസഫ്', 'Joseph'), ('വിജയൻ', 'Vijayan'), ('അബ്ദുൽ റഹ്മാൻ', 'Abdul Rahman'), ('തോമസ്', 'Thomas'),
+  ('ബാബു', 'Babu'), ('ഷാജി', 'Shaji'), ('നൗഷാദ്', 'Noushad'), ('പ്രകാശൻ', 'Prakasan'), ('ജോർജ്', 'George'),
+  ('മനോജ്', 'Manoj'), ('അഷ്റഫ്', 'Ashraf'), ('രമേശൻ', 'Ramesan'), ('സന്തോഷ്', 'Santhosh'), ('ബിജു', 'Biju'),
+  ('ഹംസ', 'Hamza'), ('വിനോദ്', 'Vinod'), ('അഖിൽ', 'Akhil'), ('സജീവൻ', 'Sajeevan'), ('ഇബ്രാഹിം', 'Ibrahim'),
+  ('കൃഷ്ണൻകുട്ടി', 'Krishnankutty'), ('ആന്റണി', 'Antony'), ('സലീം', 'Saleem'), ('ദിനേശൻ', 'Dinesan'),
+  ('രതീഷ്', 'Ratheesh'), ('ബഷീർ', 'Basheer'), ('പ്രദീപ്', 'Pradeep'),
+];
+
+const _women = [
+  ('ലീല', 'Leela'), ('ശോഭന', 'Shobhana'), ('ഫാത്തിമ', 'Fathima'), ('മേരി', 'Mary'), ('സുമതി', 'Sumathi'),
+  ('ആമിന', 'Amina'), ('ബിന്ദു', 'Bindu'), ('രാധ', 'Radha'), ('ഷീബ', 'Sheeba'), ('അന്നമ്മ', 'Annamma'),
+  ('സുഹറ', 'Suhara'), ('ഗീത', 'Geetha'), ('രമ്യ', 'Remya'), ('നസീമ', 'Naseema'), ('ഉഷ', 'Usha'),
+  ('ജെസ്സി', 'Jessy'), ('സിന്ധു', 'Sindhu'), ('ഖദീജ', 'Khadeeja'), ('അമ്പിളി', 'Ambili'), ('ലത', 'Latha'),
+  ('റസിയ', 'Rasiya'), ('പ്രീത', 'Preetha'), ('ആതിര', 'Athira'), ('റോസമ്മ', 'Rosamma'), ('ഷംല', 'Shamla'),
+  ('അഞ്ജു', 'Anju'), ('വസന്ത', 'Vasantha'), ('സെലിൻ', 'Celin'), ('നിഷ', 'Nisha'), ('ഹസീന', 'Haseena'),
+];
+
+const _houses = [
+  ('കിഴക്കേവീട്', 'Kizhakkeveedu'), ('പുത്തൻപുര', 'Puthenpura'), ('തെക്കേതിൽ', 'Thekkethil'),
+  ('വടക്കേപ്പറമ്പിൽ', 'Vadakkeparambil'), ('പടിഞ്ഞാറേക്കര', 'Padinjarekkara'), ('മേലേതിൽ', 'Melethil'),
+  ('താഴത്തുവീട്ടിൽ', 'Thazhathuveettil'), ('കുന്നുംപുറം', 'Kunnumpuram'), ('ചിറയിൽ', 'Chirayil'),
+  ('പാലക്കൽ', 'Palakkal'), ('കളത്തിൽ', 'Kalathil'), ('നടുവിലെ വീട്', 'Naduvile Veedu'),
+  ('പുതിയപുരയിൽ', 'Puthiyapurayil'), ('കാട്ടിൽ', 'Kattil'), ('മണ്ണിൽ', 'Mannil'), ('വലിയവീട്ടിൽ', 'Valiyaveettil'),
+];
+
+const _places = [
+  'Angadi', 'Market', 'Temple Road', 'School Junction', 'Kizhakkekkara', 'Padinjarekkara', 'Thekkummuri',
+  'Vadakkummuri', 'Canal Road', 'Library', 'Bus Stand', 'Ferry', 'Kunnumpuram', 'Chirakkal', 'Post Office',
+  'Hospital Junction',
+];

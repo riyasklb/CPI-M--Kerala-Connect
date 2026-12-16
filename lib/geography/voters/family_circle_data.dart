@@ -1,5 +1,5 @@
-import '../../backend/backend.dart';
 import 'voter_data.dart';
+import 'voter_demo.dart';
 
 // Tharavads, key people and influence around a family. Read and changed only
 // through database functions that check the person's area and log every
@@ -178,33 +178,33 @@ class FamilyCircleData {
   static Map<String, dynamic> _map(Object? r) => (r as Map).cast<String, dynamic>();
 
   static Future<FamilyCircle> circle(String familyId) async =>
-      FamilyCircle.fromJson(_map(await Backend.db.rpc('voter_family_circle', params: {'p_household_id': familyId})));
+      FamilyCircle.fromJson(_map(await voterRpc('voter_family_circle', params: {'p_household_id': familyId})));
 
   static Future<TharavadBrief> tharavad(String tharavadId) async =>
-      TharavadBrief.fromJson(_map(await Backend.db.rpc('voter_tharavad', params: {'p_tharavad_id': tharavadId})));
+      TharavadBrief.fromJson(_map(await voterRpc('voter_tharavad', params: {'p_tharavad_id': tharavadId})));
 
   /// Links families into one tharavad (an existing one, or a new one).
   static Future<String> link(List<String> familyIds, {String? name, String? tharavadId}) async =>
-      await Backend.db.rpc('voter_tharavad_link',
+      await voterRpc('voter_tharavad_link',
           params: {'p_household_ids': familyIds, 'p_name': name, 'p_tharavad_id': tharavadId}) as String;
 
   static Future<void> unlink(String familyId) =>
-      Backend.db.rpc('voter_tharavad_unlink', params: {'p_household_id': familyId});
+      voterRpc('voter_tharavad_unlink', params: {'p_household_id': familyId});
 
   static Future<void> renameTharavad(String id, String name, {String? note}) =>
-      Backend.db.rpc('voter_tharavad_rename', params: {'p_tharavad_id': id, 'p_name': name, 'p_note': note});
+      voterRpc('voter_tharavad_rename', params: {'p_tharavad_id': id, 'p_name': name, 'p_note': note});
 
   /// The member the family listens to (null clears it).
   static Future<void> setKey(String familyId, String? voterId) =>
-      Backend.db.rpc('voter_family_set_key', params: {'p_household_id': familyId, 'p_voter_id': voterId});
+      voterRpc('voter_family_set_key', params: {'p_household_id': familyId, 'p_voter_id': voterId});
 
   static Future<void> addInfluence(String voterId, String familyId, {String? targetVoterId, String note = ''}) =>
-      Backend.db.rpc('voter_influence_add', params: {
+      voterRpc('voter_influence_add', params: {
         'p_voter_id': voterId,
         'p_household_id': familyId,
         'p_target_voter_id': targetVoterId,
         'p_note': note.trim(),
       });
 
-  static Future<void> removeInfluence(String id) => Backend.db.rpc('voter_influence_remove', params: {'p_id': id});
+  static Future<void> removeInfluence(String id) => voterRpc('voter_influence_remove', params: {'p_id': id});
 }
