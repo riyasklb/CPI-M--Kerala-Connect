@@ -645,19 +645,16 @@ class _FamilyPersonScreenState extends State<FamilyPersonScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-          decoration: const BoxDecoration(
-            color: OrgColors.fill,
-            border: Border(top: BorderSide(color: OrgColors.line)),
-          ),
-          child: FilledButton(
-            onPressed: _saving ? null : _save,
-            style: orgFilledButton,
-            child: Text(_saving ? 'Saving…' : 'Save'),
-          ),
+      bottomNavigationBar: Container(
+        padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + MediaQuery.paddingOf(context).bottom),
+        decoration: const BoxDecoration(
+          color: OrgColors.fill,
+          border: Border(top: BorderSide(color: OrgColors.line)),
+        ),
+        child: FilledButton(
+          onPressed: _saving ? null : _save,
+          style: orgFilledButton,
+          child: Text(_saving ? 'Saving…' : 'Save'),
         ),
       ),
     );

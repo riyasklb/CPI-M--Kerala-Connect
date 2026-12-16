@@ -362,8 +362,8 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
           else if (_selectedNavIndex != 0)
             Positioned.fill(
               child: StatusBarScrim(
-                light: !_isGuest &&
-                    _memberTabs[_selectedNavIndex.clamp(0, _memberTabs.length - 1)] != 'Voters',
+                // Every member tab has a white page and dark status icons.
+                light: !_isGuest,
                 // Rebuild when someone signs in or out.
                 child: ListenableBuilder(
                   listenable: Listenable.merge([_session, GeoRepository.instance]),

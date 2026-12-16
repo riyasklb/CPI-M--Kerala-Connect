@@ -846,7 +846,7 @@ class _BranchHousesScreenState extends State<BranchHousesScreen> {
               ),
             ),
       body: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+        padding: EdgeInsets.fromLTRB(16, 4, 16, 32 + MediaQuery.paddingOf(context).bottom),
         itemCount: _houses.length + 2,
         itemBuilder: (context, i) {
           if (i == 0) return _header();

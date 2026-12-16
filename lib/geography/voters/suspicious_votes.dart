@@ -409,19 +409,16 @@ class _SaveBar extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-        top: false,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-          decoration: const BoxDecoration(
-            color: OrgColors.fill,
-            border: Border(top: BorderSide(color: OrgColors.line)),
-          ),
-          child: FilledButton(
-            onPressed: saving ? null : onPressed,
-            style: orgFilledButton,
-            child: Text(saving ? 'Saving…' : label),
-          ),
+  Widget build(BuildContext context) => Container(
+        padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + MediaQuery.paddingOf(context).bottom),
+        decoration: const BoxDecoration(
+          color: OrgColors.fill,
+          border: Border(top: BorderSide(color: OrgColors.line)),
+        ),
+        child: FilledButton(
+          onPressed: saving ? null : onPressed,
+          style: orgFilledButton,
+          child: Text(saving ? 'Saving…' : label),
         ),
       );
 }

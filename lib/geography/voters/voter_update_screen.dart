@@ -271,7 +271,7 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
         ),
         body: ListView(
           controller: _scroll,
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          padding: EdgeInsets.fromLTRB(16, 4, 16, 24 + MediaQuery.paddingOf(context).bottom),
           children: [
             _RollCard(voter: v),
             const SizedBox(height: 12),
@@ -468,44 +468,41 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
               ),
           ],
         ),
-        bottomNavigationBar: !_canChange && !_hasNext ? null : SafeArea(
-          top: false,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-            decoration: const BoxDecoration(
-              color: OrgColors.fill,
-              border: Border(top: BorderSide(color: OrgColors.line)),
-            ),
-            child: Row(
-              children: [
-                if (_canChange)
-                  Expanded(
-                  child: _hasNext
-                      ? OutlinedButton(
-                          onPressed: _saving || !_dirty ? null : _saveOnly,
-                          style: orgOutlinedButton,
-                          child: const FittedBox(fit: BoxFit.scaleDown, child: Text('Save', maxLines: 1)),
-                        )
-                      : FilledButton(
-                          onPressed: _saving || !_dirty ? null : _saveOnly,
-                          style: orgFilledButton,
-                          child: Text(_saving ? 'Saving…' : 'Save'),
-                        ),
-                ),
-                if (_hasNext) ...[
-                  if (_canChange) const SizedBox(width: 10),
-                  Expanded(
-                    flex: 2,
-                    child: FilledButton.icon(
-                      onPressed: _saving ? null : (_dirty ? _saveAndNext : () => _moveTo(_i + 1)),
-                      style: orgFilledButton,
-                      icon: const Icon(Icons.arrow_forward_rounded),
-                      label: Text(_saving ? 'Saving…' : (_dirty ? 'Save & next' : 'Next voter')),
-                    ),
+        bottomNavigationBar: !_canChange && !_hasNext ? null : Container(
+          padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + MediaQuery.paddingOf(context).bottom),
+          decoration: const BoxDecoration(
+            color: OrgColors.fill,
+            border: Border(top: BorderSide(color: OrgColors.line)),
+          ),
+          child: Row(
+            children: [
+              if (_canChange)
+                Expanded(
+                child: _hasNext
+                    ? OutlinedButton(
+                        onPressed: _saving || !_dirty ? null : _saveOnly,
+                        style: orgOutlinedButton,
+                        child: const FittedBox(fit: BoxFit.scaleDown, child: Text('Save', maxLines: 1)),
+                      )
+                    : FilledButton(
+                        onPressed: _saving || !_dirty ? null : _saveOnly,
+                        style: orgFilledButton,
+                        child: Text(_saving ? 'Saving…' : 'Save'),
+                      ),
+              ),
+              if (_hasNext) ...[
+                if (_canChange) const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: FilledButton.icon(
+                    onPressed: _saving ? null : (_dirty ? _saveAndNext : () => _moveTo(_i + 1)),
+                    style: orgFilledButton,
+                    icon: const Icon(Icons.arrow_forward_rounded),
+                    label: Text(_saving ? 'Saving…' : (_dirty ? 'Save & next' : 'Next voter')),
                   ),
-                ],
+                ),
               ],
-            ),
+            ],
           ),
         ),
       ),

@@ -925,7 +925,7 @@ class _WardNotLoaded extends StatelessWidget {
     final repo = GeoRepository.instance;
     final links = repo.linksOfWard(wardId);
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
       children: [
         const EmptyHint(
           icon: Icons.how_to_vote_outlined,

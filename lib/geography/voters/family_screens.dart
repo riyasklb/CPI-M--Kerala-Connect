@@ -662,24 +662,21 @@ class _AddPeopleSheetState extends State<_AddPeopleSheet> {
                             ],
                           ),
           ),
-          SafeArea(
-            top: false,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-              decoration: const BoxDecoration(
-                color: OrgColors.fill,
-                border: Border(top: BorderSide(color: OrgColors.line)),
-              ),
-              child: FilledButton.icon(
-                onPressed: _picked.isEmpty ? null : () => Navigator.of(context).pop(_picked.keys.toList()),
-                style: orgFilledButton,
-                icon: const Icon(Icons.group_add_rounded),
-                label: Text(_picked.isEmpty
-                    ? 'Choose people to add'
-                    : _picked.length == 1
-                        ? 'Add 1 person'
-                        : 'Add ${_picked.length} people'),
-              ),
+          Container(
+            padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + MediaQuery.paddingOf(context).bottom),
+            decoration: const BoxDecoration(
+              color: OrgColors.fill,
+              border: Border(top: BorderSide(color: OrgColors.line)),
+            ),
+            child: FilledButton.icon(
+              onPressed: _picked.isEmpty ? null : () => Navigator.of(context).pop(_picked.keys.toList()),
+              style: orgFilledButton,
+              icon: const Icon(Icons.group_add_rounded),
+              label: Text(_picked.isEmpty
+                  ? 'Choose people to add'
+                  : _picked.length == 1
+                      ? 'Add 1 person'
+                      : 'Add ${_picked.length} people'),
             ),
           ),
         ],
@@ -970,7 +967,7 @@ class _FamilyPickerSheetState extends State<_FamilyPickerSheet> {
                 : f.isEmpty
                     ? const EmptyHint(icon: Icons.home_outlined, message: 'No families match.')
                     : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                        padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + MediaQuery.paddingOf(context).bottom),
                         itemCount: f.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 8),
                         itemBuilder: (context, i) {

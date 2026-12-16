@@ -766,8 +766,10 @@ class _InfluencerSheetState extends State<_InfluencerSheet> {
   Widget build(BuildContext context) {
     final picked = _picked;
     final targetName = widget.members.where((m) => m.id == _target).firstOrNull?.name;
-    return SizedBox(
+    return Container(
       height: MediaQuery.sizeOf(context).height * 0.88,
+      // The note and the button stay above the keyboard.
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
         children: [
           Expanded(
@@ -854,20 +856,17 @@ class _InfluencerSheetState extends State<_InfluencerSheet> {
               ],
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-              decoration: const BoxDecoration(
-                color: OrgColors.fill,
-                border: Border(top: BorderSide(color: OrgColors.line)),
-              ),
-              child: FilledButton.icon(
-                onPressed: picked == null ? null : () => Navigator.of(context).pop(_NewInfluence(picked.id, _target, _note.text)),
-                style: orgFilledButton,
-                icon: const Icon(Icons.east_rounded),
-                label: const Text('Save link'),
-              ),
+          Container(
+            padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + MediaQuery.paddingOf(context).bottom),
+            decoration: const BoxDecoration(
+              color: OrgColors.fill,
+              border: Border(top: BorderSide(color: OrgColors.line)),
+            ),
+            child: FilledButton.icon(
+              onPressed: picked == null ? null : () => Navigator.of(context).pop(_NewInfluence(picked.id, _target, _note.text)),
+              style: orgFilledButton,
+              icon: const Icon(Icons.east_rounded),
+              label: const Text('Save link'),
             ),
           ),
         ],
