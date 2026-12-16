@@ -26,6 +26,7 @@ class VoterAccess {
         unitName = null,
         level = null,
         canLink = false,
+        canUpdate = false,
         uploadAcs = const {},
         adminBranches = const [];
 
@@ -34,6 +35,7 @@ class VoterAccess {
         unitName = r['unit_name'] as String?,
         level = r['level'] as String?,
         canLink = r['can_link'] as bool? ?? false,
+        canUpdate = r['can_update'] as bool? ?? false,
         uploadAcs = {for (final n in (r['upload_acs'] as List? ?? const [])) (n as num).toInt()},
         adminBranches = [
           for (final b in (r['admin_branches'] as List? ?? const []))
@@ -50,6 +52,9 @@ class VoterAccess {
 
   /// May link houses to branches (local secretaries and above).
   final bool canLink;
+
+  /// May note house visits: branch and local secretaries, and voter admins.
+  final bool canUpdate;
 
   /// Constituency numbers this person may upload rolls for.
   final Set<int> uploadAcs;
@@ -231,6 +236,27 @@ class GeoRepository extends ChangeNotifier {
   /// Shows the Voters tab: voter roles, every committee secretary, the voter
   /// admins they choose, and the State office.
   bool get hasAccess => _roles.isNotEmpty || _isOffice || _access.byBranch;
+
+  /// Family events are for those close to the families: branch and local
+  /// secretaries, voter admins, and the electoral admin of one panchayat.
+  /// Nobody above the local committee (the database checks the same).
+  bool get seesFamilyEvents =>
+      _access.level == 'branch' ||
+      _access.level == 'local' ||
+      _access.adminBranches.isNotEmpty ||
+      _roles.any((r) => r.localBodyId != null);
+
+  /// May note house visits and change families: those who know the families.
+  /// Electoral admins, and area and district secretaries, only look (the
+  /// database refuses their changes).
+  bool get canUpdateVoters => _isOffice || _access.canUpdate;
+
+  /// Looks after the roll and nothing else: linking houses comes first for them.
+  bool get isElectoralAdmin => _roles.isNotEmpty && !canUpdateVoters && !_access.secretary;
+
+  /// May report a suspicious vote and decide on duplicates: the same people,
+  /// and the electoral admins, whose work is the roll.
+  bool get canCheckRoll => canUpdateVoters || _roles.isNotEmpty;
 
   /// May mark something verified somewhere.
   bool get isVerifier => _isOffice || _roles.any((r) => r.canVerify);

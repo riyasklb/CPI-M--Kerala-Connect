@@ -10,7 +10,7 @@ import 'voter_widgets.dart';
 
 /// What the map colours districts by.
 enum FieldMapMetric {
-  updated('Updated', 'UPDATED', 'of voters updated'),
+  updated('Visited', 'VISITED', 'of voters visited'),
   withUs('With us', 'WITH US', 'of marked voters with us');
 
   const FieldMapMetric(this.label, this.legendTitle, this.caption);
@@ -123,12 +123,12 @@ class _VoterFieldMapState extends State<VoterFieldMap> with SingleTickerProvider
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Field work across Kerala',
+                      'House visits across Kerala',
                       style: TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Field work by district · tap one',
+                      'House visits by district · tap one',
                       style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 12, height: 1.3),
                     ),
                   ],
@@ -452,7 +452,7 @@ class _Panel extends StatelessWidget {
           t == null
               ? 'No voter lists here yet'
               : metric == FieldMapMetric.updated
-                  ? 'Updated ${fieldNumber(t.updated)} of ${fieldNumber(t.total)}'
+                  ? 'Visited ${fieldNumber(t.updated)} of ${fieldNumber(t.total)}'
                   : 'With us ${fieldNumber(t.withUs)} of ${fieldNumber(t.assessed)} marked',
           style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12, fontWeight: FontWeight.w600),
         ),
@@ -540,7 +540,7 @@ class _Lowest extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '${(r * 100).round()}% ${tr(metric == FieldMapMetric.updated ? 'updated' : 'with us')}',
+                      '${(r * 100).round()}% ${tr(metric == FieldMapMetric.updated ? 'visited' : 'with us')}',
                       style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12.5),
                     ),
                   ],

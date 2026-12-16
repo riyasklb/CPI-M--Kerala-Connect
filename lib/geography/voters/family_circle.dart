@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
+import '../geo_repository.dart';
 import '../geo_ui.dart';
 import 'family_circle_data.dart';
 import 'family_screens.dart';
@@ -127,6 +128,9 @@ class FamilyCircleSection extends StatefulWidget {
 
 class _FamilyCircleSectionState extends State<FamilyCircleSection> {
   FamilyCircle? _c;
+
+  /// Only those who visit the house change the family.
+  bool get _canChange => GeoRepository.instance.canUpdateVoters;
   bool _failed = false;
   bool _busy = false;
 
@@ -203,12 +207,13 @@ class _FamilyCircleSectionState extends State<FamilyCircleSection> {
               if (i.note.isNotEmpty) Text(i.note, style: const TextStyle(fontSize: 14)),
               if (i.by != null) Text('Added by ${i.by}', style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
               const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).pop(true),
-                style: orgOutlinedButton,
-                icon: const Icon(Icons.link_off_rounded),
-                label: const Text('Remove this link'),
-              ),
+              if (_canChange)
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).pop(true),
+                  style: orgOutlinedButton,
+                  icon: const Icon(Icons.link_off_rounded),
+                  label: const Text('Remove this link'),
+                ),
             ],
           ),
         ),
@@ -322,7 +327,7 @@ class _FamilyCircleSectionState extends State<FamilyCircleSection> {
                     ],
                   ),
                 ),
-              if (wholeFamily.isEmpty)
+              if (wholeFamily.isEmpty && _canChange)
                 Padding(
                   padding: const EdgeInsets.only(left: _railWidth - 4, bottom: 2),
                   child: _AddPill(text: 'Add who can influence the whole family', onTap: _busy ? null : () => _addInfluencer()),
@@ -332,7 +337,7 @@ class _FamilyCircleSectionState extends State<FamilyCircleSection> {
               // 2. The family.
               _FamilyNode(
                 family: c.family,
-                onAdd: _busy ? null : () => _addInfluencer(),
+                onAdd: _busy || !_canChange ? null : () => _addInfluencer(),
               ),
 
               // 3. Members, each with who can influence them and whom they influence.
@@ -351,7 +356,11 @@ class _FamilyCircleSectionState extends State<FamilyCircleSection> {
                             isKey: widget.members[i].id == c.family.keyId,
                             influencedBy: onMember(widget.members[i].id),
                             influences: fromMember(widget.members[i].id),
-                            onTap: _busy ? null : () => _memberActions(widget.members[i], widget.members[i].id == c.family.keyId),
+                            onTap: _busy
+                                ? null
+                                : !_canChange
+                                ? () => widget.onOpenVoter?.call(widget.members[i])
+                                : () => _memberActions(widget.members[i], widget.members[i].id == c.family.keyId),
                             onInfluencer: _influencerActions,
                             onFamily: _openFamily,
                           ),
@@ -366,7 +375,8 @@ class _FamilyCircleSectionState extends State<FamilyCircleSection> {
           ),
         ),
         const SizedBox(height: 4),
-        const GeoNote('Tap a member to add who can influence them or to mark the person the family listens to. '
+        if (_canChange)
+          const GeoNote('Tap a member to add who can influence them or to mark the person the family listens to. '
             'Record only what you know in person.'),
       ],
     );
@@ -413,11 +423,12 @@ class _FamilyNode extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(
-            tooltip: tr('Add who can influence the whole family'),
-            onPressed: onAdd,
-            icon: const Icon(Icons.person_add_alt_rounded, color: Colors.white),
-          ),
+          if (onAdd != null)
+            IconButton(
+              tooltip: tr('Add who can influence the whole family'),
+              onPressed: onAdd,
+              icon: const Icon(Icons.person_add_alt_rounded, color: Colors.white),
+            ),
         ],
       ),
     );

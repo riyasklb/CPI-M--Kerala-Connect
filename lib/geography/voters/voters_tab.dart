@@ -1,41 +1,39 @@
 import 'dart:async';
 
-import 'package:cpim_digital_connect/geography/geo_ui.dart';
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart';
 
 import '../../access/access_hub_screen.dart' show AccessJob, AccessService;
+import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/data/org_repository.dart';
 import '../../organisation/data/org_session.dart';
 import '../../organisation/org_ui.dart';
 import '../../organisation/widgets/org_visuals.dart' show FadeSlideIn;
-import '../../organisation/widgets/page_header.dart';
 import '../geo_repository.dart';
+import '../geo_ui.dart';
 import 'branch_data.dart';
 import 'branch_links_screen.dart';
+import 'committee_tree.dart';
 import 'life_events_screen.dart';
 import 'panchayat_voters_screen.dart' show BranchVotersCard, LinkHousesCard, PanchayatVotersScreen, VoterRing;
 import 'roll_checks.dart';
 import 'roll_upload_screen.dart';
 import 'state_voters_view.dart';
 import 'todays_work.dart';
-import 'voter_admins_screen.dart';
 import 'voter_data.dart';
-import 'voter_field_map.dart';
 import 'voter_list_screen.dart';
-import 'voter_overview_screen.dart' show VoterRecentTile;
-import 'voter_update_screen.dart';
+import 'voter_tools.dart';
 import 'voter_widgets.dart';
+import 'voters_ui.dart';
 
-/// The Voters tab: everything about voters in one place, apart from the
-/// committee work on the Party tab.
-///
-/// For a committee secretary: their branches first, with how far each has
-/// got, (local secretaries and above) linking houses to branches, and
-/// choosing voter admins. A voter admin sees the branches chosen for them.
-/// For an area admin, one simple path: numbers and "Find a voter", then
-/// their panchayats (tap one for its booths or wards, then the voters),
-/// one "Add voters" button, and the latest house-visit updates.
+/// The Voters tab, the same order for everyone (as Party, Study and Media):
+/// 1. Find a voter.
+/// 2. The red card: whose voters, three numbers, how many are visited.
+/// 3. Today's work, for those who visit houses.
+/// 4. Where: by branch (or the committee tree, for area and district
+///    secretaries) or by place. One list at a time.
+/// 5. More: one tile for each other job.
 /// The State office gets the Kerala view instead.
 class VotersTab extends StatefulWidget {
   const VotersTab({super.key});
@@ -46,13 +44,17 @@ class VotersTab extends StatefulWidget {
 
 class _VotersTabState extends State<VotersTab> {
   List<BoothOverview>? _booths;
-  List<RecentUpdate> _recent = const [];
   List<BranchSlice> _slices = const [];
-  List<LifeEvent> _events = const [];
 
   /// Null for those who only look on (area and district secretaries).
   TodaysWork? _today;
   bool _failed = false;
+
+  /// Goes up with every load, so the committee tree loads again too.
+  int _loads = 0;
+
+  /// Where: by place instead of by branch or committee.
+  bool _place = false;
 
   VoterAccess get _access => GeoRepository.instance.voterAccess;
 
@@ -60,6 +62,9 @@ class _VotersTabState extends State<VotersTab> {
   /// wider voter role: those branches are all there is.
   bool get _branchOnly =>
       _access.byBranch && (_access.level ?? 'branch') == 'branch' && GeoRepository.instance.roles.isEmpty;
+
+  /// Looks on from above: committees first, not single branches.
+  bool get _seesTree => _access.secretary && (_access.level == 'area' || _access.level == 'district');
 
   bool get _isOffice => OrgRepository.instance.isStateOffice(OrgSession.instance.memberId);
 
@@ -75,19 +80,17 @@ class _VotersTabState extends State<VotersTab> {
     try {
       final r = await Future.wait([
         VoterOverviewData.booths(),
-        VoterOverviewData.recent(limit: 8),
-        if (_access.byBranch) BranchLinks.overview(null) else Future.value(const <BranchSlice>[]),
-        LifeEvent.load().catchError((Object _) => const <LifeEvent>[]),
+        // Also for electoral admins: they link the houses.
+        BranchLinks.overview(null).catchError((Object _) => const <BranchSlice>[]),
         TodaysWork.load().then<Object>((w) => w ?? false).catchError((Object _) => false),
       ]);
       if (!mounted) return;
       final booths = r[0] as List<BoothOverview>;
       setState(() {
         _booths = booths;
-        _recent = r[1] as List<RecentUpdate>;
-        _slices = r[2] as List<BranchSlice>;
-        _events = r[3] as List<LifeEvent>;
-        final today = r[4];
+        _loads++;
+        _slices = r[1] as List<BranchSlice>;
+        final today = r[2];
         _today = today is TodaysWork && today.families > 0 ? today : null;
         _failed = false;
       });
@@ -125,16 +128,6 @@ class _VotersTabState extends State<VotersTab> {
     final loose = byLb[null];
     if (loose != null && loose.isNotEmpty) out.add(_Area(null, tr('Other booths'), loose));
     return out;
-  }
-
-  Future<void> _openUpdate(RecentUpdate u) async {
-    final v = await VoterOverviewData.voter(u);
-    if (!mounted) return;
-    if (v == null) {
-      showOrgSnack(context, 'Could not open this voter.');
-      return;
-    }
-    if (await VoterUpdateScreen.open(context, [v], 0)) _load();
   }
 
   /// Search the voters of one local body (or booth). With one area, straight
@@ -177,43 +170,108 @@ class _VotersTabState extends State<VotersTab> {
     if (pick != null && mounted) _push(VoterListScreen(scope: pick.$1, title: pick.$2));
   }
 
+  /// The branches of a branch or local secretary, or of a voter admin.
   List<Widget> _branchCards(Widget Function(Widget) reveal) {
     if (_slices.isEmpty) {
       return [
-        reveal(OrgCard(
+        reveal(PaperCard(
           child: EmptyHint(
             icon: Icons.how_to_vote_outlined,
             message: _access.canLink
-                ? 'No voter list for your area yet. Upload the Election Commission roll PDFs of your booths below. '
-                    'Then choose the branch for each booth.'
+                ? 'No voter list for your area yet. Tap "Add voters" below to upload the roll PDFs of your booths.'
                 : 'Your local secretary links houses to your branch. Its voters will show here.',
           ),
         )),
-        const SizedBox(height: 10),
       ];
     }
     final branches = BranchTotals.of(_slices);
     return [
-      if (_slices.any((s) => s.canLink)) ...[
-        reveal(LinkHousesCard(
-          started: branches.any((b) => b.branchId != null),
-          onTap: () => _push(BranchLinksScreen(localBodyId: null, name: _access.unitName ?? '')),
-        )),
+      // The first step, until some houses are linked; then a tile below.
+      if (_canLink && branches.every((b) => b.branchId == null)) ...[
+        reveal(LinkHousesCard(started: false, onTap: _link)),
         const SizedBox(height: 10),
       ],
       for (final b in branches)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: reveal(BranchVotersCard(
-            branch: b,
-            onTap: () => _push(VoterListScreen(
-              scope: VoterScope.branch(null, b.branchId ?? VoterScope.noBranch),
-              title: b.branchName ?? 'No branch yet',
-            )),
-          )),
+          child: reveal(BranchVotersCard(branch: b, onTap: () => _openBranch(b))),
         ),
     ];
   }
+
+  void _openBranch(BranchTotals b) => _push(VoterListScreen(
+        scope: VoterScope.branch(null, b.branchId ?? VoterScope.noBranch),
+        title: b.branchName ?? 'No branch yet',
+      ));
+
+  bool get _canLink => _slices.any((s) => s.canLink);
+
+  void _link() => _push(BranchLinksScreen(localBodyId: null, name: _heroName));
+
+  /// The committee or branches, or the panchayats an electoral admin looks after.
+  String get _heroName =>
+      _areaName.isNotEmpty ? _areaName : [for (final a in _areas(_booths ?? const []).take(2)) a.name].join(' · ');
+
+  List<Widget> _placeCards(List<_Area> areas, Widget Function(Widget) reveal) => [
+        if (areas.isEmpty)
+          reveal(const EmptyHint(
+            icon: Icons.how_to_vote_outlined,
+            message: 'No areas are assigned to you yet. The State office assigns them.',
+          ))
+        else
+          for (final a in areas)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: reveal(_AreaCard(area: a, onTap: () => _openArea(a))),
+            ),
+      ];
+
+  /// One tile for each job, the same for everyone who may do it.
+  List<Widget> _tools(List<BoothOverview> booths) => [
+        if (booths.isNotEmpty)
+          CheckRollTile(onTap: () => _push(CheckRollScreen(name: _areaName))),
+        if (booths.isNotEmpty)
+          ModuleTile(
+            icon: Icons.history_rounded,
+            color: Pal.voters,
+            title: 'Latest visits',
+            subtitle: 'Who noted what, and when',
+            onTap: () => _push(const LatestVisitsScreen()),
+          ),
+        if (booths.isNotEmpty && _today == null && GeoRepository.instance.seesFamilyEvents)
+          ModuleTile(
+            icon: Icons.cake_rounded,
+            color: Pal.gold,
+            title: 'Family events',
+            subtitle: 'Birthdays, weddings and deaths',
+            onTap: () => _push(const LifeEventsScreen()),
+          ),
+        if (_access.secretary)
+          ModuleTile(
+            icon: Icons.manage_accounts_rounded,
+            color: Pal.red,
+            title: 'Voter admins',
+            subtitle: 'Who looks after which branch',
+            onTap: () => AccessService.open(context, job: AccessJob.voter),
+          ),
+        // On the red card already for an electoral admin.
+        if (_canLink && !GeoRepository.instance.isElectoralAdmin)
+          ModuleTile(
+            icon: Icons.link_rounded,
+            color: Pal.study,
+            title: 'Link houses',
+            subtitle: 'Which house is in which branch',
+            onTap: _link,
+          ),
+        if (!_branchOnly)
+          ModuleTile(
+            icon: Icons.upload_file_rounded,
+            color: Pal.red,
+            title: 'Add voters',
+            subtitle: 'Upload roll PDFs',
+            onTap: () => _push(const RollUploadScreen()),
+          ),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -223,187 +281,121 @@ class _VotersTabState extends State<VotersTab> {
     final t = OverviewTotals(booths ?? const []);
     var step = 0;
     Widget reveal(Widget child) => FadeSlideIn(index: step++, child: child);
-    return RefreshIndicator(
-      color: OrgColors.brandRed,
-      onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.only(bottom: 130),
-        children: [
-          OrgPageHeader(
-            title: 'Voters',
-            subtitle: _access.unitName ??
-                (_access.adminBranches.isEmpty
-                    ? 'Your panchayats and house visits'
-                    : [for (final b in _access.adminBranches) tr(b.name)].join(' · ')),
-            icon: Icons.how_to_vote_rounded,
-            bottom: _HeaderBottom(t: booths == null ? null : t, onFind: _findVoter),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: RedWavePage(
+        child: RefreshIndicator(
+          color: Pal.red,
+          edgeOffset: MediaQuery.paddingOf(context).top,
+          onRefresh: _load,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: 130),
+            children: [
+              const LightHeader(title: 'Voters', subtitle: 'House visits and the voter roll', color: Pal.voters),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: booths == null
+                    ? (_failed
+                        ? PaperCard(
+                            onTap: _load,
+                            child: const EmptyHint(
+                              icon: Icons.cloud_off_rounded,
+                              message: 'Could not load voters. Tap to try again.',
+                            ),
+                          )
+                        : const SkeletonList())
+                    : _content(booths, t, reveal),
+              ),
+            ],
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (booths == null && !_failed)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 40),
-                    child: SkeletonList(),
-                  )
-                else if (booths == null)
-                  OrgCard(
-                    onTap: _load,
-                    child: const EmptyHint(
-                      icon: Icons.cloud_off_rounded,
-                      message: 'Could not load voters. Tap to try again.',
-                    ),
-                  )
-                else ...[
-                  if (booths.isNotEmpty) ...[
-                    if (_today != null)
-                      reveal(TodaysWorkCard(work: _today!, name: _areaName, onOpen: _push))
-                    else
-                      reveal(LifeEventsCard(events: _events, onTap: () => _push(const LifeEventsScreen()))),
-                    const SizedBox(height: 18),
-                  ],
-                  if (_access.byBranch) ...[
-                    if (_access.adminBranches.isNotEmpty) ...[
-                      reveal(MyVoterAdminNote(branches: _access.adminBranches)),
-                      const SizedBox(height: 18),
-                    ],
-                    reveal(OrgSectionTitle(
-                        _branchOnly && BranchTotals.of(_slices).length < 2 ? 'Your branch' : 'Your branches')),
-                    const SizedBox(height: 10),
-                    ..._branchCards(reveal),
-                    if (_access.secretary) reveal(VoterAdminsCard(onTap: () => AccessService.open(context, job: AccessJob.voter))),
-                    const SizedBox(height: 22),
-                  ],
-                  if (!_branchOnly && (!_access.byBranch || _areas(booths).isNotEmpty)) ...[
-                    reveal(OrgSectionTitle(_access.byBranch ? 'By panchayat and booth' : 'Your panchayats')),
-                    const SizedBox(height: 10),
-                  ],
-                  if (!_branchOnly) for (final a in _areas(booths))
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: reveal(_AreaCard(area: a, onTap: () => _openArea(a))),
-                    ),
-                  if (_areas(booths).isEmpty && !_access.byBranch)
-                    reveal(const EmptyHint(
-                      icon: Icons.how_to_vote_outlined,
-                      message: 'No areas are assigned to you yet. The State office assigns them.',
-                    )),
-                  if (!_branchOnly) ...[
-                    const SizedBox(height: 8),
-                    reveal(_AddVotersTile(onTap: () => _push(const RollUploadScreen()))),
-                  ],
-                  if (booths.isNotEmpty && (_access.byBranch || GeoRepository.instance.roles.isNotEmpty)) ...[
-                    const SizedBox(height: 22),
-                    reveal(const OrgSectionTitle('Check the roll')),
-                    const SizedBox(height: 10),
-                    reveal(RollChecks(
-                      localBodyId: null,
-                      name: _areaName,
-                      onOpen: _push,
-                    )),
-                  ],
-                  const SizedBox(height: 22),
-                  reveal(const OrgSectionTitle('Latest updates')),
-                  const SizedBox(height: 10),
-                  if (_recent.isEmpty)
-                    reveal(const EmptyHint(
-                      icon: Icons.history_rounded,
-                      message: 'Updates from house visits will show here.',
-                    ))
-                  else
-                    for (final u in _recent)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: reveal(VoterRecentTile(update: u, onTap: () => _openUpdate(u))),
-                      ),
-                  const SizedBox(height: 8),
-                  const GeoNote(
-                    'Leaning is only what a worker saw or heard in person, never guessed from a name or '
-                    'community. Every voter list opened is recorded.',
-                    icon: Icons.lock_outline_rounded,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
-}
 
-/// Numbers in the red header, and the search pill.
-class _HeaderBottom extends StatelessWidget {
-  const _HeaderBottom({required this.t, required this.onFind});
-
-  final OverviewTotals? t;
-  final VoidCallback onFind;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = this.t;
-    Widget stat(String value, String label) => Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(value, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
-              Text(label, style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 11.5)),
-            ],
-          ),
-        );
-    final pct = t == null || t.total == 0 ? 0 : (t.updated * 100 / t.total).round();
-    final withUs = t == null || t.assessed == 0 ? null : (t.withUs * 100 / t.assessed).round();
+  Widget _content(List<BoothOverview> booths, OverviewTotals t, Widget Function(Widget) reveal) {
+    final areas = _areas(booths);
+    final branches = BranchTotals.of(_slices);
+    // One branch is the whole of it: no list of one under the same numbers.
+    final single = _branchOnly && branches.length == 1 ? branches.first : null;
+    final byPlace = !_branchOnly && areas.isNotEmpty;
+    final both = _access.byBranch && byPlace;
+    final showPlace = !_access.byBranch || (both && _place);
+    final givers = {for (final b in _access.adminBranches) if (b.givenBy != null) b.givenBy!}.join(', ');
+    final electoral = GeoRepository.instance.isElectoralAdmin && _slices.isNotEmpty;
+    final linked = _slices.fold(0, (a, s) => s.branchId == null ? a : a + s.voters);
+    final tools = _tools(booths);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            stat(t == null ? '–' : fieldNumber(t.total), 'Voters'),
-            stat(t == null ? '–' : '${t.booths}', 'Booths'),
-            stat(t == null ? '–' : '$pct%', 'Updated'),
-            // A percentage of a handful of marked voters misleads: show the count until 50 are marked.
-            stat(
-              withUs == null ? '–' : (t!.assessed < 50 ? voterNum(t.withUs) : '$withUs%'),
-              'With us',
-            ),
-          ],
-        ),
-        if (t != null && t.total > 0) ...[
-          const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: t.updated / t.total,
-              minHeight: 5,
-              backgroundColor: Colors.white.withValues(alpha: 0.18),
-              color: const Color(0xFFFFD27A),
-            ),
-          ),
+        if (booths.isNotEmpty) ...[
+          reveal(VotersSearch(hint: 'Name, house, voter ID or phone', onTap: _findVoter)),
+          const SizedBox(height: 14),
+          reveal(VotersHero(
+            eyebrow: _access.secretary
+                ? switch (_access.level) {
+                    'branch' => 'Branch',
+                    'local' => 'Local Committee',
+                    'area' => 'Area Committee',
+                    _ => 'District Committee',
+                  }
+                : _access.adminBranches.isNotEmpty
+                    ? 'Voter admin'
+                    : 'Electoral admin',
+            name: _heroName,
+            stats: [
+              (voterNum(t.total), 'Voters'),
+              ('${t.booths}', t.booths == 1 ? 'Booth' : 'Booths'),
+              (t.assessed == 0 ? '–' : voterNum(t.withUs), 'With us'),
+            ],
+            // An electoral admin's work is linking houses, not visits.
+            visited: electoral ? linked : t.updated,
+            total: t.total,
+            progress: electoral ? '${voterNum(linked)} of ${voterNum(t.total)} voters have a branch' : null,
+            button: single != null
+                ? 'Open voters'
+                : electoral && _canLink
+                    ? 'Link houses to branches'
+                    : null,
+            onButton: single != null ? () => _openBranch(single) : _link,
+          )),
+          const SizedBox(height: 22),
         ],
-        const SizedBox(height: 14),
-        Material(
-          color: Colors.white,
-          shape: const StadiumBorder(),
-          child: InkWell(
-            customBorder: const StadiumBorder(),
-            onTap: onFind,
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                children: [
-                  Icon(Icons.search_rounded, color: OrgColors.brandRed),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Text('Find a voter: name, house, ID or phone',
-                        style: TextStyle(color: OrgColors.muted, fontSize: 14)),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+        if (booths.isNotEmpty && _today != null) ...[
+          reveal(TodaysWorkCard(work: _today!, name: _areaName, onOpen: _push)),
+          const SizedBox(height: 24),
+        ],
+        if (single == null) ...[
+          // The switch says it all; a single list gets its own title.
+          if (!both) reveal(StarTitle(showPlace ? 'Your panchayats' : _seesTree ? 'Your committees' : 'Your branches')),
+          if (both)
+            reveal(VotersSwitch(
+              labels: [
+                (Icons.account_tree_rounded, _seesTree ? 'By committee' : 'By branch'),
+                (Icons.place_rounded, 'By place'),
+              ],
+              selected: showPlace ? 1 : 0,
+              onChanged: (i) => setState(() => _place = i == 1),
+            )),
+          const SizedBox(height: 12),
+          if (showPlace)
+            ..._placeCards(areas, reveal)
+          else if (_seesTree)
+            reveal(CommitteeTree(reload: _loads, onLink: _canLink ? _link : null))
+          else
+            ..._branchCards(reveal),
+          const SizedBox(height: 24),
+        ],
+        if (tools.isNotEmpty) ...[
+          reveal(const StarTitle('More')),
+          const SizedBox(height: 12),
+          reveal(TileGrid(children: tools)),
+          const SizedBox(height: 16),
+        ],
+        if (givers.isNotEmpty) GeoNote('Given by $givers', icon: Icons.verified_user_outlined),
+        const GeoNote('Keep what you see private. Every voter list opened is recorded.',
+            icon: Icons.lock_outline_rounded),
       ],
     );
   }
@@ -428,127 +420,52 @@ class _AreaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = area.t;
-    final lb = GeoRepository.instance.localBody(area.localBodyId);
-    final ac = area.booths.map((b) => '${b.acNumber} ${b.acName}').toSet().join(', ');
     final left = t.total - t.updated;
-    Widget stat(String value, String label) => Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(value, style: const TextStyle(color: OrgColors.text, fontSize: 17, fontWeight: FontWeight.w900)),
-              Text(label, style: const TextStyle(color: OrgColors.muted, fontSize: 11)),
-            ],
-          ),
-        );
-    return OrgCard(
+    return PaperCard(
       onTap: onTap,
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+      child: Row(
         children: [
-          Row(
-            children: [
-              if (t.total > 0)
-                VoterRing(
-                  value: t.updated / t.total,
-                  label: '${voterPct(t.updated, t.total)}%',
-                  caption: tr('visited'),
-                  size: 64,
-                )
-              else
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: OrgColors.brandRed.withValues(alpha: 0.08)),
-                  child: const Icon(Icons.holiday_village_rounded, color: OrgColors.brandRed, size: 28),
-                ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(area.name,
-                        style: const TextStyle(color: OrgColors.text, fontSize: 19, fontWeight: FontWeight.w900)),
-                    Text(
-                      [
-                        if (lb?.nameMl != null) lb!.nameMl!,
-                        if (ac.isNotEmpty) ac else if (lb != null) lb.bodyType,
-                      ].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      t.total == 0
-                          ? tr('No voter list added yet')
-                          : left == 0
-                              ? tr('Every voter is updated.')
-                              : '${voterNum(left)} still to visit',
-                      style: TextStyle(
-                        color: t.total > 0 && left == 0 ? OrgColors.success : OrgColors.brandRed,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                width: 34,
-                height: 34,
-                decoration: const BoxDecoration(shape: BoxShape.circle, gradient: OrgColors.header),
-                child: const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 18),
-              ),
-            ],
-          ),
-          if (t.total > 0) ...[
-            const SizedBox(height: 14),
-            const Divider(height: 1, color: OrgColors.line),
-            const SizedBox(height: 12),
-            Row(
+          if (t.total > 0)
+            VoterRing(
+              value: t.updated / t.total,
+              label: '${voterPct(t.updated, t.total)}%',
+              caption: tr('visited'),
+              size: 60,
+            )
+          else
+            const ModuleBadge(icon: Icons.holiday_village_rounded, color: Pal.voters, size: 60),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                stat(voterNum(t.total), 'Voters'),
-                stat(voterNum(t.households), 'Families'),
-                stat('${t.booths}', 'Booths'),
-                stat(voterNum(t.withUs), 'With us'),
+                Text(area.name,
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 18, height: 1.2)),
+                const SizedBox(height: 3),
+                Text(
+                  t.total == 0
+                      ? 'No voter list added yet'
+                      : '${voterNum(t.total)} voters · ${t.booths == 1 ? '1 booth' : '${t.booths} booths'}',
+                  style: const TextStyle(color: Pal.muted, fontSize: 12.5),
+                ),
+                if (t.total > 0)
+                  Text(
+                    left == 0 ? 'Everyone is visited' : '${voterNum(left)} still to visit',
+                    style: TextStyle(
+                      color: left == 0 ? OrgColors.success : Pal.red,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                CheckPills(parts: {for (final b in area.booths) b.partId}),
               ],
             ),
-            CheckPills(parts: {for (final b in area.booths) b.partId}),
-          ],
+          ),
+          const SizedBox(width: 8),
+          const ChevronDot(),
         ],
       ),
     );
   }
-}
-
-/// The one way to add or refresh voter lists.
-class _AddVotersTile extends StatelessWidget {
-  const _AddVotersTile({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => OrgCard(
-        onTap: onTap,
-        borderColor: OrgColors.brandRed.withValues(alpha: 0.35),
-        child: const Row(
-          children: [
-            Icon(Icons.upload_file_rounded, color: OrgColors.brandRed),
-            SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Add voters',
-                      style: TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800)),
-                  Text('Upload roll PDFs, many at once',
-                      style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
-                ],
-              ),
-            ),
-            Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
-          ],
-        ),
-      );
 }

@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide Text;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
+import '../geo_repository.dart';
 import '../geo_ui.dart';
 import 'branch_data.dart';
 import 'family_circle.dart';
@@ -89,6 +91,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
   late String _label = widget.house.label;
   late bool _checked = widget.house.isChecked;
   late String? _checkedBy = widget.house.checkedBy;
+
+  /// Only those who visit the house change the family.
+  bool get _canChange => GeoRepository.instance.canUpdateVoters;
 
   VoterScope get _booth => VoterScope.booth(widget.house.partId);
 
@@ -292,13 +297,14 @@ class _FamilyScreenState extends State<FamilyScreen> {
         appBar: AppBar(
           backgroundColor: OrgColors.background,
           surfaceTintColor: Colors.transparent,
-          title: Text(_label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+          title: Text(_label, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 21)),
           actions: [
-            IconButton(
-              tooltip: tr('Rename family'),
-              onPressed: _busy ? null : _rename,
-              icon: const Icon(Icons.edit_outlined),
-            ),
+            if (_canChange)
+              IconButton(
+                tooltip: tr('Rename family'),
+                onPressed: _busy ? null : _rename,
+                icon: const Icon(Icons.edit_outlined),
+              ),
           ],
           bottom: _busy
               ? const PreferredSize(
@@ -332,13 +338,17 @@ class _FamilyScreenState extends State<FamilyScreen> {
                       UpdateProgress(done: done, total: m?.length ?? widget.house.members, compact: true),
                       const SizedBox(height: 12),
                       FilledButton.icon(
-                        onPressed: m == null || m.isEmpty ? null : () => _openVoter(firstOpen < 0 ? 0 : firstOpen),
+                        onPressed: m == null || m.isEmpty ? null : () => _openVoter(firstOpen < 0 || !_canChange ? 0 : firstOpen),
                         style: orgFilledButton,
                         icon: const Icon(Icons.how_to_reg_rounded),
-                        label: Text(firstOpen < 0 && m != null ? 'Review this family' : 'Update this family'),
+                        label: Text(!_canChange
+                            ? 'Open voters'
+                            : firstOpen < 0 && m != null
+                                ? 'Review this family'
+                                : 'Update this family'),
                       ),
                     ],
-                    if (!_checked) ...[
+                    if (!_checked && _canChange) ...[
                       const SizedBox(height: 8),
                       OutlinedButton.icon(
                         onPressed: _busy || m == null ? null : _markChecked,
@@ -383,7 +393,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
               ] else ...[
                 SmallHeading(
                   m == null ? 'On the roll' : 'On the roll (${m.length})',
-                  trailing: TextButton.icon(
+                  trailing: !_canChange ? null : TextButton.icon(
                     onPressed: _busy || m == null ? null : _addPeople,
                     icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
                     label: const Text('Add people'),
@@ -409,22 +419,23 @@ class _FamilyScreenState extends State<FamilyScreen> {
                       child: Stack(
                         children: [
                           VoterTile(voter: m[i], onTap: () => _openVoter(i)),
-                          Positioned(
-                            right: 0,
-                            bottom: 0,
-                            child: IconButton(
-                              tooltip: tr('Move or split'),
-                              visualDensity: VisualDensity.compact,
-                              onPressed: _busy ? null : () => _memberActions(m[i]),
-                              icon: const Icon(Icons.more_horiz_rounded, color: OrgColors.muted),
+                          if (_canChange)
+                            Positioned(
+                              right: 0,
+                              bottom: 0,
+                              child: IconButton(
+                                tooltip: tr('Move or split'),
+                                visualDensity: VisualDensity.compact,
+                                onPressed: _busy ? null : () => _memberActions(m[i]),
+                                icon: const Icon(Icons.more_horiz_rounded, color: OrgColors.muted),
+                              ),
                             ),
-                          ),
                         ],
                       ),
                     ),
                 SmallHeading(
                   _others.isEmpty ? 'Not on the roll' : 'Not on the roll (${_others.length})',
-                  trailing: TextButton.icon(
+                  trailing: !_canChange ? null : TextButton.icon(
                     onPressed: _busy || m == null ? null : _editOther,
                     icon: const Icon(Icons.add_rounded, size: 19),
                     label: const Text('Add'),
@@ -440,14 +451,16 @@ class _FamilyScreenState extends State<FamilyScreen> {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: FamilyPersonTile(
                         person: p,
-                        onTap: () => _editOther(p),
-                        onAnswer: _busy ? null : (same) => _answer(p, same),
+                        onTap: _canChange ? () => _editOther(p) : null,
+                        onAnswer: _busy || !_canChange ? null : (same) => _answer(p, same),
                       ),
                     ),
               ],
               if (!_showTree) const SizedBox(height: 4),
               if (!_showTree)
-                GeoNote(_checked
+                GeoNote(!_canChange
+                  ? 'You can look, not change. The branch or local secretary, or a voter admin, looks after the families.'
+                  : _checked
                   ? 'Grouped by our side. It stays like this when a newer roll is loaded.'
                   : 'Guessed from the house number and name on the roll. Add or move people with ⋯ and "Add people"; '
                       'any change marks the family as checked.'),

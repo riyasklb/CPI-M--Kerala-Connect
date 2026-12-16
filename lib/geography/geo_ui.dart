@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../home/party_style.dart';
 import '../l10n/l10n.dart';
 import '../organisation/org_ui.dart';
 import 'geo_models.dart';
@@ -46,7 +47,7 @@ class GeoPage extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: OrgColors.background,
         surfaceTintColor: Colors.transparent,
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 21)),
       ),
       floatingActionButton: action,
       body: ListView(

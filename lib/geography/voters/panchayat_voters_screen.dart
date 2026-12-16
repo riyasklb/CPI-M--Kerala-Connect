@@ -4,24 +4,26 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../../access/access_hub_screen.dart';
+import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../../organisation/widgets/org_visuals.dart' show FadeSlideIn;
 import '../geo_repository.dart';
-import '../geo_ui.dart';
 import 'branch_data.dart';
 import 'branch_links_screen.dart';
 import 'roll_upload_screen.dart';
-import 'roll_checks.dart';
+import 'roll_checks.dart' show CheckPills, VoterChecks;
 import 'voter_data.dart';
 import 'voter_list_screen.dart';
+import 'voter_tools.dart';
 import 'voter_widgets.dart';
+import 'voters_ui.dart';
 
 /// One panchayat's voters, for the person who looks after it.
 ///
-/// Red header with the panchayat's numbers and a search bar; then how far
-/// house visits have got, where people stand, one-tap work lists, the
-/// booths, and one "Add voters" button.
+/// Find a voter; the red card with the numbers and "Start visiting"; where
+/// people stand; the booths (or the branches); ready-made lists; and a tile
+/// for each other job.
 ///
 /// Booth = Election Commission polling booth (Assembly roll, where the voter
 /// lists come from). The same voters can be seen by party branch, once their
@@ -45,6 +47,10 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
   bool _failed = false;
   _View _view = _View.booths;
   String _query = '';
+
+  /// A long list starts with the first few booths.
+  bool _allBooths = false;
+  static const _firstBooths = 6;
 
   /// The signed-in person can give access here (State office, or a
   /// coordinator whose area contains this panchayat).
@@ -113,103 +119,147 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
     final t = OverviewTotals(booths ?? const []);
     var step = 0;
     Widget reveal(Widget child) => FadeSlideIn(index: step++, child: child);
+    final id = widget.localBodyId;
+    final repo = GeoRepository.instance;
+    final lb = repo.localBody(id);
+    final electoral = repo.isElectoralAdmin && _slices.isNotEmpty;
+    final canLink = id != null && _slices.any((s) => s.canLink);
+    final linked = _slices.fold(0, (a, s) => s.branchId == null ? a : a + s.voters);
+    final acs = id == null
+        ? (booths ?? const <BoothOverview>[]).map((b) => '${b.acNumber} ${b.acName}').toSet().join(', ')
+        : repo.constituenciesOf(id).map((a) => '${a.number} ${a.name}').join(', ');
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: OrgColors.background,
+        backgroundColor: Pal.page,
+        appBar: AppBar(
+          backgroundColor: Pal.page,
+          surfaceTintColor: Colors.transparent,
+          title: Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 21)),
+          actions: [
+            if (id != null && _canManage)
+              IconButton(
+                tooltip: tr('Access'),
+                onPressed: () => AccessService.open(context, place: AccessPlace.localBody(id, widget.name)),
+                icon: const Icon(Icons.key_rounded, color: Pal.red),
+              ),
+          ],
+        ),
         body: RefreshIndicator(
-          color: OrgColors.brandRed,
+          color: Pal.red,
           onRefresh: _load,
           child: ListView(
-            padding: EdgeInsets.only(bottom: 40 + MediaQuery.paddingOf(context).bottom),
-            children: [
-              _Hero(
-                name: widget.name,
-                localBodyId: widget.localBodyId,
-                canManage: _canManage,
-                booths: booths,
-                t: booths == null ? null : t,
-                onSearch: booths == null || booths.isEmpty || _allScope == null ? null : () => _openAll(),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (booths == null && !_failed)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 60),
-                        child: SkeletonList(),
-                      )
-                    else if (booths == null)
-                      OrgCard(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 40 + MediaQuery.paddingOf(context).bottom),
+            children: booths == null
+                ? [
+                    if (_failed)
+                      PaperCard(
                         onTap: _load,
                         child: const EmptyHint(
                             icon: Icons.cloud_off_rounded, message: 'Could not load voters. Tap to try again.'),
                       )
-                    else if (booths.isEmpty)
-                      reveal(_NoListsYet(onAdd: () => _push(const RollUploadScreen())))
-                    else ...[
-                      reveal(_VisitsCard(
-                        t: t,
-                        onStart: _allScope == null
-                            ? null
-                            : () => _openAll(
-                                  filter: const VoterFilter(updated: false),
-                                  title: 'Not visited · ${widget.name}',
-                                ),
-                      )),
-                      const SizedBox(height: 12),
-                      reveal(_StandCard(t: t)),
-                      if (_allScope != null) ...[
-                        const SizedBox(height: 22),
-                        reveal(const OrgSectionTitle('Work lists')),
-                        const SizedBox(height: 4),
-                        reveal(const GeoNote('Tap one to open those voters across the whole panchayat.')),
-                        const SizedBox(height: 8),
-                        reveal(_WorkLists(
-                          t: t,
-                          onOpen: (w) => _openAll(filter: w.filter, title: '${tr(w.title)} · ${widget.name}'),
+                    else
+                      const SkeletonList(),
+                  ]
+                : booths.isEmpty
+                    ? [reveal(_NoListsYet(onAdd: () => _push(const RollUploadScreen())))]
+                    : [
+                        if (_allScope != null) ...[
+                          reveal(VotersSearch(hint: 'Name, house, voter ID or phone', onTap: _openAll)),
+                          const SizedBox(height: 14),
+                        ],
+                        reveal(VotersHero(
+                          eyebrow: lb?.bodyType ?? 'Booths not yet in a panchayat',
+                          name: acs.isEmpty
+                              ? widget.name
+                              : acs.contains(', ')
+                                  ? '${acs.split(', ').length} constituencies'
+                                  : '$acs constituency',
+                          stats: [
+                            (voterNum(t.total), 'Voters'),
+                            (voterNum(t.households), 'Families'),
+                            ('${t.booths}', t.booths == 1 ? 'Booth' : 'Booths'),
+                          ],
+                          // An electoral admin's work is linking houses, not visits.
+                          visited: electoral ? linked : t.updated,
+                          total: t.total,
+                          progress: electoral ? '${voterNum(linked)} of ${voterNum(t.total)} voters have a branch' : null,
+                          button: electoral && canLink
+                              ? 'Link houses to branches'
+                              : _allScope == null || t.updated >= t.total || !repo.canUpdateVoters
+                                  ? null
+                                  : 'Start visiting',
+                          onButton: electoral && canLink
+                              ? () => _push(BranchLinksScreen(localBodyId: id, name: widget.name))
+                              : () => _openAll(
+                                    filter: const VoterFilter(updated: false),
+                                    title: 'Not visited · ${widget.name}',
+                                  ),
                         )),
-                        if (widget.localBodyId != null) ...[
-                          const SizedBox(height: 10),
-                          reveal(RollChecks(
-                            localBodyId: widget.localBodyId,
-                            parts: {for (final b in booths) b.partId},
-                            name: widget.name,
-                            onOpen: _push,
+                        const SizedBox(height: 14),
+                        reveal(_StandCard(t: t)),
+                        const SizedBox(height: 24),
+                        if (_slices.isEmpty) ...[
+                          reveal(const StarTitle('Booths')),
+                          const SizedBox(height: 12),
+                        ] else ...[
+                          VotersSwitch(
+                            labels: const [
+                              (Icons.how_to_vote_rounded, 'By booth'),
+                              (Icons.account_tree_rounded, 'By branch'),
+                            ],
+                            selected: _view.index,
+                            onChanged: (i) => setState(() {
+                              _view = _View.values[i];
+                              _query = '';
+                            }),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        if (_view == _View.branches && _slices.isNotEmpty)
+                          ..._branchList(reveal)
+                        else
+                          ..._boothList(booths, reveal),
+                        if (_allScope != null && _WorkList.all.any((w) => w.count(t) > 0)) ...[
+                          const SizedBox(height: 14),
+                          reveal(const StarTitle('Lists')),
+                          const SizedBox(height: 12),
+                          reveal(_WorkLists(
+                            t: t,
+                            onOpen: (w) => _openAll(filter: w.filter, title: '${tr(w.title)} · ${widget.name}'),
                           )),
                         ],
+                        const SizedBox(height: 24),
+                        reveal(const StarTitle('More')),
+                        const SizedBox(height: 12),
+                        reveal(TileGrid(children: [
+                          if (id != null)
+                            CheckRollTile(
+                              parts: {for (final b in booths) b.partId},
+                              onTap: () => _push(CheckRollScreen(
+                                localBodyId: id,
+                                parts: {for (final b in booths) b.partId},
+                                name: widget.name,
+                              )),
+                            ),
+                          if (canLink && !electoral)
+                            ModuleTile(
+                              icon: Icons.link_rounded,
+                              color: Pal.study,
+                              title: 'Link houses',
+                              subtitle: 'Which house is in which branch',
+                              onTap: () => _push(BranchLinksScreen(localBodyId: id, name: widget.name)),
+                            ),
+                          ModuleTile(
+                            icon: Icons.upload_file_rounded,
+                            color: Pal.red,
+                            title: 'Add voters',
+                            subtitle: 'Upload roll PDFs',
+                            onTap: () => _push(const RollUploadScreen()),
+                          ),
+                        ])),
                       ],
-                      const SizedBox(height: 22),
-                      reveal(OrgSectionTitle(
-                        _view == _View.branches ? 'Branches' : 'Booths',
-                        trailing: Text(
-                          _view == _View.branches
-                              ? '${BranchTotals.of(_slices).where((b) => b.branchId != null).length}'
-                              : '${booths.length}',
-                          style: const TextStyle(color: OrgColors.muted, fontSize: 14, fontWeight: FontWeight.w800),
-                        ),
-                      )),
-                      const SizedBox(height: 10),
-                      if (_slices.isNotEmpty) ...[
-                        _Switch(
-                          view: _view,
-                          onChanged: (v) => setState(() {
-                            _view = v;
-                            _query = '';
-                          }),
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-                      if (_view == _View.branches && _slices.isNotEmpty) ..._branchList(reveal) else ..._boothList(booths, reveal),
-                      const SizedBox(height: 18),
-                      reveal(_AddVotersCard(onTap: () => _push(const RollUploadScreen()))),
-                    ],
-                  ],
-                ),
-              ),
-            ],
           ),
         ),
       ),
@@ -229,16 +279,24 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
     final shown = booths
         .where((b) => q.isEmpty || '${b.partNumber}' == q || (b.stationName ?? '').toLowerCase().contains(q))
         .toList();
+    final long = booths.length > 8;
+    final cut = long && q.isEmpty && !_allBooths;
     return [
-      if (booths.length > 8) _search('Find a booth by number or school'),
+      if (long) _search('Find a booth by number or school'),
       if (shown.isEmpty)
         const EmptyHint(icon: Icons.search_off_rounded, message: 'No booths match.')
       else
-        for (final b in shown)
+        for (final b in cut ? shown.take(_firstBooths) : shown)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: reveal(_BoothCard(booth: b, onTap: () => _openBooth(b))),
           ),
+      if (cut)
+        OutlinedButton(
+          onPressed: () => setState(() => _allBooths = true),
+          style: orgOutlinedButton,
+          child: Text('Show all ${booths.length} booths'),
+        ),
     ];
   }
 
@@ -247,9 +305,9 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
     final linked = branches.where((b) => b.branchId != null).toList();
     final canLink = _slices.any((s) => s.canLink);
     return [
-      if (canLink) ...[
+      if (canLink && linked.isEmpty) ...[
         reveal(LinkHousesCard(
-          started: linked.isNotEmpty,
+          started: false,
           onTap: () => _push(BranchLinksScreen(localBodyId: widget.localBodyId!, name: widget.name)),
         )),
         const SizedBox(height: 10),
@@ -263,175 +321,6 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
             child: reveal(BranchVotersCard(branch: b, onTap: () => _openBranch(b))),
           ),
     ];
-  }
-}
-
-// ------------------------------------------------------------------ header
-
-class _Hero extends StatelessWidget {
-  const _Hero({
-    required this.name,
-    required this.localBodyId,
-    required this.canManage,
-    required this.booths,
-    required this.t,
-    required this.onSearch,
-  });
-
-  final String name;
-  final String? localBodyId;
-  final bool canManage;
-  final List<BoothOverview>? booths;
-  final OverviewTotals? t;
-  final VoidCallback? onSearch;
-
-  @override
-  Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top;
-    final repo = GeoRepository.instance;
-    final lb = repo.localBody(localBodyId);
-    final acs = localBodyId == null
-        ? (booths ?? const []).map((b) => '${b.acNumber} ${b.acName}').toSet().join(', ')
-        : repo.constituenciesOf(localBodyId!).map((a) => '${a.number} ${a.name}').join(', ');
-    final t = this.t;
-    Widget stat(String value, String label) => Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(value, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
-              Text(label, style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 11.5)),
-            ],
-          ),
-        );
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: OrgColors.header,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
-      ),
-      padding: EdgeInsets.fromLTRB(8, top + 4, 16, 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              IconButton(
-                tooltip: tr('Back'),
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
-              ),
-              const Spacer(),
-              if (localBodyId != null && canManage)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Material(
-                    color: Colors.white.withValues(alpha: 0.14),
-                    shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.3))),
-                    child: InkWell(
-                      customBorder: const StadiumBorder(),
-                      onTap: () => AccessService.open(context, place: AccessPlace.localBody(localBodyId!, name)),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.admin_panel_settings_outlined, color: Colors.white, size: 15),
-                            SizedBox(width: 4),
-                            Text('Access',
-                                style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              if (lb != null || acs.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.location_on_outlined, color: Colors.white, size: 14),
-                      const SizedBox(width: 4),
-                      Text(
-                        acs.isEmpty ? lb!.bodyType : '$acs constituency',
-                        style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 0, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Flexible(
-                      child: Text(name,
-                          style: const TextStyle(
-                              color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900, height: 1.05)),
-                    ),
-                    if (lb?.nameMl != null) ...[
-                      const SizedBox(width: 10),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 3),
-                        child: Text(lb!.nameMl!,
-                            style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 15)),
-                      ),
-                    ],
-                  ],
-                ),
-                Text(
-                  lb?.bodyType ?? 'Booths not yet in a panchayat',
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 13),
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    stat(t == null ? '–' : voterNum(t.total), 'Voters'),
-                    stat(t == null ? '–' : voterNum(t.households), 'Families'),
-                    stat(t == null ? '–' : '${t.booths}', 'Booths'),
-                  ],
-                ),
-                if (onSearch != null) ...[
-                  const SizedBox(height: 16),
-                  Material(
-                    color: Colors.white,
-                    shape: const StadiumBorder(),
-                    child: InkWell(
-                      customBorder: const StadiumBorder(),
-                      onTap: onSearch,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.search_rounded, color: OrgColors.brandRed),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text('Find a voter in $name',
-                                  style: const TextStyle(color: OrgColors.muted, fontSize: 14)),
-                            ),
-                            const Icon(Icons.tune_rounded, color: OrgColors.muted, size: 20),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 
@@ -484,67 +373,6 @@ class VoterRing extends StatelessWidget {
   }
 }
 
-/// How far house visits have got, and the button to carry on.
-class _VisitsCard extends StatelessWidget {
-  const _VisitsCard({required this.t, required this.onStart});
-
-  final OverviewTotals t;
-  final VoidCallback? onStart;
-
-  @override
-  Widget build(BuildContext context) {
-    final left = t.total - t.updated;
-    final pct = voterPct(t.updated, t.total);
-    return OrgCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              VoterRing(value: t.total == 0 ? 0 : t.updated / t.total, label: '$pct%', caption: tr('visited')),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('House visits',
-                        style: TextStyle(color: OrgColors.text, fontSize: 16, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 4),
-                    Text('${voterNum(t.updated)} of ${voterNum(t.total)} voters updated',
-                        style: const TextStyle(color: OrgColors.text, fontSize: 13)),
-                    const SizedBox(height: 2),
-                    Text(
-                      left == 0 ? 'Every voter is updated.' : '${voterNum(left)} still to visit',
-                      style: TextStyle(
-                        color: left == 0 ? OrgColors.success : OrgColors.brandRed,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (t.lastUpdate != null)
-                      Text('Last update ${tr(voterDay(t.lastUpdate!))}',
-                          style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (left > 0 && onStart != null) ...[
-            const SizedBox(height: 14),
-            FilledButton.icon(
-              onPressed: onStart,
-              style: orgFilledButton,
-              icon: const Icon(Icons.door_front_door_rounded),
-              label: const Text('Start visiting'),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 /// With us / undecided / against, among the voters marked so far.
 class _StandCard extends StatelessWidget {
   const _StandCard({required this.t});
@@ -561,7 +389,7 @@ class _StandCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(voterNum(n), style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.w900, height: 1.1)),
-              Text(label, style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
+              Text(label, style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
             ],
           ),
         );
@@ -572,10 +400,7 @@ class _StandCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Expanded(
-                child: Text('Where people stand',
-                    style: TextStyle(color: OrgColors.text, fontSize: 16, fontWeight: FontWeight.w800)),
-              ),
+              Expanded(child: Text('Where people stand', style: Pal.serif(size: 18))),
               Text('${voterNum(marked)} marked',
                   style: const TextStyle(color: OrgColors.muted, fontSize: 12, fontWeight: FontWeight.w600)),
             ],
@@ -619,7 +444,7 @@ class _StandCard extends StatelessWidget {
 
 /// A list of voters to work on, with its count.
 class _WorkList {
-  const _WorkList(this.icon, this.title, this.color, this.filter, this.count, {this.always = false});
+  const _WorkList(this.icon, this.title, this.color, this.filter, this.count);
 
   final IconData icon;
   final String title;
@@ -627,19 +452,9 @@ class _WorkList {
   final VoterFilter filter;
   final int Function(OverviewTotals) count;
 
-  /// Shown even at zero.
-  final bool always;
-
   static final all = <_WorkList>[
-    _WorkList(Icons.door_front_door_outlined, 'Not visited', OrgColors.brandRed,
-        const VoterFilter(updated: false), (t) => t.total - t.updated,
-        always: true),
     _WorkList(Icons.help_outline_rounded, 'Undecided', VoterLeaning.undecided.color,
-        const VoterFilter(leaning: 'undecided'), (t) => t.leanings[VoterLeaning.undecided] ?? 0,
-        always: true),
-    _WorkList(Icons.favorite_rounded, 'Supporters', VoterLeaning.supporter.color,
-        const VoterFilter(leaning: 'supporter'), (t) => t.leanings[VoterLeaning.supporter] ?? 0,
-        always: true),
+        const VoterFilter(leaning: 'undecided'), (t) => t.leanings[VoterLeaning.undecided] ?? 0),
     _WorkList(VoterNeed.followUp.icon, 'Visit again', OrgColors.brandRed, const VoterFilter(need: 'follow_up'),
         (t) => t.needs[VoterNeed.followUp] ?? 0),
     _WorkList(VoterNeed.transport.icon, 'Transport', OrgColors.info, const VoterFilter(need: 'transport'),
@@ -649,8 +464,7 @@ class _WorkList {
     _WorkList(Icons.flight_takeoff_rounded, 'Abroad', OrgColors.warning, const VoterFilter(status: 'abroad'),
         (t) => t.statuses[VoterStatus.abroad] ?? 0),
     _WorkList(Icons.person_add_alt_rounded, 'Age 18–21', const Color(0xFF6A4BB5),
-        const VoterFilter(ageMax: 21), (t) => t.firstTime,
-        always: true),
+        const VoterFilter(ageMax: 21), (t) => t.firstTime),
   ];
 }
 
@@ -664,7 +478,7 @@ class _WorkLists extends StatelessWidget {
   Widget build(BuildContext context) {
     final lists = [
       for (final w in _WorkList.all)
-        if (w.always || w.count(t) > 0) w,
+        if (w.count(t) > 0) w,
     ];
     return LayoutBuilder(
       builder: (context, c) {
@@ -921,60 +735,6 @@ class BranchVotersCard extends StatelessWidget {
   }
 }
 
-/// By booth | By branch: the same voters, two ways.
-class _Switch extends StatelessWidget {
-  const _Switch({required this.view, required this.onChanged});
-
-  final _View view;
-  final ValueChanged<_View> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget tab(_View v, IconData icon, String label) {
-      final on = v == view;
-      return Expanded(
-        child: Material(
-          color: on ? OrgColors.brandRed : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () => onChanged(v),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, size: 18, color: on ? Colors.white : OrgColors.muted),
-                  const SizedBox(width: 6),
-                  Text(label,
-                      style: TextStyle(
-                          color: on ? Colors.white : OrgColors.text, fontSize: 14, fontWeight: FontWeight.w800)),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: OrgColors.cardTop,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: OrgColors.line),
-      ),
-      child: Row(
-        children: [
-          tab(_View.booths, Icons.how_to_vote_rounded, 'By booth'),
-          const SizedBox(width: 4),
-          tab(_View.branches, Icons.account_tree_rounded, 'By branch'),
-        ],
-      ),
-    );
-  }
-}
-
 /// Nothing loaded here yet: one clear next step.
 class _NoListsYet extends StatelessWidget {
   const _NoListsYet({required this.onAdd});
@@ -1009,47 +769,6 @@ class _NoListsYet extends StatelessWidget {
             icon: const Icon(Icons.upload_file_rounded),
             label: const Text('Add voters'),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The one way to add or refresh voter lists.
-class _AddVotersCard extends StatelessWidget {
-  const _AddVotersCard({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return OrgCard(
-      onTap: onTap,
-      borderColor: OrgColors.brandRed.withValues(alpha: 0.35),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: OrgColors.brandRed.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(Icons.upload_file_rounded, color: OrgColors.brandRed),
-          ),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Add voters',
-                    style: TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800)),
-                Text('Upload roll PDFs. New booths appear here once loaded.',
-                    style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
-              ],
-            ),
-          ),
-          const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
         ],
       ),
     );

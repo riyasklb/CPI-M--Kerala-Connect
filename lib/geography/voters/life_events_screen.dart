@@ -13,6 +13,7 @@ import 'family_screens.dart' show openFamilyById;
 // days, people turning 18 in the next 30, and deaths of the last 14. The
 // branch secretary and the branch's voter admins also get a notification
 // (a death at once, the rest at 8 in the morning), with no names in it.
+// Nobody above the local committee sees these: GeoRepository.seesFamilyEvents.
 
 enum LifeEventKind {
   birthday('birthday', 'Birthday', Icons.cake_rounded, Color(0xFFB7832F)),

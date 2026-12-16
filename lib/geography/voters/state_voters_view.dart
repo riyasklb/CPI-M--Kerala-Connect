@@ -1,26 +1,29 @@
 import 'dart:async';
 
-import 'package:cpim_digital_connect/geography/geo_ui.dart';
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart';
 
 import '../../app_features.dart';
+import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../../organisation/widgets/org_visuals.dart' show FadeSlideIn;
-import '../../organisation/widgets/page_header.dart';
-import '../geo_repository.dart';
-import '../screens/geography_home_screen.dart';
+import '../geo_ui.dart';
+import 'committee_tree.dart';
 import 'sample_overview.dart';
-import 'roll_checks.dart';
+import 'roll_checks.dart' show CheckPills, VoterChecks;
 import 'voter_data.dart';
 import 'voter_field_map.dart';
 import 'voter_overview_screen.dart';
+import 'voter_tools.dart';
 import 'voter_widgets.dart';
+import 'voters_ui.dart';
 
-/// The Voters tab for the State Committee: Kerala first, in plain
-/// sentences, then districts and the constituencies to watch. No booths or
-/// single voters here; every row opens the overview one level down, where
-/// the secretary can keep going to a booth if needed.
+/// The Voters tab for the State Committee, in the same order as everyone's:
+/// go to a place, the red card with Kerala's numbers, then where: by place
+/// (plain sentences, the map, the districts) or by committee (the tree), and
+/// one tile for each other job. Every row opens the overview one level down,
+/// where the secretary can keep going to a booth if needed.
 class StateVotersView extends StatefulWidget {
   const StateVotersView({super.key});
 
@@ -51,7 +54,7 @@ class _Agg {
 }
 
 enum _DistrictSort {
-  fieldWork('Field work'),
+  fieldWork('House visits'),
   withUs('With us'),
   voters('Voters');
 
@@ -62,7 +65,7 @@ enum _DistrictSort {
 enum _Watch {
   close('Close fights'),
   behind('Behind'),
-  slow('Slow field work');
+  slow('Fewest visits');
 
   const _Watch(this.label);
   final String label;
@@ -72,15 +75,16 @@ class _StateVotersViewState extends State<StateVotersView> {
   List<BoothOverview>? _booths;
   List<WorkerBooth> _workers = const [];
   bool _failed = false;
+
+  /// Goes up with every load, so the committee tree loads again too.
+  int _loads = 0;
+
+  /// Where: the committee tree instead of the map and districts.
+  bool _committees = false;
   List<_Agg> _districts = const [];
   List<_Agg> _acs = const [];
   _DistrictSort _dSort = _DistrictSort.fieldWork;
   _Watch _watch = _Watch.close;
-
-  int get _waiting {
-    final geo = GeoRepository.instance;
-    return 0; // Verification is switched off for now.
-  }
 
   @override
   void initState() {
@@ -104,6 +108,7 @@ class _StateVotersViewState extends State<StateVotersView> {
       final booths = demo?.booths ?? real;
       setState(() {
         _booths = booths;
+        _loads++;
         _workers = [...?demo?.workers, ...realWorkers];
         _districts = _group(booths, district: true);
         _acs = _group(booths, district: false);
@@ -150,127 +155,146 @@ class _StateVotersViewState extends State<StateVotersView> {
     }
   }
 
+  /// A page for one tile, made of the parts below.
+  void _page(String title, List<Widget> Function(StateSetter set) children) =>
+      _push(StatefulBuilder(builder: (context, set) => GeoPage(title: title, children: children(set))));
+
   @override
   Widget build(BuildContext context) {
     final booths = _booths;
     final t = OverviewTotals(booths ?? const []);
     var step = 0;
     Widget reveal(Widget child) => FadeSlideIn(index: step++, child: child);
-    return RefreshIndicator(
-      color: OrgColors.brandRed,
-      onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.only(bottom: 130),
-        children: [
-          OrgPageHeader(
-            title: 'Voters',
-            subtitle: 'Kerala · State overview',
-            icon: Icons.how_to_vote_rounded,
-            bottom: _StateHeader(t: booths == null ? null : t, constituencies: _acs.length, onGo: _goTo),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: RedWavePage(
+        child: RefreshIndicator(
+          color: Pal.red,
+          edgeOffset: MediaQuery.paddingOf(context).top,
+          onRefresh: _load,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: 130),
+            children: [
+              const LightHeader(title: 'Voters', subtitle: 'House visits and the voter roll', color: Pal.voters),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: booths == null
+                    ? (_failed
+                        ? PaperCard(
+                            onTap: _load,
+                            child: const EmptyHint(
+                              icon: Icons.cloud_off_rounded,
+                              message: 'Could not load voters. Tap to try again.',
+                            ),
+                          )
+                        : const SkeletonList())
+                    : _content(t, reveal),
+              ),
+            ],
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-            child: booths == null
-                ? (_failed
-                    ? OrgCard(
-                        onTap: _load,
-                        child: const EmptyHint(
-                          icon: Icons.cloud_off_rounded,
-                          message: 'Could not load voters. Tap to try again.',
-                        ),
-                      )
-                    : const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 40),
-                        child: SkeletonList(),
-                      ))
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      reveal(const OrgSectionTitle('At a glance')),
-                      const SizedBox(height: 10),
-                      reveal(_Insights(t: t, districts: _districts, acs: _acs, onDistrict: _openDistrict)),
-                      const SizedBox(height: 22),
-                      reveal(const OrgSectionTitle('Check the roll')),
-                      const SizedBox(height: 10),
-                      reveal(RollChecks(localBodyId: null, name: tr('Kerala'), onOpen: _push)),
-                      const SizedBox(height: 22),
-                      reveal(VoterFieldMap(
-                        districts: {for (final d in _districts) fieldMapKey(d.first.districtName): d.t},
-                        names: {for (final d in _districts) fieldMapKey(d.first.districtName): d.name},
-                        onOpen: (key) => _push(VoterOverviewScreen(startDistrict: key)),
-                      )),
-                      const SizedBox(height: 24),
-                      reveal(const OrgSectionTitle('Districts')),
-                      const SizedBox(height: 8),
-                      reveal(_Chips<_DistrictSort>(
-                        values: _DistrictSort.values,
-                        selected: _dSort,
-                        label: (s) => s.label,
-                        onSelect: (s) => setState(() => _dSort = s),
-                      )),
-                      const SizedBox(height: 10),
-                      reveal(_DistrictList(
-                        districts: _sortedDistricts(),
-                        sort: _dSort,
-                        onTap: _openDistrict,
-                      )),
-                      const SizedBox(height: 24),
-                      reveal(const OrgSectionTitle('Constituencies to watch')),
-                      const SizedBox(height: 8),
-                      reveal(_Chips<_Watch>(
-                        values: _Watch.values,
-                        selected: _watch,
-                        label: (s) => s.label,
-                        onSelect: (s) => setState(() => _watch = s),
-                      )),
-                      const SizedBox(height: 10),
-                      reveal(_WatchList(acs: _watched(), watch: _watch, onTap: _openAc)),
-                      const SizedBox(height: 24),
-                      reveal(const OrgSectionTitle('Polling-day needs')),
-                      const SizedBox(height: 10),
-                      reveal(_Needs(t: t, onTap: () => _push(const VoterOverviewScreen()))),
-                      const SizedBox(height: 24),
-                      reveal(const OrgSectionTitle('Field teams this week')),
-                      const SizedBox(height: 10),
-                      reveal(_Teams(districts: _districts, workers: _workers, onTap: _openDistrict)),
-                      const SizedBox(height: 22),
-                      reveal(FilledButton.icon(
-                        onPressed: () => _push(const VoterOverviewScreen()),
-                        icon: const Icon(Icons.travel_explore_rounded),
-                        label: const Text('Explore: district › constituency › booth'),
-                        style: orgFilledButton,
-                      )),
-                      if (_waiting > 0) ...[
-                        const SizedBox(height: 10),
-                        OrgCard(
-                          onTap: () => _push(const GeographyHomeScreen(asPage: true)),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.map_rounded, color: OrgColors.warning),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text('Booths & wards: $_waiting waiting for your check',
-                                    style: const TextStyle(
-                                        color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w700)),
-                              ),
-                              const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
-                            ],
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 12),
-                      const GeoNote(
-                        'Leaning is only what workers saw or heard in person, never guessed from a name or '
-                        'community. Percentages of "with us" are of the voters marked so far.',
-                        icon: Icons.lock_outline_rounded,
-                      ),
-                    ],
-                  ),
-          ),
-        ],
+        ),
       ),
     );
   }
+
+  Widget _content(OverviewTotals t, Widget Function(Widget) reveal) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          reveal(VotersSearch(hint: 'Go to a district or constituency', onTap: _goTo)),
+          const SizedBox(height: 14),
+          reveal(VotersHero(
+            eyebrow: 'State Committee',
+            name: 'Kerala',
+            compact: true,
+            stats: [
+              (voterCompact(t.total), 'Voters'),
+              ('${_acs.length}', 'Constituencies'),
+              (t.assessed == 0 ? '–' : '${voterPct(t.withUs, t.assessed)}%', 'With us'),
+            ],
+            visited: t.updated,
+            total: t.total,
+          )),
+          const SizedBox(height: 22),
+          reveal(VotersSwitch(
+            labels: const [(Icons.place_rounded, 'By place'), (Icons.account_tree_rounded, 'By committee')],
+            selected: _committees ? 1 : 0,
+            onChanged: (i) => setState(() => _committees = i == 1),
+          )),
+          const SizedBox(height: 12),
+          if (_committees)
+            reveal(CommitteeTree(reload: _loads))
+          else ...[
+            reveal(_Insights(t: t, districts: _districts, acs: _acs, onDistrict: _openDistrict)),
+            const SizedBox(height: 14),
+            reveal(VoterFieldMap(
+              districts: {for (final d in _districts) fieldMapKey(d.first.districtName): d.t},
+              names: {for (final d in _districts) fieldMapKey(d.first.districtName): d.name},
+              onOpen: (key) => _push(VoterOverviewScreen(startDistrict: key)),
+            )),
+            const SizedBox(height: 14),
+            reveal(_Chips<_DistrictSort>(
+              values: _DistrictSort.values,
+              selected: _dSort,
+              label: (s) => s.label,
+              onSelect: (s) => setState(() => _dSort = s),
+            )),
+            const SizedBox(height: 10),
+            reveal(_DistrictList(districts: _sortedDistricts(), sort: _dSort, onTap: _openDistrict)),
+          ],
+          const SizedBox(height: 24),
+          reveal(const StarTitle('More')),
+          const SizedBox(height: 12),
+          reveal(TileGrid(children: [
+            ModuleTile(
+              icon: Icons.balance_rounded,
+              color: Pal.red,
+              title: 'Close fights',
+              subtitle: 'Constituencies to watch',
+              onTap: () => _page(
+                'Constituencies to watch',
+                (set) => [
+                  _Chips<_Watch>(
+                    values: _Watch.values,
+                    selected: _watch,
+                    label: (s) => s.label,
+                    onSelect: (s) => set(() => _watch = s),
+                  ),
+                  const SizedBox(height: 10),
+                  _WatchList(acs: _watched(), watch: _watch, onTap: _openAc),
+                ],
+              ),
+            ),
+            ModuleTile(
+              icon: Icons.directions_car_rounded,
+              color: Pal.voters,
+              title: 'Polling day',
+              subtitle: 'Transport, home voting, abroad',
+              onTap: () => _page(
+                'Polling-day needs',
+                (_) => [_Needs(t: t, onTap: () => _push(const VoterOverviewScreen()))],
+              ),
+            ),
+            ModuleTile(
+              icon: Icons.groups_rounded,
+              color: Pal.gold,
+              title: 'Field teams',
+              subtitle: 'Who is working this week',
+              onTap: () => _page(
+                'Field teams this week',
+                (_) => [_Teams(districts: _districts, workers: _workers, onTap: _openDistrict)],
+              ),
+            ),
+            CheckRollTile(onTap: () => _push(CheckRollScreen(name: tr('Kerala')))),
+          ])),
+          const SizedBox(height: 16),
+          const GeoNote(
+            'Leaning is only what workers saw or heard in person, never guessed from a name or '
+            'community. Percentages of "with us" are of the voters marked so far.',
+            icon: Icons.lock_outline_rounded,
+          ),
+        ],
+      );
 
   List<_Agg> _sortedDistricts() {
     final l = [..._districts];
@@ -301,84 +325,6 @@ class _StateVotersViewState extends State<StateVotersView> {
   }
 }
 
-/// Header numbers and "Go to".
-class _StateHeader extends StatelessWidget {
-  const _StateHeader({required this.t, required this.constituencies, required this.onGo});
-
-  final OverviewTotals? t;
-  final int constituencies;
-  final VoidCallback onGo;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = this.t;
-    Widget stat(String value, String label) => Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(value,
-                    style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
-              ),
-              Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 11.5)),
-            ],
-          ),
-        );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            stat(t == null ? '–' : voterCompact(t.total), 'Voters'),
-            stat(t == null ? '–' : '$constituencies', 'Constituencies'),
-            stat(t == null ? '–' : '${voterPct(t.updated, t.total)}%', 'Updated'),
-            stat(t == null ? '–' : '${voterPct(t.withUs, t.assessed)}%', 'With us'),
-          ],
-        ),
-        if (t != null && t.total > 0) ...[
-          const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: t.updated / t.total,
-              minHeight: 5,
-              backgroundColor: Colors.white.withValues(alpha: 0.18),
-              color: const Color(0xFFFFD27A),
-            ),
-          ),
-        ],
-        const SizedBox(height: 14),
-        Material(
-          color: Colors.white,
-          shape: const StadiumBorder(),
-          child: InkWell(
-            customBorder: const StadiumBorder(),
-            onTap: onGo,
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                children: [
-                  Icon(Icons.place_rounded, color: OrgColors.brandRed),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Text('Go to a district or constituency',
-                        style: TextStyle(color: OrgColors.muted, fontSize: 14)),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 /// Plain sentences: what the State secretary should know today.
 class _Insights extends StatelessWidget {
   const _Insights({required this.t, required this.districts, required this.acs, required this.onDistrict});
@@ -406,7 +352,7 @@ class _Insights extends StatelessWidget {
       (
         Icons.directions_walk_rounded,
         t.updated * 2 >= t.total ? OrgColors.success : OrgColors.warning,
-        '${voterPct(t.updated, t.total)}% of voters reached',
+        '${voterPct(t.updated, t.total)}% of voters visited',
         '${voterCompact(t.total - t.updated)} not visited yet',
         null,
       ),
@@ -449,8 +395,8 @@ class _Insights extends StatelessWidget {
         (
           Icons.hourglass_bottom_rounded,
           OrgColors.warning,
-          'Slowest field work: ${slowest.name}',
-          '${(slowest.updatedRate * 100).round()}% updated',
+          'Fewest house visits: ${slowest.name}',
+          '${(slowest.updatedRate * 100).round()}% visited',
           slowest,
         ),
       if (acs.isNotEmpty)
@@ -458,7 +404,7 @@ class _Insights extends StatelessWidget {
           Icons.balance_rounded,
           OrgColors.info,
           '$close close fights, $behind behind',
-          'Constituencies within 5 points · see "Constituencies to watch"',
+          'Constituencies within 5 points · see "Close fights" below',
           null,
         ),
     ];
@@ -549,7 +495,7 @@ class _DistrictList extends StatelessWidget {
         children: [
           Text(
             switch (sort) {
-              _DistrictSort.fieldWork => 'Least field work first',
+              _DistrictSort.fieldWork => 'Least visited first',
               _DistrictSort.withUs => 'Weakest first',
               _DistrictSort.voters => 'Most voters first',
             },
@@ -569,7 +515,7 @@ class _DistrictList extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(d.name,
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style:
                                   const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
@@ -584,7 +530,7 @@ class _DistrictList extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('${(d.updatedRate * 100).round()}% updated',
+                          Text('${(d.updatedRate * 100).round()}% visited',
                               style: const TextStyle(color: OrgColors.text, fontSize: 12, fontWeight: FontWeight.w600)),
                           const SizedBox(height: 4),
                           ClipRRect(
@@ -645,7 +591,7 @@ class _WatchList extends StatelessWidget {
             switch (watch) {
               _Watch.close => 'Smallest gap between with us and against, among marked voters',
               _Watch.behind => 'Where more marked voters are against than with us',
-              _Watch.slow => 'Lowest share of voters updated',
+              _Watch.slow => 'Lowest share of voters visited',
             },
             style: const TextStyle(color: OrgColors.muted, fontSize: 12),
           ),
@@ -673,7 +619,7 @@ class _WatchList extends StatelessWidget {
                                   const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
                           Text(
                             '${a.sub} · ${voterCompact(a.undecided)} ${tr('undecided')} · '
-                            '${(a.updatedRate * 100).round()}% ${tr('updated')}',
+                            '${(a.updatedRate * 100).round()}% ${tr('visited')}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: OrgColors.muted, fontSize: 11.5),

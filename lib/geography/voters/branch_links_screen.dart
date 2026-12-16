@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
 import 'package:flutter/services.dart';
 
+import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../../organisation/widgets/skeleton.dart';
@@ -817,7 +818,7 @@ class _BranchHousesScreenState extends State<BranchHousesScreen> {
       appBar: AppBar(
         backgroundColor: OrgColors.background,
         surfaceTintColor: Colors.transparent,
-        title: Text('Booth ${widget.partNumber} houses', style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Text('Booth ${widget.partNumber} houses', style: Pal.serif(size: 21)),
         actions: [
           if (widget.canLink && _houses.isNotEmpty)
             TextButton(

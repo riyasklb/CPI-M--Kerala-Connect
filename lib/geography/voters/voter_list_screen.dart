@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart' hide Text;
 
+import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../geo_repository.dart';
@@ -70,7 +71,7 @@ class _VoterListScreenState extends State<VoterListScreen> {
         appBar: AppBar(
           backgroundColor: OrgColors.background,
           surfaceTintColor: Colors.transparent,
-          title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w800)),
+          title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 21)),
           bottom: isWard && s != null && s.total == 0
               ? null
               : TabBar(
@@ -269,19 +270,12 @@ class _VotersTabState extends State<_VotersTab> with AutomaticKeepAliveClientMix
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _FieldWorkCard(
-          summary: s,
-          leaning: VoterLeaning.parse(_filter.leaning),
-          need: VoterNeed.parse(_filter.need),
-          onLeaning: (l) => _setFilter(_filter.copyWith(leaning: _filter.leaning == l.db ? null : l.db)),
-          onNeed: (n) => _setFilter(_filter.copyWith(need: _filter.need == n.db ? null : n.db)),
-          onNotUpdated: () => _setFilter(_filter.copyWith(updated: _filter.updated == false ? null : false)),
-        ),
-        const SizedBox(height: 12),
         TextField(
           controller: _search,
           onChanged: (v) => _setFilter(_filter.copyWith(search: v), debounce: true),
-          decoration: orgInput('Search in English or Malayalam', hint: 'Name, house, voter ID, serial or phone', icon: Icons.search_rounded).copyWith(
+          decoration: orgInput('Search in English or Malayalam',
+                  hint: 'Name, house, voter ID, serial or phone', icon: Icons.search_rounded)
+              .copyWith(
             suffixIcon: _search.text.isEmpty
                 ? null
                 : IconButton(
@@ -295,7 +289,13 @@ class _VotersTabState extends State<_VotersTab> with AutomaticKeepAliveClientMix
           ),
         ),
         const SizedBox(height: 10),
-        _QuickFilters(filter: _filter, onChanged: _setFilter, onMore: _openFilters),
+        _QuickFilters(summary: s, filter: _filter, onChanged: _setFilter, onMore: _openFilters),
+        const SizedBox(height: 12),
+        _ProgressCard(
+          summary: s,
+          leaning: VoterLeaning.parse(_filter.leaning),
+          onLeaning: (l) => _setFilter(_filter.copyWith(leaning: _filter.leaning == l.db ? null : l.db)),
+        ),
         const SizedBox(height: 10),
         if (!_failed && !(_loading && _voters.isEmpty))
           Row(
@@ -339,7 +339,7 @@ class _VotersTabState extends State<_VotersTab> with AutomaticKeepAliveClientMix
       return EmptyHint(
         icon: Icons.person_search_rounded,
         message: _filter.updated == false && _filter.count == 1 && _filter.search.isEmpty
-            ? 'Everyone here is updated. Well done!'
+            ? 'Everyone here is visited. Well done!'
             : 'No voters match.',
       );
     }
@@ -354,108 +354,30 @@ class _VotersTabState extends State<_VotersTab> with AutomaticKeepAliveClientMix
   }
 }
 
-/// Our side's progress for this list: how many updated, how they lean,
-/// and who needs help. Every number is a shortcut to that list.
-class _FieldWorkCard extends StatelessWidget {
-  const _FieldWorkCard({
-    required this.summary,
-    required this.leaning,
-    required this.need,
-    required this.onLeaning,
-    required this.onNeed,
-    required this.onNotUpdated,
-  });
+/// How many are visited, and how they lean once somebody is marked. Tap a
+/// leaning to see only those voters.
+class _ProgressCard extends StatelessWidget {
+  const _ProgressCard({required this.summary, required this.leaning, required this.onLeaning});
 
   final VoterSummary summary;
   final VoterLeaning? leaning;
-  final VoterNeed? need;
   final ValueChanged<VoterLeaning> onLeaning;
-  final ValueChanged<VoterNeed> onNeed;
-  final VoidCallback onNotUpdated;
 
   @override
   Widget build(BuildContext context) {
     final s = summary;
-    final left = s.total - s.updated;
-    final away = s.statuses.entries.where((e) => e.value > 0).toList();
     return OrgCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            [
-              tr('${s.total} voters'),
-              tr('${s.men} men'),
-              tr('${s.women} women'),
-              if (s.thirdGender > 0) tr('${s.thirdGender} third gender'),
-              tr('${s.households} families'),
-            ].join(' · '),
-            style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
-          ),
-          const SizedBox(height: 12),
-          UpdateProgress(done: s.updated, total: s.total),
-          if (left > 0) ...[
-            const SizedBox(height: 8),
-            InkWell(
-              onTap: onNotUpdated,
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(
-                  children: [
-                    const Icon(Icons.pending_actions_rounded, size: 16, color: OrgColors.brandRed),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text('$left not updated yet. Show them',
-                          style: const TextStyle(color: OrgColors.brandRed, fontSize: 13, fontWeight: FontWeight.w700)),
-                    ),
-                    const Icon(Icons.chevron_right_rounded, size: 18, color: OrgColors.brandRed),
-                  ],
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              const Expanded(
-                child: Text('Political leaning',
-                    style: TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w800)),
-              ),
-              Text('${s.assessed} marked', style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          LeaningBar(counts: s.leanings, onTap: onLeaning, selected: leaning),
-          if (s.needs.values.any((n) => n > 0) || away.isNotEmpty) ...[
+          UpdateProgress(done: s.updated, total: s.total, compact: true),
+          if (s.assessed > 0) ...[
             const SizedBox(height: 14),
-            const Text('Needs and whereabouts',
-                style: TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w800)),
+            LeaningBar(counts: s.leanings, onTap: onLeaning, selected: leaning),
+          ] else if (GeoRepository.instance.canUpdateVoters) ...[
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final e in s.needs.entries)
-                  if (e.value > 0)
-                    _CountChip(
-                      icon: e.key.icon,
-                      text: e.key.label,
-                      count: e.value,
-                      color: e.key == VoterNeed.followUp ? OrgColors.brandRed : OrgColors.info,
-                      selected: need == e.key,
-                      onTap: () => onNeed(e.key),
-                    ),
-                for (final e in away)
-                  _CountChip(icon: e.key.icon, text: e.key.label, count: e.value, color: OrgColors.warning),
-              ],
-            ),
-          ],
-          if (s.updated == 0) ...[
-            const SizedBox(height: 10),
-            const GeoNote('Tap a voter to record what you learn on a house visit. '
-                'Use "Save & next" to go through a family quickly.',
-                icon: Icons.tips_and_updates_outlined),
+            const Text('Tap a voter to note what you learn on a house visit.',
+                style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
           ],
         ],
       ),
@@ -463,54 +385,12 @@ class _FieldWorkCard extends StatelessWidget {
   }
 }
 
-class _CountChip extends StatelessWidget {
-  const _CountChip({
-    required this.icon,
-    required this.text,
-    required this.count,
-    required this.color,
-    this.selected = false,
-    this.onTap,
-  });
-
-  final IconData icon;
-  final String text;
-  final int count;
-  final Color color;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(7, 4, 9, 4),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: selected ? 0.18 : 0.08),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: selected ? color : Colors.transparent),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 13, color: color),
-            const SizedBox(width: 4),
-            Text(text, style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w600)),
-            const SizedBox(width: 5),
-            Text('$count', style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w800)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// One row of the most-used filters, plus a "Filters" button for the rest.
+/// One row: "Filters" for everything, then the lists people ask for most,
+/// with how many are in each. An empty list has no chip.
 class _QuickFilters extends StatelessWidget {
-  const _QuickFilters({required this.filter, required this.onChanged, required this.onMore});
+  const _QuickFilters({required this.summary, required this.filter, required this.onChanged, required this.onMore});
 
+  final VoterSummary summary;
   final VoterFilter filter;
   final ValueChanged<VoterFilter> onChanged;
   final VoidCallback onMore;
@@ -518,54 +398,41 @@ class _QuickFilters extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final f = filter;
-    final chips = <Widget>[
-      SoftChip(
-        label: 'Not updated',
-        icon: Icons.pending_actions_rounded,
-        selected: f.updated == false,
-        onTap: () => onChanged(f.copyWith(updated: f.updated == false ? null : false)),
+    final s = summary;
+    final chips = <(String, IconData, int, bool, VoterFilter)>[
+      (
+        'Not visited',
+        Icons.door_front_door_outlined,
+        s.total - s.updated,
+        f.updated == false,
+        f.copyWith(updated: f.updated == false ? null : false),
       ),
-      SoftChip(
-        label: 'Supporters',
-        dot: VoterLeaning.supporter.color,
-        color: VoterLeaning.supporter.color,
-        selected: f.leaning == VoterLeaning.supporter.db,
-        onTap: () => onChanged(f.copyWith(leaning: f.leaning == VoterLeaning.supporter.db ? null : VoterLeaning.supporter.db)),
+      for (final n in [VoterNeed.followUp, VoterNeed.transport, VoterNeed.homeVote])
+        (n.label, n.icon, s.needs[n] ?? 0, f.need == n.db, f.copyWith(need: f.need == n.db ? null : n.db)),
+      (
+        VoterStatus.abroad.label,
+        VoterStatus.abroad.icon,
+        s.statuses[VoterStatus.abroad] ?? 0,
+        f.status == VoterStatus.abroad.db,
+        f.copyWith(status: f.status == VoterStatus.abroad.db ? null : VoterStatus.abroad.db),
       ),
-      SoftChip(
-        label: 'Undecided',
-        dot: VoterLeaning.undecided.color,
-        color: VoterLeaning.undecided.color,
-        selected: f.leaning == VoterLeaning.undecided.db,
-        onTap: () => onChanged(f.copyWith(leaning: f.leaning == VoterLeaning.undecided.db ? null : VoterLeaning.undecided.db)),
-      ),
-      SoftChip(
-        label: 'Visit again',
-        icon: VoterNeed.followUp.icon,
-        selected: f.need == VoterNeed.followUp.db,
-        onTap: () => onChanged(f.copyWith(need: f.need == VoterNeed.followUp.db ? null : VoterNeed.followUp.db)),
-      ),
-      SoftChip(
-        label: 'First-time 18–21',
-        icon: Icons.cake_outlined,
-        selected: f.ageMin == 18 && f.ageMax == 21,
-        onTap: () => onChanged(f.ageMin == 18 && f.ageMax == 21
+      (
+        'Age 18–21',
+        Icons.person_add_alt_rounded,
+        s.firstTime,
+        f.ageMin == 18 && f.ageMax == 21,
+        f.ageMin == 18 && f.ageMax == 21
             ? f.copyWith(ageMin: null, ageMax: null)
-            : f.copyWith(ageMin: 18, ageMax: 21)),
+            : f.copyWith(ageMin: 18, ageMax: 21),
       ),
-      SoftChip(
-        label: '60+',
-        icon: Icons.elderly_rounded,
-        selected: f.ageMin == 60 && f.ageMax == null,
-        onTap: () => onChanged(f.ageMin == 60 && f.ageMax == null
+      (
+        'Age 60+',
+        Icons.elderly_rounded,
+        s.seniors,
+        f.ageMin == 60 && f.ageMax == null,
+        f.ageMin == 60 && f.ageMax == null
             ? f.copyWith(ageMin: null, ageMax: null)
-            : f.copyWith(ageMin: 60, ageMax: null)),
-      ),
-      SoftChip(
-        label: 'Abroad',
-        icon: VoterStatus.abroad.icon,
-        selected: f.status == VoterStatus.abroad.db,
-        onTap: () => onChanged(f.copyWith(status: f.status == VoterStatus.abroad.db ? null : VoterStatus.abroad.db)),
+            : f.copyWith(ageMin: 60, ageMax: null),
       ),
     ];
     return SizedBox(
@@ -573,33 +440,24 @@ class _QuickFilters extends StatelessWidget {
       child: ListView(
         scrollDirection: Axis.horizontal,
         children: [
-          Material(
-            color: f.count > 0 ? OrgColors.text : OrgColors.cardTop,
-            shape: StadiumBorder(side: BorderSide(color: f.count > 0 ? OrgColors.text : OrgColors.line, width: 1.2)),
-            child: InkWell(
-              customBorder: const StadiumBorder(),
-              onTap: onMore,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.tune_rounded, size: 16, color: f.count > 0 ? Colors.white : OrgColors.text),
-                    const SizedBox(width: 5),
-                    Text(
-                      f.count > 0 ? 'Filters (${f.count})' : 'Filters',
-                      style: TextStyle(
-                        color: f.count > 0 ? Colors.white : OrgColors.text,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+          SoftChip(
+            label: f.count > 0 ? 'Filters (${f.count})' : 'Filters',
+            icon: Icons.tune_rounded,
+            color: OrgColors.text,
+            selected: f.count > 0,
+            onTap: onMore,
+          ),
+          for (final (label, icon, n, on, next) in chips)
+            if (n > 0 || on)
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: SoftChip(
+                  label: '${tr(label)} · ${voterNum(n)}',
+                  icon: icon,
+                  selected: on,
+                  onTap: () => onChanged(next),
                 ),
               ),
-            ),
-          ),
-          for (final c in chips) Padding(padding: const EdgeInsets.only(left: 8), child: c),
         ],
       ),
     );
@@ -639,12 +497,12 @@ class _FilterSheetState extends State<_FilterSheet> {
       title: 'Filter voters',
       subtitle: 'Combine as many as you need.',
       children: [
-        const SmallHeading('Our update'),
+        const SmallHeading('House visit'),
         _row([
           SoftChip(label: 'Any', selected: f.updated == null, onTap: () => _set(f.copyWith(updated: null))),
-          SoftChip(label: 'Updated', icon: Icons.check_circle_outline_rounded, selected: f.updated == true,
+          SoftChip(label: 'Visited', icon: Icons.check_circle_outline_rounded, selected: f.updated == true,
               onTap: () => _set(f.copyWith(updated: true))),
-          SoftChip(label: 'Not updated', icon: Icons.pending_actions_rounded, selected: f.updated == false,
+          SoftChip(label: 'Not visited', icon: Icons.pending_actions_rounded, selected: f.updated == false,
               onTap: () => _set(f.copyWith(updated: false))),
         ]),
         const SmallHeading('Political leaning'),
@@ -729,7 +587,7 @@ class _FilterSheetState extends State<_FilterSheet> {
 
 // ---------------------------------------------------------------- families
 
-enum _FamilyView { all, toCheck, checked, notStarted, partly, done, visitAgain, offRoll, maybeOnRoll }
+enum _FamilyView { all, toCheck, notStarted, partly, done, visitAgain, offRoll, maybeOnRoll }
 
 class _FamiliesTab extends StatefulWidget {
   const _FamiliesTab({required this.scope, required this.revision, required this.onChanged});
@@ -778,10 +636,11 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
     }
   }
 
-  bool _shows(VoterHousehold h) => switch (_view) {
+  int _countOf(_FamilyView v) => _houses?.where((h) => _in(v, h)).length ?? 0;
+
+  bool _in(_FamilyView view, VoterHousehold h) => switch (view) {
         _FamilyView.all => true,
         _FamilyView.toCheck => !h.isChecked,
-        _FamilyView.checked => h.isChecked,
         _FamilyView.notStarted => h.members > 0 && h.updated == 0,
         _FamilyView.partly => h.updated > 0 && !h.allUpdated,
         _FamilyView.done => h.allUpdated,
@@ -798,6 +657,8 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
     }
   }
 
+  bool get _canChange => GeoRepository.instance.canUpdateVoters;
+
   Future<void> _addFamily() async {
     if (await addFamilyByHand(context, widget.scope) && mounted) {
       _load();
@@ -809,59 +670,14 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
   Widget build(BuildContext context) {
     super.build(context);
     final houses = _houses;
-    final withVoters = houses?.where((h) => h.members > 0).length ?? 0;
     final maybe = houses?.where((h) => h.maybeOnRoll > 0).length ?? 0;
-    final shown = houses?.where(_shows).toList();
-    final done = houses?.where((h) => h.allUpdated).length ?? 0;
-    final started = houses?.where((h) => h.updated > 0).length ?? 0;
-    final checked = houses?.where((h) => h.isChecked).length ?? 0;
+    final shown = houses?.where((h) => _in(_view, h)).toList();
     return RefreshIndicator(
       color: OrgColors.brandRed,
       onRefresh: _load,
       child: ListView(
         padding: EdgeInsets.fromLTRB(16, 12, 16, 32 + MediaQuery.paddingOf(context).bottom),
         children: [
-          if (houses != null && houses.isNotEmpty) ...[
-            OrgCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: Text('House visits',
-                            style: TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w800)),
-                      ),
-                      Text('$started started', style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  UpdateProgress(done: done, total: withVoters, compact: true),
-                  const SizedBox(height: 4),
-                  const Text('A family counts as done when every member is updated.',
-                      style: TextStyle(color: OrgColors.muted, fontSize: 11.5)),
-                  const Divider(height: 22, color: OrgColors.line),
-                  Row(
-                    children: [
-                      const Icon(Icons.verified_rounded, size: 17, color: OrgColors.success),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text('$checked of ${houses.length} families checked by us',
-                            style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w700)),
-                      ),
-                      if (houses.length > checked)
-                        TextButton(
-                          onPressed: () => setState(() => _view = _FamilyView.toCheck),
-                          style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed, visualDensity: VisualDensity.compact),
-                          child: const Text('Check next'),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
           if (maybe > 0 && _view != _FamilyView.maybeOnRoll) ...[
             OrgCard(
               onTap: () => setState(() => _view = _FamilyView.maybeOnRoll),
@@ -899,26 +715,31 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
               children: [
                 for (final (view, label) in const [
                   (_FamilyView.all, 'All'),
-                  (_FamilyView.toCheck, 'To check'),
-                  (_FamilyView.checked, 'Checked'),
                   (_FamilyView.notStarted, 'Not visited'),
                   (_FamilyView.partly, 'Partly done'),
                   (_FamilyView.done, 'Done'),
                   (_FamilyView.visitAgain, 'Visit again'),
+                  (_FamilyView.toCheck, 'Family to check'),
                   (_FamilyView.offRoll, 'Not on the roll'),
                   (_FamilyView.maybeOnRoll, 'Now on the roll?'),
                 ])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: SoftChip(label: label, selected: _view == view, onTap: () => setState(() => _view = view)),
-                  ),
+                  if (_countOf(view) case final n when n > 0 || view == _view)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: SoftChip(
+                        label: '${tr(label)} · ${voterNum(n)}',
+                        selected: _view == view,
+                        onTap: () => setState(() => _view = view),
+                      ),
+                    ),
               ],
             ),
           ),
-          const GeoNote('Families start as a guess from the house number and name on the roll. '
-              'Open a family to add people, move someone to another family, or mark it as correct. '
-              'Families checked by us stay as they are when a newer roll is loaded.'),
-          const SizedBox(height: 4),
+          if (_view == _FamilyView.toCheck)
+            const GeoNote('Families start as a guess from the house number and name on the roll. '
+                'Open a family to add people, move someone to another family, or mark it as correct. '
+                'Families checked by us stay as they are when a newer roll is loaded.'),
+          const SizedBox(height: 8),
           if (_failed)
             OrgCard(onTap: _load, child: const EmptyHint(icon: Icons.cloud_off_rounded, message: 'Could not load. Tap to try again.'))
           else if (shown == null)
@@ -928,8 +749,11 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
             )
           else if (shown.isEmpty)
             OrgCard(
-              onTap: _addFamily,
-              child: const EmptyHint(icon: Icons.add_home_outlined, message: 'No families match. Tap to add a family.'),
+              onTap: _canChange ? _addFamily : null,
+              child: EmptyHint(
+                icon: _canChange ? Icons.add_home_outlined : Icons.search_off_rounded,
+                message: _canChange ? 'No families match. Tap to add a family.' : 'No families match.',
+              ),
             )
           else ...[
             Row(
@@ -937,12 +761,13 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
                 Expanded(
                   child: Text('${shown.length} families', style: const TextStyle(color: OrgColors.muted, fontSize: 13)),
                 ),
-                TextButton.icon(
-                  onPressed: _addFamily,
-                  icon: const Icon(Icons.add_home_outlined, size: 19),
-                  label: const Text('Add a family'),
-                  style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
-                ),
+                if (_canChange)
+                  TextButton.icon(
+                    onPressed: _addFamily,
+                    icon: const Icon(Icons.add_home_outlined, size: 19),
+                    label: const Text('Add a family'),
+                    style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
+                  ),
               ],
             ),
             const SizedBox(height: 8),
@@ -1037,7 +862,7 @@ class _FamilyTile extends StatelessWidget {
                     if (showBooth) 'Booth ${h.partNumber}',
                     if (h.members == 0) 'Nobody on the roll' else ...[
                       '${h.members} voters',
-                      '${h.updated} of ${h.members} updated',
+                      '${h.updated} of ${h.members} visited',
                     ],
                   ].join(' · '),
                   style: const TextStyle(color: OrgColors.muted, fontSize: 12),

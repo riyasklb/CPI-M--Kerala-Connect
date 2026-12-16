@@ -121,7 +121,7 @@ class UpdateMark extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: OrgColors.line, width: 1.2),
         ),
-        child: const Text('Not updated', style: TextStyle(color: OrgColors.muted, fontSize: 10.5, fontWeight: FontWeight.w600)),
+        child: const Text('Not visited', style: TextStyle(color: OrgColors.muted, fontSize: 10.5, fontWeight: FontWeight.w600)),
       );
     }
     return Container(
@@ -369,7 +369,7 @@ class UpdateProgress extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text('${voterNum(done)} of ${voterNum(total)} updated',
+              child: Text('${voterNum(done)} of ${voterNum(total)} visited',
                   style: TextStyle(
                       color: OrgColors.text, fontSize: compact ? 12.5 : 14, fontWeight: FontWeight.w700)),
             ),

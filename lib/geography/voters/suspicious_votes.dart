@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 
 import '../../backend/backend.dart';
+import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../../organisation/widgets/top_toast.dart';
@@ -333,7 +334,7 @@ class _ReportVoteScreenState extends State<ReportVoteScreen> {
       appBar: AppBar(
         backgroundColor: OrgColors.background,
         surfaceTintColor: Colors.transparent,
-        title: const Text('Report a suspicious vote', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text('Report a suspicious vote', style: Pal.serif(size: 21)),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
@@ -709,7 +710,7 @@ class _FlagStepScreenState extends State<_FlagStepScreen> {
         appBar: AppBar(
           backgroundColor: OrgColors.background,
           surfaceTintColor: Colors.transparent,
-          title: Text(widget.to.label, style: const TextStyle(fontWeight: FontWeight.w800)),
+          title: Text(widget.to.label, style: Pal.serif(size: 21)),
         ),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),

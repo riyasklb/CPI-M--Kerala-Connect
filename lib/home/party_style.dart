@@ -323,7 +323,8 @@ class ModuleTile extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 14),
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 19)),
+                // Malayalam names are longer: a second line instead of a cut.
+                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 19, height: 1.2)),
                 const SizedBox(height: 2),
                 Padding(
                   padding: EdgeInsets.only(right: sketch == null ? 0 : 20),

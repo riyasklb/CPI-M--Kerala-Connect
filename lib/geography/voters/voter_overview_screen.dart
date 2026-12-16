@@ -6,6 +6,7 @@ import '../../access/access_hub_screen.dart';
 import '../geo_repository.dart';
 
 import '../../app_features.dart';
+import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/data/org_repository.dart';
 import '../../organisation/data/org_session.dart';
@@ -333,7 +334,7 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
       appBar: AppBar(
         backgroundColor: OrgColors.background,
         surfaceTintColor: Colors.transparent,
-        title: const Text('Voter overview', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text('Voters by place', style: Pal.serif(size: 21)),
         actions: [
           IconButton(
             tooltip: tr('Refresh'),
@@ -449,8 +450,8 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
                 itemBuilder: (_) => [
                   PopupMenuItem(
                       value: _Sort.name, child: Text(level == _Level.booth ? 'By booth number' : 'By name')),
-                  const PopupMenuItem(value: _Sort.leastUpdated, child: Text('Least updated first')),
-                  const PopupMenuItem(value: _Sort.mostUpdated, child: Text('Most updated first')),
+                  const PopupMenuItem(value: _Sort.leastUpdated, child: Text('Least visited first')),
+                  const PopupMenuItem(value: _Sort.mostUpdated, child: Text('Most visited first')),
                   const PopupMenuItem(value: _Sort.mostVoters, child: Text('Most voters first')),
                 ],
                 child: const Padding(
@@ -484,7 +485,7 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
         const OrgSectionTitle('Field workers'),
         const SizedBox(height: 8),
         if (workers.isEmpty)
-          const EmptyHint(icon: Icons.groups_outlined, message: 'No one has updated a voter here yet.')
+          const EmptyHint(icon: Icons.groups_outlined, message: 'No house visits here yet.')
         else
           OrgCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
@@ -498,7 +499,7 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
             ),
           ),
         const SizedBox(height: 22),
-        const OrgSectionTitle('Latest updates'),
+        const OrgSectionTitle('Latest visits'),
         const SizedBox(height: 8),
         if (recent.isEmpty)
           const EmptyHint(icon: Icons.history_rounded, message: 'Updates from house visits will show here.')
@@ -1019,7 +1020,7 @@ class _Headline extends StatelessWidget {
         children: [
           Row(
             children: [
-              _Ring(value: t.total == 0 ? 0 : t.updated / t.total, label: '$pct%', caption: 'updated'),
+              _Ring(value: t.total == 0 ? 0 : t.updated / t.total, label: '$pct%', caption: 'visited'),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
@@ -1065,7 +1066,7 @@ class _Headline extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    left == 0 ? 'Every voter updated' : '${voterCompact(left)} not updated yet',
+                    left == 0 ? 'Everyone is visited' : '${voterCompact(left)} not visited yet',
                     style: TextStyle(
                       color: left == 0 ? OrgColors.success : OrgColors.warning,
                       fontSize: 13,
@@ -1566,7 +1567,7 @@ class _WorkerRow extends StatelessWidget {
             children: [
               Text('${w.updated}',
                   style: const TextStyle(color: OrgColors.success, fontSize: 17, fontWeight: FontWeight.w900)),
-              const Text('updated', style: TextStyle(color: OrgColors.muted, fontSize: 10.5)),
+              const Text('visited', style: TextStyle(color: OrgColors.muted, fontSize: 10.5)),
             ],
           ),
         ],

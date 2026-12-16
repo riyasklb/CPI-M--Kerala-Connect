@@ -56,6 +56,7 @@ class TodaysWork {
         counts = {for (final l in WorkList.values) l: _i(r[l.db])},
         duplicates = _i(r['dups']),
         suspicious = _i(r['flags']),
+        seesEvents = r['sees_events'] as bool? ?? false,
         eventsToday = _i(r['events_today']),
         events = {
           for (final e in ((r['events'] as Map?) ?? const {}).entries)
@@ -72,6 +73,9 @@ class TodaysWork {
   final Map<WorkList, int> counts;
   final int duplicates;
   final int suspicious;
+
+  /// Not for anyone above the local committee (a constituency's electoral admin).
+  final bool seesEvents;
   final int eventsToday;
 
   /// The next 7 days, by kind.
@@ -170,14 +174,15 @@ class TodaysWorkCard extends StatelessWidget {
           subtitle: tr('People you added may now be voters'),
           onTap: () => openList(WorkList.match),
         ),
-      _WorkRow(
-        icon: Icons.cake_outlined,
-        color: const Color(0xFFB7832F),
-        count: w.eventsToday,
-        title: w.eventsToday > 0 ? 'Family events today' : 'Family events this week',
-        subtitle: _events(),
-        onTap: () => onOpen(const LifeEventsScreen()),
-      ),
+      if (w.seesEvents)
+        _WorkRow(
+          icon: Icons.cake_outlined,
+          color: const Color(0xFFB7832F),
+          count: w.eventsToday,
+          title: w.eventsToday > 0 ? 'Family events today' : 'Family events this week',
+          subtitle: _events(),
+          onTap: () => onOpen(const LifeEventsScreen()),
+        ),
     ];
     return OrgCard(
       padding: const EdgeInsets.fromLTRB(14, 14, 10, 6),
@@ -187,15 +192,19 @@ class TodaysWorkCard extends StatelessWidget {
           Row(
             children: [
               const Expanded(
-                child: Text('Today\'s work',
-                    style: TextStyle(color: OrgColors.text, fontSize: 17, fontWeight: FontWeight.w900)),
+                child: Text('Today\'s work', style: TextStyle(
+                    fontFamily: 'Fraunces',
+                    fontFamilyFallback: ['NotoSerifMalayalam', 'NotoSansMalayalam'],
+                    color: OrgColors.text,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600)),
               ),
               if (w.doneByMe > 0)
                 Padding(
                   padding: const EdgeInsets.only(right: 4),
                   child: IconPill(
                     icon: Icons.check_rounded,
-                    text: w.doneByMe == 1 ? '1 voter updated' : '${w.doneByMe} voters updated',
+                    text: w.doneByMe == 1 ? '1 visited today' : '${voterNum(w.doneByMe)} visited today',
                     color: OrgColors.success,
                   ),
                 ),
@@ -353,7 +362,7 @@ class _WorkHousesScreenState extends State<WorkHousesScreen> {
                           m.Text(
                             [
                               tr('Booth ${h.partNumber}'),
-                              if (h.members > 0) tr('${h.members - h.todo} of ${h.members} updated'),
+                              if (h.members > 0) tr('${h.members - h.todo} of ${h.members} visited'),
                             ].join(' · '),
                             style: TextStyle(
                               color: h.todo > 0 && h.todo < h.members ? OrgColors.warning : OrgColors.muted,

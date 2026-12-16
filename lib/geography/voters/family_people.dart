@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' as m show Text;
 import 'package:flutter/services.dart';
 
 import '../../backend/backend.dart';
+import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../../organisation/widgets/top_toast.dart';
@@ -153,7 +154,9 @@ class FamilyPersonTile extends StatelessWidget {
   const FamilyPersonTile({super.key, required this.person, required this.onTap, required this.onAnswer});
 
   final FamilyPerson person;
-  final VoidCallback onTap;
+
+  /// Null for someone who may only look.
+  final VoidCallback? onTap;
 
   /// "Same person?": yes or no. Null while something is being saved.
   final ValueChanged<bool>? onAnswer;
@@ -235,13 +238,15 @@ class FamilyPersonTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   m.Text('${age ?? '–'}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 6),
-                  const Icon(Icons.edit_outlined, size: 18, color: OrgColors.muted),
+                  if (onTap != null) ...[
+                    const SizedBox(height: 6),
+                    const Icon(Icons.edit_outlined, size: 18, color: OrgColors.muted),
+                  ],
                 ],
               ),
             ],
           ),
-          if (match != null) ...[
+          if (match != null && onTap != null) ...[
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
@@ -449,8 +454,7 @@ class _FamilyPersonScreenState extends State<FamilyPersonScreen> {
       appBar: AppBar(
         backgroundColor: OrgColors.background,
         surfaceTintColor: Colors.transparent,
-        title: Text(_old == null ? 'Person not on the roll' : 'Change details',
-            style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(_old == null ? 'Person not on the roll' : 'Change details', style: Pal.serif(size: 21)),
         actions: [
           if (_old != null)
             IconButton(

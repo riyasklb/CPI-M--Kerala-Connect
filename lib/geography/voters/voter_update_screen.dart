@@ -2,8 +2,10 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
+import '../geo_repository.dart';
 import '../geo_ui.dart';
 import 'life_fields.dart';
 import 'suspicious_votes.dart' show ReportVoteScreen;
@@ -65,6 +67,10 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
   bool _savedAny = false;
 
   Voter get _v => _list[_i];
+
+  /// Electoral admins, area and district secretaries look on; the database refuses their changes.
+  bool get _canChange => GeoRepository.instance.canUpdateVoters;
+
   bool get _hasNext => _i < _list.length - 1;
 
   VoterUpdate get _draft => VoterUpdate(
@@ -242,8 +248,7 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Booth ${v.partNumber} · Serial ${v.serial}',
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+              Text('Booth ${v.partNumber} · Serial ${v.serial}', style: Pal.serif(size: 19)),
               if (_list.length > 1)
                 Text('${_i + 1} of ${_list.length} in this list',
                     style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
@@ -271,170 +276,199 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
             _RollCard(voter: v),
             const SizedBox(height: 12),
             _UpdatedBanner(voter: v, dirty: _dirty),
-            SmallHeading('Political leaning', trailing: _leaning == null ? null : _clear(() => _leaning = null)),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final l in VoterLeaning.values)
+            if (!_canChange)
+              const GeoNote('You can look, not change. The branch or local secretary, or a voter admin, notes the visits.',
+                  icon: Icons.visibility_outlined),
+            for (final part in <Widget>[
+              SmallHeading('Political leaning', trailing: _leaning == null ? null : _clear(() => _leaning = null)),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final l in VoterLeaning.values)
+                    SoftChip(
+                      label: l.label,
+                      dot: l.color,
+                      color: l.color,
+                      selected: _leaning == l,
+                      onTap: () => setState(() => _leaning = _leaning == l ? null : l),
+                    ),
+                ],
+              ),
+              const GeoNote('Mark only what the voter told you or what you saw yourself. '
+                  'Never guess it from a name, religion, caste or community.',
+                  icon: Icons.privacy_tip_outlined),
+              const SmallHeading('Where is the voter now?'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
                   SoftChip(
-                    label: l.label,
-                    dot: l.color,
-                    color: l.color,
-                    selected: _leaning == l,
-                    onTap: () => setState(() => _leaning = _leaning == l ? null : l),
+                    label: 'Living here',
+                    icon: Icons.home_outlined,
+                    selected: _status == null,
+                    onTap: () => _setStatus(null),
                   ),
-              ],
-            ),
-            const GeoNote('Mark only what the voter told you or what you saw yourself. '
-                'Never guess it from a name, religion, caste or community.',
-                icon: Icons.privacy_tip_outlined),
-            const SmallHeading('Where is the voter now?'),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                SoftChip(
-                  label: 'Living here',
-                  icon: Icons.home_outlined,
-                  selected: _status == null,
-                  onTap: () => _setStatus(null),
+                  for (final s in VoterStatus.values)
+                    SoftChip(
+                      label: s.label,
+                      icon: s.icon,
+                      color: OrgColors.warning,
+                      selected: _status == s,
+                      onTap: () => _setStatus(s),
+                    ),
+                ],
+              ),
+              if (_status != null && _status != VoterStatus.duplicate)
+                StatusDetails(
+                  status: _status!,
+                  on: _statusOn,
+                  onDate: (d) => setState(() => _statusOn = d),
+                  place: _place,
+                  plan: _plan,
+                  onPlan: (p) => setState(() => _plan = p),
                 ),
-                for (final s in VoterStatus.values)
-                  SoftChip(
-                    label: s.label,
-                    icon: s.icon,
-                    color: OrgColors.warning,
-                    selected: _status == s,
-                    onTap: () => _setStatus(s),
-                  ),
-              ],
-            ),
-            if (_status != null && _status != VoterStatus.duplicate)
-              StatusDetails(
-                status: _status!,
-                on: _statusOn,
-                onDate: (d) => setState(() => _statusOn = d),
-                place: _place,
-                plan: _plan,
-                onPlan: (p) => setState(() => _plan = p),
+              const SmallHeading('Needs'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final n in VoterNeed.values)
+                    SoftChip(
+                      label: n.label,
+                      icon: n.icon,
+                      color: OrgColors.info,
+                      selected: _needs.contains(n),
+                      onTap: () => setState(() => _needs.contains(n) ? _needs.remove(n) : _needs.add(n)),
+                    ),
+                ],
               ),
-            const SmallHeading('Needs'),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final n in VoterNeed.values)
-                  SoftChip(
-                    label: n.label,
-                    icon: n.icon,
-                    color: OrgColors.info,
-                    selected: _needs.contains(n),
-                    onTap: () => setState(() => _needs.contains(n) ? _needs.remove(n) : _needs.add(n)),
-                  ),
-              ],
-            ),
-            const SmallHeading('Phone'),
-            TextField(
-              controller: _phone,
-              keyboardType: TextInputType.phone,
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')), LengthLimitingTextInputFormatter(16)],
-              decoration: orgInput('Mobile number (optional)', icon: Icons.phone_outlined).copyWith(
-                errorText: trn(_phoneProblem(_phone.text)),
-                suffixIcon: _phone.text.trim().isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: tr('Call'),
-                        onPressed: _call,
-                        icon: const Icon(Icons.call_rounded, color: OrgColors.success),
-                      ),
+              const SmallHeading('Phone'),
+              TextField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')), LengthLimitingTextInputFormatter(16)],
+                decoration: orgInput('Mobile number (optional)', icon: Icons.phone_outlined).copyWith(
+                  errorText: trn(_phoneProblem(_phone.text)),
+                  suffixIcon: _phone.text.trim().isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: tr('Call'),
+                          onPressed: _call,
+                          icon: const Icon(Icons.call_rounded, color: OrgColors.success),
+                        ),
+                ),
               ),
-            ),
-            const SmallHeading('Occupation'),
-            TextField(
-              controller: _job,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: orgInput('Occupation (optional)', icon: Icons.work_outline_rounded),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final j in _jobs)
-                  SoftChip(
-                    label: j,
-                    color: OrgColors.text,
-                    selected: _job.text.trim() == j || _job.text.trim() == tr(j),
-                    onTap: () => _job.text = _job.text.trim() == tr(j) ? '' : tr(j),
-                  ),
-              ],
-            ),
-            const SmallHeading('Birthday and wedding (optional)'),
-            DateField(
-              label: 'Date of birth',
-              icon: Icons.cake_outlined,
-              value: _bornOn,
-              start: DateTime(DateTime.now().year - (_v.age ?? 40)),
-              onChanged: (d) => setState(() => _bornOn = d),
-            ),
-            const SizedBox(height: 10),
-            DateField(
-              label: 'Wedding day',
-              icon: Icons.celebration_outlined,
-              value: _weddingOn,
-              future: true,
-              onChanged: (d) => setState(() => _weddingOn = d),
-            ),
-            const SmallHeading('Remark'),
-            TextField(
-              controller: _remark,
-              minLines: 2,
-              maxLines: 5,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: orgInput('What should the next visitor know?', icon: Icons.notes_rounded),
-            ),
-            const SizedBox(height: 12),
-            const GeoNote('Seen only by booths & wards admins for this area. Every change is recorded.',
-                icon: Icons.lock_outline_rounded),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: _saving ? null : () => ReportVoteScreen.open(context, v),
-                icon: const Icon(Icons.flag_outlined, size: 18, color: OrgColors.brandRed),
-                label: const Text('Report a suspicious vote', style: TextStyle(color: OrgColors.brandRed)),
+              const SmallHeading('Remark'),
+              TextField(
+                controller: _remark,
+                minLines: 2,
+                maxLines: 5,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: orgInput('What should the next visitor know?', icon: Icons.notes_rounded),
               ),
-            ),
-            if (v.isUpdated) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: 12),
+              OrgCard(
+                padding: EdgeInsets.zero,
+                child: Theme(
+                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                  child: ExpansionTile(
+                    // A new voter starts folded, or open where something is noted.
+                    key: ValueKey('more-${v.id}'),
+                    initiallyExpanded: v.update.employment.isNotEmpty || v.life.bornOn != null || v.life.weddingOn != null,
+                    iconColor: OrgColors.brandRed,
+                    collapsedIconColor: OrgColors.muted,
+                    childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+                    expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                    title: const Text('More details (optional)',
+                        style: TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w800)),
+                    subtitle: const Text('Occupation, birthday, wedding day',
+                        style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+                    children: [
+                    const SmallHeading('Occupation'),
+                    TextField(
+                      controller: _job,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: orgInput('Occupation (optional)', icon: Icons.work_outline_rounded),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final j in _jobs)
+                          SoftChip(
+                            label: j,
+                            color: OrgColors.text,
+                            selected: _job.text.trim() == j || _job.text.trim() == tr(j),
+                            onTap: () => _job.text = _job.text.trim() == tr(j) ? '' : tr(j),
+                          ),
+                      ],
+                    ),
+                    const SmallHeading('Birthday and wedding'),
+                    DateField(
+                      label: 'Date of birth',
+                      icon: Icons.cake_outlined,
+                      value: _bornOn,
+                      start: DateTime(DateTime.now().year - (_v.age ?? 40)),
+                      onChanged: (d) => setState(() => _bornOn = d),
+                    ),
+                    const SizedBox(height: 10),
+                    DateField(
+                      label: 'Wedding day',
+                      icon: Icons.celebration_outlined,
+                      value: _weddingOn,
+                      future: true,
+                      onChanged: (d) => setState(() => _weddingOn = d),
+                    ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              const GeoNote('Seen only by those who look after these voters. Every change is recorded.',
+                  icon: Icons.lock_outline_rounded),
+              if (v.isUpdated) ...[
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _saving
+                        ? null
+                        : () {
+                            setState(() {
+                              _leaning = null;
+                              _status = null;
+                              _needs = {};
+                              _statusOn = null;
+                              _plan = null;
+                              _bornOn = null;
+                              _weddingOn = null;
+                            });
+                            _place.clear();
+                            _phone.clear();
+                            _job.clear();
+                            _remark.clear();
+                          },
+                    icon: const Icon(Icons.restart_alt_rounded, size: 18, color: OrgColors.muted),
+                    label: const Text('Clear our update', style: TextStyle(color: OrgColors.muted)),
+                  ),
+                ),
+              ],
+            ])
+              _canChange ? part : IgnorePointer(child: part),
+            if (GeoRepository.instance.canCheckRoll)
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
-                  onPressed: _saving
-                      ? null
-                      : () {
-                          setState(() {
-                            _leaning = null;
-                            _status = null;
-                            _needs = {};
-                            _statusOn = null;
-                            _plan = null;
-                            _bornOn = null;
-                            _weddingOn = null;
-                          });
-                          _place.clear();
-                          _phone.clear();
-                          _job.clear();
-                          _remark.clear();
-                        },
-                  icon: const Icon(Icons.restart_alt_rounded, size: 18, color: OrgColors.muted),
-                  label: const Text('Clear our update', style: TextStyle(color: OrgColors.muted)),
+                  onPressed: _saving ? null : () => ReportVoteScreen.open(context, v),
+                  icon: const Icon(Icons.flag_outlined, size: 18, color: OrgColors.brandRed),
+                  label: const Text('Report a suspicious vote', style: TextStyle(color: OrgColors.brandRed)),
                 ),
               ),
-            ],
           ],
         ),
-        bottomNavigationBar: SafeArea(
+        bottomNavigationBar: !_canChange && !_hasNext ? null : SafeArea(
           top: false,
           child: Container(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
@@ -444,7 +478,8 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
             ),
             child: Row(
               children: [
-                Expanded(
+                if (_canChange)
+                  Expanded(
                   child: _hasNext
                       ? OutlinedButton(
                           onPressed: _saving || !_dirty ? null : _saveOnly,
@@ -458,7 +493,7 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
                         ),
                 ),
                 if (_hasNext) ...[
-                  const SizedBox(width: 10),
+                  if (_canChange) const SizedBox(width: 10),
                   Expanded(
                     flex: 2,
                     child: FilledButton.icon(
@@ -581,13 +616,13 @@ class _UpdatedBanner extends StatelessWidget {
     final (icon, color, text) = dirty
         ? (Icons.edit_rounded, OrgColors.info, 'Not saved yet')
         : at == null
-            ? (Icons.radio_button_unchecked_rounded, OrgColors.muted, 'Not updated yet. Record what you learn below.')
+            ? (Icons.radio_button_unchecked_rounded, OrgColors.muted, 'Not visited yet. Note what you learn below.')
             : (
                 Icons.check_circle_rounded,
                 OrgColors.success,
                 voter.updatedBy == null
-                    ? 'Updated ${tr(voterDay(at))} ${voterClock(at)}'
-                    : 'Updated by ${voter.updatedBy} · ${tr(voterDay(at))} ${voterClock(at)}',
+                    ? 'Visited ${tr(voterDay(at))} ${voterClock(at)}'
+                    : 'Visited by ${voter.updatedBy} · ${tr(voterDay(at))} ${voterClock(at)}',
               );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
