@@ -736,7 +736,7 @@ class _OfficeBearers extends StatelessWidget {
                       ? LinearGradient(
                           begin: Alignment.centerLeft,
                           end: Alignment.centerRight,
-                          colors: [const Color(0xFFF3EAD8).withValues(alpha: 0.7), const Color(0xFFFFFDF9)],
+                          colors: [const Color(0xFFF3EAD8).withValues(alpha: 0.7), const Color(0xFFFFFFFF)],
                         )
                       : null,
                   border: i == seats.length - 1
@@ -802,7 +802,7 @@ class _CallButton extends StatelessWidget {
       tooltip: tr('Call'),
       onPressed: () => contactMember(context, member, ContactMethod.call),
       style: IconButton.styleFrom(
-        backgroundColor: const Color(0xFFFFFDF9),
+        backgroundColor: const Color(0xFFFFFFFF),
         side: const BorderSide(color: Color(0xFFE6DCCB), width: 0.8),
       ),
       icon: const Icon(Icons.call_outlined, color: OrgColors.brandRed, size: 18),

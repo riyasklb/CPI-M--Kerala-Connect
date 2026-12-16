@@ -6,8 +6,8 @@ import '../../l10n/l10n.dart';
 // gentle light sweeping across them. Used instead of a lone spinner when a
 // page or list is loading.
 
-const Color _base = Color(0xFFF1E6DC);
-const Color _shine = Color(0xFFFBF5EF);
+const Color _base = Color(0xFFF0EBE8);
+const Color _shine = Color(0xFFFAF8F7);
 
 /// Sweeps a soft light across [child] (whose shapes should be painted in
 /// a solid colour, e.g. [SkeletonBox]).
@@ -95,9 +95,9 @@ class SkeletonCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFBF8),
+        color: const Color(0xFFFFFFFF),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white, width: 1.2),
+        border: Border.all(color: const Color(0xFFEFE8E4)),
         boxShadow: [
           BoxShadow(color: const Color(0xFF7A3A2A).withValues(alpha: 0.05), blurRadius: 18, offset: const Offset(0, 8)),
         ],

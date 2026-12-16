@@ -41,9 +41,9 @@ class _MediaReachScreenState extends State<MediaReachScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Pal.ivory,
+      backgroundColor: Pal.page,
       appBar: AppBar(
-        backgroundColor: Pal.ivory,
+        backgroundColor: Pal.page,
         surfaceTintColor: Colors.transparent,
         title: Text('Reach', style: Pal.serif(size: 20, weight: FontWeight.w700)),
       ),

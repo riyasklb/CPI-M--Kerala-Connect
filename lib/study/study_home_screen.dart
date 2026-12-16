@@ -51,13 +51,7 @@ class _StudyHomeScreenState extends State<StudyHomeScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Pal.ivory, Pal.ivoryDeep],
-          ),
-        ),
+        decoration: const BoxDecoration(color: Pal.page),
         child: Stack(
           children: [
             ListenableBuilder(
@@ -150,7 +144,7 @@ class _StudyHomeScreenState extends State<StudyHomeScreen> {
               right: 0,
               top: 0,
               height: MediaQuery.paddingOf(context).top,
-              child: const ColoredBox(color: Color(0xF5F7EFE8)),
+              child: const ColoredBox(color: Color(0xF5FFFFFF)),
             ),
           ],
         ),
@@ -469,7 +463,7 @@ class _AiBanner extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: r,
             gradient: const LinearGradient(colors: [Pal.paper, Color(0xFFFBE7E3)]),
-            border: Border.all(color: Colors.white, width: 1.2),
+            border: Border.all(color: Pal.edge),
           ),
           child: InkWell(
             onTap: () => openStudyAssistant(context),

@@ -40,9 +40,9 @@ class _MediaAreaScreenState extends State<MediaAreaScreen> {
   Widget build(BuildContext context) {
     final units = _store.postUnits.map((u) => tr(u.name)).join(' · ');
     return Scaffold(
-      backgroundColor: Pal.ivory,
+      backgroundColor: Pal.page,
       appBar: AppBar(
-        backgroundColor: Pal.ivory,
+        backgroundColor: Pal.page,
         surfaceTintColor: Colors.transparent,
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Posts in my area', style: Pal.serif(size: 20, weight: FontWeight.w700)),

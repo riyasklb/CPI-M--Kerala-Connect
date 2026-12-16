@@ -592,7 +592,7 @@ class PublicImage extends StatelessWidget {
             ),
       loadingBuilder: (context, child, progress) => progress == null
           ? child
-          : const Shimmer(child: SizedBox.expand(child: ColoredBox(color: Color(0xFFF1E6DC)))),
+          : const Shimmer(child: SizedBox.expand(child: ColoredBox(color: Color(0xFFF0EBE8)))),
       errorBuilder: (_, __, ___) => empty,
     );
   }

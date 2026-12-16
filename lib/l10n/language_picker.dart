@@ -8,7 +8,7 @@ const Color _red = Color(0xFFB3121B);
 Future<void> showLanguagePicker(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: const Color(0xFFF5F0E8),
+    backgroundColor: const Color(0xFFFFFFFF),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),

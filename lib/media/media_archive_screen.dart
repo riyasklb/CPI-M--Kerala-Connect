@@ -44,9 +44,9 @@ class _MediaArchiveScreenState extends State<MediaArchiveScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Pal.ivory,
+      backgroundColor: Pal.page,
       appBar: AppBar(
-        backgroundColor: Pal.ivory,
+        backgroundColor: Pal.page,
         surfaceTintColor: Colors.transparent,
         title: Text('Older posts', style: Pal.serif(size: 20, weight: FontWeight.w700)),
       ),

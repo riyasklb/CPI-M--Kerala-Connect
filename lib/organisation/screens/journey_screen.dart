@@ -69,7 +69,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
         ? repo.unit(member.homeBranchId!)
         : null;
     return Scaffold(
-      backgroundColor: Pal.ivory,
+      backgroundColor: Pal.page,
       appBar: AppBar(title: const Text('Party journey')),
       body: FutureBuilder<Journey>(
         future: _future,

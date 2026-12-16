@@ -253,9 +253,9 @@ class _StudyFormScreenState extends State<StudyFormScreen> {
     final repo = OrgRepository.instance;
     final units = _store.rights.postUnitIds;
     return Scaffold(
-      backgroundColor: Pal.ivory,
+      backgroundColor: Pal.page,
       appBar: AppBar(
-        backgroundColor: Pal.ivory,
+        backgroundColor: Pal.page,
         surfaceTintColor: Colors.transparent,
         titleSpacing: 0,
         title: Column(
@@ -711,7 +711,7 @@ class _Box extends StatelessWidget {
       decoration: BoxDecoration(
         color: Pal.paper,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white, width: 1.2),
+        border: Border.all(color: Pal.edge),
         boxShadow: Pal.soft,
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),

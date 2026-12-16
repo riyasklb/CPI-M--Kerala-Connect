@@ -29,8 +29,8 @@ void openMediaFeed(BuildContext context) {
 void openMediaPost(BuildContext context, MediaPost post) {
   Navigator.of(context).push(MaterialPageRoute<void>(
     builder: (_) => Scaffold(
-      backgroundColor: Pal.ivory,
-      appBar: AppBar(backgroundColor: Pal.ivory, surfaceTintColor: Colors.transparent),
+      backgroundColor: Pal.page,
+      appBar: AppBar(backgroundColor: Pal.page, surfaceTintColor: Colors.transparent),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
         children: [MediaPostCard(post: post)],
@@ -69,9 +69,9 @@ class _MediaFeedScreenState extends State<MediaFeedScreen> {
         final toShare = [for (final p in _store.live) if (!p.shared) p];
         final done = [for (final p in _store.live) if (p.shared) p];
         return Scaffold(
-          backgroundColor: Pal.ivory,
+          backgroundColor: Pal.page,
           appBar: AppBar(
-            backgroundColor: Pal.ivory,
+            backgroundColor: Pal.page,
             surfaceTintColor: Colors.transparent,
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -459,7 +459,7 @@ class _Visual extends StatelessWidget {
     return GestureDetector(
       onTap: post.isVideo && post.watchUrl != null ? () => openLink(context, post.watchUrl!) : null,
       child: ColoredBox(
-        color: const Color(0xFFF1E6DC),
+        color: const Color(0xFFF0EBE8),
         child: Stack(
           alignment: Alignment.center,
           children: [

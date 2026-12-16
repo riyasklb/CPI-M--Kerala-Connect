@@ -34,7 +34,7 @@ class _StudyHistoryScreenState extends State<StudyHistoryScreen> {
   Widget build(BuildContext context) {
     final store = StudyStore.instance;
     return Scaffold(
-      backgroundColor: Pal.ivory,
+      backgroundColor: Pal.page,
       appBar: studyAppBar(context),
       body: ListenableBuilder(
         listenable: Listenable.merge([store, AppLanguage.instance]),
@@ -209,7 +209,7 @@ class _TimelineEntry extends StatelessWidget {
                   width: 16,
                   height: 16,
                   decoration: BoxDecoration(
-                    color: Pal.ivory,
+                    color: Pal.page,
                     shape: BoxShape.circle,
                     border: Border.all(color: Pal.gold, width: 3),
                   ),

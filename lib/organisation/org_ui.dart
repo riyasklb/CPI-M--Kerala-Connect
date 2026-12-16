@@ -15,9 +15,16 @@ class OrgColors {
 
   static const Color brandRed = Color(0xFFB3121B);
   static const Color deepRed = Color(0xFF7E0A0F);
-  static const Color background = Color(0xFFF7EFE8);
-  static const Color cardTop = Color(0xFFFFFBF8);
-  static const Color card = Color(0xFFFFFBF8);
+  /// The page behind everything.
+  static const Color background = Color(0xFFFFFFFF);
+  static const Color cardTop = Color(0xFFFFFFFF);
+  static const Color card = Color(0xFFFFFFFF);
+
+  /// The fine edge that lifts a white card off the white page.
+  static const Color cardEdge = Color(0xFFEFE8E4);
+
+  /// Boxes inside a card.
+  static const Color fill = Color(0xFFF7F3F1);
   static const Color line = Color(0xFFEBDDD2);
   static const Color text = Color(0xFF17110F);
   static const Color muted = Color(0xFF6F625B);
@@ -99,7 +106,7 @@ InputDecoration orgInput(String label, {String? hint, IconData? icon}) {
     ),
     prefixIconConstraints: const BoxConstraints(minWidth: 46, minHeight: 46),
     filled: true,
-    fillColor: const Color(0xFFFFFDFB),
+    fillColor: const Color(0xFFFFFFFF),
     border: border(OrgColors.line, 1),
     enabledBorder: border(OrgColors.line, 1),
     focusedBorder: border(OrgColors.brandRed, 1.6),
@@ -184,8 +191,8 @@ class OrgCard extends StatelessWidget {
                 colors: [OrgColors.cardTop, OrgColors.card],
               ),
               border: Border.all(
-                color: borderColor ?? Colors.white,
-                width: borderColor == null ? 1.2 : 1.6,
+                color: borderColor ?? OrgColors.cardEdge,
+                width: borderColor == null ? 1 : 1.6,
               ),
             ),
             child: Padding(padding: padding, child: child),
@@ -632,7 +639,7 @@ class StatusBarScrim extends StatefulWidget {
 
   final Widget child;
 
-  /// Ivory instead of the dark header colour (for the light module tabs).
+  /// White instead of the dark header colour (for the light module tabs).
   final bool light;
 
   @override
@@ -672,7 +679,7 @@ class _StatusBarScrimState extends State<StatusBarScrim> {
               child: DecoratedBox(
                 decoration: widget.light
                     ? const BoxDecoration(
-                        color: Color(0xF2F7F2EA),
+                        color: Color(0xF2FFFFFF),
                         border: Border(bottom: BorderSide(color: Color(0xFFEDE3D3), width: 0.6)),
                       )
                     : const BoxDecoration(gradient: OrgColors.header),

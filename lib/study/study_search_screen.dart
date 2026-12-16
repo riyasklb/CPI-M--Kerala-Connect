@@ -77,7 +77,7 @@ class _StudySearchScreenState extends State<StudySearchScreen> {
     }
     final shown = [for (final h in _hits) if (_section == null || h.item.section == _section) h];
     return Scaffold(
-      backgroundColor: Pal.ivory,
+      backgroundColor: Pal.page,
       appBar: studyAppBar(
         context,
         title: Padding(

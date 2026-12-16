@@ -116,7 +116,7 @@ class _StudyReaderScreenState extends State<StudyReaderScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFEDE6DF),
       appBar: AppBar(
-        backgroundColor: Pal.ivory,
+        backgroundColor: Pal.page,
         surfaceTintColor: Colors.transparent,
         titleSpacing: 0,
         title: Column(
@@ -165,7 +165,7 @@ class _StudyReaderScreenState extends State<StudyReaderScreen> {
       ),
       bottomNavigationBar: Container(
         padding: EdgeInsets.fromLTRB(8, 6, 8, 6 + bottom),
-        decoration: const BoxDecoration(color: Pal.ivory, border: Border(top: BorderSide(color: Pal.line))),
+        decoration: const BoxDecoration(color: Pal.page, border: Border(top: BorderSide(color: Pal.line))),
         child: Row(
           children: [
             _BarButton(

@@ -72,9 +72,9 @@ class _MediaAccountsScreenState extends State<MediaAccountsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Pal.ivory,
+      backgroundColor: Pal.page,
       appBar: AppBar(
-        backgroundColor: Pal.ivory,
+        backgroundColor: Pal.page,
         surfaceTintColor: Colors.transparent,
         title: Text('Official accounts', style: Pal.serif(size: 20, weight: FontWeight.w700)),
       ),

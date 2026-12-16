@@ -14,8 +14,8 @@ class Lux {
   static const Color gold = Color(0xFFC9A24B);
   static const Color goldLight = Color(0xFFF1D894);
   static const Color goldDeep = Color(0xFF9A7428);
-  static const Color ivory = Color(0xFFF7EFE8);
-  static const Color paper = Color(0xFFFFFBF8);
+  static const Color ivory = Color(0xFFF7F3F1);
+  static const Color paper = Color(0xFFFFFFFF);
   static const Color hairline = Color(0xFFEBDDD2);
   static const Color ink = Color(0xFF17110F);
   static const Color mutedInk = Color(0xFF6F625B);

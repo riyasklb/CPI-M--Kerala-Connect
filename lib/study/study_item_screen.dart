@@ -38,8 +38,8 @@ class StudyItemScreen extends StatelessWidget {
         final i = store.byId(itemId);
         if (i == null) {
           return Scaffold(
-            backgroundColor: Pal.ivory,
-            appBar: AppBar(backgroundColor: Pal.ivory),
+            backgroundColor: Pal.page,
+            appBar: AppBar(backgroundColor: Pal.page),
             body: const StudyEmpty(icon: Icons.search_off_rounded, title: 'This is no longer in the library'),
           );
         }
@@ -47,7 +47,7 @@ class StudyItemScreen extends StatelessWidget {
         final s = i.section;
         final saved = store.isSaved(i.id);
         return Scaffold(
-          backgroundColor: Pal.ivory,
+          backgroundColor: Pal.page,
           appBar: studyAppBar(
             context,
             actions: [
@@ -447,7 +447,7 @@ class _BottomBar extends StatelessWidget {
     return Container(
       padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + bottom),
       decoration: const BoxDecoration(
-        color: Pal.ivory,
+        color: Pal.page,
         border: Border(top: BorderSide(color: StudyTone.rule)),
       ),
       child: review

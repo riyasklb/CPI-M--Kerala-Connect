@@ -28,7 +28,7 @@ class MediaHubScreen extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: ColoredBox(
-        color: Pal.ivory,
+        color: Pal.page,
         child: ListenableBuilder(
           listenable: Listenable.merge([content, media, AppLanguage.instance]),
           builder: (context, _) {

@@ -459,7 +459,7 @@ class _StudyAssistantScreenState extends State<StudyAssistantScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       key: _scaffold,
-      backgroundColor: Pal.ivory,
+      backgroundColor: Pal.page,
       endDrawer: _ChatsPanel(
         chats: _chats,
         loaded: _chatsLoaded,
@@ -966,7 +966,7 @@ class _Composer extends StatelessWidget {
     final canSend = !busy && controller.text.trim().length >= 2;
     final (code, label) = language;
     return Container(
-      color: Pal.ivory,
+      color: Pal.page,
       padding: EdgeInsets.fromLTRB(12, 6, 12, 6 + bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1099,7 +1099,7 @@ class _ChatsPanel extends StatelessWidget {
       groups.putIfAbsent(_group(c.updatedAt), () => []).add(c);
     }
     return Drawer(
-      backgroundColor: Pal.ivory,
+      backgroundColor: Pal.page,
       width: MediaQuery.sizeOf(context).width * 0.84,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(left: Radius.circular(22))),
       child: SafeArea(
@@ -1474,7 +1474,7 @@ class _StudyRequestsScreenState extends State<StudyRequestsScreen> {
               decoration: InputDecoration(
                 hintText: tr(done ? 'e.g. Added the class notes on land reform' : 'Why it is closed (optional)'),
                 filled: true,
-                fillColor: Pal.ivory,
+                fillColor: Pal.cream,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
               ),
             ),
@@ -1503,7 +1503,7 @@ class _StudyRequestsScreenState extends State<StudyRequestsScreen> {
     final me = OrgSession.instance.memberId;
     final shown = _rows.where((r) => (r['status'] == 'open') == _open).toList();
     return Scaffold(
-      backgroundColor: Pal.ivory,
+      backgroundColor: Pal.page,
       appBar: studyAppBar(context, title: Text('Material requests', style: Pal.serif(size: 19, weight: FontWeight.w500))),
       body: RefreshIndicator(
         color: StudyTone.oxblood,

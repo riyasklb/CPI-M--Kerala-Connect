@@ -38,9 +38,9 @@ class _StudyReviewScreenState extends State<StudyReviewScreen> {
   Widget build(BuildContext context) {
     final store = StudyStore.instance;
     return Scaffold(
-      backgroundColor: Pal.ivory,
+      backgroundColor: Pal.page,
       appBar: AppBar(
-        backgroundColor: Pal.ivory,
+        backgroundColor: Pal.page,
         surfaceTintColor: Colors.transparent,
         titleSpacing: 0,
         title: ListenableBuilder(

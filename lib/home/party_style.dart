@@ -5,17 +5,24 @@ import 'package:flutter/material.dart' hide Text;
 import '../l10n/l10n.dart';
 
 // The app's look, shared by Home and the module tabs (Party, Voters, Study,
-// Media): warm blush ivory, white cards with a soft shadow, serif headings,
+// Media): white pages, white cards with a fine edge and a soft shadow, serif headings,
 // party red for the emblem, headers, section marks and what needs attention,
 // and a red wave along the bottom.
 
 class Pal {
   Pal._();
 
-  static const Color ivory = Color(0xFFF7EFE8);
-  static const Color ivoryDeep = Color(0xFFF3E8DF);
-  static const Color paper = Color(0xFFFFFBF8);
-  static const Color cream = Color(0xFFF4E8DE);
+  /// The page behind everything.
+  static const Color page = Color(0xFFFFFFFF);
+
+  /// Cards and sheets.
+  static const Color paper = Color(0xFFFFFFFF);
+
+  /// The fine edge that lifts a white card off the white page.
+  static const Color edge = Color(0xFFEFE8E4);
+
+  /// Boxes, chips and picture placeholders inside a card.
+  static const Color cream = Color(0xFFF7F3F1);
   static const Color line = Color(0xFFEBDDD2);
   static const Color ink = Color(0xFF17110F);
   static const Color inkSoft = Color(0xFF3E3430);
@@ -194,7 +201,7 @@ class PaperCard extends StatelessWidget {
           onTap: onTap,
           child: Container(
             padding: padding,
-            decoration: BoxDecoration(borderRadius: r, border: Border.all(color: Colors.white, width: 1.2)),
+            decoration: BoxDecoration(borderRadius: r, border: Border.all(color: Pal.edge)),
             child: child,
           ),
         ),
@@ -510,7 +517,7 @@ class HairlineButton extends StatelessWidget {
   }
 }
 
-/// The page behind a module tab: blush ivory, a red wave along the bottom
+/// The page behind a module tab: white, a red wave along the bottom
 /// (behind the bottom bar) and a band that keeps the status bar readable.
 class RedWavePage extends StatelessWidget {
   const RedWavePage({super.key, required this.child});
@@ -520,13 +527,7 @@ class RedWavePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Pal.ivory, Pal.ivoryDeep],
-        ),
-      ),
+      decoration: const BoxDecoration(color: Pal.page),
       child: Stack(
         children: [
           const Positioned(left: 0, right: 0, bottom: 0, height: 70, child: RedWave()),
@@ -536,7 +537,7 @@ class RedWavePage extends StatelessWidget {
             right: 0,
             top: 0,
             height: MediaQuery.paddingOf(context).top,
-            child: const ColoredBox(color: Color(0xF5F7EFE8)),
+            child: const ColoredBox(color: Color(0xF5FFFFFF)),
           ),
         ],
       ),
@@ -584,7 +585,7 @@ class _WavePainter extends CustomPainter {
 
 /// Opens a tab-style screen (one that draws its own header) as a page,
 /// with a back button supplied by its header.
-void openAsPage(BuildContext context, Widget screen, {Color background = Pal.ivory}) {
+void openAsPage(BuildContext context, Widget screen, {Color background = Pal.page}) {
   Navigator.of(context).push(MaterialPageRoute<void>(
     builder: (_) => Scaffold(backgroundColor: background, body: screen),
   ));

@@ -848,7 +848,7 @@ class _InfluencerSheetState extends State<_InfluencerSheet> {
             child: Container(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
               decoration: const BoxDecoration(
-                color: OrgColors.background,
+                color: OrgColors.fill,
                 border: Border(top: BorderSide(color: OrgColors.line)),
               ),
               child: FilledButton.icon(

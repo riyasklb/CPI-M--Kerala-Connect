@@ -980,7 +980,7 @@ class _Headline extends StatelessWidget {
     Widget pill(String text) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
           decoration: BoxDecoration(
-            color: OrgColors.background,
+            color: OrgColors.fill,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: OrgColors.line),
           ),

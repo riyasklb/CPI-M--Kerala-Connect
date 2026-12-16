@@ -693,7 +693,7 @@ class _ReplyQuote extends StatelessWidget {
                 : '📷 ${tr('Photo')}';
     return Container(
       decoration: BoxDecoration(
-        color: inBubble ? Colors.black.withValues(alpha: 0.05) : OrgColors.background,
+        color: inBubble ? Colors.black.withValues(alpha: 0.05) : OrgColors.fill,
         borderRadius: BorderRadius.circular(8),
         border: Border(left: BorderSide(color: color, width: 4)),
       ),

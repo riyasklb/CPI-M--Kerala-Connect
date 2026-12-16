@@ -51,7 +51,7 @@ class _StudySectionScreenState extends State<StudySectionScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: Pal.ivory,
+        backgroundColor: Pal.page,
         appBar: studyAppBar(context, actions: [
           IconButton(
             tooltip: tr('Search'),
@@ -146,7 +146,7 @@ class _StudySectionScreenState extends State<StudySectionScreen> {
 
 /// A plain, light app bar for the Study screens: a back chevron and actions.
 PreferredSizeWidget studyAppBar(BuildContext context, {List<Widget> actions = const [], Widget? title}) => AppBar(
-      backgroundColor: Pal.ivory,
+      backgroundColor: Pal.page,
       surfaceTintColor: Colors.transparent,
       foregroundColor: Pal.ink,
       elevation: 0,
@@ -212,7 +212,7 @@ class _StudyListScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     const g = StudyTone.gutter;
     return Scaffold(
-      backgroundColor: Pal.ivory,
+      backgroundColor: Pal.page,
       appBar: studyAppBar(context),
       body: ListenableBuilder(
         listenable: StudyStore.instance,

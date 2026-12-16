@@ -262,7 +262,7 @@ class _Overall extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white, width: 1.2),
+        border: Border.all(color: OrgColors.cardEdge),
         boxShadow: [
           BoxShadow(color: const Color(0xFF7A3A2A).withValues(alpha: 0.07), blurRadius: 22, offset: const Offset(0, 10)),
         ],

@@ -769,7 +769,7 @@ class _ResultBar extends StatelessWidget {
                     height: 6,
                     child: Stack(
                       children: [
-                        const Positioned.fill(child: ColoredBox(color: Color(0xFFF0E6DE))),
+                        const Positioned.fill(child: ColoredBox(color: Color(0xFFF0EBE8))),
                         TweenAnimationBuilder<double>(
                           tween: Tween(begin: 0, end: share.clamp(0.0, 1.0)),
                           duration: const Duration(milliseconds: 650),
@@ -1585,7 +1585,7 @@ class _ChaseVotesState extends State<_ChaseVotes> {
     final reminded = p.remindedAt;
     return Container(
       margin: const EdgeInsets.only(top: 4, bottom: 6),
-      decoration: BoxDecoration(color: OrgColors.background, borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: OrgColors.fill, borderRadius: BorderRadius.circular(14)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -646,7 +646,7 @@ class _FamilyPersonScreenState extends State<FamilyPersonScreen> {
         child: Container(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
           decoration: const BoxDecoration(
-            color: OrgColors.background,
+            color: OrgColors.fill,
             border: Border(top: BorderSide(color: OrgColors.line)),
           ),
           child: FilledButton(

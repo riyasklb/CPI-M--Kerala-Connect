@@ -8,10 +8,10 @@ import 'media_store.dart';
 // shimmering bones, so the loading screen always has the same shape as the
 // screen that follows.
 
-/// A warm shimmer in the app's ivory palette (not the package's grey).
+/// A warm shimmer in the app's palette (not the package's grey).
 const PaintingEffect mediaShimmer = ShimmerEffect(
-  baseColor: Color(0xFFEFE2D6),
-  highlightColor: Color(0xFFFBF5EF),
+  baseColor: Color(0xFFF0EBE8),
+  highlightColor: Color(0xFFFAF8F7),
   duration: Duration(milliseconds: 1400),
 );
 

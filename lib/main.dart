@@ -84,17 +84,17 @@ class CpimApp extends StatelessWidget {
         fontFamily: 'Inter',
         // Inter has no Malayalam letters; Noto Sans Malayalam draws them.
         fontFamilyFallback: const ['NotoSansMalayalam'],
-        scaffoldBackgroundColor: const Color(0xFFF7EFE8),
+        scaffoldBackgroundColor: const Color(0xFFFFFFFF),
         // Party red for buttons, switches, pickers and dialogs (not the
         // Material purple).
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFFB3121B),
           primary: const Color(0xFFB3121B),
-          surface: const Color(0xFFFFFBF8),
+          surface: const Color(0xFFFFFFFF),
         ),
         progressIndicatorTheme: const ProgressIndicatorThemeData(color: Color(0xFFB3121B)),
         dialogTheme: const DialogThemeData(
-          backgroundColor: Color(0xFFFFFBF8),
+          backgroundColor: Color(0xFFFFFFFF),
           titleTextStyle: TextStyle(
             fontFamily: 'Fraunces',
             fontFamilyFallback: ['NotoSerifMalayalam', 'NotoSansMalayalam'],
@@ -105,7 +105,7 @@ class CpimApp extends StatelessWidget {
         ),
         // Page titles in the serif used across the app.
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFFF7EFE8),
+          backgroundColor: Color(0xFFFFFFFF),
           surfaceTintColor: Colors.transparent,
           foregroundColor: Color(0xFF17110F),
           titleTextStyle: TextStyle(
@@ -213,7 +213,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
 
   static const Color _brandRed = Color(0xFFB80A0A);
   static const Color _deepRed = Color(0xFF7A0404);
-  static const Color _bgBlush = Color(0xFFF6EDED);
+  static const Color _bgPage = Color(0xFFFFFFFF);
   static const Color _darkText = Color(0xFF141414);
 
   PublicContent get _content => PublicContent.instance;
@@ -326,9 +326,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // Home keeps its blush; the Party, Circulars and Chats tabs sit on
-      // warm ivory.
-      backgroundColor: _selectedNavIndex == 0 && _isGuest ? _bgBlush : const Color(0xFFF7F2EA),
+      backgroundColor: _bgPage,
       body: Stack(
         children: [
           // Subtle bottom skyline watermark behind the floating nav bar
@@ -585,12 +583,12 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
               ),
 
               // Reference ribbon: thick red sweep on the left that slides under
-              // the cards, thin band rising to the top-right, blush below.
+              // the cards, thin band rising to the top-right, white below.
               Positioned.fill(
                 child: CustomPaint(
                   painter: _HeroRibbonPainter(
                     top: heroTop,
-                    pageColor: _bgBlush,
+                    pageColor: _bgPage,
                   ),
                 ),
               ),

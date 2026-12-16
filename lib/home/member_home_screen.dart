@@ -23,11 +23,9 @@ import 'party_style.dart';
 import 'public_content.dart';
 import 'public_updates_screen.dart' show openPublicEvent;
 
-// Colours of the Home screen: warm blush ivory, white cards, party red.
+// Colours of the Home screen: white page and cards, party red.
 class _C {
-  static const Color bgTop = Color(0xFFF7EFE8);
-  static const Color bgBottom = Color(0xFFF3E8DF);
-  static const Color card = Color(0xFFFFFBF8);
+  static const Color card = Color(0xFFFFFFFF);
   static const Color red = Color(0xFFB3121B);
   static const Color redDeep = Color(0xFF7E0A0F);
   static const Color redSoft = Color(0xFFF7E3DF);
@@ -83,13 +81,7 @@ class HomeDashboard extends StatelessWidget {
           final news = content.publishedPosts.take(3).toList();
           final programme = content.nextEvent;
           return DecoratedBox(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [_C.bgTop, _C.bgBottom],
-              ),
-            ),
+            decoration: const BoxDecoration(color: Pal.page),
             child: Stack(
               children: [
                 // The red wave behind the bottom bar.
@@ -180,7 +172,7 @@ class HomeDashboard extends StatelessWidget {
                   right: 0,
                   top: 0,
                   height: MediaQuery.paddingOf(context).top,
-                  child: const ColoredBox(color: Color(0xF5F7EFE8)),
+                  child: const ColoredBox(color: Color(0xF5FFFFFF)),
                 ),
               ],
             ),
@@ -665,7 +657,7 @@ class _WhiteCard extends StatelessWidget {
             padding: padding,
             decoration: BoxDecoration(
               borderRadius: r,
-              border: Border.all(color: Colors.white, width: 1.2),
+              border: Border.all(color: Pal.edge),
             ),
             child: child,
           ),

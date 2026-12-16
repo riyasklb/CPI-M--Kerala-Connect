@@ -105,7 +105,7 @@ class _NewsPlayerScreenState extends State<_NewsPlayerScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: Pal.ivory,
+        backgroundColor: Pal.page,
         body: Column(
           children: [
             Container(

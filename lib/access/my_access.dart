@@ -129,7 +129,7 @@ class GrantDetails extends StatelessWidget {
           Container(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
             decoration: BoxDecoration(
-              color: OrgColors.background,
+              color: OrgColors.fill,
               borderRadius: BorderRadius.circular(10),
               border: const Border(left: BorderSide(color: OrgColors.brandRed, width: 3)),
             ),
@@ -231,7 +231,7 @@ class _GivenBy extends StatelessWidget {
       if (g.givenAt != null) _date(g.givenAt!),
     ].join(' · ');
     return Material(
-      color: OrgColors.background,
+      color: OrgColors.fill,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),

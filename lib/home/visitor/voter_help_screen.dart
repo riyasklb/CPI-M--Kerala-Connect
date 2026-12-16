@@ -436,7 +436,7 @@ class _ServiceTile extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                     decoration: BoxDecoration(
-                      color: OrgColors.background,
+                      color: OrgColors.fill,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(

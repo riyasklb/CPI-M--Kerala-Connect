@@ -95,7 +95,7 @@ class _StudyNewsScreenState extends State<StudyNewsScreen> {
     final store = StudyStore.instance;
     final feed = NewsFeed.instance;
     return Scaffold(
-      backgroundColor: Pal.ivory,
+      backgroundColor: Pal.page,
       appBar: studyAppBar(
         context,
         actions: [
@@ -430,9 +430,9 @@ class StudyNewsDetail extends StatelessWidget {
     final related = store.relatedToNews(i);
     final saved = store.isSaved(i.id);
     return Scaffold(
-      backgroundColor: Pal.ivory,
+      backgroundColor: Pal.page,
       appBar: AppBar(
-        backgroundColor: Pal.ivory,
+        backgroundColor: Pal.page,
         surfaceTintColor: Colors.transparent,
         actions: [
           IconButton(
@@ -581,9 +581,9 @@ class _SourcesScreenState extends State<_SourcesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Pal.ivory,
+      backgroundColor: Pal.page,
       appBar: AppBar(
-        backgroundColor: Pal.ivory,
+        backgroundColor: Pal.page,
         surfaceTintColor: Colors.transparent,
         title: Text('News sources', style: Pal.serif(size: 20, weight: FontWeight.w700)),
       ),

@@ -166,7 +166,7 @@ class _EditMyProfileScreenState extends State<EditMyProfileScreen> {
   Widget build(BuildContext context) {
     final m = widget.member;
     return Scaffold(
-      backgroundColor: Pal.ivory,
+      backgroundColor: Pal.page,
       appBar: AppBar(title: const Text('Edit profile')),
       body: ListView(
         padding: EdgeInsets.fromLTRB(18, 8, 18, 32 + MediaQuery.paddingOf(context).bottom),

@@ -256,9 +256,9 @@ class _MediaComposeScreenState extends State<MediaComposeScreen> {
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
-      backgroundColor: Pal.ivory,
+      backgroundColor: Pal.page,
       appBar: AppBar(
-        backgroundColor: Pal.ivory,
+        backgroundColor: Pal.page,
         surfaceTintColor: Colors.transparent,
         title: Text('New post', style: Pal.serif(size: 20, weight: FontWeight.w700)),
       ),
@@ -527,7 +527,7 @@ class _PostedScreenState extends State<_PostedScreen> {
             ? null
             : (1 - left.inSeconds / 300).clamp(0.0, 1.0);
     return Scaffold(
-      backgroundColor: Pal.ivory,
+      backgroundColor: Pal.page,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 30, 24, 20),

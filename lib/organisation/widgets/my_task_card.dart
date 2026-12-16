@@ -203,7 +203,7 @@ class StatusSwitch extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: OrgColors.background,
+        color: OrgColors.fill,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: OrgColors.line),
       ),
