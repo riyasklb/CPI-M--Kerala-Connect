@@ -22,7 +22,6 @@ import 'circulars_screen.dart';
 import 'committee_detail_screen.dart';
 import 'level_list_screen.dart';
 import 'member_home_screen.dart';
-import 'public_issues_screen.dart';
 import 'org_search_screen.dart';
 import 'task_list_screen.dart';
 import '../../l10n/l10n.dart';
@@ -113,7 +112,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
               .where((m) => inScope.contains(m.unitId) && daysFromToday(m.startsAt) >= 0)
               .toList();
           final next = upcoming.where((m) => m.unitId == unit.id).firstOrNull;
-          final fromPublic = runsIt ? repo.openIssuesWithin(unit.id) : 0;
 
           var step = 0;
           Widget reveal(Widget child) => FadeSlideIn(index: step++, child: child);
@@ -221,15 +219,27 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                       reveal(const StarTitle('People')),
                       const SizedBox(height: 12),
                       reveal(TileGrid(children: [
-                        ModuleTile(
-                          icon: Icons.contacts_rounded,
-                          color: Pal.voters,
-                          title: 'Members',
-                          subtitle: unit.level == OrgLevel.branch
-                              ? '${unit.seats.length} ${tr('in this branch')}'
-                              : '${unit.seats.length} ${tr('on the committee')}',
-                          onTap: () => openCommittee(context, unit.id, tab: CommitteeTab.members),
-                        ),
+                        // One tile for the committee page. The State starts at the
+                        // districts; below it the committees are listed on this
+                        // page already, so it starts at the members.
+                        if (unit.level == OrgLevel.state)
+                          ModuleTile(
+                            icon: Icons.account_tree_rounded,
+                            color: Pal.party,
+                            title: 'Committees & members',
+                            subtitle: 'From the State to every branch',
+                            onTap: () => openCommittee(context, unit.id),
+                          )
+                        else
+                          ModuleTile(
+                            icon: Icons.contacts_rounded,
+                            color: Pal.voters,
+                            title: 'Members',
+                            subtitle: unit.level == OrgLevel.branch
+                                ? '${unit.seats.length} ${tr('in this branch')}'
+                                : '${unit.seats.length} ${tr('on the committee')}',
+                            onTap: () => openCommittee(context, unit.id, tab: CommitteeTab.members),
+                          ),
                         if (AppFeatures.chat)
                           ModuleTile(
                             icon: Icons.forum_rounded,
@@ -238,14 +248,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                             subtitle: chats == 0 ? 'Committee and branch groups' : '$chats ${tr('unread')}',
                             count: chats,
                             onTap: () => openAsPage(context, const ChatListScreen()),
-                          ),
-                        if (unit.level == OrgLevel.state)
-                          ModuleTile(
-                            icon: Icons.account_tree_rounded,
-                            color: Pal.party,
-                            title: 'Committees',
-                            subtitle: 'Browse the structure',
-                            onTap: () => openCommittee(context, unit.id),
                           ),
                         if (AccessService.canGive.value)
                           ModuleTile(
@@ -286,18 +288,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                             title: 'Complaint',
                             subtitle: 'Straight to the district secretary',
                             onTap: () => openComplaints(context),
-                          ),
-                        if (session.isSecretary)
-                          ModuleTile(
-                            icon: Icons.report_problem_rounded,
-                            color: Pal.media,
-                            title: 'Public issues',
-                            subtitle: fromPublic == 0 ? 'Reported by the public' : '$fromPublic ${tr('open to follow up')}',
-                            count: fromPublic,
-                            alert: fromPublic > 0,
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(builder: (_) => const PublicIssuesScreen()),
-                            ),
                           ),
                       ])),
                       if (!runsIt) ...[

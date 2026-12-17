@@ -347,7 +347,7 @@ class ModuleTile extends StatelessWidget {
   }
 }
 
-/// Two tiles per row.
+/// Two tiles per row; one left over takes the whole row.
 class TileGrid extends StatelessWidget {
   const TileGrid({super.key, required this.children, this.gap = 12});
 
@@ -358,13 +358,17 @@ class TileGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final rows = <Widget>[];
     for (var i = 0; i < children.length; i += 2) {
+      if (i + 1 == children.length) {
+        rows.add(children[i]);
+        break;
+      }
       rows.add(IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(child: children[i]),
             SizedBox(width: gap),
-            Expanded(child: i + 1 < children.length ? children[i + 1] : const SizedBox()),
+            Expanded(child: children[i + 1]),
           ],
         ),
       ));

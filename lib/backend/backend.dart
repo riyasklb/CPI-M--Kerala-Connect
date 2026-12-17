@@ -252,7 +252,6 @@ class Backend {
       _all('circulars',
           _circularColumns),
       _all('circular_targets', _targetColumns, order: const ['circular_id', 'unit_id']),
-      _all('public_issues', 'id, full_name, phone, branch_id, description, status, submitted_at'),
     ]);
     final [
       units,
@@ -262,7 +261,6 @@ class Backend {
       actions,
       circulars,
       targets,
-      issues,
     ] = results;
     OrgRepository.instance.replaceAll(
       units: _units(units, seats),
@@ -270,7 +268,6 @@ class Backend {
       meetings: [for (final r in meetings) _meeting(r)],
       actions: [for (final r in actions) _action(r)],
       circulars: _circulars(circulars, targets),
-      issues: [for (final r in issues) _issue(r)],
     );
   }
 
@@ -455,28 +452,6 @@ class Backend {
               for (final r in a['roles'] as List) CommitteeRole.values.byName(r as String),
             },
         };
-
-  static IssueStatus _issueStatus(String s) => switch (s) {
-        'in_progress' => IssueStatus.inProgress,
-        'resolved' => IssueStatus.resolved,
-        _ => IssueStatus.received,
-      };
-
-  static String _issueStatusText(IssueStatus s) => switch (s) {
-        IssueStatus.received => 'new',
-        IssueStatus.inProgress => 'in_progress',
-        IssueStatus.resolved => 'resolved',
-      };
-
-  static PublicIssue _issue(Map<String, dynamic> r) => PublicIssue(
-        id: r['id'] as String,
-        name: r['full_name'] as String,
-        phone: r['phone'] as String,
-        branchId: r['branch_id'] as String,
-        description: r['description'] as String,
-        submittedAt: _time(r['submitted_at']),
-        status: _issueStatus(r['status'] as String),
-      );
 
   // --------------------------------------------------------- member records
 
@@ -1006,10 +981,6 @@ class Backend {
           'branch_id': i.branchId,
           'description': i.description,
         });
-      });
-
-  static void saveIssueStatus(PublicIssue i) => write('update the issue', () async {
-        await _update('public_issues', {'status': _issueStatusText(i.status)}, {'id': i.id});
       });
 
   // ------------------------------------------------- public news & photos

@@ -36,7 +36,6 @@ class OrgRepository extends ChangeNotifier {
   List<Meeting> _meetings;
   List<ActionItem> _actions;
   List<Circular> _circulars;
-  List<PublicIssue> _issues = [];
   final Map<String, List<String>> _children = {};
 
   void _indexUnits() {
@@ -71,14 +70,12 @@ class OrgRepository extends ChangeNotifier {
     List<Meeting> meetings = const [],
     List<ActionItem> actions = const [],
     List<Circular> circulars = const [],
-    List<PublicIssue> issues = const [],
   }) {
     _units = {for (final u in units) u.id: u};
     _members = Map.of(members);
     _meetings = List.of(meetings);
     _actions = List.of(actions);
     _circulars = List.of(circulars);
-    _issues = List.of(issues);
     _indexUnits();
     notifyListeners();
   }
@@ -629,19 +626,8 @@ class OrgRepository extends ChangeNotifier {
 
   // ------------------------------------------------------------ public issues
 
-  /// Issues reported to branches in [scopeId] or below it: unresolved
-  /// first, then newest first.
-  List<PublicIssue> issuesWithin(String scopeId) =>
-      _issues.where((i) => isWithin(i.branchId, scopeId)).toList()
-        ..sort((a, b) {
-          final ar = a.status == IssueStatus.resolved, br = b.status == IssueStatus.resolved;
-          if (ar != br) return ar ? 1 : -1;
-          return b.submittedAt.compareTo(a.submittedAt);
-        });
-
-  int openIssuesWithin(String scopeId) =>
-      issuesWithin(scopeId).where((i) => i.status != IssueStatus.resolved).length;
-
+  /// From the visitors' "Report an issue" form. Not shown inside the Party
+  /// tab since 17 December 2026.
   PublicIssue submitIssue({
     required String name,
     required String phone,
@@ -656,18 +642,8 @@ class OrgRepository extends ChangeNotifier {
       description: description,
       submittedAt: DateTime.now(),
     );
-    _issues.add(issue);
-    notifyListeners();
     Backend.saveIssue(issue);
     return issue;
-  }
-
-  /// New -> In progress -> Resolved -> New.
-  void advanceIssue(String id) {
-    final issue = _issues.firstWhere((i) => i.id == id);
-    issue.status = issue.status.next;
-    notifyListeners();
-    Backend.saveIssueStatus(issue);
   }
 
   static int _newestFirst(Circular a, Circular b) => b.issuedAt.compareTo(a.issuedAt);
