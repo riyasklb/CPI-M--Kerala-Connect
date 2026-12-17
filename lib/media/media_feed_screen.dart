@@ -10,6 +10,7 @@ import '../organisation/org_ui.dart' show orgInput, showOrgSheet, OrgSheet;
 import '../organisation/utils/org_format.dart';
 import '../organisation/widgets/top_toast.dart';
 import 'package:skeletonizer/skeletonizer.dart' show Skeleton, Skeletonizer;
+import 'media_accounts_screen.dart' show openMediaAccounts;
 import 'media_archive_screen.dart' show openMediaArchive;
 import 'media_compose_screen.dart';
 import 'media_reach_screen.dart' show openMediaReach;
@@ -87,7 +88,7 @@ class _MediaFeedScreenState extends State<MediaFeedScreen> {
                   backgroundColor: Pal.red,
                   foregroundColor: Colors.white,
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Post'),
+                  label: const Text('New post'),
                 )
               : null,
           body: RefreshIndicator(
@@ -145,13 +146,23 @@ class _MediaFeedScreenState extends State<MediaFeedScreen> {
                   ),
                 ],
                 const SizedBox(height: 8),
-                Center(
-                  child: TextButton.icon(
-                    onPressed: () => openMediaArchive(context),
-                    style: TextButton.styleFrom(foregroundColor: Pal.inkSoft),
-                    icon: const Icon(Icons.inventory_2_outlined, size: 18),
-                    label: const Text('Older posts'),
-                  ),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 4,
+                  children: [
+                    TextButton.icon(
+                      onPressed: () => openMediaArchive(context),
+                      style: TextButton.styleFrom(foregroundColor: Pal.inkSoft),
+                      icon: const Icon(Icons.inventory_2_outlined, size: 18),
+                      label: const Text('Older posts'),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => openMediaAccounts(context),
+                      style: TextButton.styleFrom(foregroundColor: Pal.inkSoft),
+                      icon: const Icon(Icons.verified_outlined, size: 18),
+                      label: const Text('Official accounts'),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -211,7 +222,7 @@ class _TodayPostsSectionState extends State<TodayPostsSection> {
                       shape: const StadiumBorder(),
                     ),
                     icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('Post'),
+                    label: const Text('New post'),
                   ),
               ],
             ),
@@ -238,13 +249,16 @@ class _TodayPostsSectionState extends State<TodayPostsSection> {
             else
               for (final p in first)
                 Padding(padding: const EdgeInsets.only(bottom: 12), child: MediaPostCard(post: p)),
-            if (more > 0)
-              TextButton(
-                onPressed: () => openMediaFeed(context),
-                style: TextButton.styleFrom(foregroundColor: Pal.red),
-                child: m.Text(tr('See all posts ({#0})').replaceFirst('{#0}', '${_store.live.length}'),
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-              ),
+            // Always here: older posts and the official accounts are inside.
+            TextButton(
+              onPressed: () => openMediaFeed(context),
+              style: TextButton.styleFrom(foregroundColor: Pal.red),
+              child: m.Text(
+                  more > 0
+                      ? tr('See all posts ({#0})').replaceFirst('{#0}', '${_store.live.length}')
+                      : tr('See all posts'),
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
           ],
         );
       },

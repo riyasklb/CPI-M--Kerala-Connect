@@ -3,6 +3,11 @@
 // shown; a key already in ml_strings.dart must not be repeated here.
 
 final Map<String, String> geoExact = {
+  'News & programmes': 'വാർത്തകളും പരിപാടികളും',
+  'Party news, public events and photos': 'പാർട്ടി വാർത്തകൾ, പൊതുപരിപാടികൾ, ഫോട്ടോകൾ',
+  'How many shared, unit by unit': 'ഘടകം തിരിച്ച് എത്ര പേർ പങ്കിട്ടു',
+  'See all posts': 'എല്ലാ പോസ്റ്റുകളും',
+  'Posts to share, and news': 'പോസ്റ്റുകൾ, വാർത്തകൾ',
   'Committees & members': 'കമ്മിറ്റികളും അംഗങ്ങളും',
   'From the State to every branch': 'സംസ്ഥാനം മുതൽ ബ്രാഞ്ച് വരെ',
   // Analysis tree

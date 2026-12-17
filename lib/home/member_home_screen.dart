@@ -136,7 +136,7 @@ class HomeDashboard extends StatelessWidget {
                                         child: const Icon(Icons.play_arrow_rounded, color: _C.red, size: 28),
                                       ),
                                       title: 'Media',
-                                      subtitle: 'News, posters and videos',
+                                      subtitle: 'Posts to share, and news',
                                       sketch: 'assets/images/home/rally_sketch.webp',
                                       onTap: () => onOpenTab('Media'),
                                     ),

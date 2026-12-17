@@ -82,7 +82,7 @@ class _PublicUpdatesScreenState extends State<PublicUpdatesScreen>
       appBar: AppBar(
         backgroundColor: OrgColors.background,
         surfaceTintColor: Colors.transparent,
-        title: const Text('News & updates', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text('News & programmes', style: TextStyle(fontWeight: FontWeight.w700)),
         bottom: TabBar(
           controller: _tabs,
           labelColor: OrgColors.brandRed,
