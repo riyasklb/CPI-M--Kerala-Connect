@@ -25,6 +25,15 @@ final Map<String, String> geoExact = {
   'Posts to share, and news': 'പോസ്റ്റുകൾ, വാർത്തകൾ',
   'Committees & members': 'കമ്മിറ്റികളും അംഗങ്ങളും',
   'From the State to every branch': 'സംസ്ഥാനം മുതൽ ബ്രാഞ്ച് വരെ',
+  // Reports, attendance, work and members on one page
+  'To follow up': 'തുടർനടപടി വേണ്ടവ',
+  'Work and attendance': 'ജോലിയും ഹാജരും',
+  'Open committee page': 'കമ്മിറ്റി പേജ് തുറക്കുക',
+  'Read the full report': 'മുഴുവൻ റിപ്പോർട്ട് വായിക്കുക',
+  'Meetings without minutes': 'മിനിറ്റ്സ് ഇല്ലാത്ത യോഗങ്ങൾ',
+  'meeting without minutes': 'യോഗത്തിന് മിനിറ്റ്സ് ഇല്ല',
+  'meetings without minutes': 'യോഗങ്ങൾക്ക് മിനിറ്റ്സ് ഇല്ല',
+  '1 committee': '1 കമ്മിറ്റി',
   // Analysis tree
   'Others': 'മറ്റുള്ളവർ',
   'Open page': 'പേജ് തുറക്കുക',
@@ -1166,6 +1175,7 @@ final Map<String, String> geoExact = {
 final Map<String, String> geoPatterns = {
   '{#0} of {#1} reported': '{#1}-ൽ {#0} റിപ്പോർട്ട് ചെയ്തു',
   // Analysis tree
+  '{#0} committees': '{#0} കമ്മിറ്റികൾ',
   'From the {#0} meetings where attendance was marked.': 'ഹാജർ രേഖപ്പെടുത്തിയ {#0} യോഗങ്ങളിൽ നിന്ന്.',
   'Sent to +91 {0}': '+91 {0}-ലേക്ക് അയച്ചു',
   'Voter lists are loaded for {#0} of 140 constituencies.': '140 മണ്ഡലങ്ങളിൽ {#0} എണ്ണത്തിലെ വോട്ടർ പട്ടിക ചേർത്തിട്ടുണ്ട്.',

@@ -163,21 +163,15 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                 onTap: () => Navigator.of(context)
                     .push(MaterialPageRoute<void>(builder: (_) => const CircularsScreen())),
               ),
-            if (runsIt && unit.level != OrgLevel.branch)
+            // Reports, attendance, work and members of everything below, on
+            // one page.
+            if (runsIt)
               ModuleTile(
                 icon: Icons.summarize_rounded,
                 sketch: 'assets/images/home/tile_reports.webp',
                 title: 'Reports',
-                subtitle: 'From secretaries',
+                subtitle: 'Work and attendance',
                 onTap: () => openReports(context, unit.id),
-              ),
-            if (runsIt)
-              ModuleTile(
-                icon: Icons.insights_rounded,
-                sketch: 'assets/images/home/tile_analysis.webp',
-                title: 'Analysis',
-                subtitle: 'Members, attendance and work',
-                onTap: () => openAnalysis(context, unit.id),
               ),
             // One page for committees and members. The State starts at the
             // districts; below it the committees are listed on this page

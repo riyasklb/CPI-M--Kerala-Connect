@@ -411,7 +411,7 @@ class _HeaderStat extends StatelessWidget {
 
 /// "Things to watch" at the top of a committee's page: next meeting, tasks
 /// past their date (here and below), the last attendance. Secretaries above
-/// get the way into reports and analysis for this committee.
+/// get the way into the reports for this committee.
 class _WatchCard extends StatelessWidget {
   const _WatchCard({required this.unit});
 
@@ -498,26 +498,14 @@ class _WatchCard extends StatelessWidget {
             ),
           if (canReport) ...[
             const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => openReports(context, unit.id),
-                    style: orgOutlinedButton,
-                    icon: const Icon(Icons.summarize_rounded, size: 18),
-                    label: const Text('Reports'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => openAnalysis(context, unit.id),
-                    style: orgOutlinedButton,
-                    icon: const Icon(Icons.insights_rounded, size: 18),
-                    label: const Text('Analysis'),
-                  ),
-                ),
-              ],
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => openReports(context, unit.id),
+                style: orgOutlinedButton,
+                icon: const Icon(Icons.summarize_rounded, size: 18),
+                label: const Text('Reports'),
+              ),
             ),
           ],
         ],
