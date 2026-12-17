@@ -8,6 +8,46 @@ import '../org_ui.dart';
 import '../utils/org_format.dart';
 import 'member_photo.dart';
 
+const Map<String, String> _genders = {'male': 'Male', 'female': 'Female', 'other': 'Others'};
+
+/// Empty when not given.
+String genderLabel(String gender) => _genders[gender] == null ? '' : tr(_genders[gender]!);
+
+/// Male, Female or Others; tap the chosen one again to clear it.
+class GenderField extends StatelessWidget {
+  const GenderField({super.key, required this.value, required this.onChanged});
+
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Gender', style: TextStyle(color: Pal.muted, fontSize: 13, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final g in _genders.entries)
+                ChoiceChip(
+                  label: Text(g.value),
+                  selected: value == g.key,
+                  onSelected: (on) => onChanged(on ? g.key : ''),
+                  showCheckmark: false,
+                  selectedColor: Pal.red,
+                  backgroundColor: Pal.paper,
+                  shape: const StadiumBorder(),
+                  side: BorderSide(color: value == g.key ? Pal.red : Pal.line),
+                  labelStyle: TextStyle(color: value == g.key ? Colors.white : Pal.ink, fontWeight: FontWeight.w600),
+                ),
+            ],
+          ),
+        ],
+      );
+}
+
 const List<String> bloodGroups = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
 /// "About me": the member's own details, with their secretaries able to see
@@ -34,6 +74,7 @@ class AboutMeCard extends StatelessWidget {
       (Icons.call_outlined, 'Phone', member.displayPhone),
       (Icons.mail_outline_rounded, 'Email', or(d?.email ?? '')),
       (Icons.cake_outlined, 'Date of birth', d?.birthDate == null ? '' : formatDate(d!.birthDate!)),
+      (Icons.person_outline_rounded, 'Gender', genderLabel(d?.gender ?? '')),
       (Icons.bloodtype_outlined, 'Blood group', or(d?.bloodGroup ?? '')),
       (Icons.work_outline_rounded, 'Occupation', or(member.occupation)),
       (Icons.school_outlined, 'Education', or(d?.education ?? '')),
@@ -106,6 +147,7 @@ class _EditMyProfileScreenState extends State<EditMyProfileScreen> {
   late final _address = TextEditingController(text: widget.details?.address ?? '');
   late DateTime? _birth = widget.details?.birthDate;
   late String _blood = widget.details?.bloodGroup ?? '';
+  late String _gender = widget.details?.gender ?? '';
   bool _saving = false;
   String? _error;
 
@@ -148,6 +190,7 @@ class _EditMyProfileScreenState extends State<EditMyProfileScreen> {
         address: _address.text.trim(),
         bloodGroup: _blood,
         education: _education.text.trim(),
+        gender: _gender,
       );
       if (!mounted) return;
       Navigator.pop(context, true);
@@ -236,6 +279,8 @@ class _EditMyProfileScreenState extends State<EditMyProfileScreen> {
             onTap: _pickBirth,
           ),
           const SizedBox(height: 14),
+          GenderField(value: _gender, onChanged: (v) => setState(() => _gender = v)),
+          const SizedBox(height: 14),
           const Text('Blood group', style: TextStyle(color: Pal.muted, fontSize: 13, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           Wrap(
@@ -285,7 +330,7 @@ class _EditMyProfileScreenState extends State<EditMyProfileScreen> {
               SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Only you and your secretaries see your email, address, blood group and education.',
+                  'Only you and your secretaries see your email, address, gender, blood group and education.',
                   style: TextStyle(color: Pal.muted, fontSize: 12, height: 1.35),
                 ),
               ),

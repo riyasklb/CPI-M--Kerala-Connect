@@ -3,6 +3,47 @@
 // shown; a key already in ml_strings.dart must not be repeated here.
 
 final Map<String, String> geoExact = {
+  // Analysis tree
+  'Others': 'മറ്റുള്ളവർ',
+  'Open page': 'പേജ് തുറക്കുക',
+  'Gender': 'ലിംഗം',
+  'Gender not recorded': 'ലിംഗം രേഖപ്പെടുത്താത്തവർ',
+  'Under 30': '30-ൽ താഴെ',
+  '30 to 44': '30 മുതൽ 44',
+  '45 to 59': '45 മുതൽ 59',
+  '60 and above': '60-ഉം അതിനുമുകളിലും',
+  'Age not recorded': 'പ്രായം രേഖപ്പെടുത്താത്തവർ',
+  'Average age': 'ശരാശരി പ്രായം',
+  'Joined in the last 5 years': 'കഴിഞ്ഞ 5 വർഷത്തിൽ ചേർന്നവർ',
+  'Attendance not marked': 'ഹാജർ ഇല്ലാത്തവ',
+  'Highest': 'കൂടുതൽ',
+  'Lowest': 'കുറവ്',
+  'A to Z': 'അക്ഷരക്രമം',
+  'active member': 'സജീവ അംഗം',
+  'active members': 'സജീവ അംഗങ്ങൾ',
+  'came to the meetings they were called to': 'വിളിച്ച യോഗങ്ങളിൽ എത്തിയവർ',
+  'No attendance marked in this period.': 'ഈ കാലയളവിൽ ഹാജർ രേഖപ്പെടുത്തിയിട്ടില്ല.',
+  'From the 1 meeting where attendance was marked.': 'ഹാജർ രേഖപ്പെടുത്തിയ 1 യോഗത്തിൽ നിന്ന്.',
+  'Who comes': 'ആരൊക്കെ എത്തുന്നു',
+  'Members of this branch': 'ഈ ബ്രാഞ്ചിലെ അംഗങ്ങൾ',
+  'Members of this committee': 'ഈ കമ്മിറ്റിയിലെ അംഗങ്ങൾ',
+  'Those who come least are shown first.': 'ഏറ്റവും കുറവ് എത്തുന്നവർ ആദ്യം.',
+  'committees and branches': 'കമ്മിറ്റികളും ബ്രാഞ്ചുകളും',
+  'this committee only': 'ഈ കമ്മിറ്റി മാത്രം',
+  'No committee meeting for 2 months': '2 മാസമായി കമ്മിറ്റി യോഗമില്ല',
+  'Less than half came to the general body': 'ജനറൽ ബോഡിയിൽ പകുതിയിൽ താഴെ പേർ മാത്രം',
+  'Tasks past their date': 'തീയതി കഴിഞ്ഞ ജോലികൾ',
+  'Meetings without a report': 'റിപ്പോർട്ടില്ലാത്ത യോഗങ്ങൾ',
+  'No meeting recorded yet': 'ഇതുവരെ യോഗം രേഖപ്പെടുത്തിയിട്ടില്ല',
+  'days ago': 'ദിവസം മുമ്പ്',
+  'came': 'എത്തി',
+  'Compare by': 'താരതമ്യം',
+  'Not called to a meeting yet': 'ഇതുവരെ യോഗത്തിന് വിളിച്ചിട്ടില്ല',
+  'Came to': 'എത്തിയത്',
+  'on leave': 'അവധി',
+  'Members, attendance and work': 'അംഗങ്ങൾ, ഹാജർ, പ്രവർത്തനം',
+  'member': 'അംഗം',
+  'Only you and your secretaries see your email, address, gender, blood group and education.': 'ഇമെയിൽ, വിലാസം, ലിംഗം, രക്തഗ്രൂപ്പ്, വിദ്യാഭ്യാസം എന്നിവ നിങ്ങളും നിങ്ങളുടെ സെക്രട്ടറിമാരും മാത്രമേ കാണൂ.',
   // Circulars: who receives it
   'ticked': 'എണ്ണം തിരഞ്ഞെടുത്തു',
   'All secretaries': 'എല്ലാ സെക്രട്ടറിമാരും',
@@ -1101,6 +1142,8 @@ final Map<String, String> geoExact = {
 };
 
 final Map<String, String> geoPatterns = {
+  // Analysis tree
+  'From the {#0} meetings where attendance was marked.': 'ഹാജർ രേഖപ്പെടുത്തിയ {#0} യോഗങ്ങളിൽ നിന്ന്.',
   'Sent to +91 {0}': '+91 {0}-ലേക്ക് അയച്ചു',
   'Voter lists are loaded for {#0} of 140 constituencies.': '140 മണ്ഡലങ്ങളിൽ {#0} എണ്ണത്തിലെ വോട്ടർ പട്ടിക ചേർത്തിട്ടുണ്ട്.',
   '{0} of {1} voters have a branch': '{1} വോട്ടർമാരിൽ {0} പേർക്ക് ബ്രാഞ്ചുണ്ട്',

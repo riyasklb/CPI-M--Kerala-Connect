@@ -10,6 +10,7 @@ import '../org_ui.dart';
 import 'top_toast.dart';
 import 'branch_picker.dart' show showBranchPicker;
 import 'form_widgets.dart';
+import 'my_profile_edit.dart' show GenderField;
 import '../../l10n/l10n.dart';
 import '../data/org_api.dart';
 import '../utils/org_format.dart' show formatDate;
@@ -102,6 +103,9 @@ class _MemberFormState extends State<_MemberForm> {
   // Date of birth, and the details only secretaries above see (kept apart,
   // with the member's consent).
   DateTime? _birth;
+
+  /// Null until read or chosen, so a failed load never clears it.
+  String? _gender;
   final _caste = TextEditingController();
   final _jobPlace = TextEditingController();
   bool? _partyJob;
@@ -122,6 +126,7 @@ class _MemberFormState extends State<_MemberForm> {
       if (!mounted) return;
       setState(() {
         _birth = v.birthDate;
+        _gender = v.gender;
         _caste.text = v.caste;
         _partyJob = v.partyJob;
         _jobPlace.text = v.partyJobPlace;
@@ -150,6 +155,7 @@ class _MemberFormState extends State<_MemberForm> {
 
   MemberPrivate get _private => MemberPrivate(
         birthDate: _birth,
+        gender: _gender,
         caste: _consent ? _caste.text.trim() : '',
         partyJob: _consent ? _partyJob : null,
         partyJobPlace: _consent && _partyJob == true ? _jobPlace.text.trim() : '',
@@ -255,7 +261,7 @@ class _MemberFormState extends State<_MemberForm> {
           if (id != null && seatOn != null && seatOn.id != _branchId) {
             await Backend.setSeat(seatOn.id, id, CommitteeRole.member);
           }
-          if (id != null && (_birth != null || _hasRestricted)) await _savePrivate(id);
+          if (id != null && (_birth != null || _gender != null || _hasRestricted)) await _savePrivate(id);
         } else {
           await Backend.updateMember(
             memberId: widget.member!.id,
@@ -384,6 +390,8 @@ class _MemberFormState extends State<_MemberForm> {
           value: _birth == null ? tr('Not given') : formatDate(_birth!),
           onTap: _pickBirth,
         ),
+        const SizedBox(height: 14),
+        GenderField(value: _gender ?? '', onChanged: (v) => setState(() => _gender = v)),
         const SizedBox(height: 14),
         _RestrictedBox(
           loading: _privateLoading,

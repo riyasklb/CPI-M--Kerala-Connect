@@ -13,6 +13,7 @@ import 'member_photo.dart';
 import '../data/org_api.dart';
 import '../utils/org_format.dart';
 import 'member_manage.dart';
+import 'my_profile_edit.dart' show genderLabel;
 import '../../access/member_access.dart';
 import '../../l10n/l10n.dart';
 
@@ -430,6 +431,8 @@ class _PersonalDetailsState extends State<_PersonalDetails> {
         final rows = <Widget>[
           if (d.email.isNotEmpty) _Detail(icon: Icons.mail_outline_rounded, label: 'Email', value: d.email),
           if (d.birthDate != null) _Detail(icon: Icons.cake_outlined, label: 'Date of birth', value: formatDate(d.birthDate!)),
+          if (d.gender.isNotEmpty)
+            _Detail(icon: Icons.person_outline_rounded, label: 'Gender', value: genderLabel(d.gender)),
           if (d.bloodGroup.isNotEmpty) _Detail(icon: Icons.bloodtype_outlined, label: 'Blood group', value: d.bloodGroup),
           if (d.education.isNotEmpty) _Detail(icon: Icons.school_outlined, label: 'Education', value: d.education),
           if (d.address.isNotEmpty) _Detail(icon: Icons.home_outlined, label: 'Address', value: d.address),

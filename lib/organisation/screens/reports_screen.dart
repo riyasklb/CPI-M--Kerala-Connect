@@ -6,9 +6,10 @@ import '../data/org_models.dart';
 import '../data/org_repository.dart';
 import '../org_routes.dart';
 import 'report_tree_screen.dart';
-import '../widgets/community_totals.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
+
+export 'analysis_screen.dart' show openAnalysis;
 
 /// Secretaries' reports from everything below, as a tree.
 void openReports(BuildContext context, String unitId) => Navigator.of(context)
@@ -18,42 +19,39 @@ void openReports(BuildContext context, String unitId) => Navigator.of(context)
 void openMeetingReports(BuildContext context, String unitId) => Navigator.of(context)
     .push(MaterialPageRoute<void>(builder: (_) => MeetingReportsScreen(unitId: unitId)));
 
-void openAnalysis(BuildContext context, String unitId) => Navigator.of(context)
-    .push(MaterialPageRoute<void>(builder: (_) => AnalysisScreen(unitId: unitId)));
-
 // ------------------------------------------------------------ periods
 
-enum _Period {
+enum ReportPeriod {
   month('This month'),
   days30('Last 30 days'),
   months3('Last 3 months');
 
-  const _Period(this.label);
+  const ReportPeriod(this.label);
 
   final String label;
 
   (DateTime, DateTime) get range {
     final today = dateOnly(DateTime.now());
     return switch (this) {
-      _Period.month => (DateTime(today.year, today.month, 1), today),
-      _Period.days30 => (today.subtract(const Duration(days: 29)), today),
-      _Period.months3 => (DateTime(today.year, today.month - 2, 1), today),
+      ReportPeriod.month => (DateTime(today.year, today.month, 1), today),
+      ReportPeriod.days30 => (today.subtract(const Duration(days: 29)), today),
+      ReportPeriod.months3 => (DateTime(today.year, today.month - 2, 1), today),
     };
   }
 }
 
-class _PeriodChips extends StatelessWidget {
-  const _PeriodChips({required this.value, required this.onChanged});
+class PeriodChips extends StatelessWidget {
+  const PeriodChips({super.key, required this.value, required this.onChanged});
 
-  final _Period value;
-  final ValueChanged<_Period> onChanged;
+  final ReportPeriod value;
+  final ValueChanged<ReportPeriod> onChanged;
 
   @override
   Widget build(BuildContext context) {
     return Wrap(
       spacing: 8,
       children: [
-        for (final p in _Period.values)
+        for (final p in ReportPeriod.values)
           ChoiceChip(
             label: Text(p.label),
             selected: value == p,
@@ -128,7 +126,7 @@ class MeetingReportsScreen extends StatefulWidget {
 }
 
 class _ReportsScreenState extends State<MeetingReportsScreen> {
-  _Period _period = _Period.month;
+  ReportPeriod _period = ReportPeriod.month;
   ReportSummary? _data;
   String? _error;
 
@@ -178,7 +176,7 @@ class _ReportsScreenState extends State<MeetingReportsScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(16, 4, 16, 32 + MediaQuery.paddingOf(context).bottom),
           children: [
-            _PeriodChips(value: _period, onChanged: (p) {
+            PeriodChips(value: _period, onChanged: (p) {
               setState(() => _period = p);
               _load();
             }),
@@ -328,322 +326,3 @@ class _Tile extends StatelessWidget {
   }
 }
 
-// =========================================================== analysis
-
-enum _Sort {
-  attendance('Low attendance'),
-  noReport('No report'),
-  late('Late tasks'),
-  complaints('Complaints');
-
-  const _Sort(this.label);
-
-  final String label;
-}
-
-/// State or district at a glance: every committee directly below, with
-/// meetings, attendance, missing reports, late tasks and complaints; what
-/// needs attention comes first. Tap a row to go a level down.
-class AnalysisScreen extends StatefulWidget {
-  const AnalysisScreen({super.key, required this.unitId});
-
-  final String unitId;
-
-  @override
-  State<AnalysisScreen> createState() => _AnalysisScreenState();
-}
-
-class _AnalysisScreenState extends State<AnalysisScreen> {
-  _Period _period = _Period.month;
-  _Sort _sort = _Sort.attendance;
-  AnalysisSummary? _data;
-  List<AttentionItem>? _attention;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _data = null;
-      _error = null;
-    });
-    final (from, to) = _period.range;
-    try {
-      final results = await Future.wait<Object>([
-        OrgApi.analysis(widget.unitId, from, to),
-        if (_attention == null) OrgApi.attention(widget.unitId),
-      ]);
-      if (!mounted) return;
-      setState(() {
-        _data = results[0] as AnalysisSummary;
-        if (results.length > 1) _attention = results[1] as List<AttentionItem>;
-      });
-    } on OrgApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    }
-  }
-
-  List<AnalysisRow> _sorted(List<AnalysisRow> rows) {
-    final list = [...rows];
-    int cmp(AnalysisRow a, AnalysisRow b) => switch (_sort) {
-          _Sort.attendance => (a.attendancePct ?? 101).compareTo(b.attendancePct ?? 101),
-          _Sort.noReport => b.noReport.compareTo(a.noReport),
-          _Sort.late => b.lateTasks.compareTo(a.lateTasks),
-          _Sort.complaints => b.complaints.compareTo(a.complaints),
-        };
-    list.sort((a, b) {
-      final c = cmp(a, b);
-      return c != 0 ? c : a.name.compareTo(b.name);
-    });
-    return list;
-  }
-
-  String _why(AttentionItem a) => switch (a.reason) {
-        AttentionReason.noMeeting => a.value < 0
-            ? tr('No committee meeting recorded yet')
-            : '${tr('No committee meeting for')} ${a.value} ${tr('days')}',
-        AttentionReason.lowGeneralBody => '${tr('General body attendance')} ${a.value}%',
-        AttentionReason.lateTasks => '${a.value} ${tr('tasks past their date')}',
-        AttentionReason.noReport =>
-          '${a.value} ${tr(a.value == 1 ? 'meeting without a report' : 'meetings without a report')}',
-        AttentionReason.attendanceMissing => tr('General body attendance not marked'),
-      };
-
-  @override
-  Widget build(BuildContext context) {
-    final repo = OrgRepository.instance;
-    final unit = repo.unit(widget.unitId);
-    final d = _data;
-    final attention = _attention;
-    return Scaffold(
-      backgroundColor: OrgColors.background,
-      appBar: AppBar(
-        backgroundColor: OrgColors.background,
-        surfaceTintColor: Colors.transparent,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${tr('Analysis')} · ${unit.level == OrgLevel.state ? tr('Kerala') : unit.place}',
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-            Text(unit.name, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
-          ],
-        ),
-      ),
-      body: RefreshIndicator(
-        color: OrgColors.brandRed,
-        onRefresh: () {
-          _attention = null;
-          return _load();
-        },
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(16, 4, 16, 32 + MediaQuery.paddingOf(context).bottom),
-          children: [
-            _PeriodChips(value: _period, onChanged: (p) {
-              setState(() => _period = p);
-              _load();
-            }),
-            const SizedBox(height: 12),
-            if (_error != null)
-              _failed(_error!, _load)
-            else if (d == null)
-              _spinner
-            else ...[
-              Row(
-                children: [
-                  Expanded(child: _Tile(value: formatIndian(d.meetings), label: 'Meetings')),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: _Tile(
-                      value: d.attendancePct == null ? '–' : '${d.attendancePct}%',
-                      label: 'Attendance',
-                      color: pctColor(d.attendancePct),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: _Tile(
-                      value: '${d.noReport}',
-                      label: 'No report',
-                      color: d.noReport > 0 ? OrgColors.brandRed : OrgColors.success,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: _Tile(
-                      value: '${d.complaints}',
-                      label: 'Complaints',
-                      color: d.complaints > 0 ? OrgColors.warning : OrgColors.text,
-                    ),
-                  ),
-                ],
-              ),
-              if (attention != null && attention.isNotEmpty) ...[
-                const SizedBox(height: 18),
-                const OrgSectionTitle('Needs attention'),
-                const SizedBox(height: 4),
-                const Text('Found by the app from meetings, reports and tasks.',
-                    style: TextStyle(color: OrgColors.muted, fontSize: 12)),
-                const SizedBox(height: 8),
-                for (final a in attention.take(8))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: OrgCard(
-                      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: a.reason == AttentionReason.noMeeting ? OrgColors.brandRed : OrgColors.warning,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(a.name, style: const TextStyle(fontWeight: FontWeight.w800, color: OrgColors.text)),
-                                Text(_why(a), style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
-                              ],
-                            ),
-                          ),
-                          if (repo.hasUnit(a.unitId))
-                            TextButton(
-                              onPressed: () => openCommittee(context, a.unitId),
-                              style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
-                              child: const Text('Open'),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                if (attention.length > 8)
-                  Text('${attention.length - 8} ${tr('more')}',
-                      style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
-              ],
-              if (d.rows.isNotEmpty) ...[
-                const SizedBox(height: 18),
-                OrgSectionTitle(d.rows.first.level.plural),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final s in _Sort.values)
-                      ChoiceChip(
-                        label: Text(s.label),
-                        selected: _sort == s,
-                        onSelected: (_) => setState(() => _sort = s),
-                        selectedColor: OrgColors.brandRed,
-                        labelStyle: TextStyle(
-                          color: _sort == s ? Colors.white : OrgColors.text,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 12,
-                        ),
-                        backgroundColor: Colors.white,
-                        side: const BorderSide(color: OrgColors.line),
-                        showCheckmark: false,
-                        visualDensity: VisualDensity.compact,
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: OrgColors.line),
-                  ),
-                  child: Column(
-                    children: [
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(14, 10, 14, 8),
-                        child: Row(
-                          children: [
-                            Expanded(flex: 5, child: Text('Committee', style: _head)),
-                            Expanded(flex: 3, child: Text('Attendance', style: _head, textAlign: TextAlign.center)),
-                            Expanded(flex: 2, child: Text('No report', style: _head, textAlign: TextAlign.center)),
-                            Expanded(flex: 2, child: Text('Late', style: _head, textAlign: TextAlign.center)),
-                          ],
-                        ),
-                      ),
-                      for (final r in _sorted(d.rows)) ...[
-                        const Divider(height: 1, color: OrgColors.line),
-                        InkWell(
-                          onTap: r.level == OrgLevel.branch ? () => openCommittee(context, r.unitId) : () => openAnalysis(context, r.unitId),
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  flex: 5,
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        r.name.replaceAll(RegExp(r' (District|Area|Local) Committee$'), ''),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontWeight: FontWeight.w700, color: OrgColors.text),
-                                      ),
-                                      Text('${r.meetings} ${tr('meetings')} · ${formatIndian(r.members)} ${tr('members')}',
-                                          style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
-                                    ],
-                                  ),
-                                ),
-                                Expanded(
-                                  flex: 3,
-                                  child: Center(child: _PctBadge(r.attendancePct)),
-                                ),
-                                Expanded(
-                                  flex: 2,
-                                  child: Text('${r.noReport}',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        color: r.noReport > 0 ? OrgColors.brandRed : OrgColors.muted,
-                                      )),
-                                ),
-                                Expanded(
-                                  flex: 2,
-                                  child: Text('${r.lateTasks}',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        color: r.lateTasks > 0 ? OrgColors.warning : OrgColors.muted,
-                                      )),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  d.rows.first.level == OrgLevel.branch
-                      ? tr('Tap a branch to open it.')
-                      : tr('Tap a row to see the committees under it.'),
-                  style: const TextStyle(color: OrgColors.muted, fontSize: 12),
-                ),
-              ],
-              const SizedBox(height: 26),
-              CommunityTotalsCard(unitId: widget.unitId),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-const TextStyle _head = TextStyle(color: OrgColors.muted, fontSize: 11.5, fontWeight: FontWeight.w700);

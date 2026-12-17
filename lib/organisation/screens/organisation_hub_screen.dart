@@ -199,14 +199,15 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                             subtitle: 'How every committee below is doing',
                             onTap: () => openReports(context, unit.id),
                           ),
+                        ],
+                        if (runsIt)
                           ModuleTile(
                             icon: Icons.insights_rounded,
                             color: Pal.red,
                             title: 'Analysis',
-                            subtitle: 'What needs attention',
+                            subtitle: 'Members, attendance and work',
                             onTap: () => openAnalysis(context, unit.id),
                           ),
-                        ],
                         if (office)
                           ModuleTile(
                             icon: Icons.add_circle_outline_rounded,
@@ -378,14 +379,19 @@ class _CommitteeSummary extends StatelessWidget {
     final repo = OrgRepository.instance;
     final below = unit.level.below;
     final kids = repo.childrenOf(unit.id).length;
-    final stats = <(IconData, String, String)>[
-      (Icons.groups_rounded, compactCount(repo.membershipOf(unit.id)), tr('Members')),
-      (
-        Icons.fact_check_rounded,
-        '${unit.seats.length}',
-        tr(unit.level == OrgLevel.branch ? 'On the rolls' : 'In committee'),
-      ),
-      if (below != null) (Icons.account_tree_rounded, '$kids', tr(kids == 1 ? below.title : below.plural)),
+    final stats = <(String, String)>[
+      (compactCount(repo.membershipOf(unit.id)), 'Members'),
+      ('${unit.seats.length}', unit.level == OrgLevel.branch ? 'On the rolls' : 'In committee'),
+      if (below != null)
+        (
+          '$kids',
+          switch (below) {
+            OrgLevel.district => kids == 1 ? 'District' : 'Districts',
+            OrgLevel.area => kids == 1 ? 'Area' : 'Areas',
+            OrgLevel.local => kids == 1 ? 'Local' : 'Locals',
+            _ => kids == 1 ? 'Branch' : 'Branches',
+          },
+        ),
     ];
     final radius = BorderRadius.circular(24);
     return DecoratedBox(
@@ -423,82 +429,71 @@ class _CommitteeSummary extends StatelessWidget {
                     ),
                   ),
                 ),
-                // The rally with flags, in dark red, bottom right.
-                Positioned(
-                  right: -8,
-                  bottom: -6,
-                  width: 190,
-                  child: ShaderMask(
-                    blendMode: BlendMode.dstIn,
-                    shaderCallback: (b) => const LinearGradient(
-                      colors: [Color(0x00000000), Color(0xDD000000)],
-                      stops: [0.0, 0.45],
-                    ).createShader(b),
-                    child: Image.asset(
-                      'assets/images/home/rally_sketch.webp',
-                      color: const Color(0xFF7E0A10),
-                      colorBlendMode: BlendMode.multiply,
-                    ),
-                  ),
-                ),
+                // One font for the whole box, the same as the member's card.
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 16, 18),
+                  padding: const EdgeInsets.all(20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Row(
                         children: [
-                          Icon(unit.level.icon, size: 16, color: Pal.goldLight),
-                          const SizedBox(width: 8),
-                          Text(tr(unit.level.title).toUpperCase(), style: Pal.eyebrow(color: Pal.goldLight, size: 11)),
-                          const SizedBox(width: 8),
-                          Container(width: 16, height: 1, color: Pal.goldLight.withValues(alpha: 0.8)),
-                          const Spacer(),
                           Container(
-                            width: 32,
-                            height: 32,
+                            width: 44,
+                            height: 44,
                             decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(9),
+                              color: Colors.white.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(14),
                             ),
-                            child: const Icon(Icons.open_in_new_rounded, size: 17, color: Colors.white),
+                            child: Icon(unit.level.icon, size: 23, color: Colors.white),
                           ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Text(
+                              unit.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 19,
+                                fontWeight: FontWeight.w700,
+                                height: 1.25,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(Icons.chevron_right_rounded, size: 26, color: Colors.white),
                         ],
                       ),
-                      const SizedBox(height: 6),
-                      Text(unit.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Pal.serif(size: 26, color: Colors.white, weight: FontWeight.w700, height: 1.15)),
-                      const SizedBox(height: 14),
-                      Container(height: 0.8, color: Pal.goldLight.withValues(alpha: 0.35)),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 18),
+                      Container(height: 1, color: Colors.white.withValues(alpha: 0.18)),
+                      const SizedBox(height: 16),
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          for (final (i, s) in stats.indexed) ...[
-                            if (i > 0)
-                              Container(
-                                width: 0.8,
-                                height: 34,
-                                margin: const EdgeInsets.symmetric(horizontal: 12),
-                                color: Colors.white.withValues(alpha: 0.25),
-                              ),
-                            Flexible(
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
+                          for (final (i, (number, label)) in stats.indexed) ...[
+                            if (i > 0) const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Icon(s.$1, size: 20, color: Pal.goldLight),
-                                  const SizedBox(width: 8),
-                                  Flexible(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(s.$2, style: Pal.serif(size: 22, color: Colors.white, weight: FontWeight.w700, height: 1.1)),
-                                        Text(s.$3,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12)),
-                                      ],
+                                  Text(
+                                    number,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.w700,
+                                      height: 1.15,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    label,
+                                    maxLines: 2,
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(alpha: 0.88),
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                      height: 1.25,
                                     ),
                                   ),
                                 ],
@@ -960,7 +955,11 @@ class _OfficeCircularCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          // Wraps when the labels are long (Malayalam) instead of being cut.
+          Wrap(
+            spacing: 6,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -973,21 +972,14 @@ class _OfficeCircularCard extends StatelessWidget {
                   style: TextStyle(color: Lux.goldLight, fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 1.4),
                 ),
               ),
-              const SizedBox(width: 8),
               CircularCategoryChip(category: c.category),
-              const SizedBox(width: 6),
-              if (c.isSample) ...[const SamplePill(), const SizedBox(width: 6)],
+              if (c.isSample) const SamplePill(),
               if (c.isUrgent) const UrgentPill(),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
+              if (c.refNo.isNotEmpty)
+                Text(
                   c.refNo,
-                  textAlign: TextAlign.right,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Lux.goldDeep, fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.3),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -1028,7 +1020,7 @@ class _OfficeCircularCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _CardButton(
-                  label: 'Open',
+                  label: 'Read',
                   icon: Icons.drafts_rounded,
                   onTap: () => openCircular(context, c.id),
                 ),

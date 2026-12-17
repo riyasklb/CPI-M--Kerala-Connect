@@ -163,46 +163,60 @@ class ReportSummary {
 
 // ------------------------------------------------------------ analysis
 
-class AnalysisRow {
-  const AnalysisRow({
-    required this.unitId,
-    required this.name,
-    required this.level,
-    required this.meetings,
-    required this.attendancePct,
-    required this.noReport,
-    required this.lateTasks,
-    required this.complaints,
-    required this.members,
-  });
+/// One committee's figures, with everything under it. [own]: only what
+/// belongs to the committee asked about, not to one below.
+class InsightRow {
+  const InsightRow({required this.id, required this.name, required this.level, required this.own, required this.figures});
 
-  final String unitId;
+  final String id;
   final String name;
   final OrgLevel level;
-  final int meetings;
-  final int? attendancePct;
-  final int noReport;
-  final int lateTasks;
-  final int complaints;
-  final int members;
+  final bool own;
+
+  /// By the server's names: members, women, u30, called, present...
+  final Map<String, int> figures;
+
+  int operator [](String key) => figures[key] ?? 0;
 }
 
-class AnalysisSummary {
-  const AnalysisSummary({
-    required this.rows,
-    required this.meetings,
-    required this.attendancePct,
-    required this.noReport,
-    required this.lateTasks,
-    required this.complaints,
+class Insights {
+  const Insights({required this.rows, required this.marked, required this.complaintsShown});
+
+  final List<InsightRow> rows;
+
+  /// Meetings where attendance was marked.
+  final int marked;
+
+  /// Complaints are for the district secretary and the State office.
+  final bool complaintsShown;
+
+  /// The rows added up: the committee and everything below it.
+  InsightRow get total {
+    final sum = <String, int>{};
+    for (final r in rows) {
+      r.figures.forEach((k, v) => sum[k] = (sum[k] ?? 0) + v);
+    }
+    return InsightRow(id: '', name: '', level: OrgLevel.state, own: false, figures: sum);
+  }
+}
+
+/// How often someone came to the meetings they were called to.
+class MemberAttendance {
+  const MemberAttendance({
+    required this.id,
+    required this.name,
+    required this.called,
+    required this.present,
+    required this.leave,
   });
 
-  final List<AnalysisRow> rows;
-  final int meetings;
-  final int? attendancePct;
-  final int noReport;
-  final int lateTasks;
-  final int complaints;
+  final String id;
+  final String name;
+  final int called;
+  final int present;
+  final int leave;
+
+  int? get pct => called == 0 ? null : (100 * present / called).round();
 }
 
 enum AttentionReason {
@@ -224,17 +238,25 @@ class AttentionItem {
     required this.unitId,
     required this.name,
     required this.parentName,
-    required this.reason,
     required this.value,
   });
 
   final String unitId;
   final String name;
   final String parentName;
-  final AttentionReason reason;
 
   /// Days without a meeting, % present, number of late tasks or reports.
   final int value;
+}
+
+/// Everything that needs attention for one reason; [items] may be only the
+/// first hundred of [count].
+class AttentionGroup {
+  const AttentionGroup({required this.reason, required this.count, required this.items});
+
+  final AttentionReason reason;
+  final int count;
+  final List<AttentionItem> items;
 }
 
 // ----------------------------------------------------------- complaints
@@ -355,6 +377,7 @@ class MemberDetails {
     this.bloodGroup = '',
     this.education = '',
     this.birthDate,
+    this.gender = '',
   });
 
   final String email;
@@ -362,6 +385,9 @@ class MemberDetails {
   final String bloodGroup;
   final String education;
   final DateTime? birthDate;
+
+  /// 'male', 'female', 'other', or empty when not given.
+  final String gender;
 }
 
 // ------------------------------------------------- community totals
@@ -402,8 +428,11 @@ class MemberPrivate {
     this.partyJob,
     this.partyJobPlace = '',
     this.consent = false,
+    this.gender,
   });
 
+  /// Null: not read, so left as it is when saving.
+  final String? gender;
   final DateTime? birthDate;
   final String caste;
 
@@ -608,42 +637,68 @@ class OrgApi {
         return ReportTree.fromJson(r);
       });
 
-  static Future<AnalysisSummary> analysis(String unitId, DateTime from, DateTime to) => _call(() async {
-        final r = await _db.rpc('org_analysis',
+  /// [unitId] and each committee directly below: members, attendance, work.
+  static Future<Insights> insights(String unitId, DateTime from, DateTime to) => _call(() async {
+        final r = await _db.rpc('org_insights',
             params: {'p_unit': unitId, 'p_from': _day(from), 'p_to': _day(to)}) as Map<String, dynamic>;
-        return AnalysisSummary(
+        return Insights(
+          marked: _int(r['marked']),
+          complaintsShown: r['complaints_shown'] == true,
           rows: [
             for (final x in (r['rows'] as List).cast<Map<String, dynamic>>())
-              AnalysisRow(
-                unitId: x['id'] as String,
-                name: x['name'] as String,
-                level: OrgLevel.values.byName(x['level'] as String),
-                meetings: _int(x['meetings']),
-                attendancePct: _intOrNull(x['attendance_pct']),
-                noReport: _int(x['no_report']),
-                lateTasks: _int(x['late_tasks']),
-                complaints: _int(x['complaints']),
-                members: _int(x['members']),
-              ),
+              () {
+                final f = {
+                  for (final e in x.entries)
+                    if (e.value is num) e.key: (e.value as num).toInt(),
+                };
+                int n(String k) => f[k] ?? 0;
+                f['no_gender'] = n('members') - n('men') - n('women') - n('other_gender');
+                f['no_age'] = n('members') - n('age_n');
+                f['all_tasks'] = n('open_tasks') + n('done_tasks');
+                return InsightRow(
+                  id: x['id'] as String,
+                  name: x['name'] as String,
+                  level: OrgLevel.values.byName(x['level'] as String),
+                  own: x['own'] == true,
+                  figures: f,
+                );
+              }(),
           ],
-          meetings: _int(r['meetings']),
-          attendancePct: _intOrNull(r['attendance_pct']),
-          noReport: _int(r['no_report']),
-          lateTasks: _int(r['late_tasks']),
-          complaints: _int(r['complaints']),
         );
       });
 
-  static Future<List<AttentionItem>> attention(String unitId) => _call(() async {
-        final rows = await _db.rpc('org_attention', params: {'p_unit': unitId}) as List;
+  static Future<List<MemberAttendance>> memberAttendance(String unitId, DateTime from, DateTime to) =>
+      _call(() async {
+        final rows = await _db.rpc('org_member_attendance',
+            params: {'p_unit': unitId, 'p_from': _day(from), 'p_to': _day(to)}) as List;
         return [
           for (final x in rows.cast<Map<String, dynamic>>())
-            AttentionItem(
-              unitId: x['unit_id'] as String,
+            MemberAttendance(
+              id: x['id'] as String,
               name: x['name'] as String,
-              parentName: x['parent_name'] as String? ?? '',
-              reason: AttentionReason.fromDb(x['reason'] as String?),
-              value: _int(x['value']),
+              called: _int(x['called']),
+              present: _int(x['present']),
+              leave: _int(x['leave']),
+            ),
+        ];
+      });
+
+  static Future<List<AttentionGroup>> attentionGroups(String unitId) => _call(() async {
+        final rows = await _db.rpc('org_attention_groups', params: {'p_unit': unitId}) as List;
+        return [
+          for (final g in rows.cast<Map<String, dynamic>>())
+            AttentionGroup(
+              reason: AttentionReason.fromDb(g['reason'] as String?),
+              count: _int(g['count']),
+              items: [
+                for (final x in (g['items'] as List).cast<Map<String, dynamic>>())
+                  AttentionItem(
+                    unitId: x['unit_id'] as String,
+                    name: x['name'] as String,
+                    parentName: x['parent_name'] as String? ?? '',
+                    value: _int(x['value']),
+                  ),
+              ],
             ),
         ];
       });
@@ -764,6 +819,7 @@ class OrgApi {
           bloodGroup: m['blood_group'] as String? ?? '',
           education: m['education'] as String? ?? '',
           birthDate: m['birth_date'] == null ? null : DateTime.parse(m['birth_date'] as String),
+          gender: m['gender'] as String? ?? '',
         );
       });
 
@@ -774,6 +830,7 @@ class OrgApi {
     required String address,
     required String bloodGroup,
     required String education,
+    required String gender,
   }) =>
       _call(() async {
         await _db.rpc('update_my_profile', params: {
@@ -784,6 +841,7 @@ class OrgApi {
           'p_blood_group': bloodGroup,
           'p_education': education,
         });
+        await _db.rpc('set_my_gender', params: {'p_gender': gender});
       });
 
   // ------------------------------------------------- community totals
@@ -821,7 +879,9 @@ class OrgApi {
         ]);
         final m = results[0];
         final p = results[1];
+        final details = await memberDetails(memberId);
         return MemberPrivate(
+          gender: details?.gender,
           birthDate: m?['birth_date'] == null ? null : _date(m!['birth_date']),
           caste: p?['caste'] as String? ?? '',
           partyJob: p?['party_job'] as bool?,
@@ -839,6 +899,9 @@ class OrgApi {
           'p_party_job_place': v.partyJobPlace,
           'p_consent': v.consent,
         });
+        if (v.gender != null) {
+          await _db.rpc('set_member_gender', params: {'p_member': memberId, 'p_gender': v.gender});
+        }
       });
 
   // ---------------------------------------------------- responsibilities
