@@ -64,7 +64,7 @@ class MemberHomeScreen extends StatelessWidget {
             children: [
               LightHeader(title: tr('Party'), subtitle: branch.name),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -74,22 +74,24 @@ class MemberHomeScreen extends StatelessWidget {
                       branch: branch,
                       local: path.length >= 2 ? path[path.length - 2] : null,
                     )),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 28),
                     reveal(const StarTitle('Meetings & work')),
                     const SizedBox(height: 10),
                     reveal(TileGrid(children: [
                       if (AppFeatures.meetings)
                         ModuleTile(
                           icon: Icons.event_note_rounded,
+                          sketch: 'assets/images/home/tile_meetings.webp',
                           title: 'Meetings',
                           subtitle: next == null
-                              ? 'Branch meetings and general body'
+                              ? 'No date yet'
                               : '${tr('Next')}: ${relativeDay(next.startsAt)}',
                           onTap: () => openAsPage(context, const OrgMeetingsScreen()),
                         ),
                       if (AppFeatures.tasks)
                         ModuleTile(
                           icon: Icons.assignment_turned_in_rounded,
+                          sketch: 'assets/images/home/tile_tasks.webp',
                           title: 'My tasks',
                           subtitle: myTasks.where((a) => !a.isDone).isEmpty
                               ? 'Nothing given to you'
@@ -100,21 +102,23 @@ class MemberHomeScreen extends StatelessWidget {
                       if (session.receivesCirculars)
                         ModuleTile(
                           icon: Icons.mail_rounded,
+                          sketch: 'assets/images/home/tile_circulars.webp',
                           title: 'Circulars',
-                          subtitle: circulars == 0 ? 'From the State Committee' : '$circulars ${tr('to act on')}',
+                          subtitle: circulars == 0 ? 'From the State' : '$circulars ${tr('to act on')}',
                           count: circulars,
                           onTap: () => openAsPage(context, const CircularsScreen()),
                         ),
                       if (AppFeatures.chat)
                         ModuleTile(
                           icon: Icons.forum_rounded,
+                          sketch: 'assets/images/home/tile_chats.webp',
                           title: 'Chats',
                           subtitle: 'Your branch group',
                           count: ChatService.instance.totalUnread,
                           onTap: () => openAsPage(context, const ChatListScreen()),
                         ),
                     ])),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 28),
                     reveal(const OrgSectionTitle('Your branch')),
                     const SizedBox(height: 10),
                     reveal(OrgCard(
@@ -159,27 +163,27 @@ class MemberHomeScreen extends StatelessWidget {
                         ],
                       ),
                     )),
-                    const SizedBox(height: 22),
-                    reveal(const OrgSectionTitle('Quick actions')),
-                    const SizedBox(height: 10),
-                    reveal(_Shortcut(
-                      icon: Icons.how_to_vote_rounded,
-                      title: 'Quick polls',
-                      subtitle: 'Vote on your committee\'s questions',
-                      onTap: () => openPolls(context),
-                    )),
-                    if (canSendComplaint()) ...[
-                      const SizedBox(height: 10),
-                      reveal(_Shortcut(
-                        icon: Icons.outgoing_mail,
-                        title: 'Complaint',
-                        subtitle: 'Straight to the district secretary. Nobody in between sees it.',
-                        onTap: () => openComplaints(context),
-                      )),
-                    ],
-                    const BirthdaysCard(padding: EdgeInsets.only(top: 22)),
+                    const SizedBox(height: 28),
+                    reveal(const StarTitle('More')),
+                    const SizedBox(height: 14),
+                    reveal(ModuleList(items: [
+                      ModuleTile(
+                        icon: Icons.how_to_vote_rounded,
+                        title: 'Quick polls',
+                        subtitle: 'Vote on questions',
+                        onTap: () => openPolls(context),
+                      ),
+                      if (canSendComplaint())
+                        ModuleTile(
+                          icon: Icons.outgoing_mail,
+                          title: 'Complaint',
+                          subtitle: 'Straight to the district secretary',
+                          onTap: () => openComplaints(context),
+                        ),
+                      if (Birthdays.instance.thisWeek.isNotEmpty) birthdaysTile(context),
+                    ])),
                     if (AppFeatures.meetings) ...[
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 28),
                     reveal(const OrgSectionTitle('Meetings')),
                     const SizedBox(height: 10),
                     if (next == null && lastHeld == null)
@@ -209,7 +213,7 @@ class MemberHomeScreen extends StatelessWidget {
                     ],
                     ],
                     if (AppFeatures.tasks) ...[
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 28),
                     reveal(OrgSectionTitle(
                       'My tasks',
                       trailing: Text(
@@ -552,61 +556,6 @@ class _PersonRow extends StatelessWidget {
             icon: const Icon(Icons.chat_rounded, color: Color(0xFF1FA855), size: 21),
           ),
         ],
-      ),
-    );
-  }
-}
-
-
-/// A square shortcut on the member's Party tab.
-class _Shortcut extends StatelessWidget {
-  const _Shortcut({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: OrgColors.cardTop,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 118),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: OrgColors.line),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: OrgColors.brandRed.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: OrgColors.brandRed, size: 20),
-              ),
-              const SizedBox(height: 10),
-              Text(title,
-                  style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 2),
-              Text(subtitle, style: const TextStyle(color: OrgColors.muted, fontSize: 12, height: 1.3)),
-            ],
-          ),
-        ),
       ),
     );
   }

@@ -129,19 +129,12 @@ class _CircularsScreenState extends State<CircularsScreen> {
                 padding: const EdgeInsets.fromLTRB(4, 16, 4, 10),
                 child: Row(
                   children: [
-                    Container(width: 6, height: 6, decoration: const BoxDecoration(shape: BoxShape.circle, color: Lux.gold)),
-                    const SizedBox(width: 8),
                     Text(
                       m.toUpperCase(),
-                      style: const TextStyle(
-                        color: Lux.goldDeep,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 1.4,
-                      ),
+                      style: Pal.eyebrow(),
                     ),
                     const SizedBox(width: 10),
-                    Expanded(child: Container(height: 1, color: Lux.hairline)),
+                    Expanded(child: Container(height: 1, color: Pal.line)),
                   ],
                 ),
               ));
@@ -462,15 +455,6 @@ class _Header extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            office ? 'STATE OFFICE' : 'KERALA STATE COMMITTEE',
-                            style: const TextStyle(
-                              color: Color(0xFFE9BE72),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 1.4,
-                            ),
-                          ),
                           Text('Circulars', style: Lux.serif(size: 28, color: Colors.white, height: 1.15)),
                         ],
                       ),
@@ -661,7 +645,7 @@ class _DraftsCard extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 drafts.length == 1 ? '1 draft not sent yet' : '${drafts.length} drafts not sent yet',
-                style: Lux.serif(size: 14.5),
+                style: Lux.serif(size: 16),
               ),
             ],
           ),

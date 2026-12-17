@@ -1437,7 +1437,7 @@ final Map<String, String> _exact = {
       'അങ്ങോട്ട് മാറ്റാൻ താഴെ ബ്രാഞ്ച് തിരഞ്ഞെടുക്കുക, അല്ലെങ്കിൽ ഈ ഫോം അടയ്ക്കുക.',
   'Already in this branch.': 'ഇതിനകം ഈ ബ്രാഞ്ചിൽ ഉണ്ട്.',
   // Quick polls & birthdays
-  'Quick polls': 'പെട്ടെന്നുള്ള അഭിപ്രായ വോട്ടെടുപ്പ്',
+  'Quick polls': 'അഭിപ്രായ വോട്ട്',
   'New poll': 'പുതിയ വോട്ടെടുപ്പ്',
   'No polls yet.': 'ഇതുവരെ വോട്ടെടുപ്പുകളില്ല.',
   'Tap New poll to ask the members of your committee a quick question.': 'നിങ്ങളുടെ കമ്മിറ്റിയിലെ അംഗങ്ങളോട് ഒരു ചോദ്യം ചോദിക്കാൻ \'പുതിയ വോട്ടെടുപ്പ്\' അമർത്തുക.',
@@ -1467,7 +1467,7 @@ final Map<String, String> _exact = {
   'Ask your members': 'അംഗങ്ങളോട് ചോദിക്കുക',
   'Vote on questions': 'ചോദ്യങ്ങളിൽ വോട്ട് ചെയ്യുക',
   'Vote on your committee\'s questions': 'കമ്മിറ്റിയുടെ ചോദ്യങ്ങളിൽ വോട്ട് ചെയ്യുക',
-  'Birthdays this week': 'ഈ ആഴ്ചയിലെ ജന്മദിനങ്ങൾ',
+  'Birthdays this week': 'ഈ ആഴ്ച ജന്മദിനം',
   'Birthdays': 'ജന്മദിനങ്ങൾ',
   'Birthday': 'ജന്മദിനം',
   'Birthday saved.': 'ജന്മദിനം സേവ് ചെയ്തു.',
@@ -3446,7 +3446,7 @@ final Map<String, String> _exact = {
   'See who hasn’t':
       'കാണാത്തവർ',
   'Write new':
-      'പുതിയത് എഴുതുക',
+      'എഴുതുക',
   '1 draft waiting':
       '1 ഡ്രാഫ്റ്റ് ബാക്കി',
   '1 new circular':

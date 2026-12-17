@@ -285,6 +285,7 @@ class ModuleTile extends StatelessWidget {
     this.count = 0,
     this.alert = false,
     this.sketch,
+    this.wide = false,
   });
 
   final IconData? icon;
@@ -297,11 +298,79 @@ class ModuleTile extends StatelessWidget {
   /// Show the subtitle in red (something waits).
   final bool alert;
 
-  /// A faint drawing in the bottom corner (an asset path).
+  /// A soft drawing tucked into the lower right corner (an asset path).
   final String? sketch;
+
+  /// One tile on a row of its own: the icon beside the words, as the Voters
+  /// card on Home. [TileGrid] does this for a tile left over.
+  final bool wide;
+
+  ModuleTile asWide() => ModuleTile(
+        key: key,
+        icon: icon,
+        emblem: emblem,
+        title: title,
+        subtitle: subtitle,
+        onTap: onTap,
+        count: count,
+        alert: alert,
+        sketch: sketch,
+        wide: true,
+      );
+
+  Widget get _corner => count > 0
+      ? Container(
+          constraints: const BoxConstraints(minWidth: 24),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+          decoration: BoxDecoration(color: Pal.red, borderRadius: BorderRadius.circular(20)),
+          child: Text(count > 99 ? '99+' : '$count',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 11.5)),
+        )
+      : const ChevronDot();
+
+  Widget get _name => tr(title).contains(' ')
+      ? Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 18, height: 1.2))
+      // One long word gets a little smaller instead of breaking.
+      : FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(title, maxLines: 1, style: Pal.serif(size: 18, height: 1.2)),
+        );
+
+  Widget get _line => Text(subtitle,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        color: alert ? Pal.red : Pal.inkSoft,
+        fontSize: 12.5,
+        height: 1.3,
+        fontWeight: alert ? FontWeight.w600 : FontWeight.w400,
+      ));
+
+  Widget _drawing({required double right, required double bottom, required double width, required double height}) =>
+      Positioned(
+        right: right,
+        bottom: bottom,
+        width: width,
+        height: height,
+        child: IgnorePointer(
+          child: Opacity(
+            opacity: 0.62,
+            child: Image.asset(
+              sketch!,
+              fit: BoxFit.contain,
+              alignment: Alignment.bottomRight,
+              cacheWidth: 280,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
+    final badge = ModuleBadge(icon: icon, emblem: emblem, color: Pal.red, size: 42);
     return PaperCard(
       onTap: onTap,
       padding: EdgeInsets.zero,
@@ -309,61 +378,40 @@ class ModuleTile extends StatelessWidget {
       child: Stack(
         children: [
           if (sketch != null)
-            Positioned(
-              right: -4,
-              bottom: -2,
-              width: 96,
-              child: Opacity(opacity: 0.35, child: Image.asset(sketch!)),
-            ),
+            wide
+                ? _drawing(right: 50, bottom: -8, width: 74, height: 62)
+                : _drawing(right: 0, bottom: -8, width: 74, height: 62),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 12, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ModuleBadge(icon: icon, emblem: emblem, color: Pal.red, size: 42),
-                    const Spacer(),
-                    if (count > 0)
-                      Container(
-                        constraints: const BoxConstraints(minWidth: 24),
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                        decoration: BoxDecoration(color: Pal.red, borderRadius: BorderRadius.circular(20)),
-                        child: Text(count > 99 ? '99+' : '$count',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 11.5)),
-                      )
-                    else
-                      const ChevronDot(),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                // Malayalam names are longer: a second line instead of a cut.
-                // One long word gets a little smaller instead of breaking.
-                if (tr(title).contains(' '))
-                  Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 18, height: 1.2))
-                else
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(title, maxLines: 1, style: Pal.serif(size: 18, height: 1.2)),
+            padding: EdgeInsets.fromLTRB(14, 14, 12, wide ? 14 : 16),
+            child: wide
+                ? Row(
+                    children: [
+                      badge,
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [_name, const SizedBox(height: 2), _line],
+                        ),
+                      ),
+                      SizedBox(width: sketch == null ? 10 : 80),
+                      _corner,
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [badge, const Spacer(), _corner],
+                      ),
+                      const SizedBox(height: 14),
+                      _name,
+                      const SizedBox(height: 2),
+                      // Clear of the drawing.
+                      Padding(padding: EdgeInsets.only(right: sketch == null ? 0 : 44), child: _line),
+                    ],
                   ),
-                const SizedBox(height: 2),
-                Padding(
-                  padding: EdgeInsets.only(right: sketch == null ? 0 : 20),
-                  child: Text(subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: alert ? Pal.red : Pal.inkSoft,
-                        fontSize: 12.5,
-                        height: 1.3,
-                        fontWeight: alert ? FontWeight.w600 : FontWeight.w400,
-                      )),
-                ),
-              ],
-            ),
           ),
         ],
       ),
@@ -383,7 +431,8 @@ class TileGrid extends StatelessWidget {
     final rows = <Widget>[];
     for (var i = 0; i < children.length; i += 2) {
       if (i + 1 == children.length) {
-        rows.add(children[i]);
+        final last = children[i];
+        rows.add(last is ModuleTile ? last.asWide() : last);
         break;
       }
       rows.add(IntrinsicHeight(
@@ -399,6 +448,60 @@ class TileGrid extends StatelessWidget {
       if (i + 2 < children.length) rows.add(SizedBox(height: gap));
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+  }
+}
+
+/// The less used pages as one quiet list: icon, name, one line, arrow.
+/// Keeps a tab to a few tiles with pictures (as on Study).
+class ModuleList extends StatelessWidget {
+  const ModuleList({super.key, required this.items});
+
+  /// The same data as the tiles; the drawings are not shown.
+  final List<ModuleTile> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return PaperCard(
+      padding: EdgeInsets.zero,
+      radius: 20,
+      child: Column(
+        children: [
+          for (final (i, t) in items.indexed) ...[
+            if (i > 0) const Divider(height: 1, thickness: 0.6, indent: 66, color: Pal.line),
+            InkWell(
+              onTap: t.onTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 13, 12, 13),
+                child: Row(
+                  children: [
+                    ModuleBadge(icon: t.icon, emblem: t.emblem, color: Pal.red, size: 38),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(t.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Pal.ink, fontSize: 14.5, fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 1),
+                          Text(t.subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: t.alert ? Pal.red : Pal.muted, fontSize: 12.5)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    t.count > 0 ? t._corner : const Icon(Icons.chevron_right_rounded, size: 22, color: Pal.red),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
 

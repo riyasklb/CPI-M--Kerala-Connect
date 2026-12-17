@@ -191,9 +191,8 @@ class _Header extends StatelessWidget {
                               c.refNo,
                               style: const TextStyle(
                                 color: Colors.white70,
-                                fontSize: 12,
+                                fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
-                                letterSpacing: 0.4,
                               ),
                             ),
                         ],

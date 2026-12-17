@@ -74,8 +74,8 @@ class CircularCategoryChip extends StatelessWidget {
           Icon(circularCategoryIcon(category), size: 13, color: color),
           const SizedBox(width: 4),
           Text(
-            AppLanguage.instance.isMalayalam ? tr(category.label) : category.label.toUpperCase(),
-            style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w600, letterSpacing: 0.6),
+            category.label,
+            style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -83,7 +83,7 @@ class CircularCategoryChip extends StatelessWidget {
   }
 }
 
-/// "SAMPLE": made up to show how the app works.
+/// "Sample": made up to show how the app works.
 class SamplePill extends StatelessWidget {
   const SamplePill({super.key, this.onDark = false});
 
@@ -100,8 +100,8 @@ class SamplePill extends StatelessWidget {
         color: onDark ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFF3EEEE),
       ),
       child: Text(
-        'SAMPLE',
-        style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: 0.8),
+        'Sample',
+        style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -126,12 +126,11 @@ class UrgentPill extends StatelessWidget {
           Icon(Icons.bolt_rounded, size: 13, color: onDark ? const Color(0xFF5A0A0A) : Colors.white),
           const SizedBox(width: 2),
           Text(
-            'URGENT',
+            'Urgent',
             style: TextStyle(
               color: onDark ? const Color(0xFF5A0A0A) : Colors.white,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -157,7 +156,7 @@ class DueChip extends StatelessWidget {
         const SizedBox(width: 4),
         Text(
           circularDueText(circular),
-          style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600),
+          style: TextStyle(color: color, fontSize: 12.5, fontWeight: FontWeight.w600),
         ),
       ],
     );
@@ -206,31 +205,15 @@ class CircularCard extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(13, 13, 14, 13),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
                           children: [
                             CircularCategoryChip(category: c.category),
-                            const SizedBox(width: 8),
-                            if (c.refNo.isNotEmpty)
-                              Flexible(
-                                child: Text(
-                                  c.refNo,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Lux.goldDeep,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: 0.4,
-                                  ),
-                                ),
-                              ),
-                            const Spacer(),
-                            if (c.isSample) ...[
-                              const SamplePill(),
-                              if (c.isUrgent) const SizedBox(width: 6),
-                            ],
                             if (c.isUrgent) const UrgentPill(),
+                            if (c.isSample) const SamplePill(),
                           ],
                         ),
                         const SizedBox(height: 10),
@@ -238,7 +221,7 @@ class CircularCard extends StatelessWidget {
                           c.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: Lux.serif(size: 15.5, height: 1.4),
+                          style: Lux.serif(size: 16, height: 1.3),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -255,28 +238,37 @@ class CircularCard extends StatelessWidget {
                               const SizedBox(width: 5),
                               Text(
                                 'Sent to ${formatIndian(c.targetIds.length)} committees',
-                                style: const TextStyle(color: OrgColors.text, fontSize: 12, fontWeight: FontWeight.w600),
+                                style: const TextStyle(color: OrgColors.text, fontSize: 12.5, fontWeight: FontWeight.w600),
                               ),
                             ],
                           ),
                         ],
                         const SizedBox(height: 10),
-                        Row(
+                        // Two lines when the words are long (Malayalam).
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          spacing: 12,
+                          runSpacing: 6,
                           children: [
-                            Icon(Icons.calendar_today_rounded, size: 13, color: OrgColors.muted.withValues(alpha: 0.8)),
-                            const SizedBox(width: 4),
-                            Text(
-                              formatDayMonth(c.issuedAt),
-                              style: const TextStyle(color: OrgColors.muted, fontSize: 12),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.calendar_today_rounded, size: 13, color: OrgColors.muted.withValues(alpha: 0.8)),
+                                const SizedBox(width: 5),
+                                Flexible(
+                                  child: Text(
+                                    [
+                                      formatDayMonth(c.issuedAt),
+                                      if (c.refNo.isNotEmpty) c.refNo,
+                                      if (c.isEdited) tr('Edited · v${c.version}'),
+                                    ].join(' · '),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
+                                  ),
+                                ),
+                              ],
                             ),
-                            if (c.isEdited) ...[
-                              const SizedBox(width: 8),
-                              Text(
-                                'Edited · v${c.version}',
-                                style: const TextStyle(color: circularGold, fontSize: 11.5, fontWeight: FontWeight.w600),
-                              ),
-                            ],
-                            const Spacer(),
                             DueChip(circular: c),
                           ],
                         ),

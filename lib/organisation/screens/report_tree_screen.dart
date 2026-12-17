@@ -2,17 +2,14 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../../l10n/l10n.dart';
 import '../data/org_api.dart';
-import '../data/org_models.dart';
 import '../data/org_repository.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
 import '../widgets/luxe.dart';
 import '../widgets/report_kit.dart';
-import 'reports_screen.dart' show openMeetingReports, pctColor;
 import '../../home/party_style.dart' show Pal;
 
 enum _Span {
-  month('This month'),
   days30('Last 30 days'),
   months3('Last 3 months');
 
@@ -23,16 +20,16 @@ enum _Span {
   (DateTime, DateTime) get range {
     final today = dateOnly(DateTime.now());
     return switch (this) {
-      _Span.month => (DateTime(today.year, today.month, 1), today),
       _Span.days30 => (today.subtract(const Duration(days: 29)), today),
       _Span.months3 => (DateTime(today.year, today.month - 2, 1), today),
     };
   }
 }
 
-/// Reports as a tree: for one committee, how everything below it is going,
-/// rolled up level by level. Tap a committee to go down a level; tap a
-/// report to read it.
+/// What the secretaries below wrote after their meetings. Two questions
+/// only: who needs me, and who has not reported. A request for help is shown
+/// to the committee directly above; a serious report to every committee
+/// above (rpc report_tree). Meeting numbers are in Analysis.
 class ReportTreeScreen extends StatefulWidget {
   const ReportTreeScreen({super.key, required this.unitId, this.own, this.span});
 
@@ -50,7 +47,7 @@ class _ReportTreeScreenState extends State<ReportTreeScreen> {
   late _Span _span = widget.span is _Span ? widget.span! as _Span : _Span.days30;
   ReportTree? _data;
   String? _error;
-  bool _allRecent = false;
+  bool _allAttention = false;
 
   @override
   void initState() {
@@ -98,16 +95,9 @@ class _ReportTreeScreenState extends State<ReportTreeScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Reports', style: Lux.serif(size: 19, weight: FontWeight.w600)),
-            Text('${unit.name} ${tr('and below')}', style: const TextStyle(fontFamily: Pal.sansFont, fontFamilyFallback: Pal.sansFallback, color: OrgColors.muted, fontSize: 12.5, fontWeight: FontWeight.w400)),
+            Text('${tr(unit.name)} ${tr('and below')}', style: const TextStyle(fontFamily: Pal.sansFont, fontFamilyFallback: Pal.sansFallback, color: OrgColors.muted, fontSize: 12.5, fontWeight: FontWeight.w400)),
           ],
         ),
-        actions: [
-          IconButton(
-            tooltip: tr('All meetings'),
-            onPressed: () => openMeetingReports(context, widget.unitId),
-            icon: const Icon(Icons.event_note_rounded, color: OrgColors.text),
-          ),
-        ],
       ),
       body: RefreshIndicator(
         color: OrgColors.brandRed,
@@ -116,6 +106,9 @@ class _ReportTreeScreenState extends State<ReportTreeScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(16, 4, 16, 32 + bottom),
           children: [
+            const Text('What secretaries write after their meetings.',
+                style: TextStyle(color: OrgColors.muted, fontSize: 13)),
+            const SizedBox(height: 12),
             _SpanChips(
               value: _span,
               onChanged: (s) {
@@ -123,7 +116,7 @@ class _ReportTreeScreenState extends State<ReportTreeScreen> {
                 _load();
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             if (widget.own != null) ...[
               _OwnReport(report: widget.own!, unitName: unit.name),
               const SizedBox(height: 14),
@@ -146,63 +139,55 @@ class _ReportTreeScreenState extends State<ReportTreeScreen> {
             ] else if (d.counts.units == 0)
               const EmptyHint(icon: Icons.account_tree_outlined, message: 'There are no committees below this one.')
             else ...[
-              _Overall(counts: d.counts, below: d.children.isEmpty ? null : d.children.first.level),
-              if (d.areas.isNotEmpty) ...[
-                const SizedBox(height: 22),
-                const OrgSectionTitle('What the reports are about'),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [for (final a in d.areas) AreaChip(a.area, count: a.count)],
-                ),
-              ],
-              if (d.attention.isNotEmpty) ...[
-                const SizedBox(height: 22),
-                OrgSectionTitle(
-                  'Needs your attention',
-                  trailing: _CountBadge(d.attention.length, color: OrgColors.brandRed),
-                ),
-                const SizedBox(height: 10),
-                for (final r in d.attention)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _ReportTile(report: r, showHelp: true),
-                  ),
-              ],
-              const SizedBox(height: 22),
-              OrgSectionTitle(d.children.isEmpty ? 'Committees below' : d.children.first.level.plural),
-              const SizedBox(height: 4),
-              Text(
-                d.children.any((c) => c.hasBelow)
-                    ? tr('Tap one to see the committees under it.')
-                    : tr('Tap one to read its report.'),
-                style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
+              _Overall(counts: d.counts),
+              const SizedBox(height: 28),
+              OrgSectionTitle(
+                'Needs your attention',
+                trailing: d.attention.isEmpty ? null : _CountBadge(d.attention.length, color: OrgColors.brandRed),
               ),
-              const SizedBox(height: 10),
-              for (final c in d.children)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _ChildRow(child: c, onTap: () => _openChild(c)),
-                ),
-              if (d.recent.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                const OrgSectionTitle('Latest reports'),
-                const SizedBox(height: 10),
-                for (final r in (_allRecent ? d.recent : d.recent.take(5)))
+              const SizedBox(height: 12),
+              if (d.attention.isEmpty)
+                const OrgCard(
+                  child: Row(
+                    children: [
+                      Icon(Icons.check_circle_rounded, color: OrgColors.success, size: 22),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Text('Nobody is asking you for help.',
+                            style: TextStyle(color: OrgColors.text, fontSize: 14)),
+                      ),
+                    ],
+                  ),
+                )
+              else ...[
+                for (final r in (_allAttention ? d.attention : d.attention.take(3)))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: _ReportTile(report: r),
                   ),
-                if (!_allRecent && d.recent.length > 5)
+                if (!_allAttention && d.attention.length > 3)
                   Center(
                     child: TextButton(
-                      onPressed: () => setState(() => _allRecent = true),
+                      onPressed: () => setState(() => _allAttention = true),
                       style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
-                      child: Text('${tr('Show all')} (${d.recent.length})'),
+                      child: Text('${tr('Show all')} (${d.attention.length})'),
                     ),
                   ),
               ],
+              const SizedBox(height: 18),
+              OrgSectionTitle(d.children.isEmpty ? 'Committees below' : d.children.first.level.plural),
+              const SizedBox(height: 12),
+              OrgCard(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    for (final (i, c) in d.children.indexed) ...[
+                      if (i > 0) const Divider(height: 1, thickness: 0.6, indent: 16, color: OrgColors.line),
+                      _ChildRow(child: c, onTap: () => _openChild(c)),
+                    ],
+                  ],
+                ),
+              ),
             ],
           ],
         ),
@@ -224,7 +209,7 @@ class _SpanChips extends StatelessWidget {
       child: Row(
         children: [
           for (final s in _Span.values) ...[
-            if (s != _Span.month) const SizedBox(width: 8),
+            if (s != _Span.values.first) const SizedBox(width: 8),
             ChoiceChip(
               label: Text(s.label),
               selected: s == value,
@@ -247,66 +232,44 @@ class _SpanChips extends StatelessWidget {
   }
 }
 
-/// The whole tree in one card: how many reported, how it is going, the
-/// meetings and attendance, and how many are asking for help.
+/// How many reported, and how it is going with them.
 class _Overall extends StatelessWidget {
-  const _Overall({required this.counts, required this.below});
+  const _Overall({required this.counts});
 
   final HealthCounts counts;
-  final OrgLevel? below;
 
   @override
   Widget build(BuildContext context) {
     final c = counts;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: OrgColors.cardEdge),
-        boxShadow: [
-          BoxShadow(color: const Color(0xFF7A3A2A).withValues(alpha: 0.07), blurRadius: 22, offset: const Offset(0, 10)),
-        ],
-      ),
+    return OrgCard(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('OVERALL',
-              style: TextStyle(color: Color(0xFFB07A2A), fontSize: 11.5, fontWeight: FontWeight.w600, letterSpacing: 1.4)),
-          const SizedBox(height: 6),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
-              Text('${c.reported}', style: Pal.number(size: 34)),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6, left: 6),
+              Text('${c.reported}', style: Pal.number(size: 30)),
+              const SizedBox(width: 8),
+              Expanded(
                 child: Text('of ${c.units} committees reported',
-                    style: const TextStyle(color: OrgColors.muted, fontSize: 13)),
+                    style: const TextStyle(color: OrgColors.muted, fontSize: 13.5)),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          HealthBar(c, height: 12),
-          const SizedBox(height: 10),
-          HealthLegend(c),
-          const SizedBox(height: 14),
-          const Divider(height: 1),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              _Stat(value: '${c.held}', label: 'Meetings held'),
-              _Stat(
-                value: c.attendancePct == null ? '–' : '${c.attendancePct}%',
-                label: 'Attendance',
-                color: pctColor(c.attendancePct),
-              ),
-              _Stat(
-                value: '${c.help}',
-                label: 'Asking for help',
-                color: c.help > 0 ? OrgColors.brandRed : OrgColors.text,
-              ),
-            ],
-          ),
+          if (c.reported > 0) ...[
+            const SizedBox(height: 12),
+            const Divider(height: 1, thickness: 0.6, color: OrgColors.line),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                _Stat(value: '${c.serious}', label: 'Serious', color: OrgColors.brandRed),
+                _Stat(value: '${c.watch}', label: 'Needs attention', color: OrgColors.warning),
+                _Stat(value: '${c.good}', label: 'Going well', color: OrgColors.success),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -351,8 +314,8 @@ class _CountBadge extends StatelessWidget {
       );
 }
 
-/// A committee directly below: its own latest report, and everything
-/// under it rolled up.
+/// A committee directly below, on one line: how many under it reported and
+/// whether anything is wrong there. A branch shows its own report.
 class _ChildRow extends StatelessWidget {
   const _ChildRow({required this.child, required this.onTap});
 
@@ -363,108 +326,66 @@ class _ChildRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = child.counts;
     final own = child.own;
-    final flags = <Widget>[
-      if (c.serious > 0) _Flag(tr('${c.serious} serious'), OrgColors.brandRed),
-      if (c.help > 0) _Flag(tr('${c.help} asking for help'), OrgColors.brandRed),
-      if (c.watch > 0) _Flag(tr('${c.watch} need attention'), OrgColors.warning),
-    ];
-    return OrgCard(
+    const quiet = TextStyle(color: OrgColors.muted, fontSize: 12.5);
+    TextStyle loud(Color color) => TextStyle(color: color, fontSize: 12.5, fontWeight: FontWeight.w600);
+    final (String alert, Color color) = !child.hasBelow
+        ? ('', OrgColors.muted)
+        : c.serious > 0
+            ? (tr('${c.serious} serious'), OrgColors.brandRed)
+            : c.help > 0
+                ? (tr('${c.help} asking for help'), OrgColors.brandRed)
+                : c.watch > 0
+                    ? (tr('${c.watch} need attention'), OrgColors.warning)
+                    : ('', OrgColors.muted);
+    return InkWell(
       onTap: onTap,
-      borderColor: own?.health == ReportHealth.serious ? OrgColors.brandRed.withValues(alpha: 0.4) : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              HealthDot(own?.health, size: 14),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(child.name,
-                    style: const TextStyle(color: OrgColors.text, fontWeight: FontWeight.w600, fontSize: 15)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 13, 12, 13),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(child.name,
+                      style: const TextStyle(color: OrgColors.text, fontWeight: FontWeight.w600, fontSize: 14.5)),
+                  const SizedBox(height: 2),
+                  if (child.hasBelow)
+                    Text.rich(TextSpan(children: [
+                      TextSpan(text: tr('${c.reported} of ${c.units} reported'), style: quiet),
+                      if (alert.isNotEmpty) ...[
+                        const TextSpan(text: ' · ', style: quiet),
+                        TextSpan(text: alert, style: loud(color)),
+                      ],
+                    ]))
+                  else
+                    Text(
+                      own == null ? tr('No report') : '${tr(own.health.label)} · ${formatDayMonth(own.startsAt)}',
+                      style: own == null ? quiet : loud(own.health.color),
+                    ),
+                ],
               ),
-              if (c.attendancePct != null)
-                Text('${c.attendancePct}%',
-                    style: TextStyle(color: pctColor(c.attendancePct), fontWeight: FontWeight.w600, fontSize: 13)),
-              const SizedBox(width: 6),
-              Icon(child.hasBelow ? Icons.chevron_right_rounded : Icons.description_outlined,
-                  color: OrgColors.muted, size: child.hasBelow ? 22 : 18),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Padding(
-            padding: const EdgeInsets.only(left: 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  own == null
-                      ? tr('No report from the committee itself')
-                      : '${tr(own.health.label)} · ${formatDayMonth(own.startsAt)}'
-                          '${own.helpNeeded.isNotEmpty ? ' · ${tr('needs help')}' : ''}',
-                  style: TextStyle(
-                    color: own == null ? OrgColors.muted : own.health.color,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (own != null && (own.helpNeeded.isNotEmpty || own.issues.isNotEmpty)) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    own.helpNeeded.isNotEmpty ? own.helpNeeded : own.issues,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: OrgColors.text, fontSize: 13, height: 1.35),
-                  ),
-                ],
-                if (child.hasBelow) ...[
-                  const SizedBox(height: 10),
-                  HealthBar(c, height: 7),
-                  const SizedBox(height: 6),
-                  Text(
-                    tr('${c.reported} of ${c.units} reported · ${c.held} meetings held'),
-                    style: const TextStyle(color: OrgColors.muted, fontSize: 12),
-                  ),
-                ],
-                if (child.hasBelow && flags.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Wrap(spacing: 6, runSpacing: 6, children: flags),
-                ],
-              ],
             ),
-          ),
-        ],
+            const SizedBox(width: 8),
+            if (child.hasBelow || own != null)
+              const Icon(Icons.chevron_right_rounded, color: OrgColors.brandRed, size: 22),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _Flag extends StatelessWidget {
-  const _Flag(this.text, this.color);
-
-  final String text;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
-        child: Text(text, style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w600)),
-      );
-}
-
 /// One report in a list: which committee, how it is going, and the gist.
 class _ReportTile extends StatelessWidget {
-  const _ReportTile({required this.report, this.showHelp = false});
+  const _ReportTile({required this.report});
 
   final TreeReport report;
-  final bool showHelp;
 
   @override
   Widget build(BuildContext context) {
     final r = report;
-    final gist = showHelp && r.helpNeeded.isNotEmpty
-        ? r.helpNeeded
-        : (r.issues.isNotEmpty ? r.issues : (r.helpNeeded.isNotEmpty ? r.helpNeeded : r.workDone));
+    final gist = r.helpNeeded.isNotEmpty ? r.helpNeeded : (r.issues.isNotEmpty ? r.issues : r.workDone);
     return OrgCard(
       onTap: () => showReportSheet(context, r.meetingId),
       padding: EdgeInsets.zero,
@@ -501,7 +422,7 @@ class _ReportTile extends StatelessWidget {
                     ),
                     if (gist.isNotEmpty) ...[
                       const SizedBox(height: 8),
-                      if (showHelp && r.helpNeeded.isNotEmpty)
+                      if (r.helpNeeded.isNotEmpty)
                         Text(tr('Help needed'),
                             style: const TextStyle(
                                 color: OrgColors.brandRed, fontSize: 11.5, fontWeight: FontWeight.w600)),

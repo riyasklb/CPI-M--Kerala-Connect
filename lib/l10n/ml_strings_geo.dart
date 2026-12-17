@@ -3,6 +3,21 @@
 // shown; a key already in ml_strings.dart must not be repeated here.
 
 final Map<String, String> geoExact = {
+  'Pick all that apply.': 'ബാധകമായവ എല്ലാം തിരഞ്ഞെടുക്കുക.',
+  'From secretaries': 'സെക്രട്ടറിമാരുടെ',
+  'What secretaries write after their meetings.': 'യോഗശേഷം സെക്രട്ടറിമാർ എഴുതുന്നത്.',
+  'Nobody is asking you for help.': 'ആരും നിങ്ങളോട് സഹായം ചോദിച്ചിട്ടില്ല.',
+  'From the State': 'സംസ്ഥാനത്തുനിന്ന്',
+  'No date yet': 'തീയതി ആയിട്ടില്ല',
+  'today': 'ഇന്ന്',
+  'this week': 'ഈ ആഴ്ച',
+  'Latest circular': 'പുതിയ സർക്കുലർ',
+  'current': 'നിലവിൽ',
+  'overdue': 'സമയം കഴിഞ്ഞു',
+  'From every committee': 'താഴെ നിന്ന് വന്നവ',
+  'Write and send': 'എഴുതുക, അയയ്ക്കുക',
+  'And their members': 'അംഗങ്ങളും',
+  'Your groups': 'നിങ്ങളുടെ ഗ്രൂപ്പുകൾ',
   'News & programmes': 'വാർത്തകളും പരിപാടികളും',
   'Party news, public events and photos': 'പാർട്ടി വാർത്തകൾ, പൊതുപരിപാടികൾ, ഫോട്ടോകൾ',
   'How many shared, unit by unit': 'ഘടകം തിരിച്ച് എത്ര പേർ പങ്കിട്ടു',
@@ -1149,6 +1164,7 @@ final Map<String, String> geoExact = {
 };
 
 final Map<String, String> geoPatterns = {
+  '{#0} of {#1} reported': '{#1}-ൽ {#0} റിപ്പോർട്ട് ചെയ്തു',
   // Analysis tree
   'From the {#0} meetings where attendance was marked.': 'ഹാജർ രേഖപ്പെടുത്തിയ {#0} യോഗങ്ങളിൽ നിന്ന്.',
   'Sent to +91 {0}': '+91 {0}-ലേക്ക് അയച്ചു',

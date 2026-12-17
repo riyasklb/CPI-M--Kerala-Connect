@@ -9,6 +9,7 @@ import '../data/org_session.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
 import '../widgets/top_toast.dart';
+import '../../home/party_style.dart' show ModuleTile;
 
 // Birthdays of members the user can see (rpc upcoming_birthdays): their own
 // branch, or everything under the committees they sit on. Day and month
@@ -73,69 +74,17 @@ String _when(Birthday b) => switch (b.daysAway) {
       _ => '${weekdayShort(b.day)} ${formatDayMonth(b.day)}',
     };
 
-/// "Birthdays this week" for the Party tab. Hidden when there are none.
-class BirthdaysCard extends StatefulWidget {
-  const BirthdaysCard({super.key, this.padding = const EdgeInsets.only(top: 22)});
-
-  final EdgeInsets padding;
-
-  @override
-  State<BirthdaysCard> createState() => _BirthdaysCardState();
-}
-
-class _BirthdaysCardState extends State<BirthdaysCard> {
-  @override
-  void initState() {
-    super.initState();
-    Birthdays.instance.load();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Birthdays.instance,
-      builder: (context, _) {
-        final week = Birthdays.instance.thisWeek;
-        if (week.isEmpty) return const SizedBox.shrink();
-        return Padding(
-          padding: widget.padding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              OrgSectionTitle(
-                'Birthdays this week',
-                trailing: GestureDetector(
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(builder: (_) => const BirthdaysScreen()),
-                  ),
-                  child: const Text('See all',
-                      style: TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w600, fontSize: 13)),
-                ),
-              ),
-              const SizedBox(height: 10),
-              OrgCard(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Column(
-                  children: [
-                    for (final (i, b) in week.take(5).indexed) ...[
-                      if (i > 0) const Divider(height: 1, indent: 60, color: OrgColors.line),
-                      _BirthdayRow(b: b),
-                    ],
-                    if (week.length > 5)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-                        child: m.Text(tr('+${week.length - 5} more'),
-                            style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
+/// "Birthdays" in the list on the Party tab: how many today, or this week.
+/// Shown only when there are some.
+ModuleTile birthdaysTile(BuildContext context) {
+  final week = Birthdays.instance.thisWeek;
+  final today = week.where((b) => b.daysAway == 0).length;
+  return ModuleTile(
+    icon: Icons.cake_rounded,
+    title: 'Birthdays',
+    subtitle: today > 0 ? '$today ${tr('today')}' : '${week.length} ${tr('this week')}',
+    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BirthdaysScreen())),
+  );
 }
 
 class _BirthdayRow extends StatelessWidget {

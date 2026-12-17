@@ -115,7 +115,7 @@ class _WriteReportScreenState extends State<WriteReportScreen> {
           const SizedBox(height: 22),
           const _Label('What is it about?'),
           const SizedBox(height: 4),
-          const Text('Pick all that apply. The committees above see these added up.',
+          const Text('Pick all that apply.',
               style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
           const SizedBox(height: 10),
           Wrap(
