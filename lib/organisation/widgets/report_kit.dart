@@ -282,7 +282,7 @@ class _ReportSheetState extends State<_ReportSheet> {
                   [
                     formatDate(o.startsAt),
                     if (o.attendancePct != null) '${o.present}/${o.invited} ${tr('present')} (${o.attendancePct}%)',
-                    '${o.decisions} ${tr(o.decisions == 1 ? 'decision' : 'decisions')}',
+                    if (o.decisions > 0) '${o.decisions} ${tr(o.decisions == 1 ? 'task' : 'tasks')}',
                   ].join(' · '),
                   style: const TextStyle(color: OrgColors.muted, fontSize: 13),
                 ),

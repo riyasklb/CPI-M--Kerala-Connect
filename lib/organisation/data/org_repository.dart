@@ -165,6 +165,27 @@ class OrgRepository extends ChangeNotifier {
     return result;
   }
 
+  /// Everyone on a committee or in a branch at or below [unitId]. People in
+  /// no branch and on no committee are found from the State only.
+  List<Member> peopleWithin(String unitId) {
+    final inside = {for (final u in subtreeOf(unitId)) u.id};
+    final seated = <String>{};
+    final here = <String>{};
+    for (final u in _units.values) {
+      for (final s in u.seats) {
+        seated.add(s.memberId);
+        if (inside.contains(u.id)) here.add(s.memberId);
+      }
+    }
+    return [
+      for (final m in _members.values)
+        if (here.contains(m.id) ||
+            inside.contains(m.homeBranchId) ||
+            (unitId == root.id && m.homeBranchId == null && !seated.contains(m.id)))
+          m,
+    ];
+  }
+
   /// Committees by name or place and members by name. With [withinUnitId],
   /// only that committee and the units below it are searched.
   ({List<OrgUnit> units, List<Member> members}) search(

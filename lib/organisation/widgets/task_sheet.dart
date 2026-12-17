@@ -118,8 +118,8 @@ class _TaskSheetState extends State<_TaskSheet> {
               ),
               if (origin != null)
                 _Line(
-                  icon: Icons.gavel_rounded,
-                  label: 'Decided at',
+                  icon: Icons.event_note_rounded,
+                  label: 'From the meeting',
                   value: '${origin.title} · ${formatDayMonth(origin.startsAt)}',
                   onTap: () {
                     Navigator.of(context).pop();

@@ -7,9 +7,9 @@ import '../utils/org_format.dart';
 import '../../l10n/l10n.dart';
 import '../../home/party_style.dart' show Pal;
 
-/// Minutes for one meeting: what was discussed under each agenda item and
-/// the decisions taken. Saving turns every decision into a task for the
-/// person responsible. Pops with the number of decisions saved.
+/// Minutes for one meeting: one box for each agenda point. A decision or a
+/// task is added only where there was one. Pops with the number of tasks
+/// given.
 class RecordMinutesScreen extends StatefulWidget {
   const RecordMinutesScreen({super.key, required this.meetingId});
 
@@ -19,7 +19,7 @@ class RecordMinutesScreen extends StatefulWidget {
   State<RecordMinutesScreen> createState() => _RecordMinutesScreenState();
 }
 
-/// A decision being written, before it is saved.
+/// A task being written, before it is saved.
 class _Draft {
   _Draft({required this.agendaIndex, required this.assigneeId, String title = ''})
       : title = TextEditingController(text: title);
@@ -44,6 +44,12 @@ class _RecordMinutesScreenState extends State<RecordMinutesScreen> {
       TextEditingController(text: _meeting.decisionFor(i)),
   ];
   final TextEditingController _summary = TextEditingController();
+
+  /// Agenda points with the decision box open.
+  late final Set<int> _withDecision = {
+    for (var i = 0; i < _meeting.agenda.length; i++)
+      if (_meeting.decisionFor(i).isNotEmpty) i,
+  };
   final List<_Draft> _drafts = [];
 
   String get _defaultAssignee =>
@@ -67,7 +73,7 @@ class _RecordMinutesScreenState extends State<RecordMinutesScreen> {
     super.dispose();
   }
 
-  void _addDecision(int? agendaIndex) {
+  void _addTask(int? agendaIndex) {
     setState(() {
       _drafts.add(_Draft(
         agendaIndex: agendaIndex,
@@ -83,7 +89,7 @@ class _RecordMinutesScreenState extends State<RecordMinutesScreen> {
     });
   }
 
-  void _removeDecision(_Draft d) {
+  void _removeTask(_Draft d) {
     setState(() => _drafts.remove(d));
     d.title.dispose();
   }
@@ -107,7 +113,7 @@ class _RecordMinutesScreenState extends State<RecordMinutesScreen> {
     }
     if (missing) {
       setState(() {});
-      showOrgSnack(context, 'Describe each decision, or remove the empty ones.');
+      showOrgSnack(context, 'Write what each task is, or remove the empty ones.');
       return;
     }
     final notes = [for (final c in _notes) c.text.trim()];
@@ -177,7 +183,7 @@ class _RecordMinutesScreenState extends State<RecordMinutesScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Record minutes',
+                'Write minutes',
                 style: TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, fontWeight: FontWeight.w600, fontSize: 19),
               ),
               Text(
@@ -192,88 +198,40 @@ class _RecordMinutesScreenState extends State<RecordMinutesScreen> {
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: OrgColors.info.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: OrgColors.info.withValues(alpha: 0.2)),
-              ),
-              child: const Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.info_outline_rounded, color: OrgColors.info, size: 20),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Note what was discussed under each agenda item and the '
-                      'decisions taken. Each decision goes to the person '
-                      'responsible as a task.',
-                      style: TextStyle(color: OrgColors.text, fontSize: 13, height: 1.35),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
+            const Text('Write what was discussed. Decisions and tasks are optional.',
+                style: TextStyle(color: OrgColors.muted, fontSize: 13.5, height: 1.4)),
+            const SizedBox(height: 14),
             for (var i = 0; i < _meeting.agenda.length; i++) ...[
               _AgendaCard(
                 number: i + 1,
                 title: _meeting.agenda[i],
                 notes: _notes[i],
-                decision: _decisionTexts[i],
-                decisions: [
-                  for (final d in _drafts.where((d) => d.agendaIndex == i))
-                    _decisionEditor(d),
-                ],
-                onAddDecision: () => _addDecision(i),
+                decision: _withDecision.contains(i) ? _decisionTexts[i] : null,
+                tasks: [for (final d in _drafts.where((d) => d.agendaIndex == i)) _taskEditor(d)],
+                onAddDecision: () => setState(() => _withDecision.add(i)),
+                onRemoveDecision: () => setState(() {
+                  _decisionTexts[i].clear();
+                  _withDecision.remove(i);
+                }),
+                onAddTask: () => _addTask(i),
               ),
               const SizedBox(height: 12),
             ],
-            OrgCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Other decisions',
-                    style: TextStyle(
-                      color: OrgColors.text,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  const Text(
-                    'Anything decided outside the agenda.',
-                    style: TextStyle(color: OrgColors.muted, fontSize: 12.5),
-                  ),
-                  for (final d in general) ...[
-                    const SizedBox(height: 10),
-                    _decisionEditor(d),
-                  ],
-                  const SizedBox(height: 6),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: () => _addDecision(null),
-                      style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Add decision'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
+            for (final d in general) ...[_taskEditor(d), const SizedBox(height: 12)],
             TextField(
               controller: _summary,
               minLines: 2,
               maxLines: 5,
               textCapitalization: TextCapitalization.sentences,
               decoration: orgInput(
-                'Summary (optional)',
+                'Anything else? (optional)',
                 hint: 'Anything else to record about the meeting',
               ),
+            ),
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _AddButton(label: 'Task not on the agenda', onTap: () => _addTask(null)),
             ),
           ],
         ),
@@ -283,24 +241,6 @@ class _RecordMinutesScreenState extends State<RecordMinutesScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (_unit.parentId != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.call_split_rounded, size: 15, color: OrgColors.muted),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          'The report and attendance reach every committee above, up to the State.',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: OrgColors.muted, fontSize: 12),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               FilledButton.icon(
                 onPressed: _save,
                 style: orgFilledButton,
@@ -319,7 +259,7 @@ class _RecordMinutesScreenState extends State<RecordMinutesScreen> {
     );
   }
 
-  Widget _decisionEditor(_Draft d) {
+  Widget _taskEditor(_Draft d) {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 6, 12),
       decoration: BoxDecoration(
@@ -334,22 +274,22 @@ class _RecordMinutesScreenState extends State<RecordMinutesScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.gavel_rounded, size: 16, color: OrgColors.deepRed),
+              const Icon(Icons.assignment_turned_in_rounded, size: 17, color: OrgColors.brandRed),
               const SizedBox(width: 6),
               const Expanded(
                 child: Text(
-                  'Decision',
+                  'Task',
                   style: TextStyle(
-                    color: OrgColors.deepRed,
-                    fontSize: 12.5,
+                    color: OrgColors.brandRed,
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               IconButton(
-                tooltip: tr('Remove decision'),
+                tooltip: tr('Remove task'),
                 visualDensity: VisualDensity.compact,
-                onPressed: () => _removeDecision(d),
+                onPressed: () => _removeTask(d),
                 icon: const Icon(Icons.close_rounded, size: 18, color: OrgColors.muted),
               ),
             ],
@@ -367,15 +307,15 @@ class _RecordMinutesScreenState extends State<RecordMinutesScreen> {
                   onChanged: (_) {
                     if (d.missingTitle) setState(() => d.missingTitle = false);
                   },
-                  decoration: orgInput('What was decided?').copyWith(
-                    errorText: trn(d.missingTitle ? 'Describe the decision' : null),
+                  decoration: orgInput('What has to be done?').copyWith(
+                    errorText: trn(d.missingTitle ? 'Write what has to be done' : null),
                   ),
                 ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
                   initialValue: d.assigneeId,
                   isExpanded: true,
-                  decoration: orgInput('Responsible', icon: Icons.person_outline_rounded),
+                  decoration: orgInput('Who will do it', icon: Icons.person_outline_rounded),
                   items: [
                     for (final seat in _unit.seats)
                       DropdownMenuItem(
@@ -413,20 +353,27 @@ class _AgendaCard extends StatelessWidget {
     required this.title,
     required this.notes,
     required this.decision,
-    required this.decisions,
+    required this.tasks,
     required this.onAddDecision,
+    required this.onRemoveDecision,
+    required this.onAddTask,
   });
 
   final int number;
   final String title;
   final TextEditingController notes;
-  final TextEditingController decision;
-  final List<Widget> decisions;
+
+  /// Null until the secretary adds a decision.
+  final TextEditingController? decision;
+  final List<Widget> tasks;
   final VoidCallback onAddDecision;
+  final VoidCallback onRemoveDecision;
+  final VoidCallback onAddTask;
 
   @override
   Widget build(BuildContext context) {
     return OrgCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -438,15 +385,9 @@ class _AgendaCard extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    title,
-                    style: const TextStyle(
-                      color: OrgColors.text,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      height: 1.3,
-                    ),
-                  ),
+                  child: Text(title,
+                      style: const TextStyle(
+                          color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600, height: 1.3)),
                 ),
               ),
             ],
@@ -457,31 +398,56 @@ class _AgendaCard extends StatelessWidget {
             minLines: 2,
             maxLines: 6,
             textCapitalization: TextCapitalization.sentences,
-            decoration: orgInput('Summary of discussion', hint: 'What was discussed?'),
+            decoration: orgInput('What was discussed?'),
           ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: decision,
-            minLines: 1,
-            maxLines: 4,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: orgInput('Decision', hint: 'What was decided?', icon: Icons.gavel_rounded),
-          ),
-          for (final d in decisions) ...[const SizedBox(height: 10), d],
-          const SizedBox(height: 6),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: onAddDecision,
-              style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
-              icon: const Icon(Icons.assignment_ind_outlined, size: 18),
-              label: const Text('Make it a task'),
+          if (decision != null) ...[
+            const SizedBox(height: 10),
+            TextField(
+              controller: decision,
+              minLines: 1,
+              maxLines: 4,
+              autofocus: decision!.text.isEmpty,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: orgInput('What was decided?').copyWith(
+                suffixIcon: IconButton(
+                  tooltip: tr('Remove decision'),
+                  onPressed: onRemoveDecision,
+                  icon: const Icon(Icons.close_rounded, size: 18, color: OrgColors.muted),
+                ),
+              ),
             ),
+          ],
+          for (final t in tasks) ...[const SizedBox(height: 10), t],
+          const SizedBox(height: 2),
+          Wrap(
+            spacing: 4,
+            children: [
+              if (decision == null) _AddButton(label: 'Decision', onTap: onAddDecision),
+              _AddButton(label: 'Task', onTap: onAddTask),
+            ],
           ),
         ],
       ),
     );
   }
+}
+
+class _AddButton extends StatelessWidget {
+  const _AddButton({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+        onPressed: onTap,
+        style: TextButton.styleFrom(
+          foregroundColor: OrgColors.brandRed,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+        ),
+        icon: const Icon(Icons.add_rounded, size: 18),
+        label: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+      );
 }
 
 /// Numbered red circle used for agenda items.

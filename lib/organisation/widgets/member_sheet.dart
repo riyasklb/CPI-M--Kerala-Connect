@@ -644,6 +644,8 @@ class _CommitteePickSheetState extends State<_CommitteePickSheet> {
         TextField(
           autofocus: true,
           onChanged: (v) => setState(() => _q = v),
+          autocorrect: false,
+          enableSuggestions: false,
           decoration: orgInput('Committee name or place', icon: Icons.search_rounded),
         ),
         const SizedBox(height: 8),

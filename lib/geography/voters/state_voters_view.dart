@@ -560,6 +560,8 @@ class _GoToSheetState extends State<_GoToSheet> {
         TextField(
           autofocus: false,
           onChanged: (v) => setState(() => _q = v),
+          autocorrect: false,
+          enableSuggestions: false,
           decoration: orgInput('District or constituency name or number', icon: Icons.search_rounded),
         ),
         const SizedBox(height: 8),

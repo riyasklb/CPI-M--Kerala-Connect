@@ -286,6 +286,8 @@ class _PeopleTabState extends State<_PeopleTab> with _Search {
             ),
           TextField(
             onChanged: search,
+            autocorrect: false,
+            enableSuggestions: false,
             decoration: orgInput('Search a person or place', icon: Icons.search_rounded),
           ),
           const SizedBox(height: 10),

@@ -26,8 +26,13 @@ bool isCalledTo(Meeting m) {
 /// Attendance can be marked from two hours before the start.
 bool meetingStarted(Meeting m) => m.startsAt.isBefore(DateTime.now().add(const Duration(hours: 2)));
 
-/// On a meeting's page: "will you come?" for those called, and attendance
-/// (by branch for a general body) with the way to mark it.
+/// Marks a committee meeting's attendance.
+Future<void> openAttendance(BuildContext context, String meetingId) => Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => AttendanceScreen(meetingId: meetingId)),
+    );
+
+/// On a meeting's page: "will you come?" for those called, and a general
+/// body's attendance branch by branch.
 class MeetingAttendancePanel extends StatefulWidget {
   const MeetingAttendancePanel({super.key, required this.meeting});
 
@@ -96,7 +101,7 @@ class _MeetingAttendancePanelState extends State<MeetingAttendancePanel> {
     }
   }
 
-  Future<void> _mark({String? branchId}) async {
+  Future<void> _mark({required String branchId}) async {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => AttendanceScreen(meetingId: _m.id, branchId: branchId)),
     );
@@ -105,10 +110,8 @@ class _MeetingAttendancePanelState extends State<MeetingAttendancePanel> {
 
   @override
   Widget build(BuildContext context) {
-    final session = OrgSession.instance;
     final called = isCalledTo(_m);
     final started = meetingStarted(_m);
-    final canMarkCommittee = !_m.isGeneralBody && session.manages(_m.unitId);
     final showReply = called && !_m.isHeld && !_m.attendanceMarked &&
         _m.startsAt.isAfter(DateTime.now().subtract(const Duration(hours: 3)));
     final children = <Widget>[
@@ -116,20 +119,14 @@ class _MeetingAttendancePanelState extends State<MeetingAttendancePanel> {
         _ReplyCard(reply: _reply, onComing: () => _answer(true), onCant: () => _answer(false)),
         const SizedBox(height: 14),
       ],
-      if (_m.isGeneralBody)
+      // Nothing to show by branch until it starts.
+      if (_m.isGeneralBody && started)
         _GeneralBodyCard(
           meeting: _m,
           branches: _branches,
           loading: _loadingBranches,
           started: started,
           onMark: (b) => _mark(branchId: b),
-        )
-      else if (_m.attendanceMarked || canMarkCommittee)
-        _CommitteeCard(
-          meeting: _m,
-          canMark: canMarkCommittee,
-          started: started,
-          onMark: () => _mark(),
         ),
     ];
     if (children.isEmpty) return const SizedBox.shrink();
@@ -335,67 +332,6 @@ class _Bar extends StatelessWidget {
         minHeight: 8,
         backgroundColor: OrgColors.line,
         color: color,
-      ),
-    );
-  }
-}
-
-class _CommitteeCard extends StatelessWidget {
-  const _CommitteeCard({
-    required this.meeting,
-    required this.canMark,
-    required this.started,
-    required this.onMark,
-  });
-
-  final Meeting meeting;
-  final bool canMark;
-  final bool started;
-  final VoidCallback onMark;
-
-  @override
-  Widget build(BuildContext context) {
-    final m = meeting;
-    final pct = m.attendancePct;
-    return OrgCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.how_to_reg_rounded, color: OrgColors.info),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Text('Attendance',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: OrgColors.text)),
-              ),
-              if (pct != null)
-                Text('$pct%',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: OrgColors.text)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (m.attendanceMarked) ...[
-            _Bar(value: m.invitedCount == 0 ? 0 : m.presentCount / m.invitedCount),
-            const SizedBox(height: 6),
-            Text('${m.presentCount} ${tr('of')} ${m.invitedCount} ${tr('present')}',
-                style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
-          ] else if (!started)
-            const Text('You can mark attendance once the meeting starts.',
-                style: TextStyle(color: OrgColors.muted, fontSize: 13))
-          else
-            const Text('Not marked yet. Everyone starts as present: tap only those who did not come.',
-                style: TextStyle(color: OrgColors.muted, fontSize: 13, height: 1.35)),
-          if (canMark && started) ...[
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: onMark,
-              style: orgFilledButton,
-              icon: Icon(m.attendanceMarked ? Icons.edit_rounded : Icons.fact_check_rounded),
-              label: Text(m.attendanceMarked ? 'Change attendance' : 'Mark attendance'),
-            ),
-          ],
-        ],
       ),
     );
   }

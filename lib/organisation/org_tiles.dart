@@ -157,7 +157,7 @@ class ChildUnitCard extends StatelessWidget {
   }
 }
 
-/// "2 of 3 decisions done" bar for a meeting whose minutes are recorded.
+/// "2 of 3 tasks done" bar for a meeting whose minutes are written.
 class DecisionProgress extends StatelessWidget {
   const DecisionProgress({super.key, required this.meetingId});
 
@@ -167,16 +167,16 @@ class DecisionProgress extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = OrgRepository.instance.decisionProgress(meetingId);
     if (p.total == 0) {
-      return const TextPill(text: 'Minutes recorded', color: OrgColors.success);
+      return const TextPill(text: 'Minutes written', color: OrgColors.success);
     }
     final allDone = p.done == p.total;
     return ProgressLine(
       value: p.done / p.total,
       label: p.total == 1
-          ? (allDone ? 'Decision done' : 'Decision not done yet')
+          ? (allDone ? 'Task done' : 'Task not done yet')
           : allDone
-              ? 'All ${p.total} decisions done'
-              : '${p.done} of ${p.total} decisions done',
+              ? 'All ${p.total} tasks done'
+              : '${p.done} of ${p.total} tasks done',
       color: allDone ? OrgColors.success : OrgColors.info,
     );
   }
@@ -265,7 +265,7 @@ class MeetingTile extends StatelessWidget {
                   DecisionProgress(meetingId: meeting.id)
                 else
                   TextPill(
-                    text: days < 0 ? 'Awaiting minutes' : relativeDay(d),
+                    text: days < 0 ? 'Minutes not written yet' : relativeDay(d),
                     color: days < 0 ? OrgColors.warning : OrgColors.info,
                   ),
               ],
@@ -291,7 +291,7 @@ class ActionTile extends StatelessWidget {
   final ActionItem action;
   final bool showCommittee;
 
-  /// Shows "Decided at the ... meeting" for tasks that came from a meeting.
+  /// Shows "From the ... meeting" for tasks that came from a meeting.
   final bool showOrigin;
   final VoidCallback? onTap;
 
@@ -395,7 +395,7 @@ class ActionTile extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 4),
                       child: MetaText(
                         icon: Icons.gavel_rounded,
-                        text: 'Decided at the ${formatDayMonth(origin.startsAt)} meeting',
+                        text: 'From the ${formatDayMonth(origin.startsAt)} meeting',
                         color: OrgColors.deepRed,
                       ),
                     ),

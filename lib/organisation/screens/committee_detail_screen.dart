@@ -338,7 +338,7 @@ class _CommitteeHeader extends StatelessWidget {
                       const SizedBox(width: 8),
                       _HeaderStat(
                         value: rate == null ? '–' : '${(rate * 100).round()}%',
-                        label: 'Decisions',
+                        label: 'Tasks done',
                       ),
                     ],
                     if (AppFeatures.tasks) ...[

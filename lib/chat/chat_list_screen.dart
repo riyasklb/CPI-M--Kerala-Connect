@@ -82,6 +82,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
                       : '$unread unread',
                   icon: Icons.forum_rounded,
                   bottom: TextField(
+                    autocorrect: false,
+                    enableSuggestions: false,
                     onChanged: (v) => setState(() => _query = v),
                     style: const TextStyle(color: Colors.white, fontSize: 14),
                     cursorColor: Colors.white,
@@ -361,6 +363,8 @@ class _NewChatScreenState extends State<NewChatScreen> {
             child: TextField(
               autofocus: false,
               onChanged: (v) => setState(() => _query = v),
+              autocorrect: false,
+              enableSuggestions: false,
               decoration: orgInput('Search by name or committee', icon: Icons.search_rounded),
             ),
           ),

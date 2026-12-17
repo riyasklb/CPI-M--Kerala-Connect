@@ -631,6 +631,8 @@ class _AddPeopleSheetState extends State<_AddPeopleSheet> {
                 TextField(
                   onChanged: _search,
                   textInputAction: TextInputAction.search,
+                  autocorrect: false,
+                  enableSuggestions: false,
                   decoration: orgInput('Search this booth', hint: 'Name, house name or serial number', icon: Icons.search_rounded),
                 ),
               ],
@@ -958,6 +960,8 @@ class _FamilyPickerSheetState extends State<_FamilyPickerSheet> {
                     _debounce?.cancel();
                     _debounce = Timer(const Duration(milliseconds: 350), () => _load(v.trim()));
                   },
+                  autocorrect: false,
+                  enableSuggestions: false,
                   decoration: orgInput('Search families', hint: 'House name or a member\'s name', icon: Icons.search_rounded),
                 ),
               ],

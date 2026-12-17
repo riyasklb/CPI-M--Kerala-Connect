@@ -343,9 +343,9 @@ final Map<String, String> _patterns = {
   'Goes to all {#0} {0} under this committee': 'ഈ കമ്മിറ്റിക്ക് കീഴിലെ എല്ലാ {#0} {0}-ലേക്കും പോകും',
   'Follow up: {0}': 'തുടർനടപടി: {0}',
   'Minutes saved. {#0} decision was sent to members as tasks.':
-      'മിനിട്സ് സേവ് ചെയ്തു. {#0} തീരുമാനം ചുമതലയായി അംഗത്തിന് അയച്ചു.',
+      'മിനിറ്റ്സ് സേവ് ചെയ്തു. {#0} തീരുമാനം ചുമതലയായി അംഗത്തിന് അയച്ചു.',
   'Minutes saved. {#0} decisions were sent to members as tasks.':
-      'മിനിട്സ് സേവ് ചെയ്തു. {#0} തീരുമാനങ്ങൾ ചുമതലകളായി അംഗങ്ങൾക്ക് അയച്ചു.',
+      'മിനിറ്റ്സ് സേവ് ചെയ്തു. {#0} തീരുമാനങ്ങൾ ചുമതലകളായി അംഗങ്ങൾക്ക് അയച്ചു.',
   'Meeting scheduled for {0}.': '{0}-ന് യോഗം നിശ്ചയിച്ചു.',
   'Showing {0}': '{0} കാണിക്കുന്നു',
   'No {0} added yet': '{0} ഇതുവരെ ചേർത്തിട്ടില്ല',
@@ -365,7 +365,7 @@ final Map<String, String> _patterns = {
   'Across {#0} units in {0}': '{0}-ലെ {#0} ഘടകങ്ങളിലായി',
   'Now viewing as {0}, member of {1}': '{1} അംഗം {0} ആയി കാണുന്നു',
   'You can follow everything in {0}. The secretary schedules meetings, records minutes and replies to circulars; you update the tasks given to you.':
-      '{0}-ലെ എല്ലാ കാര്യങ്ങളും നിങ്ങൾക്ക് കാണാം. യോഗം നിശ്ചയിക്കുന്നതും മിനിട്സ് രേഖപ്പെടുത്തുന്നതും സർക്കുലറുകൾക്ക് മറുപടി നൽകുന്നതും സെക്രട്ടറിയാണ്; നിങ്ങൾക്ക് നൽകിയ ചുമതലകൾ നിങ്ങൾ പുതുക്കുക.',
+      '{0}-ലെ എല്ലാ കാര്യങ്ങളും നിങ്ങൾക്ക് കാണാം. യോഗം നിശ്ചയിക്കുന്നതും മിനിറ്റ്സ് രേഖപ്പെടുത്തുന്നതും സർക്കുലറുകൾക്ക് മറുപടി നൽകുന്നതും സെക്രട്ടറിയാണ്; നിങ്ങൾക്ക് നൽകിയ ചുമതലകൾ നിങ്ങൾ പുതുക്കുക.',
   'Now viewing as {0}, {1}': '{0} ({1}) ആയി കാണുന്നു',
   'Call {0}': '{0}-നെ വിളിക്കുക',
   'WhatsApp {0}': '{0}-ന് WhatsApp',
@@ -1944,10 +1944,10 @@ final Map<String, String> _exact = {
   'Agenda to be circulated': 'അജണ്ട പിന്നീട് നൽകും',
 
   // ---- Organisation: tiles
-  'Minutes recorded': 'മിനിട്സ് രേഖപ്പെടുത്തി',
+  'Minutes recorded': 'മിനിറ്റ്സ് രേഖപ്പെടുത്തി',
   'Decision done': 'തീരുമാനം നടപ്പാക്കി',
   'Decision not done yet': 'തീരുമാനം ഇതുവരെ നടപ്പാക്കിയില്ല',
-  'Awaiting minutes': 'മിനിട്സ് ബാക്കി',
+  'Awaiting minutes': 'മിനിറ്റ്സ് ബാക്കി',
   'Urgent': 'അടിയന്തരം',
   'Your reply: ': 'നിങ്ങളുടെ മറുപടി: ',
 
@@ -2067,9 +2067,9 @@ final Map<String, String> _exact = {
   'Sample data for demonstration. All names are fictional.': 'പ്രദർശനത്തിനുള്ള മാതൃകാ വിവരങ്ങൾ. എല്ലാ പേരുകളും സാങ്കൽപ്പികം.',
 
   // ---- Meetings
-  'Minutes saved.': 'മിനിട്സ് സേവ് ചെയ്തു.',
+  'Minutes saved.': 'മിനിറ്റ്സ് സേവ് ചെയ്തു.',
   'The secretary records the minutes after the meeting. Decisions will appear here.':
-      'യോഗത്തിനു ശേഷം സെക്രട്ടറി മിനിട്സ് രേഖപ്പെടുത്തും. തീരുമാനങ്ങൾ ഇവിടെ കാണാം.',
+      'യോഗത്തിനു ശേഷം സെക്രട്ടറി മിനിറ്റ്സ് രേഖപ്പെടുത്തും. തീരുമാനങ്ങൾ ഇവിടെ കാണാം.',
   'Summary': 'സംഗ്രഹം',
   'Decisions & follow-up': 'തീരുമാനങ്ങളും തുടർനടപടിയും',
   'Add': 'ചേർക്കുക',
@@ -2077,16 +2077,16 @@ final Map<String, String> _exact = {
   'Each decision is listed under its agenda item above.': 'ഓരോ തീരുമാനവും മുകളിൽ അതത് അജണ്ടയ്ക്ക് കീഴിൽ കാണാം.',
   'Other decisions are listed under their agenda items above.': 'മറ്റ് തീരുമാനങ്ങൾ മുകളിൽ അതത് അജണ്ടകൾക്ക് കീഴിൽ കാണാം.',
   'Scheduled': 'നിശ്ചയിച്ചു',
-  'Minutes': 'മിനിട്സ്',
+  'Minutes': 'മിനിറ്റ്സ്',
   'Recorded': 'രേഖപ്പെടുത്തി',
   'Decisions': 'തീരുമാനങ്ങൾ',
   'Follow-up': 'തുടർനടപടി',
   'Record what was discussed and the decisions taken. Each decision goes to the member responsible as a task.':
       'ചർച്ച ചെയ്തതും എടുത്ത തീരുമാനങ്ങളും രേഖപ്പെടുത്തുക. ഓരോ തീരുമാനവും ചുമതലയായി ബന്ധപ്പെട്ട അംഗത്തിന് പോകും.',
   'After the meeting, record the minutes here. Decisions become tasks for the members responsible.':
-      'യോഗത്തിനു ശേഷം മിനിട്സ് ഇവിടെ രേഖപ്പെടുത്തുക. തീരുമാനങ്ങൾ ബന്ധപ്പെട്ട അംഗങ്ങളുടെ ചുമതലകളാകും.',
+      'യോഗത്തിനു ശേഷം മിനിറ്റ്സ് ഇവിടെ രേഖപ്പെടുത്തുക. തീരുമാനങ്ങൾ ബന്ധപ്പെട്ട അംഗങ്ങളുടെ ചുമതലകളാകും.',
   'Record minutes & decisions': 'മിനിട്സും തീരുമാനങ്ങളും രേഖപ്പെടുത്തുക',
-  'Record minutes': 'മിനിട്സ് രേഖപ്പെടുത്തുക',
+  'Record minutes': 'മിനിറ്റ്സ് രേഖപ്പെടുത്തുക',
   'This week': 'ഈ ആഴ്ച',
   'Later': 'പിന്നീട്',
   'Upcoming': 'വരാനിരിക്കുന്നവ',
@@ -2099,8 +2099,8 @@ final Map<String, String> _exact = {
   'No meetings on this day.': 'ഈ ദിവസം യോഗങ്ങളില്ല.',
   'No meetings scheduled.': 'യോഗങ്ങൾ നിശ്ചയിച്ചിട്ടില്ല.',
   'Describe each decision, or remove the empty ones.': 'ഓരോ തീരുമാനവും വിവരിക്കുക, അല്ലെങ്കിൽ ശൂന്യമായവ നീക്കുക.',
-  'Meeting held. Minutes to be added.': 'യോഗം നടന്നു. മിനിട്സ് ചേർക്കാനുണ്ട്.',
-  'Discard these minutes?': 'ഈ മിനിട്സ് ഉപേക്ഷിക്കണോ?',
+  'Meeting held. Minutes to be added.': 'യോഗം നടന്നു. മിനിറ്റ്സ് ചേർക്കാനുണ്ട്.',
+  'Discard these minutes?': 'ഈ മിനിറ്റ്സ് ഉപേക്ഷിക്കണോ?',
   'What you have written will not be saved.': 'എഴുതിയത് സേവ് ചെയ്യപ്പെടില്ല.',
   'Keep writing': 'എഴുത്ത് തുടരുക',
   'Discard': 'ഉപേക്ഷിക്കുക',
@@ -2111,7 +2111,7 @@ final Map<String, String> _exact = {
   'Add decision': 'തീരുമാനം ചേർക്കുക',
   'Summary (optional)': 'സംഗ്രഹം (നിർബന്ധമില്ല)',
   'Anything else to record about the meeting': 'യോഗത്തെക്കുറിച്ച് രേഖപ്പെടുത്താൻ മറ്റെന്തെങ്കിലും',
-  'Save minutes': 'മിനിട്സ് സേവ് ചെയ്യുക',
+  'Save minutes': 'മിനിറ്റ്സ് സേവ് ചെയ്യുക',
   'Remove decision': 'തീരുമാനം നീക്കുക',
   'What was decided?': 'എന്താണ് തീരുമാനിച്ചത്?',
   'Describe the decision': 'തീരുമാനം വിവരിക്കുക',
@@ -2142,7 +2142,7 @@ final Map<String, String> _exact = {
   // ---- Member home & committee
   'Your branch': 'നിങ്ങളുടെ ബ്രാഞ്ച്',
   'No branch meetings yet.': 'ബ്രാഞ്ച് യോഗങ്ങൾ ഇതുവരെ ഇല്ല.',
-  'LATEST MINUTES': 'പുതിയ മിനിട്സ്',
+  'LATEST MINUTES': 'പുതിയ മിനിറ്റ്സ്',
   'My tasks': 'എന്റെ ചുമതലകൾ',
   'Nothing assigned to you right now.': 'ഇപ്പോൾ നിങ്ങൾക്ക് ചുമതലകളൊന്നുമില്ല.',
   'Circulars to your branch': 'ബ്രാഞ്ചിനുള്ള സർക്കുലറുകൾ',

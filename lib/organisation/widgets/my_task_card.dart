@@ -137,7 +137,7 @@ class MyTaskCard extends StatelessWidget {
                 if (origin != null)
                   MetaText(
                     icon: Icons.gavel_rounded,
-                    text: 'Decided at the ${formatDayMonth(origin.startsAt)} meeting',
+                    text: 'From the ${formatDayMonth(origin.startsAt)} meeting',
                     color: OrgColors.deepRed,
                   ),
               ],

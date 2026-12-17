@@ -84,6 +84,8 @@ class _BoothsScreenState extends State<BoothsScreen> {
             TextField(
               onChanged: (v) => setState(() => _query = v),
               keyboardType: TextInputType.text,
+              autocorrect: false,
+              enableSuggestions: false,
               decoration: orgInput('Find a booth by number or name', icon: Icons.search_rounded),
             ),
             const SizedBox(height: 12),

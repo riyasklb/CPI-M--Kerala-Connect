@@ -724,6 +724,8 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
               _debounce?.cancel();
               _debounce = Timer(const Duration(milliseconds: 400), _load);
             },
+            autocorrect: false,
+            enableSuggestions: false,
             decoration: orgInput('Search in English or Malayalam', hint: 'House name or a member\'s name', icon: Icons.search_rounded),
           ),
           const SizedBox(height: 10),

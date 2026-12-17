@@ -925,6 +925,8 @@ class _AddToCommitteeSheetState extends State<_AddToCommitteeSheet> {
           const Divider(height: 18, color: OrgColors.line),
           TextField(
             onChanged: (v) => setState(() => _query = v),
+            autocorrect: false,
+            enableSuggestions: false,
             decoration: orgInput('Search by name or number', icon: Icons.search_rounded),
           ),
           const SizedBox(height: 10),

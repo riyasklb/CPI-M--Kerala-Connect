@@ -191,6 +191,8 @@ class _GiveAccessSheetState extends State<GiveAccessSheet> {
     return [
       TextField(
         onChanged: (v) => setState(() => _who = v),
+        autocorrect: false,
+        enableSuggestions: false,
         decoration: orgInput('Search a member by name', icon: Icons.search_rounded),
       ),
       for (final x in found.take(_fewPeople))

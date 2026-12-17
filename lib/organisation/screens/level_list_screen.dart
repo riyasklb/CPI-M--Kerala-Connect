@@ -47,6 +47,8 @@ class _LevelListScreenState extends State<LevelListScreen> {
         children: [
           TextField(
             onChanged: (value) => setState(() => _query = value),
+            autocorrect: false,
+            enableSuggestions: false,
             decoration: orgInput('Filter by name', icon: Icons.search_rounded),
           ),
           const SizedBox(height: 12),

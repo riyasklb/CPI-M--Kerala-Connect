@@ -335,9 +335,9 @@ class _AddActionFormState extends State<_AddActionForm> {
   @override
   Widget build(BuildContext context) {
     final repo = OrgRepository.instance;
-    final isDecision = widget.meetingId != null;
+    final fromMeeting = widget.meetingId != null;
     return OrgSheet(
-      title: isDecision ? 'Record a decision' : 'Give party work',
+      title: fromMeeting ? 'Give a task' : 'Give party work',
       subtitle: widget.unit.name,
       children: [
         const Text('Type of work', style: TextStyle(fontWeight: FontWeight.w600, color: OrgColors.text, fontSize: 13)),
@@ -436,11 +436,9 @@ class _AddActionFormState extends State<_AddActionForm> {
         FilledButton(
           onPressed: _save,
           style: orgFilledButton,
-          child: Text(isDecision
-              ? 'Save decision'
-              : _assignees.length > 1
-                  ? '${tr('Give to')} ${_assignees.length} ${tr('people')}'
-                  : 'Give task'),
+          child: Text(_assignees.length > 1
+              ? '${tr('Give to')} ${_assignees.length} ${tr('people')}'
+              : 'Give task'),
         ),
       ],
     );

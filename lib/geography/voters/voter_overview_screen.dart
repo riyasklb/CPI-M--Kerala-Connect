@@ -827,6 +827,8 @@ class _AreaPickerState extends State<_AreaPicker> {
       children: [
         TextField(
           onChanged: (v) => setState(() => _q = v),
+          autocorrect: false,
+          enableSuggestions: false,
           decoration: orgInput('Search district, constituency or local body', icon: Icons.search_rounded),
         ),
         const SizedBox(height: 8),

@@ -13,7 +13,6 @@ import '../org_tiles.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
 import '../widgets/meeting_attendance.dart' show isCalledTo;
-import '../widgets/page_header.dart' show scopeName;
 
 const _months = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -40,7 +39,14 @@ class OrgMeetingsScreen extends StatefulWidget {
 class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
   bool _calendar = false;
   _Tab _tab = _Tab.coming;
-  DateTime? _stripDay;
+
+  /// Only the signed-in committee's own meetings, without those below.
+  bool _ours = false;
+
+  /// Long lists open a part at a time.
+  static const _page = 30;
+  int _shown = _page;
+
   late DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   late DateTime _calDay = dateOnly(DateTime.now());
   Map<String, MeetingReply> _replies = const {};
@@ -66,7 +72,7 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
     final repo = OrgRepository.instance;
     final session = OrgSession.instance;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: SystemUiOverlayStyle.dark,
       child: ListenableBuilder(
         listenable: Listenable.merge([repo, session]),
         builder: (context, _) {
@@ -87,54 +93,58 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
               : repo.actionsAssignedTo(session.memberId!).where((a) => !a.isDone).toList();
 
           final canSchedule = session.isSecretary;
-          final bottom = MediaQuery.paddingOf(context).bottom;
-          return Stack(
-            children: [
-              PullToRefreshList(
-                padding: EdgeInsets.only(bottom: 110 + bottom),
+          final hasBelow = repo.childrenOf(unit.id).isNotEmpty;
+          List<Meeting> mine(List<Meeting> list) =>
+              hasBelow && _ours ? list.where((m) => m.unitId == unit.id).toList() : list;
+          return Scaffold(
+            backgroundColor: Pal.page,
+            appBar: AppBar(
+              backgroundColor: Pal.page,
+              surfaceTintColor: Colors.transparent,
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _Header(
-                    subtitle: '${coming.length} ${tr('coming up')} · ${scopeName(unit)}',
-                    calendar: _calendar,
-                    onView: (c) => setState(() => _calendar = c),
-                    strip: _calendar
-                        ? null
-                        : _WeekStrip(
-                            today: today,
-                            selected: _stripDay,
-                            marks: (d) => _marksOn(d, all, myTasks),
-                            onSelect: (d) => setState(() {
-                              _tab = _Tab.coming;
-                              _stripDay = _stripDay != null && _sameDay(_stripDay!, d) ? null : d;
-                            }),
-                          ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                    child: _calendar
-                        ? _calendarView(all, myTasks, canSchedule, today)
-                        : _listView(coming, needMinutes, held, myTasks, today),
+                  Text('Meetings', style: Pal.serif(size: 19, weight: FontWeight.w600)),
+                  Text(
+                    hasBelow ? '${tr(unit.name)} ${tr('and below')}' : tr(unit.name),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontFamily: Pal.sansFont,
+                        fontFamilyFallback: Pal.sansFallback,
+                        color: Pal.muted,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w400),
                   ),
                 ],
               ),
-              if (canSchedule)
-                Positioned(
-                  right: 18,
-                  bottom: 22 + bottom,
-                  child: FloatingActionButton.extended(
+              actions: [
+                TextButton.icon(
+                  onPressed: () => setState(() => _calendar = !_calendar),
+                  style: TextButton.styleFrom(foregroundColor: Pal.red),
+                  icon: Icon(_calendar ? Icons.view_agenda_outlined : Icons.calendar_month_rounded, size: 20),
+                  label: Text(_calendar ? 'List' : 'Calendar', style: const TextStyle(fontWeight: FontWeight.w600)),
+                ),
+                const SizedBox(width: 6),
+              ],
+            ),
+            floatingActionButton: !canSchedule
+                ? null
+                : FloatingActionButton.extended(
                     heroTag: 'schedule-meeting',
                     onPressed: () => _schedule(on: _calendar && !_calDay.isBefore(today) ? _calDay : null),
                     backgroundColor: Pal.red,
                     foregroundColor: Colors.white,
                     elevation: 4,
                     icon: const Icon(Icons.add_rounded),
-                    label: Text(
-                      unit.level == OrgLevel.local ? 'Meeting or GB' : 'Schedule',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
+                    label: const Text('New meeting', style: TextStyle(fontWeight: FontWeight.w600)),
                   ),
-                ),
-            ],
+            body: PullToRefreshList(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
+              children: _calendar
+                  ? [_calendarView(all, myTasks, canSchedule, today)]
+                  : _listView(mine(coming), mine(needMinutes), mine(held), hasBelow),
+            ),
           );
         },
       ),
@@ -153,103 +163,82 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
 
   // ------------------------------------------------------------- list
 
-  Widget _listView(
-    List<Meeting> coming,
-    List<Meeting> needMinutes,
-    List<Meeting> held,
-    List<ActionItem> myTasks,
-    DateTime today,
-  ) {
-    final day = _stripDay;
-    final List<Meeting> shown = switch (_tab) {
-      _Tab.coming => day == null ? coming : coming.where((m) => _sameDay(m.startsAt, day)).toList(),
-      _Tab.minutes => needMinutes,
-      _Tab.held => held,
-    };
-    final tasksShown = _tab != _Tab.coming
-        ? <ActionItem>[]
-        : day == null
-            ? (myTasks.where((a) => daysFromToday(a.due) >= 0 && daysFromToday(a.due) <= 7).toList()
-              ..sort((a, b) => a.due.compareTo(b.due)))
-            : myTasks.where((a) => _sameDay(a.due, day)).toList();
+  List<Widget> _listView(List<Meeting> coming, List<Meeting> needMinutes, List<Meeting> held, bool hasBelow) {
+    final list = switch (_tab) { _Tab.coming => coming, _Tab.minutes => needMinutes, _Tab.held => held };
 
-    String group(Meeting m) => switch (_tab) {
+    String? group(Meeting m) => switch (_tab) {
           _Tab.coming => switch (daysFromToday(m.startsAt)) {
               <= 0 => 'Today',
               1 => 'Tomorrow',
               <= 7 => 'This week',
               _ => 'Later',
             },
-          _Tab.minutes => 'Waiting for minutes',
+          _Tab.minutes => null,
           _Tab.held => '${tr(_months[m.startsAt.month - 1])} ${m.startsAt.year}',
         };
 
-    final children = <Widget>[];
-    String? last;
-    for (final m in shown) {
+    final groups = <(String?, List<Meeting>)>[];
+    for (final m in list.take(_shown)) {
       final g = group(m);
-      if (g != last) {
-        children.add(_GroupLabel(g));
-        last = g;
-      }
-      children.add(Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: _MeetingCard(meeting: m, reply: _replies[m.id]),
-      ));
+      if (groups.isEmpty || groups.last.$1 != g) groups.add((g, []));
+      groups.last.$2.add(m);
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _Tabs(
-          tab: _tab,
-          counts: {_Tab.coming: shown.length, _Tab.minutes: needMinutes.length, _Tab.held: held.length},
-          comingCount: coming.length,
-          onTab: (t) => setState(() {
-            _tab = t;
-            _stripDay = null;
-          }),
+    return [
+      _Tabs(
+        tab: _tab,
+        counts: {_Tab.coming: coming.length, _Tab.minutes: needMinutes.length, _Tab.held: held.length},
+        onTab: (t) => setState(() {
+          _tab = t;
+          _shown = _page;
+        }),
+      ),
+      if (hasBelow) ...[
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            for (final ours in const [false, true]) ...[
+              if (ours) const SizedBox(width: 8),
+              Expanded(
+                child: _Choice(
+                  label: ours ? 'Our committee only' : 'All committees',
+                  selected: _ours == ours,
+                  onTap: () => setState(() {
+                    _ours = ours;
+                    _shown = _page;
+                  }),
+                ),
+              ),
+            ],
+          ],
         ),
-        if (day != null && _tab == _Tab.coming)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(_longDate(day), style: Pal.serif(size: 18, weight: FontWeight.w600)),
-                ),
-                TextButton(
-                  onPressed: () => setState(() => _stripDay = null),
-                  style: TextButton.styleFrom(foregroundColor: Pal.red),
-                  child: const Text('Show all'),
-                ),
-              ],
-            ),
-          ),
-        if (tasksShown.isNotEmpty) ...[
-          _GroupLabel(day == null ? 'My tasks this week' : 'My tasks', color: _taskColor),
-          for (final a in tasksShown)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: ActionTile(action: a, showCommittee: true),
-            ),
-        ],
-        if (shown.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 24),
-            child: EmptyHint(
-              icon: _tab == _Tab.minutes ? Icons.task_alt_rounded : Icons.event_available_rounded,
-              message: switch (_tab) {
-                _Tab.coming => day == null ? 'No meetings coming up.' : 'No meetings on this day.',
-                _Tab.minutes => 'Every meeting has its minutes.',
-                _Tab.held => 'No meetings held yet.',
-              },
-            ),
-          )
-        else
-          ...children,
       ],
-    );
+      if (list.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 40),
+          child: EmptyHint(
+            icon: _tab == _Tab.minutes ? Icons.task_alt_rounded : Icons.event_available_rounded,
+            message: switch (_tab) {
+              _Tab.coming => 'No meetings coming up.',
+              _Tab.minutes => 'Every meeting has its minutes.',
+              _Tab.held => 'No meetings held yet.',
+            },
+          ),
+        ),
+      for (final (title, meetings) in groups) ...[
+        const SizedBox(height: 22),
+        if (title != null) ...[OrgSectionTitle(title), const SizedBox(height: 12)],
+        _MeetingGroup(meetings: meetings, replies: _replies),
+      ],
+      if (list.length > _shown) ...[
+        const SizedBox(height: 14),
+        OutlinedButton(
+          onPressed: () => setState(() => _shown += _page),
+          style: orgOutlinedButton,
+          child: const Text('Show more'),
+        ),
+      ],
+    ];
   }
 
   // --------------------------------------------------------- calendar
@@ -297,11 +286,10 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
           ],
         ),
         const SizedBox(height: 12),
-        for (final m in meetings)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _MeetingCard(meeting: m, reply: _replies[m.id]),
-          ),
+        if (meetings.isNotEmpty) ...[
+          _MeetingGroup(meetings: meetings, replies: _replies),
+          const SizedBox(height: 10),
+        ],
         for (final a in tasks)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -321,7 +309,7 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
                     onPressed: () => _schedule(on: day),
                     style: orgOutlinedButton,
                     icon: const Icon(Icons.add_rounded, size: 20),
-                    label: const Text('Schedule on this day'),
+                    label: const Text('New meeting on this day'),
                   ),
                 ],
               ],
@@ -334,280 +322,140 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
   String _longDate(DateTime d) => '${weekdayShort(d)}, ${d.day} ${tr(_months[d.month - 1])}';
 }
 
-// ------------------------------------------------------------- header
+// --------------------------------------------------------------- list
 
-class _Header extends StatelessWidget {
-  const _Header({required this.subtitle, required this.calendar, required this.onView, this.strip});
-
-  final String subtitle;
-  final bool calendar;
-  final ValueChanged<bool> onView;
-  final Widget? strip;
-
-  @override
-  Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top;
-    final canPop = Navigator.of(context).canPop();
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        gradient: OrgColors.header,
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
-        boxShadow: [
-          BoxShadow(color: OrgColors.deepRed.withValues(alpha: 0.25), blurRadius: 24, offset: const Offset(0, 10)),
-        ],
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -10,
-            bottom: -6,
-            width: 210,
-            child: Opacity(
-              opacity: 0.5,
-              child: Image.asset(
-                'assets/images/home/rally_sketch.webp',
-                color: const Color(0xFF7E0A10),
-                colorBlendMode: BlendMode.multiply,
-              ),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(canPop ? 8 : 20, top + 8, 16, strip == null ? 22 : 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    if (canPop)
-                      IconButton(
-                        tooltip: tr('Back'),
-                        onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-                      ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Meetings', style: Pal.serif(size: 28, color: Colors.white, weight: FontWeight.w600)),
-                          Text(subtitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 13)),
-                        ],
-                      ),
-                    ),
-                    _ViewSwitch(calendar: calendar, onChanged: onView),
-                  ],
-                ),
-                if (strip != null) ...[const SizedBox(height: 16), strip!],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// List | Calendar.
-class _ViewSwitch extends StatelessWidget {
-  const _ViewSwitch({required this.calendar, required this.onChanged});
-
-  final bool calendar;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget seg(bool cal, IconData icon, String tip) {
-      final on = calendar == cal;
-      return Tooltip(
-        message: tr(tip),
-        child: GestureDetector(
-          onTap: () => onChanged(cal),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            width: 42,
-            height: 36,
-            decoration: BoxDecoration(
-              color: on ? Colors.white : Colors.transparent,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Icon(icon, size: 20, color: on ? Pal.red : Colors.white),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(21),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          seg(false, Icons.view_agenda_rounded, 'List'),
-          seg(true, Icons.calendar_month_rounded, 'Calendar'),
-        ],
-      ),
-    );
-  }
-}
-
-/// The next two weeks; dots for meetings, general bodies and my tasks.
-class _WeekStrip extends StatelessWidget {
-  const _WeekStrip({required this.today, required this.selected, required this.marks, required this.onSelect});
-
-  final DateTime today;
-  final DateTime? selected;
-  final List<Color> Function(DateTime) marks;
-  final ValueChanged<DateTime> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final days = [for (var i = 0; i < 14; i++) DateTime(today.year, today.month, today.day + i)];
-    return SizedBox(
-      height: 74,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: days.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, i) {
-          final d = days[i];
-          final on = selected != null && _sameDay(selected!, d);
-          final dots = marks(d);
-          final fg = on ? Pal.red : Colors.white;
-          return GestureDetector(
-            onTap: () => onSelect(d),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              width: 50,
-              decoration: BoxDecoration(
-                color: on ? Colors.white : Colors.white.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.white.withValues(alpha: i == 0 ? 0.85 : 0.22)),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(i == 0 ? 'Today' : weekdayShort(d),
-                      maxLines: 1,
-                      style: TextStyle(color: fg.withValues(alpha: 0.85), fontSize: 10.5, fontWeight: FontWeight.w600)),
-                  Text('${d.day}', style: TextStyle(color: fg, fontSize: 19, fontWeight: FontWeight.w700, height: 1.2)),
-                  const SizedBox(height: 3),
-                  SizedBox(
-                    height: 6,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        for (final c in dots)
-                          Container(
-                            width: 6,
-                            height: 6,
-                            margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: on ? c : Colors.white,
-                              border: on ? null : Border.all(color: c.withValues(alpha: 0.5), width: 0.5),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
+/// Coming up | Needs minutes | Held, each with its number.
 class _Tabs extends StatelessWidget {
-  const _Tabs({required this.tab, required this.counts, required this.comingCount, required this.onTab});
+  const _Tabs({required this.tab, required this.counts, required this.onTab});
 
   final _Tab tab;
   final Map<_Tab, int> counts;
-  final int comingCount;
   final ValueChanged<_Tab> onTab;
 
   @override
   Widget build(BuildContext context) {
-    Widget seg(_Tab t, String label, int count, {bool alert = false}) {
+    Widget seg(_Tab t, String label) {
       final on = tab == t;
+      final n = counts[t] ?? 0;
       return Expanded(
-        child: GestureDetector(
-          onTap: () => onTab(t),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            decoration: BoxDecoration(
-              color: on ? Pal.red : Colors.transparent,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              children: [
-                Text('$count',
-                    style: Pal.number(
-                      size: 19,
-                      color: on ? Colors.white : (alert && count > 0 ? Pal.red : Pal.ink),
-                      height: 1.1,
-                    )),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        color: on ? Colors.white.withValues(alpha: 0.9) : Pal.muted,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
+        // Room by the length of the word.
+        flex: tr(label).length.clamp(7, 13),
+        child: Semantics(
+          button: true,
+          selected: on,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onTab(t);
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              height: 52,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              decoration: BoxDecoration(
+                color: on ? Pal.red : Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text('$n',
+                      style: Pal.number(
+                        size: 16,
+                        height: 1.15,
+                        color: on ? Colors.white : (t == _Tab.minutes && n > 0 ? Pal.red : Pal.ink),
                       )),
-                ),
-              ],
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(label,
+                        style: TextStyle(
+                            color: on ? Colors.white : Pal.inkSoft, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       );
     }
 
-    return PaperCard(
-      padding: const EdgeInsets.all(5),
-      radius: 20,
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: OrgColors.fill, borderRadius: BorderRadius.circular(16)),
       child: Row(
         children: [
-          seg(_Tab.coming, 'Coming up', comingCount),
-          seg(_Tab.minutes, 'Needs minutes', counts[_Tab.minutes] ?? 0, alert: true),
-          seg(_Tab.held, 'Held', counts[_Tab.held] ?? 0),
+          seg(_Tab.coming, 'Coming up'),
+          seg(_Tab.minutes, 'Needs minutes'),
+          seg(_Tab.held, 'Held'),
         ],
       ),
     );
   }
 }
 
-class _GroupLabel extends StatelessWidget {
-  const _GroupLabel(this.text, {this.color = Pal.muted});
+class _Choice extends StatelessWidget {
+  const _Choice({required this.label, required this.selected, required this.onTap});
 
-  final String text;
-  final Color color;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 18, bottom: 10, left: 2),
-      child: Text(tr(text).toUpperCase(), style: Pal.eyebrow(color: color, size: 11)),
-    );
-  }
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        selected: selected,
+        child: InkWell(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            height: 40,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            decoration: BoxDecoration(
+              color: selected ? const Color(0xFFFDF1EF) : Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: selected ? Pal.red : OrgColors.line),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label,
+                  style: TextStyle(
+                      color: selected ? Pal.red : OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600)),
+            ),
+          ),
+        ),
+      );
 }
 
-// ----------------------------------------------------------- the card
+/// Meetings in one white card, a thin line between them.
+class _MeetingGroup extends StatelessWidget {
+  const _MeetingGroup({required this.meetings, required this.replies});
 
-class _MeetingCard extends StatelessWidget {
-  const _MeetingCard({required this.meeting, this.reply});
+  final List<Meeting> meetings;
+  final Map<String, MeetingReply> replies;
+
+  @override
+  Widget build(BuildContext context) => OrgCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, m) in meetings.indexed) ...[
+              if (i > 0) const Divider(height: 1, thickness: 0.6, indent: 16, endIndent: 16, color: OrgColors.line),
+              _MeetingRow(meeting: m, reply: replies[m.id]),
+            ],
+          ],
+        ),
+      );
+}
+
+/// Date, whose meeting, when and where, and one line on how it stands.
+class _MeetingRow extends StatelessWidget {
+  const _MeetingRow({required this.meeting, this.reply});
 
   final Meeting meeting;
   final MeetingReply? reply;
@@ -615,167 +463,79 @@ class _MeetingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final repo = OrgRepository.instance;
-    final unit = repo.unit(meeting.unitId);
-    final d = meeting.startsAt;
-    final days = daysFromToday(d);
-    final gb = meeting.kind == MeetingKind.generalBody;
-    final needsMinutes = !meeting.isHeld && days < 0;
-    final accent = needsMinutes ? Pal.red : (gb ? _gbColor : Pal.red);
-
-    final chips = <Widget>[
-      if (meeting.isHeld)
-        const _Chip(text: 'Minutes recorded', color: OrgColors.success, icon: Icons.check_circle_rounded)
-      else if (needsMinutes)
-        const _Chip(text: 'Needs minutes', color: Pal.red, icon: Icons.edit_note_rounded)
-      else
-        _Chip(
-          text: days == 0 ? 'Today' : relativeDay(d),
-          color: days <= 1 ? Pal.red : _taskColor,
-          icon: Icons.schedule_rounded,
-          filled: days <= 1,
-        ),
-      if (!meeting.isHeld && !needsMinutes && reply != null)
-        reply!.coming
-            ? const _Chip(text: 'You are coming', color: OrgColors.success, icon: Icons.thumb_up_alt_rounded)
-            : const _Chip(text: 'Can’t attend', color: Pal.muted, icon: Icons.event_busy_rounded),
-      if (meeting.attendanceMarked && meeting.invitedCount > 0)
-        _Chip(
-          text: '${meeting.presentCount}/${meeting.invitedCount} ${tr('present')}',
-          color: Pal.inkSoft,
-          icon: Icons.how_to_reg_rounded,
-        ),
-    ];
-
-    return PaperCard(
-      onTap: () => openMeeting(context, meeting.id),
-      padding: EdgeInsets.zero,
-      radius: 20,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // A thin stripe in the meeting's colour.
-            Container(width: 4, color: accent.withValues(alpha: meeting.isHeld ? 0.35 : 0.9)),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 14, 0, 14),
-              child: Container(
-                width: 56,
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(14),
-                ),
+    final m = meeting;
+    final unit = repo.unit(m.unitId);
+    final d = m.startsAt;
+    // "Area Committee meeting" says nothing the name does not say.
+    final usual = {'${unit.level.title} meeting', tr('${unit.level.title} meeting')};
+    final venue = m.venue == '${unit.name} office' ? 'Committee office' : m.venue;
+    final tasks = repo.decisionProgress(m.id);
+    final (String status, Color color) = m.isHeld
+        ? ([
+            if (m.attendanceMarked && m.invitedCount > 0)
+              '${m.presentCount} ${tr('of')} ${m.invitedCount} ${tr('present')}'
+            else
+              tr('Attendance is not marked'),
+            if (tasks.total > 0) tr('${tasks.done} of ${tasks.total} tasks done'),
+          ].join(' · '), Pal.muted)
+        : daysFromToday(d) < 0
+            ? (tr('Minutes not written yet'), Pal.red)
+            : reply == null
+                ? ('', Pal.muted)
+                : reply!.coming
+                    ? (tr('You are coming'), OrgColors.success)
+                    : (tr('You can’t attend'), OrgColors.warning);
+    return InkWell(
+      onTap: () => openMeeting(context, m.id),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 14, 10, 14),
+        child: IntrinsicHeight(
+          child: Row(
+            children: [
+              SizedBox(
+                width: 46,
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(monthShort(d).toUpperCase(), style: Pal.eyebrow(color: accent, size: 10.5)),
-                    Text('${d.day}', style: Pal.serif(size: 24, weight: FontWeight.w600, height: 1.1)),
+                    Text(monthShort(d).toUpperCase(), style: Pal.eyebrow(color: Pal.red, size: 10.5)),
+                    Text('${d.day}', style: Pal.serif(size: 25, weight: FontWeight.w600, height: 1.1)),
                     Text(weekdayShort(d), style: const TextStyle(color: Pal.muted, fontSize: 11.5)),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 13),
+              Container(width: 0.8, margin: const EdgeInsets.symmetric(horizontal: 13), color: Pal.line),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(unit.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: unit.level.color, fontSize: 11.5, fontWeight: FontWeight.w600)),
-                        ),
-                        if (gb) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
-                            decoration: BoxDecoration(
-                              color: _gbColor.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Text('General body',
-                                style: TextStyle(color: _gbColor, fontSize: 10, fontWeight: FontWeight.w600)),
-                          ),
-                        ],
-                      ],
-                    ),
+                    Text(unit.name,
+                        style: const TextStyle(color: Pal.ink, fontSize: 15, fontWeight: FontWeight.w600, height: 1.3)),
+                    if (m.isGeneralBody)
+                      const Text('General body',
+                          style: TextStyle(color: _gbColor, fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.4))
+                    else if (!usual.contains(m.title))
+                      Text(m.title, style: const TextStyle(color: Pal.inkSoft, fontSize: 12.5, height: 1.4)),
                     const SizedBox(height: 2),
-                    Text(meeting.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Pal.ink, fontSize: 15, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        const Icon(Icons.schedule_rounded, size: 14, color: Pal.muted),
-                        const SizedBox(width: 5),
-                        Text(formatTime(d), style: const TextStyle(color: Pal.inkSoft, fontSize: 12.5)),
-                        if (meeting.venue.isNotEmpty) ...[
-                          const SizedBox(width: 10),
-                          const Icon(Icons.location_on_outlined, size: 14, color: Pal.muted),
-                          const SizedBox(width: 3),
-                          Expanded(
-                            child: Text(meeting.venue,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Pal.inkSoft, fontSize: 12.5)),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    if (meeting.isHeld)
-                      DecisionProgress(meetingId: meeting.id)
-                    else
-                      Wrap(spacing: 6, runSpacing: 6, children: chips),
-                    if (meeting.isHeld && chips.length > 1) ...[
-                      const SizedBox(height: 6),
-                      Wrap(spacing: 6, runSpacing: 6, children: chips.skip(1).toList()),
+                    Text([formatTime(d), if (venue.isNotEmpty) tr(venue)].join(' · '),
+                        style: const TextStyle(color: Pal.muted, fontSize: 12.5, height: 1.4)),
+                    if (status.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(status,
+                          style: TextStyle(
+                              color: color,
+                              fontSize: 12.5,
+                              height: 1.4,
+                              fontWeight: color == Pal.muted ? FontWeight.w400 : FontWeight.w600)),
                     ],
                   ],
                 ),
               ),
-            ),
-            const Padding(
-              padding: EdgeInsets.only(right: 8, left: 4),
-              child: Center(child: Icon(Icons.chevron_right_rounded, color: Pal.muted)),
-            ),
-          ],
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right_rounded, color: Pal.muted),
+            ],
+          ),
         ),
-      ),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({required this.text, required this.color, this.icon, this.filled = false});
-
-  final String text;
-  final Color color;
-  final IconData? icon;
-  final bool filled;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = filled ? Colors.white : color;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-      decoration: BoxDecoration(
-        color: filled ? color : color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[Icon(icon, size: 12.5, color: fg), const SizedBox(width: 4)],
-          Text(text, style: TextStyle(color: fg, fontSize: 11.5, fontWeight: FontWeight.w600)),
-        ],
       ),
     );
   }

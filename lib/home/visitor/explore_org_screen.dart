@@ -273,6 +273,8 @@ class _CommitteeSearchScreenState extends State<CommitteeSearchScreen> {
         title: TextField(
           controller: _q,
           autofocus: true,
+          autocorrect: false,
+          enableSuggestions: false,
           textInputAction: TextInputAction.search,
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(

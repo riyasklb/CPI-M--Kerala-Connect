@@ -268,6 +268,8 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
         padding: const EdgeInsets.only(bottom: 10),
         child: TextField(
           onChanged: (v) => setState(() => _query = v),
+          autocorrect: false,
+          enableSuggestions: false,
           decoration: orgInput(hint, icon: Icons.search_rounded),
         ),
       );

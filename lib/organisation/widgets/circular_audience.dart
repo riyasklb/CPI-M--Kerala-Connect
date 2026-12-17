@@ -475,6 +475,8 @@ class _UnitPickerState extends State<_UnitPicker> {
                 controller: _search,
                 onChanged: (_) => setState(() {}),
                 textInputAction: TextInputAction.search,
+                autocorrect: false,
+                enableSuggestions: false,
                 decoration: orgInput('Search by name or place', icon: Icons.search_rounded).copyWith(
                   suffixIcon: q.isEmpty
                       ? null

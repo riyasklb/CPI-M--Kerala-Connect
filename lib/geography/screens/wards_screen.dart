@@ -66,6 +66,8 @@ class _WardsScreenState extends State<WardsScreen> {
               ),
             TextField(
               onChanged: (v) => setState(() => _query = v),
+              autocorrect: false,
+              enableSuggestions: false,
               decoration: orgInput('Find a ward by name or number', icon: Icons.search_rounded),
             ),
             const SizedBox(height: 12),

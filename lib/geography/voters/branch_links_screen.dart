@@ -878,6 +878,8 @@ class _BranchHousesScreenState extends State<BranchHousesScreen> {
               _debounce?.cancel();
               _debounce = Timer(const Duration(milliseconds: 400), _reload);
             },
+            autocorrect: false,
+            enableSuggestions: false,
             decoration: orgInput('Name, house or serial number', icon: Icons.search_rounded),
           ),
           const SizedBox(height: 10),
@@ -1033,6 +1035,8 @@ class _BranchPickerState extends State<_BranchPicker> {
         if (widget.options.length > 8) ...[
           TextField(
             onChanged: (v) => setState(() => _query = v),
+            autocorrect: false,
+            enableSuggestions: false,
             decoration: orgInput('Find a branch', icon: Icons.search_rounded),
           ),
           const SizedBox(height: 8),

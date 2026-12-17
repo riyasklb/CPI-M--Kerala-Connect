@@ -787,6 +787,8 @@ class _InfluencerSheetState extends State<_InfluencerSheet> {
                   TextField(
                     autofocus: true,
                     onChanged: _search,
+                    autocorrect: false,
+                    enableSuggestions: false,
                     decoration: orgInput('Search voters', hint: 'Name, house name or serial number', icon: Icons.search_rounded),
                   ),
                   const SizedBox(height: 10),
