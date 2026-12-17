@@ -45,7 +45,7 @@ class _MediaReachScreenState extends State<MediaReachScreen> {
       appBar: AppBar(
         backgroundColor: Pal.page,
         surfaceTintColor: Colors.transparent,
-        title: Text('Reach', style: Pal.serif(size: 20, weight: FontWeight.w700)),
+        title: Text('Reach', style: Pal.serif(size: 21, weight: FontWeight.w600)),
       ),
       body: FutureBuilder<Reach>(
         future: _load,
@@ -88,7 +88,7 @@ class _MediaReachScreenState extends State<MediaReachScreen> {
     return [
       _PostStrip(post: widget.post),
       const SizedBox(height: 14),
-      m.Text(tr(r.total.unitName), style: Pal.serif(size: 19, weight: FontWeight.w700)),
+      m.Text(tr(r.total.unitName), style: Pal.serif(size: 19, weight: FontWeight.w600)),
       const SizedBox(height: 10),
       Row(children: [
         Expanded(child: _BigNumber(label: 'Opened', percent: r.total.openedPercent, count: r.total.opened, color: Pal.media)),
@@ -104,7 +104,7 @@ class _MediaReachScreenState extends State<MediaReachScreen> {
       ),
       if (r.children.isNotEmpty) ...[
         const SizedBox(height: 20),
-        Text('Unit by unit · shared', style: Pal.serif(size: 16, weight: FontWeight.w700)),
+        Text('Unit by unit · shared', style: Pal.serif(size: 16, weight: FontWeight.w600)),
         const SizedBox(height: 8),
         PaperCard(
           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -125,7 +125,7 @@ class _MediaReachScreenState extends State<MediaReachScreen> {
       ],
       if (r.names != null) ...[
         const SizedBox(height: 20),
-        Text('Members', style: Pal.serif(size: 16, weight: FontWeight.w700)),
+        Text('Members', style: Pal.serif(size: 16, weight: FontWeight.w600)),
         const SizedBox(height: 8),
         PaperCard(
           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -180,12 +180,12 @@ class _PostStrip extends StatelessWidget {
             Text(post.unitName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: levelColor(post.unitLevel), fontWeight: FontWeight.w800, fontSize: 12.5)),
+                style: TextStyle(color: levelColor(post.unitLevel), fontWeight: FontWeight.w600, fontSize: 12.5)),
             m.Text(
               post.caption.trim().isEmpty ? relativeDay(post.publishAt) : post.caption.trim().split('\n').first,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Pal.ink, fontSize: 13.5, height: 1.3),
+              style: const TextStyle(color: Pal.ink, fontSize: 13, height: 1.3),
             ),
           ]),
         ),
@@ -207,7 +207,7 @@ class _BigNumber extends StatelessWidget {
     return PaperCard(
       padding: const EdgeInsets.all(14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        m.Text('$percent%', style: Pal.serif(size: 30, weight: FontWeight.w700, color: color)),
+        m.Text('$percent%', style: Pal.number(size: 30, color: color)),
         const SizedBox(height: 2),
         m.Text('${tr(label)} · ${formatIndian(count)}', style: const TextStyle(color: Pal.inkSoft, fontWeight: FontWeight.w600)),
       ]),
@@ -232,7 +232,7 @@ class _UnitRow extends StatelessWidget {
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(row.unitName, style: const TextStyle(fontWeight: FontWeight.w700, color: Pal.ink)),
+              Text(row.unitName, style: const TextStyle(fontWeight: FontWeight.w600, color: Pal.ink)),
               const SizedBox(height: 6),
               Skeleton.replace(
                 height: 6,
@@ -257,7 +257,7 @@ class _UnitRow extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: 10),
-          m.Text('${row.sharedPercent}%', style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 16)),
+          m.Text('${row.sharedPercent}%', style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 16)),
           const Icon(Icons.chevron_right_rounded, color: Pal.muted),
         ]),
       ),
@@ -284,13 +284,13 @@ class _NameRow extends StatelessWidget {
         backgroundColor: Pal.redSoft,
         foregroundColor: Pal.redDeep,
         child: m.Text(name.name.replaceAll(RegExp(r'^([A-Z]\.\s*)+'), '').characters.first,
-            style: const TextStyle(fontWeight: FontWeight.w800)),
+            style: const TextStyle(fontWeight: FontWeight.w600)),
       ),
-      title: m.Text(name.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+      title: m.Text(name.name, style: const TextStyle(fontWeight: FontWeight.w600)),
       trailing: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-        child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 11.5)),
+        child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 11.5)),
       ),
     );
   }

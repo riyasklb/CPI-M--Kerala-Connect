@@ -64,7 +64,7 @@ class HealthPill extends StatelessWidget {
           Icon(health.icon, size: dense ? 13 : 15, color: health.color),
           const SizedBox(width: 5),
           Text(health.label,
-              style: TextStyle(color: health.color, fontSize: dense ? 11 : 12, fontWeight: FontWeight.w800)),
+              style: TextStyle(color: health.color, fontSize: dense ? 11 : 12, fontWeight: FontWeight.w700)),
         ],
       ),
     );
@@ -148,7 +148,7 @@ class HealthLegend extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 5),
-            Text('$n ', style: const TextStyle(color: OrgColors.text, fontWeight: FontWeight.w800, fontSize: 12.5)),
+            Text('$n ', style: const TextStyle(color: OrgColors.text, fontWeight: FontWeight.w600, fontSize: 12.5)),
             Text(label, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
           ],
         );
@@ -192,7 +192,7 @@ class AreaChip extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
               decoration: BoxDecoration(color: OrgColors.brandRed, borderRadius: BorderRadius.circular(10)),
               child: Text('$count',
-                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
             ),
           ],
         ],
@@ -224,7 +224,7 @@ class ReportSection extends StatelessWidget {
                 style: TextStyle(
                   color: highlight ? OrgColors.brandRed : OrgColors.muted,
                   fontSize: 12,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   letterSpacing: 0.2,
                 )),
           ],
@@ -348,9 +348,9 @@ class _ReportSheetState extends State<_ReportSheet> {
               else ...[
                 Text(o.unitName.toUpperCase(),
                     style: const TextStyle(
-                        color: Color(0xFFB07A2A), fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+                        color: Color(0xFFB07A2A), fontSize: 11.5, fontWeight: FontWeight.w600, letterSpacing: 1.2)),
                 const SizedBox(height: 4),
-                Text(o.title, style: Lux.serif(size: 24, weight: FontWeight.w700)),
+                Text(o.title, style: Lux.serif(size: 24, weight: FontWeight.w600)),
                 const SizedBox(height: 6),
                 Text(
                   [

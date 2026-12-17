@@ -12,6 +12,7 @@ import '../utils/org_format.dart';
 import '../widgets/community_totals.dart';
 import '../widgets/skeleton.dart';
 import 'reports_screen.dart' show PeriodChips, ReportPeriod, pctColor;
+import '../../home/party_style.dart' show Pal;
 
 // Analysis: one committee and the ones directly below it, level by level
 // down to the branch. Three pages (members, attendance, work); on each,
@@ -225,7 +226,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         appBar: AppBar(
           backgroundColor: OrgColors.background,
           surfaceTintColor: Colors.transparent,
-          title: const Text('Analysis', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+          title: const Text('Analysis', style: TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, fontWeight: FontWeight.w600, fontSize: 21)),
         ),
         body: RefreshIndicator(
           color: OrgColors.brandRed,
@@ -416,7 +417,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                           style: TextStyle(
                             color: g.reason == AttentionReason.noMeeting ? OrgColors.brandRed : OrgColors.warning,
                             fontSize: 22,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           )),
                     ),
                   ),
@@ -424,7 +425,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   Expanded(
                     child: Text(_attentionTitle(g.reason),
                         style: const TextStyle(
-                            color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700, height: 1.3)),
+                            color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600, height: 1.3)),
                   ),
                   const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
                 ],
@@ -570,8 +571,8 @@ class _Crumbs extends StatelessWidget {
                       u.level == OrgLevel.state ? 'Kerala' : _short(u.name),
                       style: TextStyle(
                         color: i == path.length - 1 ? OrgColors.text : OrgColors.brandRed,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -593,12 +594,12 @@ class _UnitHead extends StatelessWidget {
   Widget build(BuildContext context) => Row(
         children: [
           Expanded(
-            child: Text(unit.name, style: Pal.serif(size: 22, weight: FontWeight.w700, height: 1.2)),
+            child: Text(unit.name, style: Pal.serif(size: 22, weight: FontWeight.w600, height: 1.2)),
           ),
           TextButton(
             onPressed: onOpen,
             style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
-            child: const Text('Open page', style: TextStyle(fontWeight: FontWeight.w700)),
+            child: const Text('Open page', style: TextStyle(fontWeight: FontWeight.w600)),
           ),
         ],
       );
@@ -642,7 +643,7 @@ class _PageTabs extends StatelessWidget {
                             style: TextStyle(
                               color: p == value ? Colors.white : OrgColors.text,
                               fontSize: 14,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                             )),
                       ),
                     ),
@@ -693,9 +694,9 @@ class _Headline extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(value, style: Pal.serif(size: 32, weight: FontWeight.w700, height: 1.1).copyWith(color: color)),
+              Text(value, style: Pal.number(size: 32, height: 1.1).copyWith(color: color)),
               const SizedBox(height: 2),
-              Text(label, style: const TextStyle(color: OrgColors.text, fontSize: 13.5, height: 1.3)),
+              Text(label, style: const TextStyle(color: OrgColors.text, fontSize: 13, height: 1.3)),
               if (note != null) ...[
                 const SizedBox(height: 4),
                 Text(note, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, height: 1.3)),
@@ -742,7 +743,7 @@ class _Panel extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
                 child: Text(title,
-                    style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800)),
+                    style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
               ),
               ...children,
             ],
@@ -828,7 +829,7 @@ class _MeasureLine extends StatelessWidget {
                           style: TextStyle(
                             color: selected ? OrgColors.brandRed : OrgColors.text,
                             fontSize: 14,
-                            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                           )),
                     ),
                     if (detail != null) ...[
@@ -839,7 +840,7 @@ class _MeasureLine extends StatelessWidget {
                       constraints: const BoxConstraints(minWidth: 42),
                       child: Text(value,
                           textAlign: TextAlign.right,
-                          style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w800)),
+                          style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                     ),
                   ],
                 ),
@@ -891,7 +892,7 @@ class _Tile extends StatelessWidget {
             children: [
               FittedBox(
                 child: Text(value,
-                    style: const TextStyle(color: OrgColors.text, fontSize: 21, fontWeight: FontWeight.w800)),
+                    style: const TextStyle(color: OrgColors.text, fontSize: 21, fontWeight: FontWeight.w700)),
               ),
               const SizedBox(height: 3),
               Text(label,
@@ -966,14 +967,14 @@ class _ComparePicker extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const Text('Compare by', style: TextStyle(color: OrgColors.muted, fontSize: 13.5)),
+              const Text('Compare by', style: TextStyle(color: OrgColors.muted, fontSize: 13)),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(value.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.right,
-                    style: const TextStyle(color: OrgColors.brandRed, fontSize: 14.5, fontWeight: FontWeight.w800)),
+                    style: const TextStyle(color: OrgColors.brandRed, fontSize: 14, fontWeight: FontWeight.w600)),
               ),
               const Icon(Icons.keyboard_arrow_down_rounded, color: OrgColors.brandRed),
             ],
@@ -1014,7 +1015,7 @@ class _OrderChip extends StatelessWidget {
                   style: TextStyle(
                     color: selected ? Colors.white : OrgColors.text,
                     fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   )),
             ),
           ),
@@ -1069,7 +1070,7 @@ class _CompareRow extends StatelessWidget {
                                 children: [
                                   Text(name,
                                       style: const TextStyle(
-                                          color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w700)),
+                                          color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                                   if (about != null)
                                     Text(about!, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
                                 ],
@@ -1080,7 +1081,7 @@ class _CompareRow extends StatelessWidget {
                                 style: TextStyle(
                                   color: value == '–' ? OrgColors.muted : OrgColors.text,
                                   fontSize: 18,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                 )),
                           ],
                         ),
@@ -1122,7 +1123,7 @@ class _PersonRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(p.name,
-                    style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w700)),
+                    style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                 Text(
                   p.called == 0
                       ? tr('Not called to a meeting yet')
@@ -1136,7 +1137,7 @@ class _PersonRow extends StatelessWidget {
             ),
           ),
           Text(p.pct == null ? '–' : '${p.pct}%',
-              style: TextStyle(color: pctColor(p.pct), fontSize: 16, fontWeight: FontWeight.w800)),
+              style: TextStyle(color: pctColor(p.pct), fontSize: 16, fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -1214,7 +1215,7 @@ class _AttentionSheet extends StatelessWidget {
                       children: [
                         Text(a.name,
                             style: const TextStyle(
-                                color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w700)),
+                                color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                         Text(
                           [
                             if (a.parentName.isNotEmpty) tr(_short(a.parentName)),

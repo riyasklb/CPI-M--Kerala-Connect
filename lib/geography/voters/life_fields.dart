@@ -73,7 +73,7 @@ class DateField extends StatelessWidget {
                   icon: const Icon(Icons.close_rounded, color: OrgColors.muted, size: 20),
                 ),
         ),
-        child: v == null ? null : m.Text(lifeDate(v), style: const TextStyle(fontSize: 14.5)),
+        child: v == null ? null : m.Text(lifeDate(v), style: const TextStyle(fontSize: 14)),
       ),
     );
   }

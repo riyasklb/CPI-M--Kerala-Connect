@@ -218,13 +218,13 @@ class _GroupLine extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(label,
-                      style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w700)),
+                      style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                   Text(hint, style: const TextStyle(color: OrgColors.muted, fontSize: 12, height: 1.3)),
                 ],
               ),
             ),
             const SizedBox(width: 8),
-            m.Text(voterCompact(count), style: TextStyle(color: c, fontSize: 17, fontWeight: FontWeight.w900)),
+            m.Text(voterCompact(count), style: TextStyle(color: c, fontSize: 17, fontWeight: FontWeight.w700)),
             const Icon(Icons.chevron_right_rounded, color: OrgColors.muted, size: 20),
           ],
         ),
@@ -408,12 +408,12 @@ class _VoterGroupScreenState extends State<VoterGroupScreen> {
                     Text(widget.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                        style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, fontWeight: FontWeight.w600)),
                     m.Text(voterNum(n),
                         style: TextStyle(
                             color: n == 0 ? OrgColors.muted : _g.color,
                             fontSize: 30,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             height: 1.15)),
                     Text(_g.hint, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
                   ],
@@ -496,7 +496,7 @@ class _PlaceRow extends StatelessWidget {
                   m.Text(place.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                      style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                   if (place.sub.isNotEmpty)
                     m.Text(place.sub,
                         maxLines: 1,
@@ -506,7 +506,7 @@ class _PlaceRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 10),
-            m.Text(voterNum(place.count), style: TextStyle(color: color, fontSize: 15.5, fontWeight: FontWeight.w900)),
+            m.Text(voterNum(place.count), style: TextStyle(color: color, fontSize: 15, fontWeight: FontWeight.w600)),
             Icon(
               place.booth != null
                   ? Icons.chevron_right_rounded

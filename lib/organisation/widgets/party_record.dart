@@ -236,7 +236,7 @@ class _PartyRecordState extends State<PartyRecord> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(r.title,
-                              style: const TextStyle(fontWeight: FontWeight.w700, color: OrgColors.text)),
+                              style: const TextStyle(fontWeight: FontWeight.w600, color: OrgColors.text)),
                           Text(
                             [
                               if (OrgRepository.instance.hasUnit(r.unitId)) OrgRepository.instance.unit(r.unitId).name,
@@ -308,8 +308,8 @@ class _Row extends StatelessWidget {
               textAlign: TextAlign.end,
               style: TextStyle(
                 color: highlight ? OrgColors.brandRed : OrgColors.text,
-                fontWeight: FontWeight.w700,
-                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
               ),
             ),
           ),
@@ -332,7 +332,7 @@ class _Stat extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
       child: Column(
         children: [
-          Text(value, style: TextStyle(color: color, fontSize: 21, fontWeight: FontWeight.w800)),
+          Text(value, style: TextStyle(color: color, fontSize: 21, fontWeight: FontWeight.w700)),
           const SizedBox(height: 2),
           Text(
             label,

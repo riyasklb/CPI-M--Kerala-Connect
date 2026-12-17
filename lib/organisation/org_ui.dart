@@ -90,7 +90,7 @@ InputDecoration orgInput(String label, {String? hint, IconData? icon}) {
     hintText: trn(hint),
     isDense: true,
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-    labelStyle: const TextStyle(color: OrgColors.muted, fontSize: 14.5),
+    labelStyle: const TextStyle(color: OrgColors.muted, fontSize: 14),
     floatingLabelStyle: WidgetStateTextStyle.resolveWith(
       (states) => TextStyle(
         color: stateColor(states, OrgColors.muted),
@@ -120,7 +120,7 @@ final ButtonStyle orgFilledButton = FilledButton.styleFrom(
   foregroundColor: Colors.white,
   minimumSize: const Size.fromHeight(50),
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-  textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+  textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
 );
 
 /// A short message at the top of the screen (see [showTopToast]). The kind
@@ -236,7 +236,7 @@ class LevelBadge extends StatelessWidget {
             style: TextStyle(
               color: color,
               fontSize: 10.5,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               letterSpacing: 0.2,
             ),
           ),
@@ -325,7 +325,7 @@ class InitialsAvatar extends StatelessWidget {
         style: TextStyle(
           color: color,
           fontSize: size * 0.36,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -353,7 +353,7 @@ class OrgSectionTitle extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: Text(title, style: Lux.serif(size: 19, weight: FontWeight.w600)),
+          child: Text(title, style: Lux.serif(size: 20.5)),
         ),
         if (trailing != null) trailing!,
       ],
@@ -403,7 +403,7 @@ class StatBox extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     value,
-                    style: Lux.serif(size: 20, weight: FontWeight.w700),
+                    style: Lux.serif(size: 20, weight: FontWeight.w600),
                   ),
                 ),
                 Text(
@@ -491,7 +491,7 @@ class TextPill extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700),
+        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -538,7 +538,7 @@ class OrgSheet extends StatelessWidget {
             const SizedBox(height: 14),
             Text(
               title,
-              style: Lux.serif(size: 22, weight: FontWeight.w700),
+              style: Lux.serif(size: 22, weight: FontWeight.w600),
             ),
             if (subtitle != null) ...[
               const SizedBox(height: 2),
@@ -579,7 +579,7 @@ class PickerField extends StatelessWidget {
           value,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 14.5),
+          style: const TextStyle(fontSize: 14),
         ),
       ),
     );
@@ -592,7 +592,7 @@ final ButtonStyle orgOutlinedButton = OutlinedButton.styleFrom(
   side: const BorderSide(color: OrgColors.line),
   minimumSize: const Size.fromHeight(48),
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-  textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+  textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
 );
 
 /// Thin progress bar with a label on the right.
@@ -626,7 +626,7 @@ class ProgressLine extends StatelessWidget {
         const SizedBox(width: 8),
         Text(
           label,
-          style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w700),
+          style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w600),
         ),
       ],
     );

@@ -114,7 +114,7 @@ class _ScheduleMeetingFormState extends State<_ScheduleMeetingForm> {
       children: [
         if (_canCallGeneralBody) ...[
           const Text('Type of meeting',
-              style: TextStyle(fontWeight: FontWeight.w700, color: OrgColors.text, fontSize: 13.5)),
+              style: TextStyle(fontWeight: FontWeight.w600, color: OrgColors.text, fontSize: 13)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -127,7 +127,7 @@ class _ScheduleMeetingFormState extends State<_ScheduleMeetingForm> {
                   selectedColor: OrgColors.brandRed,
                   labelStyle: TextStyle(
                     color: _kind == k ? Colors.white : OrgColors.text,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                   backgroundColor: Colors.white,
                   side: const BorderSide(color: OrgColors.line),
@@ -170,7 +170,7 @@ class _ScheduleMeetingFormState extends State<_ScheduleMeetingForm> {
           decoration: orgInput('Venue', icon: Icons.place_outlined),
         ),
         const SizedBox(height: 16),
-        const Text('Agenda', style: TextStyle(fontWeight: FontWeight.w700, color: OrgColors.text, fontSize: 13.5)),
+        const Text('Agenda', style: TextStyle(fontWeight: FontWeight.w600, color: OrgColors.text, fontSize: 13)),
         const SizedBox(height: 8),
         for (final (i, c) in _agenda.indexed)
           Padding(
@@ -181,7 +181,7 @@ class _ScheduleMeetingFormState extends State<_ScheduleMeetingForm> {
                   radius: 13,
                   backgroundColor: OrgColors.deepRed,
                   child: Text('${i + 1}',
-                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -226,7 +226,7 @@ class _ScheduleMeetingFormState extends State<_ScheduleMeetingForm> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('Invitations (automatic)',
-                        style: TextStyle(fontWeight: FontWeight.w800, color: OrgColors.brandRed, fontSize: 13)),
+                        style: TextStyle(fontWeight: FontWeight.w600, color: OrgColors.brandRed, fontSize: 13)),
                     const SizedBox(height: 2),
                     Text(
                       '${general ? '$_invited ${tr('members of every branch below')}' : '$_invited ${tr('committee members')}'}'
@@ -340,7 +340,7 @@ class _AddActionFormState extends State<_AddActionForm> {
       title: isDecision ? 'Record a decision' : 'Give party work',
       subtitle: widget.unit.name,
       children: [
-        const Text('Type of work', style: TextStyle(fontWeight: FontWeight.w700, color: OrgColors.text, fontSize: 13.5)),
+        const Text('Type of work', style: TextStyle(fontWeight: FontWeight.w600, color: OrgColors.text, fontSize: 13)),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -382,7 +382,7 @@ class _AddActionFormState extends State<_AddActionForm> {
         Row(
           children: [
             const Expanded(
-              child: Text('Who will do it', style: TextStyle(fontWeight: FontWeight.w700, color: OrgColors.text, fontSize: 13.5)),
+              child: Text('Who will do it', style: TextStyle(fontWeight: FontWeight.w600, color: OrgColors.text, fontSize: 13)),
             ),
             if (_assignees.isNotEmpty)
               Text('${_assignees.length} ${tr('chosen')}',
@@ -399,7 +399,7 @@ class _AddActionFormState extends State<_AddActionForm> {
                 avatar: CircleAvatar(
                   backgroundColor: _assignees.contains(seat.memberId) ? Colors.white : OrgColors.line,
                   child: Text(repo.member(seat.memberId).initials,
-                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: OrgColors.deepRed)),
+                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: OrgColors.deepRed)),
                 ),
                 label: Text(repo.member(seat.memberId).name),
                 selected: _assignees.contains(seat.memberId),

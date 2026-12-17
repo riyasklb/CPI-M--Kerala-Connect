@@ -52,7 +52,7 @@ class FamilyCheckPill extends StatelessWidget {
           Flexible(
             child: Text(text,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
+                style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -237,7 +237,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(v.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              Text(v.name, style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, fontSize: 17, fontWeight: FontWeight.w600)),
               if (v.house != null)
                 Text(v.house!, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
               const SizedBox(height: 10),
@@ -332,7 +332,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                         Text('Booth ${widget.house.partNumber}', style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
                         const Spacer(),
                         Text('${m?.length ?? widget.house.members} voters',
-                            style: const TextStyle(color: OrgColors.text, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                            style: const TextStyle(color: OrgColors.text, fontSize: 12.5, fontWeight: FontWeight.w600)),
                       ],
                     ),
                     if (!noVoters) ...[
@@ -489,7 +489,7 @@ class _ActionRow extends StatelessWidget {
           backgroundColor: OrgColors.brandRed.withValues(alpha: 0.08),
           child: Icon(icon, color: OrgColors.brandRed, size: 21),
         ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
         subtitle: Text(subtitle, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
         onTap: onTap,
       );
@@ -623,7 +623,7 @@ class _AddPeopleSheetState extends State<_AddPeopleSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text('Add people to this family',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: OrgColors.text)),
+                    style: TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, fontSize: 18, fontWeight: FontWeight.w600, color: OrgColors.text)),
                 const SizedBox(height: 4),
                 const Text('Tick everyone who lives in this house, then add them.',
                     style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
@@ -705,13 +705,13 @@ class _AddPeopleSheetState extends State<_AddPeopleSheet> {
             SizedBox(
               width: 34,
               child: Text('${p.serial}',
-                  style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w800, fontSize: 14)),
+                  style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w600, fontSize: 14)),
             ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+                  Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                   if (p.relation != null)
                     Text(p.relation!, style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
                   if (p.house != null)
@@ -734,7 +734,7 @@ class _AddPeopleSheetState extends State<_AddPeopleSheet> {
               ),
             ),
             const SizedBox(width: 6),
-            Text(p.ageGender, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+            Text(p.ageGender, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
           ],
         ),
       ),
@@ -950,7 +950,7 @@ class _FamilyPickerSheetState extends State<_FamilyPickerSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text('Move ${widget.person} to…',
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: OrgColors.text)),
+                    style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, fontSize: 18, fontWeight: FontWeight.w600, color: OrgColors.text)),
                 const SizedBox(height: 12),
                 TextField(
                   autofocus: false,
@@ -982,14 +982,14 @@ class _FamilyPickerSheetState extends State<_FamilyPickerSheet> {
                                   radius: 18,
                                   backgroundColor: OrgColors.brandRed.withValues(alpha: 0.08),
                                   child: Text('${h.members}',
-                                      style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w800)),
+                                      style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w600)),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(h.label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                                      Text(h.label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                                       if (h.memberNames.isNotEmpty)
                                         Text(h.memberNames,
                                             maxLines: 1,
@@ -1046,7 +1046,7 @@ class _Segments extends StatelessWidget {
                         style: TextStyle(
                           color: on ? Colors.white : OrgColors.text,
                           fontSize: 13,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         )),
                   ),
                 ),

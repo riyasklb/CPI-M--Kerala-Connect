@@ -7,6 +7,7 @@ import '../l10n/l10n.dart';
 import 'home_pages.dart';
 import 'public_content.dart';
 import 'public_post_forms.dart';
+import 'party_style.dart' show Pal;
 
 /// Which tab [PublicUpdatesScreen] opens on.
 enum UpdatesTab { news, programmes, photos }
@@ -82,13 +83,13 @@ class _PublicUpdatesScreenState extends State<PublicUpdatesScreen>
       appBar: AppBar(
         backgroundColor: OrgColors.background,
         surfaceTintColor: Colors.transparent,
-        title: const Text('News & programmes', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text('News & programmes', style: TextStyle(fontWeight: FontWeight.w600)),
         bottom: TabBar(
           controller: _tabs,
           labelColor: OrgColors.brandRed,
           unselectedLabelColor: OrgColors.muted,
           indicatorColor: OrgColors.brandRed,
-          labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+          labelStyle: const TextStyle(fontWeight: FontWeight.w600),
           tabs: const [
             Tab(child: Text('News')),
             Tab(child: Text('Programmes')),
@@ -239,10 +240,10 @@ class NewsCard extends StatelessWidget {
                         const SizedBox(height: 8),
                         Text(
                           post.title,
-                          style: const TextStyle(
+                          style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, 
                             color: OrgColors.text,
                             fontSize: 16,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                             height: 1.25,
                           ),
                         ),
@@ -308,7 +309,7 @@ class _ProgrammesTab extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(4, 12, 4, 8),
           child: Text(
             'Held recently',
-            style: TextStyle(color: OrgColors.muted, fontWeight: FontWeight.w700),
+            style: TextStyle(color: OrgColors.muted, fontWeight: FontWeight.w600),
           ),
         ),
         for (final e in past)
@@ -344,7 +345,7 @@ class EventTile extends StatelessWidget {
                   style: const TextStyle(
                     color: OrgColors.brandRed,
                     fontSize: 12,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 Text(
@@ -371,8 +372,8 @@ class EventTile extends StatelessWidget {
                   event.title,
                   style: const TextStyle(
                     color: OrgColors.text,
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -463,10 +464,10 @@ class PublicEventDetailScreen extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 event.title,
-                style: const TextStyle(
+                style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, 
                   color: Colors.white,
                   fontSize: 22,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   height: 1.2,
                 ),
               ),

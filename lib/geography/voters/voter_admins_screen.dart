@@ -24,7 +24,7 @@ class VoterAdminsCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Voter admins',
-                      style: TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800)),
+                      style: TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
                   Text('Choose members to look after the voters of your branches',
                       style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
                 ],
@@ -57,7 +57,7 @@ class MyVoterAdminNote extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text('You are a voter admin',
-                    style: TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w800)),
+                    style: TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
                 Text([for (final b in branches) tr(b.name)].join(' · '),
                     style: const TextStyle(color: OrgColors.text, fontSize: 13)),

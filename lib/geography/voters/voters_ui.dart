@@ -127,7 +127,7 @@ class VotersHero extends StatelessWidget {
                     Text(name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: Pal.serif(size: 24, color: Colors.white, weight: FontWeight.w700, height: 1.15)),
+                        style: Pal.serif(size: 24, color: Colors.white, weight: FontWeight.w600, height: 1.15)),
                     const SizedBox(height: 16),
                     Row(
                       children: [
@@ -141,7 +141,7 @@ class VotersHero extends StatelessWidget {
                                   alignment: Alignment.centerLeft,
                                   child: m.Text(value,
                                       style: const TextStyle(
-                                          color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800, height: 1.15)),
+                                          color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700, height: 1.15)),
                                 ),
                                 Text(label,
                                     maxLines: 1,
@@ -171,7 +171,7 @@ class VotersHero extends StatelessWidget {
                                 style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12.5)),
                           ),
                           m.Text('${voterPct(visited, total)}%',
-                              style: const TextStyle(color: Pal.goldLight, fontSize: 14, fontWeight: FontWeight.w800)),
+                              style: const TextStyle(color: Pal.goldLight, fontSize: 14, fontWeight: FontWeight.w600)),
                         ],
                       ),
                     ],
@@ -184,7 +184,7 @@ class VotersHero extends StatelessWidget {
                           foregroundColor: Pal.red,
                           minimumSize: const Size.fromHeight(46),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                         ),
                         child: Text(button!),
                       ),
@@ -242,7 +242,7 @@ class VotersSwitch extends StatelessWidget {
                                   style: TextStyle(
                                       color: i == selected ? Colors.white : Pal.ink,
                                       fontSize: 14,
-                                      fontWeight: FontWeight.w700)),
+                                      fontWeight: FontWeight.w600)),
                             ),
                           ],
                         ),
@@ -271,7 +271,16 @@ class StandCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(voterNum(n), style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.w900, height: 1.1)),
+              // A long number gets smaller instead of breaking in two.
+              Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: m.Text(voterNum(n),
+                      style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.w700, height: 1.1)),
+                ),
+              ),
               Text(label, style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
             ],
           ),

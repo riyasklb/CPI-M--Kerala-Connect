@@ -107,7 +107,7 @@ class MeetingDetailScreen extends StatelessWidget {
                                       'meeting. Decisions will appear here.',
                                       style: TextStyle(
                                         color: OrgColors.text,
-                                        fontSize: 13.5,
+                                        fontSize: 13,
                                         height: 1.35,
                                       ),
                                     ),
@@ -302,7 +302,7 @@ class _MeetingHeader extends StatelessWidget {
                     fontFamilyFallback: ['NotoSerifMalayalam', 'NotoSansMalayalam'],
                     color: Colors.white,
                     fontSize: 26,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     height: 1.15,
                   ),
                 ),
@@ -446,7 +446,7 @@ class _FlowSteps extends StatelessWidget {
                     style: const TextStyle(
                       color: OrgColors.text,
                       fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   Text(
@@ -527,7 +527,7 @@ class _MinutesPrompt extends StatelessWidget {
                           'Each decision goes to the member responsible as a task.'
                       : 'After the meeting, record the minutes here. Decisions '
                           'become tasks for the members responsible.',
-                  style: const TextStyle(color: OrgColors.text, fontSize: 13.5, height: 1.35),
+                  style: const TextStyle(color: OrgColors.text, fontSize: 13, height: 1.35),
                 ),
               ),
             ],

@@ -108,13 +108,13 @@ class AboutMeCard extends StatelessWidget {
                         const SizedBox(height: 1),
                         value.isEmpty
                             ? (onEdit == null
-                                ? const Text('Not given', style: TextStyle(color: Pal.muted, fontSize: 14.5))
+                                ? const Text('Not given', style: TextStyle(color: Pal.muted, fontSize: 14))
                                 : InkWell(
                                     onTap: onEdit,
                                     child: const Text('Add',
-                                        style: TextStyle(color: Pal.red, fontSize: 14.5, fontWeight: FontWeight.w600)),
+                                        style: TextStyle(color: Pal.red, fontSize: 14, fontWeight: FontWeight.w600)),
                                   ))
-                            : Text(value, style: const TextStyle(color: Pal.ink, fontSize: 14.5, height: 1.35)),
+                            : Text(value, style: const TextStyle(color: Pal.ink, fontSize: 14, height: 1.35)),
                       ],
                     ),
                   ),

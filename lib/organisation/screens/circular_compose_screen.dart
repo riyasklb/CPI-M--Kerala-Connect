@@ -16,6 +16,7 @@ import '../widgets/member_manage.dart' show runMemberAction;
 import '../widgets/top_toast.dart' show ToastKind;
 import 'circular_detail_screen.dart';
 import '../../l10n/l10n.dart';
+import '../../home/party_style.dart' show Pal;
 
 /// Write a new State circular, carry on with [draft], or edit [editing]
 /// (every earlier version is kept on the server).
@@ -456,7 +457,7 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
                   textCapitalization: TextCapitalization.sentences,
                   textInputAction: TextInputAction.next,
                   maxLength: 140,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                   decoration: orgInput('Subject', hint: 'e.g. Membership renewal drive 2027')
                       .copyWith(errorText: trn(_errors['title'])),
                 ),
@@ -489,7 +490,7 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
                     const Expanded(
                       child: Text(
                         'Attachments (optional)',
-                        style: TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w700),
+                        style: TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600),
                       ),
                     ),
                     Text(
@@ -575,7 +576,7 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
                       Expanded(
                         child: Text(
                           '${weekdayShort(_due)}, ${formatDate(_due)} · ${relativeDay(_due)}',
-                          style: const TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w700),
+                          style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600),
                         ),
                       ),
                     ],
@@ -619,7 +620,7 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
             fit: BoxFit.scaleDown,
             child: Text(
               _editing ? 'Edit circular' : (_draftId.isEmpty ? 'New circular' : 'Draft'),
-              style: Lux.serif(size: 20, weight: FontWeight.w700),
+              style: Lux.serif(size: 21, weight: FontWeight.w600),
             ),
           ),
           actions: [
@@ -644,7 +645,7 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
                         ),
                         label: Text(
                           _hasContent && !_dirty ? 'Saved' : 'Save draft',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),
               ),
@@ -827,7 +828,7 @@ class _ProgressSteps extends StatelessWidget {
                               style: TextStyle(
                                 color: i == current ? Colors.white : OrgColors.muted,
                                 fontSize: 12,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               )),
                     ),
                     if (!onlyCurrent || i == current) ...[
@@ -837,7 +838,7 @@ class _ProgressSteps extends StatelessWidget {
                         style: TextStyle(
                           color: i == current ? OrgColors.text : OrgColors.muted,
                           fontSize: 12.5,
-                          fontWeight: i == current ? FontWeight.w800 : FontWeight.w600,
+                          fontWeight: i == current ? FontWeight.w700 : FontWeight.w600,
                         ),
                       ),
                     ],
@@ -875,7 +876,7 @@ class _AddFileButton extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       icon: Icon(icon, size: 18),
-      label: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+      label: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
     );
   }
 }
@@ -920,7 +921,7 @@ class _Step extends StatelessWidget {
                     ? Icon(icon, size: 16, color: Colors.white)
                     : Text(
                         '$number',
-                        style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800),
+                        style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
                       ),
               ),
               const SizedBox(width: 10),
@@ -928,7 +929,7 @@ class _Step extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: const TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800)),
+                    Text(title, style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
                     if (subtitle != null)
                       Text(subtitle!, style: const TextStyle(color: OrgColors.muted, fontSize: 12, height: 1.3)),
                   ],
@@ -969,7 +970,7 @@ class _UrgentSwitch extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Urgent', style: TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                    Text('Urgent', style: TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                     Text(
                       'Shown first and in red',
                       style: TextStyle(color: OrgColors.muted, fontSize: 12),
@@ -1082,7 +1083,7 @@ class _ReviewSheet extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
               child: Text(
                 isEdit ? 'Save these changes?' : 'Check before sending',
-                style: const TextStyle(color: OrgColors.text, fontSize: 19, fontWeight: FontWeight.w800),
+                style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, color: OrgColors.text, fontSize: 19, fontWeight: FontWeight.w600),
               ),
             ),
             Padding(
@@ -1150,12 +1151,12 @@ class _ReviewSheet extends StatelessWidget {
                         const SizedBox(height: 10),
                         Text(
                           title,
-                          style: const TextStyle(color: OrgColors.text, fontSize: 16.5, fontWeight: FontWeight.w800, height: 1.3),
+                          style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, color: OrgColors.text, fontSize: 17, fontWeight: FontWeight.w600, height: 1.3),
                         ),
                         const SizedBox(height: 8),
                         Text(
                           body,
-                          style: const TextStyle(color: OrgColors.text, fontSize: 13.5, height: 1.55),
+                          style: const TextStyle(color: OrgColors.text, fontSize: 13, height: 1.55),
                         ),
                       ],
                     ),
@@ -1176,7 +1177,7 @@ class _ReviewSheet extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(vertical: 15),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
                       ),
-                      child: const Text('Keep editing', style: TextStyle(fontWeight: FontWeight.w700)),
+                      child: const Text('Keep editing', style: TextStyle(fontWeight: FontWeight.w600)),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -1195,7 +1196,7 @@ class _ReviewSheet extends StatelessWidget {
                       icon: Icon(isEdit ? Icons.check_rounded : Icons.send_rounded, size: 18),
                       label: Text(
                         isEdit ? 'Save version ${editing!.version + 1}' : 'Send now',
-                        style: const TextStyle(fontWeight: FontWeight.w800),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
                   ),
@@ -1237,7 +1238,7 @@ class _ReviewFact extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                Text(title, style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                 if (text.isNotEmpty)
                   Text(text, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, height: 1.35)),
               ],

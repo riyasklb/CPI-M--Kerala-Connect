@@ -145,7 +145,7 @@ class _GiveAccessSheetState extends State<GiveAccessSheet> {
 
   Widget _step(String text) => Padding(
         padding: const EdgeInsets.only(top: 18, bottom: 8),
-        child: Text(text, style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w800)),
+        child: Text(text, style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
       );
 
   Widget _hint(String text) => Padding(
@@ -168,7 +168,7 @@ class _GiveAccessSheetState extends State<GiveAccessSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     m.Text(person.name,
-                        style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800)),
+                        style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
                     if (accessSeatLine(person.id).isNotEmpty)
                       m.Text(accessSeatLine(person.id),
                           maxLines: 1,
@@ -197,7 +197,7 @@ class _GiveAccessSheetState extends State<GiveAccessSheet> {
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: InitialsAvatar(member: x, size: 36),
-          title: m.Text(x.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+          title: m.Text(x.name, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: m.Text(accessSeatLine(x.id), style: const TextStyle(fontSize: 12)),
           onTap: () => setState(() {
             _person = x;
@@ -234,7 +234,7 @@ class _GiveAccessSheetState extends State<GiveAccessSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(j.name,
-                            style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w800)),
+                            style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                         Text(j.description,
                             style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, height: 1.3)),
                       ],
@@ -261,7 +261,7 @@ class _GiveAccessSheetState extends State<GiveAccessSheet> {
       activeColor: OrgColors.brandRed,
       value: has || on,
       onChanged: has ? null : (v) => setState(() => v == true ? _chosen[p.id] = p : _chosen.remove(p.id)),
-      title: Text(p.name, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
+      title: Text(p.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -274,7 +274,7 @@ class _GiveAccessSheetState extends State<GiveAccessSheet> {
           ),
           if (has)
             const Text('They already have this here',
-                style: TextStyle(color: OrgColors.success, fontSize: 12, fontWeight: FontWeight.w700))
+                style: TextStyle(color: OrgColors.success, fontSize: 12, fontWeight: FontWeight.w600))
           else if (p.voters == 0)
             const Text('No houses linked yet, so there are no voters to see',
                 style: TextStyle(color: OrgColors.warning, fontSize: 12, fontWeight: FontWeight.w600))

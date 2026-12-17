@@ -126,7 +126,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
                           Text(member.name,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: Pal.serif(size: 22, color: Colors.white, weight: FontWeight.w700)),
+                              style: Pal.serif(size: 22, color: Colors.white, weight: FontWeight.w600)),
                           if (home != null)
                             Text(home.name, style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 13)),
                           if (member.memberSince > 0)
@@ -183,7 +183,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
                 for (final y in years) ...[
                   Padding(
                     padding: const EdgeInsets.only(top: 4, bottom: 10),
-                    child: Text('$y', style: Pal.serif(size: 22, color: Pal.red, weight: FontWeight.w700)),
+                    child: Text('$y', style: Pal.serif(size: 22, color: Pal.red, weight: FontWeight.w600)),
                   ),
                   for (final (i, e) in byYear[y]!.indexed)
                     _EventRow(
@@ -220,7 +220,7 @@ class _Stat extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(value, style: Pal.serif(size: 20, weight: FontWeight.w700, height: 1.1)),
+                Text(value, style: Pal.number(size: 20, height: 1.1)),
                 Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Pal.muted, fontSize: 12)),
               ],
             ),
@@ -344,7 +344,7 @@ class _EventRow extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(title, style: const TextStyle(fontWeight: FontWeight.w700, color: Pal.ink, fontSize: 14.5)),
+                        Text(title, style: const TextStyle(fontWeight: FontWeight.w600, color: Pal.ink, fontSize: 14)),
                         if (sub.isNotEmpty)
                           Text(sub, style: const TextStyle(color: Pal.muted, fontSize: 12.5, height: 1.35)),
                         if (event.entered)
@@ -354,7 +354,7 @@ class _EventRow extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(color: Pal.goldSoft, borderRadius: BorderRadius.circular(20)),
                               child: const Text('Before the app',
-                                  style: TextStyle(color: Pal.gold, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                                  style: TextStyle(color: Pal.gold, fontSize: 10.5, fontWeight: FontWeight.w600)),
                             ),
                           ),
                       ],

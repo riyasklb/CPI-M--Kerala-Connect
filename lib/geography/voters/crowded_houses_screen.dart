@@ -131,7 +131,7 @@ class _CrowdedHousesScreenState extends State<CrowdedHousesScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('House numbers with many voters',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
               SizedBox(height: 6),
               Text(
                 'A big joint family is normal. Many voters under different house names on one number '
@@ -146,7 +146,7 @@ class _CrowdedHousesScreenState extends State<CrowdedHousesScreen> {
         const SizedBox(height: 14),
         Row(
           children: [
-            const Text('At least', style: TextStyle(fontWeight: FontWeight.w700)),
+            const Text('At least', style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(width: 10),
             for (final l in _limits)
               Padding(
@@ -163,13 +163,13 @@ class _CrowdedHousesScreenState extends State<CrowdedHousesScreen> {
                   backgroundColor: Colors.white,
                   labelStyle: TextStyle(
                     color: _min == l ? Colors.white : OrgColors.text,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                   side: BorderSide(color: _min == l ? OrgColors.brandRed : OrgColors.line),
                   showCheckmark: false,
                 ),
               ),
-            const Text('voters', style: TextStyle(fontWeight: FontWeight.w700)),
+            const Text('voters', style: TextStyle(fontWeight: FontWeight.w600)),
           ],
         ),
         const SizedBox(height: 14),
@@ -231,7 +231,7 @@ class _Count extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               m.Text('$value',
-                  style: TextStyle(color: color, fontSize: 20, fontWeight: FontWeight.w900, height: 1.1)),
+                  style: TextStyle(color: color, fontSize: 20, fontWeight: FontWeight.w700, height: 1.1)),
               Text(label, maxLines: 2, style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
             ],
           ),
@@ -271,9 +271,9 @@ class _HouseCard extends StatelessWidget {
             ),
             alignment: Alignment.center,
             child: m.Text('${h.voterCount}',
-                style: TextStyle(color: color, fontSize: 20, fontWeight: FontWeight.w900)),
+                style: TextStyle(color: color, fontSize: 20, fontWeight: FontWeight.w700)),
           ),
-          title: m.Text(h.houseNo, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          title: m.Text(h.houseNo, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Column(
@@ -334,14 +334,14 @@ class _VoterRow extends StatelessWidget {
             SizedBox(
               width: 34,
               child: m.Text('${v.serial}',
-                  style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w800, fontSize: 13)),
+                  style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w600, fontSize: 13)),
             ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   m.Text('${v.nameMl}${v.age != null ? '  ${v.age} $g' : ''}',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                   m.Text('${tr(v.relationLabel)}: ${v.relationMl}',
                       style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
                   if (v.houseName.isNotEmpty)

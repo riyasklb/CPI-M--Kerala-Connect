@@ -90,7 +90,7 @@ class _VoterListScreenState extends State<VoterListScreen> {
                   labelColor: OrgColors.brandRed,
                   indicatorColor: OrgColors.brandRed,
                   unselectedLabelColor: OrgColors.muted,
-                  labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
                   tabs: [
                     Tab(text: tr(s == null ? 'Voters' : 'Voters (${s.total})')),
                     Tab(text: tr(s == null ? 'Families' : 'Families (${s.households})')),
@@ -710,7 +710,7 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
                         maybe == 1
                             ? 'Someone you added may now be on the roll. Check the family.'
                             : 'People you added may now be on the roll. Check $maybe families.',
-                        style: const TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w700)),
+                        style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600)),
                   ),
                   const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
                 ],
@@ -837,7 +837,7 @@ class _FamilyTile extends StatelessWidget {
                     ? const Icon(Icons.check_rounded, color: OrgColors.success, size: 22)
                     : h.members == 0
                         ? const Icon(Icons.home_outlined, color: OrgColors.info, size: 22)
-                        : Text('${h.members}', style: TextStyle(color: color, fontSize: 15, fontWeight: FontWeight.w800)),
+                        : Text('${h.members}', style: TextStyle(color: color, fontSize: 15, fontWeight: FontWeight.w600)),
               ],
             ),
           ),
@@ -850,7 +850,7 @@ class _FamilyTile extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(h.label,
-                          style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w700)),
+                          style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                     ),
                     if (h.isChecked) ...[
                       const SizedBox(width: 6),
@@ -927,7 +927,7 @@ class _Mini extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(text, style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w600)),
-            if (count != null) Text(' $count', style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w800)),
+            if (count != null) Text(' $count', style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w600)),
           ],
         ),
       );
@@ -967,7 +967,7 @@ class _WardNotLoaded extends StatelessWidget {
                     children: [
                       TextPill(text: 'Booth ${p.partNumber}', color: OrgColors.info),
                       const SizedBox(width: 8),
-                      Expanded(child: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w700))),
+                      Expanded(child: Text(p.title, style: const TextStyle(fontWeight: FontWeight.w600))),
                       GeoStatusPill(m.status),
                     ],
                   ),

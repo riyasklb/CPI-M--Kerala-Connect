@@ -177,7 +177,7 @@ class _TaskSheetState extends State<_TaskSheet> {
           ),
           if (_a.progressNote.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text(_a.progressNote, style: const TextStyle(color: OrgColors.muted, fontSize: 13.5, height: 1.4)),
+            Text(_a.progressNote, style: const TextStyle(color: OrgColors.muted, fontSize: 13, height: 1.4)),
           ],
         ],
       ],
@@ -208,7 +208,7 @@ class _Line extends StatelessWidget {
             child: Text(
               value,
               textAlign: TextAlign.end,
-              style: TextStyle(color: color ?? OrgColors.text, fontWeight: FontWeight.w700, fontSize: 13.5),
+              style: TextStyle(color: color ?? OrgColors.text, fontWeight: FontWeight.w600, fontSize: 13),
             ),
           ),
           if (onTap != null) ...[

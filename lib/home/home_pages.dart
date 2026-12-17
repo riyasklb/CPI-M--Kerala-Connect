@@ -7,6 +7,7 @@ import '../l10n/l10n.dart';
 import 'public_content.dart';
 import 'public_post_forms.dart';
 import 'visitor/visitor_widgets.dart';
+import 'party_style.dart' show Pal;
 
 /// Opens a news post: the article page, or the website for link-only posts.
 void openNewsPost(BuildContext context, NewsPost post) {
@@ -104,10 +105,10 @@ class NewsArticleScreen extends StatelessWidget {
                       const SizedBox(height: 10),
                       Text(
                         post.title,
-                        style: const TextStyle(
+                        style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, 
                           color: OrgColors.text,
                           fontSize: 22,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           height: 1.25,
                         ),
                       ),
@@ -125,7 +126,7 @@ class NewsArticleScreen extends StatelessWidget {
                             p,
                             style: const TextStyle(
                               color: OrgColors.text,
-                              fontSize: 15.5,
+                              fontSize: 15,
                               height: 1.6,
                             ),
                           ),
@@ -268,7 +269,7 @@ class _GalleryViewerState extends State<GalleryViewer> {
                   ),
                   child: Text(
                     caption,
-                    style: const TextStyle(color: Colors.white, fontSize: 14.5, height: 1.4),
+                    style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.4),
                   ),
                 ),
               ),

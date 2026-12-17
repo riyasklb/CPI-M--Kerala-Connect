@@ -88,8 +88,8 @@ class ChildUnitCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: OrgColors.text,
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 if (subtitle != null)
@@ -208,7 +208,7 @@ class MeetingTile extends StatelessWidget {
                   style: const TextStyle(
                     color: OrgColors.brandRed,
                     fontSize: 12,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     letterSpacing: 0.5,
                   ),
                 ),
@@ -217,7 +217,7 @@ class MeetingTile extends StatelessWidget {
                   style: const TextStyle(
                     color: OrgColors.brandRed,
                     fontSize: 24,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     height: 1.1,
                   ),
                 ),
@@ -242,7 +242,7 @@ class MeetingTile extends StatelessWidget {
                     style: TextStyle(
                       color: unit.level.color,
                       fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 Text(
@@ -251,8 +251,8 @@ class MeetingTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: OrgColors.text,
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -346,7 +346,7 @@ class ActionTile extends StatelessWidget {
                       style: TextStyle(
                         color: unit.level.color,
                         fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   Text(
@@ -354,7 +354,7 @@ class ActionTile extends StatelessWidget {
                     style: TextStyle(
                       color: action.isDone ? OrgColors.muted : OrgColors.text,
                       fontSize: 14,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       decoration: action.isDone ? TextDecoration.lineThrough : null,
                     ),
                   ),

@@ -83,7 +83,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   icon: Icons.forum_rounded,
                   bottom: TextField(
                     onChanged: (v) => setState(() => _query = v),
-                    style: const TextStyle(color: Colors.white, fontSize: 14.5),
+                    style: const TextStyle(color: Colors.white, fontSize: 14),
                     cursorColor: Colors.white,
                     decoration: InputDecoration(
                       hintText: tr('Search chats'),
@@ -237,8 +237,8 @@ class _ChatRow extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: OrgColors.text,
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -269,7 +269,7 @@ class _ChatRow extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: unread > 0 ? OrgColors.text : OrgColors.muted,
-                              fontSize: 13.5,
+                              fontSize: 13,
                               fontStyle: chat.lastDeleted ? FontStyle.italic : FontStyle.normal,
                               fontWeight: unread > 0 ? FontWeight.w600 : FontWeight.w400,
                             ),
@@ -291,7 +291,7 @@ class _ChatRow extends StatelessWidget {
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 11.5,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -352,7 +352,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
       appBar: AppBar(
         backgroundColor: OrgColors.background,
         surfaceTintColor: Colors.transparent,
-        title: const Text('New chat', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text('New chat', style: TextStyle(fontWeight: FontWeight.w600)),
       ),
       body: Column(
         children: [

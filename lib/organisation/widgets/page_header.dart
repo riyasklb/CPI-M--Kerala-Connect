@@ -90,7 +90,7 @@ class OrgPageHeader extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: Lux.serif(size: 26, color: Colors.white, weight: FontWeight.w700),
+                      style: Lux.serif(size: 26, color: Colors.white, weight: FontWeight.w600),
                     ),
                     Text(
                       subtitle,

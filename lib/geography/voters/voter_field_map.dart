@@ -7,6 +7,7 @@ import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import 'voter_data.dart';
 import 'voter_widgets.dart';
+import '../../home/party_style.dart' show Pal;
 
 /// What the map colours districts by.
 enum FieldMapMetric {
@@ -133,7 +134,7 @@ class _VoterFieldMapState extends State<VoterFieldMap> with SingleTickerProvider
                   children: [
                     const Text(
                       'House visits across Kerala',
-                      style: TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w800),
+                      style: TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -154,7 +155,7 @@ class _VoterFieldMapState extends State<VoterFieldMap> with SingleTickerProvider
                     children: [
                       Text(
                         '${(rate * 100).round()}%',
-                        style: const TextStyle(color: _gold, fontSize: 18, fontWeight: FontWeight.w800, height: 1.1),
+                        style: const TextStyle(color: _gold, fontSize: 18, fontWeight: FontWeight.w700, height: 1.1),
                       ),
                       Text('Kerala', style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 10.5)),
                     ],
@@ -261,7 +262,7 @@ class _MetricChip extends StatelessWidget {
             style: TextStyle(
               color: selected ? OrgColors.deepRed : Colors.white,
               fontSize: 12.5,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
@@ -347,7 +348,7 @@ class _Legend extends StatelessWidget {
           style: TextStyle(
             color: Colors.white.withValues(alpha: 0.6),
             fontSize: 10.5,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w600,
             letterSpacing: 1,
           ),
         ),
@@ -367,7 +368,7 @@ class _Legend extends StatelessWidget {
                 Text(
                   '${n < 0 ? 0 : n}',
                   style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.8), fontSize: 12.5, fontWeight: FontWeight.w800),
+                      color: Colors.white.withValues(alpha: 0.8), fontSize: 12.5, fontWeight: FontWeight.w600),
                 ),
               ],
             ),
@@ -443,7 +444,7 @@ class _Panel extends StatelessWidget {
           name,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800, height: 1.15),
+          style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600, height: 1.15),
         ),
         if (t != null)
           Text(
@@ -454,7 +455,7 @@ class _Panel extends StatelessWidget {
         const Spacer(),
         Text(
           rate == null ? '–' : '${(rate * 100).round()}%',
-          style: TextStyle(color: colour, fontSize: 30, fontWeight: FontWeight.w800, height: 1),
+          style: TextStyle(color: colour, fontSize: 30, fontWeight: FontWeight.w700, height: 1),
         ),
         const SizedBox(height: 2),
         Text(
@@ -489,7 +490,7 @@ class _Panel extends StatelessWidget {
               ),
               child: const FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text('Open district', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                child: Text('Open district', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
               ),
             ),
           ),
@@ -526,7 +527,7 @@ class _Lowest extends StatelessWidget {
         children: [
           Text(
             'Lowest first · worth a call',
-            style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 11.5, fontWeight: FontWeight.w700),
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 11.5, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),
           for (final (id, r) in low)
@@ -545,7 +546,7 @@ class _Lowest extends StatelessWidget {
                     Expanded(
                       child: Text(
                         names[id] ?? id,
-                        style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w700),
+                        style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
                       ),
                     ),
                     Text(

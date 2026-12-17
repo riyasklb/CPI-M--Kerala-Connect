@@ -9,6 +9,7 @@ import '../organisation/org_ui.dart';
 import '../organisation/utils/org_format.dart';
 import '../l10n/l10n.dart';
 import 'public_content.dart';
+import 'party_style.dart' show Pal;
 
 // Forms a secretary uses to post what the public sees: news, programmes
 // and gallery photos. Each item belongs to the secretary's committee.
@@ -278,8 +279,8 @@ Widget _formScaffold({
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
-          Text(subtitle, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+          Text(title, style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, fontWeight: FontWeight.w600, fontSize: 19)),
+          Text(subtitle, style: const TextStyle(fontFamily: Pal.sansFont, fontFamilyFallback: Pal.sansFallback, color: OrgColors.muted, fontSize: 12.5, fontWeight: FontWeight.w400)),
         ],
       ),
     ),
@@ -519,7 +520,7 @@ class _Label extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 4),
         child: Text(
           text,
-          style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, fontWeight: FontWeight.w700),
+          style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, fontWeight: FontWeight.w600),
         ),
       );
 }

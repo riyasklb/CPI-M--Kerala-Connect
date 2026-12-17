@@ -154,7 +154,7 @@ class GrantDetails extends StatelessWidget {
               const Icon(Icons.event_busy_rounded, size: 15, color: OrgColors.warning),
               const SizedBox(width: 6),
               Text('${tr('Until')} ${_date(g.endsAt!)}',
-                  style: const TextStyle(color: OrgColors.warning, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  style: const TextStyle(color: OrgColors.warning, fontSize: 12.5, fontWeight: FontWeight.w600)),
             ],
           ),
         ],
@@ -187,7 +187,7 @@ class _Header extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(grant.roleName,
-                  style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800)),
+                  style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
               Row(
                 children: [
                   const Icon(Icons.location_on_outlined, size: 14, color: OrgColors.muted),
@@ -259,7 +259,7 @@ class _GivenBy extends StatelessWidget {
                   children: [
                     Text(
                       name == null ? tr('Set up by the app team') : '${tr('Given by')} $name',
-                      style: const TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w700),
+                      style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600),
                     ),
                     if (sub.isNotEmpty)
                       Text(sub, style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
@@ -288,7 +288,7 @@ class _ListTitle extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 4),
         child: Text(text,
             style: const TextStyle(
-                color: OrgColors.muted, fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.4)),
+                color: OrgColors.muted, fontSize: 11.5, fontWeight: FontWeight.w600, letterSpacing: 0.4)),
       );
 }
 

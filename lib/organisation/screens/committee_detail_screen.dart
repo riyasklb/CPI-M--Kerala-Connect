@@ -81,9 +81,9 @@ class CommitteeDetailScreen extends StatelessWidget {
                   labelPadding: const EdgeInsets.symmetric(horizontal: 16),
                   isScrollable: true,
                   tabAlignment: TabAlignment.start,
-                  labelStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                  labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                   unselectedLabelStyle:
-                      const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                      const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                   tabs: [for (final t in tabs) Tab(text: _label(t))],
                 ),
                 Expanded(
@@ -209,7 +209,7 @@ class _CommitteeHeader extends StatelessWidget {
                           style: TextStyle(
                             color: OrgColors.brandRed,
                             fontSize: 10,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             letterSpacing: 0.5,
                           ),
                         ),
@@ -290,8 +290,8 @@ class _CommitteeHeader extends StatelessWidget {
                                 secretary.name,
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ],
@@ -388,7 +388,7 @@ class _HeaderStat extends StatelessWidget {
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 18,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -436,7 +436,7 @@ class _WatchCard extends StatelessWidget {
                 Icon(icon, size: 18, color: color),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(text, style: const TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                  child: Text(text, style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600)),
                 ),
                 if (onTap != null) const Icon(Icons.chevron_right_rounded, size: 18, color: OrgColors.muted),
               ],
@@ -460,7 +460,7 @@ class _WatchCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text('Things to watch',
-                      style: TextStyle(color: OrgColors.warning, fontWeight: FontWeight.w800, fontSize: 13)),
+                      style: TextStyle(color: OrgColors.warning, fontWeight: FontWeight.w600, fontSize: 13)),
                   const SizedBox(height: 4),
                   if (next != null)
                     row(
@@ -633,7 +633,7 @@ class _MembersTab extends StatelessWidget {
                 style: const TextStyle(
                   color: OrgColors.muted,
                   fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   letterSpacing: 0.8,
                 ),
               ),
@@ -756,7 +756,7 @@ class _OfficeBearers extends StatelessWidget {
                             style: TextStyle(
                               color: const Color(0xFFA98142),
                               fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               letterSpacing: 1.4,
                             ),
                           ),
@@ -765,7 +765,7 @@ class _OfficeBearers extends StatelessWidget {
                             style: TextStyle(
                               color: OrgColors.text,
                               fontSize: s.role == CommitteeRole.secretary ? 16 : 14.5,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           if (repo.member(s.memberId).occupation.isNotEmpty)
@@ -841,7 +841,7 @@ class _MemberTile extends StatelessWidget {
                 children: [
                   Text(
                     member.name,
-                    style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w700),
+                    style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 2),
                   Text(

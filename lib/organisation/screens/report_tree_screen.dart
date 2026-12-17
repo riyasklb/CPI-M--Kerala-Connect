@@ -9,6 +9,7 @@ import '../utils/org_format.dart';
 import '../widgets/luxe.dart';
 import '../widgets/report_kit.dart';
 import 'reports_screen.dart' show openMeetingReports, pctColor;
+import '../../home/party_style.dart' show Pal;
 
 enum _Span {
   month('This month'),
@@ -96,8 +97,8 @@ class _ReportTreeScreenState extends State<ReportTreeScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Reports', style: Lux.serif(size: 20, weight: FontWeight.w700)),
-            Text('${unit.name} ${tr('and below')}', style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+            Text('Reports', style: Lux.serif(size: 19, weight: FontWeight.w600)),
+            Text('${unit.name} ${tr('and below')}', style: const TextStyle(fontFamily: Pal.sansFont, fontFamilyFallback: Pal.sansFallback, color: OrgColors.muted, fontSize: 12.5, fontWeight: FontWeight.w400)),
           ],
         ),
         actions: [
@@ -233,7 +234,7 @@ class _SpanChips extends StatelessWidget {
               side: BorderSide(color: s == value ? OrgColors.brandRed : OrgColors.line),
               labelStyle: TextStyle(
                 color: s == value ? Colors.white : OrgColors.text,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 fontSize: 13,
               ),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -271,16 +272,16 @@ class _Overall extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text('OVERALL',
-              style: TextStyle(color: Color(0xFFB07A2A), fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1.4)),
+              style: TextStyle(color: Color(0xFFB07A2A), fontSize: 11.5, fontWeight: FontWeight.w600, letterSpacing: 1.4)),
           const SizedBox(height: 6),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text('${c.reported}', style: Lux.serif(size: 34, weight: FontWeight.w700)),
+              Text('${c.reported}', style: Pal.number(size: 34)),
               Padding(
                 padding: const EdgeInsets.only(bottom: 6, left: 6),
                 child: Text('of ${c.units} committees reported',
-                    style: const TextStyle(color: OrgColors.muted, fontSize: 13.5)),
+                    style: const TextStyle(color: OrgColors.muted, fontSize: 13)),
               ),
             ],
           ),
@@ -324,7 +325,7 @@ class _Stat extends StatelessWidget {
     return Expanded(
       child: Column(
         children: [
-          Text(value, style: TextStyle(color: color, fontSize: 20, fontWeight: FontWeight.w800)),
+          Text(value, style: TextStyle(color: color, fontSize: 20, fontWeight: FontWeight.w700)),
           const SizedBox(height: 2),
           Text(label,
               textAlign: TextAlign.center,
@@ -346,7 +347,7 @@ class _CountBadge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
         decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
-        child: Text('$n', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5)),
+        child: Text('$n', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12.5)),
       );
 }
 
@@ -379,11 +380,11 @@ class _ChildRow extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(child.name,
-                    style: const TextStyle(color: OrgColors.text, fontWeight: FontWeight.w800, fontSize: 15)),
+                    style: const TextStyle(color: OrgColors.text, fontWeight: FontWeight.w600, fontSize: 15)),
               ),
               if (c.attendancePct != null)
                 Text('${c.attendancePct}%',
-                    style: TextStyle(color: pctColor(c.attendancePct), fontWeight: FontWeight.w800, fontSize: 13)),
+                    style: TextStyle(color: pctColor(c.attendancePct), fontWeight: FontWeight.w600, fontSize: 13)),
               const SizedBox(width: 6),
               Icon(child.hasBelow ? Icons.chevron_right_rounded : Icons.description_outlined,
                   color: OrgColors.muted, size: child.hasBelow ? 22 : 18),
@@ -403,7 +404,7 @@ class _ChildRow extends StatelessWidget {
                   style: TextStyle(
                     color: own == null ? OrgColors.muted : own.health.color,
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 if (own != null && (own.helpNeeded.isNotEmpty || own.issues.isNotEmpty)) ...[
@@ -447,7 +448,7 @@ class _Flag extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
-        child: Text(text, style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w800)),
+        child: Text(text, style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w600)),
       );
 }
 
@@ -488,7 +489,7 @@ class _ReportTile extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(r.unitName,
-                              style: const TextStyle(color: OrgColors.text, fontWeight: FontWeight.w800, fontSize: 14.5)),
+                              style: const TextStyle(color: OrgColors.text, fontWeight: FontWeight.w600, fontSize: 14)),
                         ),
                         HealthPill(r.health, dense: true),
                       ],
@@ -503,11 +504,11 @@ class _ReportTile extends StatelessWidget {
                       if (showHelp && r.helpNeeded.isNotEmpty)
                         Text(tr('Help needed'),
                             style: const TextStyle(
-                                color: OrgColors.brandRed, fontSize: 11.5, fontWeight: FontWeight.w800)),
+                                color: OrgColors.brandRed, fontSize: 11.5, fontWeight: FontWeight.w600)),
                       Text(gist,
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: OrgColors.text, fontSize: 13.5, height: 1.4)),
+                          style: const TextStyle(color: OrgColors.text, fontSize: 13, height: 1.4)),
                     ],
                   ],
                 ),
@@ -539,13 +540,13 @@ class _OwnReport extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text("Secretary's report", style: Lux.serif(size: 16, weight: FontWeight.w700)),
+                Text("Secretary's report", style: Lux.serif(size: 16, weight: FontWeight.w600)),
                 Text('${tr(report.health.label)} · ${formatDayMonth(report.startsAt)}',
-                    style: TextStyle(color: report.health.color, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                    style: TextStyle(color: report.health.color, fontSize: 12.5, fontWeight: FontWeight.w600)),
               ],
             ),
           ),
-          const Text('Read', style: TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w800)),
+          const Text('Read', style: TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w600)),
           const Icon(Icons.chevron_right_rounded, color: OrgColors.brandRed),
         ],
       ),

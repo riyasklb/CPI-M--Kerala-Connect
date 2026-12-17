@@ -45,8 +45,8 @@ class _MediaAreaScreenState extends State<MediaAreaScreen> {
         backgroundColor: Pal.page,
         surfaceTintColor: Colors.transparent,
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Posts in my area', style: Pal.serif(size: 20, weight: FontWeight.w700)),
-          m.Text(units, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Pal.muted, fontSize: 12)),
+          Text('Posts in my area', style: Pal.serif(size: 19, weight: FontWeight.w600)),
+          m.Text(units, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: Pal.sansFont, fontFamilyFallback: Pal.sansFallback, color: Pal.muted, fontSize: 12, fontWeight: FontWeight.w400)),
         ]),
         actions: [
           IconButton(
@@ -151,7 +151,7 @@ class _Stat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(children: [
-      m.Text(value, style: Pal.serif(size: 24, weight: FontWeight.w700)),
+      m.Text(value, style: Pal.number(size: 24)),
       Text(label, style: const TextStyle(color: Pal.muted, fontSize: 12)),
     ]);
   }
@@ -190,7 +190,7 @@ class _AreaRow extends StatelessWidget {
               Text(post.unitName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12.5)),
+                  style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12.5)),
               m.Text(
                 post.caption.trim().isEmpty ? '—' : post.caption.trim().split('\n').first,
                 maxLines: 1,
@@ -200,7 +200,7 @@ class _AreaRow extends StatelessWidget {
               const SizedBox(height: 4),
               if (post.isPending)
                 m.Text(tr('Goes out {0}').replaceFirst('{0}', '${relativeDay(post.publishAt)} ${formatTime(post.publishAt)}'),
-                    style: const TextStyle(color: Pal.gold, fontSize: 12, fontWeight: FontWeight.w700))
+                    style: const TextStyle(color: Pal.gold, fontSize: 12, fontWeight: FontWeight.w600))
               else
                 Row(children: [
                   Expanded(

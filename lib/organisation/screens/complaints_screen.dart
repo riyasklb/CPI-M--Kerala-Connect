@@ -9,6 +9,7 @@ import '../org_tiles.dart' show unitPathLabel;
 import '../org_ui.dart';
 import '../utils/org_format.dart';
 import '../widgets/top_toast.dart';
+import '../../home/party_style.dart' show Pal;
 
 void openComplaints(BuildContext context) {
   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ComplaintsScreen()));
@@ -119,14 +120,14 @@ class _ComplaintsScreenState extends State<ComplaintsScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(inbox ? 'Complaints' : 'Complaint', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+            Text(inbox ? 'Complaints' : 'Complaint', style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, fontWeight: FontWeight.w600, fontSize: 19)),
             Text(
               inbox
                   ? OrgSession.instance.unit.name
                   : district == null
                       ? 'Straight to the district secretary'
                       : '${tr('Straight to the secretary of')} ${district.name}',
-              style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
+              style: const TextStyle(fontFamily: Pal.sansFont, fontFamilyFallback: Pal.sansFallback, color: OrgColors.muted, fontSize: 12.5, fontWeight: FontWeight.w400),
             ),
           ],
         ),
@@ -231,7 +232,7 @@ class _OnlyBranchMembers extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Complaints are for branch members',
-                    style: TextStyle(color: OrgColors.text, fontWeight: FontWeight.w800, fontSize: 14)),
+                    style: TextStyle(color: OrgColors.text, fontWeight: FontWeight.w600, fontSize: 14)),
                 SizedBox(height: 4),
                 Text(
                   'Members of a branch send complaints straight to the district secretary. '
@@ -317,9 +318,9 @@ class _MyCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text('Reply from the district secretary',
-                      style: TextStyle(color: OrgColors.success, fontWeight: FontWeight.w800, fontSize: 12)),
+                      style: TextStyle(color: OrgColors.success, fontWeight: FontWeight.w600, fontSize: 12)),
                   const SizedBox(height: 4),
-                  Text(c.reply, style: const TextStyle(color: OrgColors.text, fontSize: 13.5, height: 1.4)),
+                  Text(c.reply, style: const TextStyle(color: OrgColors.text, fontSize: 13, height: 1.4)),
                 ],
               ),
             ),
@@ -386,7 +387,7 @@ class _InboxCardState extends State<_InboxCard> {
             ],
           ),
           const SizedBox(height: 8),
-          Text(widget.name, style: const TextStyle(fontWeight: FontWeight.w800, color: OrgColors.text)),
+          Text(widget.name, style: const TextStyle(fontWeight: FontWeight.w600, color: OrgColors.text)),
           if (where.isNotEmpty)
             Text(where, style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
           const SizedBox(height: 8),
@@ -482,7 +483,7 @@ class _NewComplaintScreenState extends State<_NewComplaintScreen> {
       appBar: AppBar(
         backgroundColor: OrgColors.background,
         surfaceTintColor: Colors.transparent,
-        title: const Text('New complaint', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('New complaint', style: TextStyle(fontWeight: FontWeight.w600)),
       ),
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -507,7 +508,7 @@ class _NewComplaintScreenState extends State<_NewComplaintScreen> {
                     children: [
                       Text(
                         '${tr('To')}: ${district == null ? tr('District secretary') : '${district.name} ${tr('secretary')}'}',
-                        style: const TextStyle(fontWeight: FontWeight.w800, color: OrgColors.text),
+                        style: const TextStyle(fontWeight: FontWeight.w600, color: OrgColors.text),
                       ),
                       if (secretary != null)
                         Text(secretary.name, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
@@ -522,7 +523,7 @@ class _NewComplaintScreenState extends State<_NewComplaintScreen> {
             text: 'Branch, local and area secretaries cannot see this. Your name is shown only to the district secretary.',
           ),
           const SizedBox(height: 16),
-          const Text('About', style: TextStyle(fontWeight: FontWeight.w700, color: OrgColors.text)),
+          const Text('About', style: TextStyle(fontWeight: FontWeight.w600, color: OrgColors.text)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,

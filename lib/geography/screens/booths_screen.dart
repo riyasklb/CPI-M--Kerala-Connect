@@ -13,6 +13,7 @@ import '../voters/voter_data.dart';
 import '../voters/roll_upload_screen.dart';
 import '../voters/voter_list_screen.dart';
 import 'wards_screen.dart';
+import '../../home/party_style.dart' show Pal;
 
 String _date(DateTime? d) => d == null ? '' : '${d.day.toString().padLeft(2, '0')}-${d.month.toString().padLeft(2, '0')}-${d.year}';
 
@@ -126,7 +127,7 @@ class _BoothTile extends StatelessWidget {
             ),
             child: Text(
               '${booth.partNumber}',
-              style: const TextStyle(color: OrgColors.info, fontSize: 16, fontWeight: FontWeight.w800),
+              style: const TextStyle(color: OrgColors.info, fontSize: 16, fontWeight: FontWeight.w600),
             ),
           ),
           const SizedBox(width: 12),
@@ -136,7 +137,7 @@ class _BoothTile extends StatelessWidget {
               children: [
                 Text(
                   booth.title,
-                  style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w700),
+                  style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 4),
                 Wrap(
@@ -202,7 +203,7 @@ class BoothDetailScreen extends StatelessWidget {
                       Expanded(
                         child: Text(
                           b.title,
-                          style: const TextStyle(color: OrgColors.text, fontSize: 18, fontWeight: FontWeight.w800),
+                          style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, color: OrgColors.text, fontSize: 18, fontWeight: FontWeight.w600),
                         ),
                       ),
                       GeoStatusPill(b.status),
@@ -254,7 +255,7 @@ class BoothDetailScreen extends StatelessWidget {
                             SizedBox(
                               width: 42,
                               child: Text('${s.number}',
-                                  style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w800)),
+                                  style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w600)),
                             ),
                             Expanded(
                               child: Column(
@@ -304,7 +305,7 @@ class _TotalsCard extends StatelessWidget {
     Widget box(String label, int? value, Color color) => Expanded(
           child: Column(
             children: [
-              Text('${value ?? '–'}', style: TextStyle(color: color, fontSize: 21, fontWeight: FontWeight.w800)),
+              Text('${value ?? '–'}', style: TextStyle(color: color, fontSize: 21, fontWeight: FontWeight.w700)),
               Text(label, style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
             ],
           ),
@@ -359,7 +360,7 @@ class _RollCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   roll.rollType,
-                  style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w700),
+                  style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600),
                 ),
               ),
               GeoStatusPill(roll.status),
@@ -655,7 +656,7 @@ class _AddRollSheetState extends State<_AddRollSheet> {
         const SizedBox(height: 14),
         const Text(
           'Totals from the last page of the roll',
-          style: TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w700),
+          style: TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
         Row(
@@ -701,7 +702,7 @@ class VoterListButton extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800)),
+                Text(title, style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
                 Text(subtitle, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
               ],
             ),

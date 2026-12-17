@@ -136,7 +136,7 @@ class _OrgProfileScreenState extends State<OrgProfileScreen> {
                         fontFamilyFallback: ['NotoSerifMalayalam', 'NotoSansMalayalam'],
                         color: Colors.white,
                         fontSize: 26,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -168,7 +168,7 @@ class _OrgProfileScreenState extends State<OrgProfileScreen> {
                           side: BorderSide(color: Colors.white.withValues(alpha: 0.7)),
                           shape: const StadiumBorder(),
                           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                         ),
                         icon: const Icon(Icons.edit_rounded, size: 17),
                         label: const Text('Edit profile'),
@@ -386,7 +386,7 @@ class _StatTile extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               value,
-              style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.w800),
+              style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.w700),
             ),
           ),
           Text(
@@ -432,8 +432,8 @@ class _PositionTile extends StatelessWidget {
                   seat.unit.name,
                   style: const TextStyle(
                     color: OrgColors.text,
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 Text(
@@ -479,7 +479,7 @@ class _SettingRow extends StatelessWidget {
               title,
               style: const TextStyle(
                 color: OrgColors.text,
-                fontSize: 14.5,
+                fontSize: 14,
                 fontWeight: FontWeight.w600,
               ),
             ),

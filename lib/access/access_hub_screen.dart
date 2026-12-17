@@ -64,12 +64,12 @@ class _AccessHubScreenState extends State<AccessHubScreen> {
         appBar: AppBar(
           backgroundColor: OrgColors.background,
           surfaceTintColor: Colors.transparent,
-          title: const Text('Access', style: TextStyle(fontWeight: FontWeight.w800)),
+          title: const Text('Access', style: TextStyle(fontWeight: FontWeight.w600)),
           bottom: TabBar(
             labelColor: OrgColors.brandRed,
             indicatorColor: OrgColors.brandRed,
             unselectedLabelColor: OrgColors.muted,
-            labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
             tabs: [Tab(text: tr('People')), Tab(text: tr('Places')), Tab(text: tr('History'))],
           ),
         ),
@@ -132,7 +132,7 @@ class _JobChip extends StatelessWidget {
           labelStyle: TextStyle(
             color: selected ? Colors.white : OrgColors.text,
             fontSize: 13,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
           ),
         ),
       );
@@ -258,7 +258,7 @@ class _PeopleTabState extends State<_PeopleTab> with _Search {
                               children: [
                                 Text(n == 1 ? '1 access to check' : '$n access to check',
                                     style: const TextStyle(
-                                        color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800)),
+                                        color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
                                 const Text('Given before you became secretary. Keep or remove each one.',
                                     style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
                               ],
@@ -277,7 +277,7 @@ class _PeopleTabState extends State<_PeopleTab> with _Search {
                 padding: const EdgeInsets.only(bottom: 10),
                 child: InputChip(
                   avatar: const Icon(Icons.location_on_rounded, size: 18, color: OrgColors.brandRed),
-                  label: m.Text(widget.place!.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  label: m.Text(widget.place!.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                   backgroundColor: Colors.white,
                   side: const BorderSide(color: OrgColors.line),
                   onDeleted: widget.onClearPlace,
@@ -369,7 +369,7 @@ class AccessGrantChip extends StatelessWidget {
             child: m.Text(
               '${tr(grant.jobName)} · ${tr(grant.place)}',
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: look.color, fontSize: 11.5, fontWeight: FontWeight.w700),
+              style: TextStyle(color: look.color, fontSize: 11.5, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -404,7 +404,7 @@ class _PersonCard extends StatelessWidget {
                   children: [
                     Flexible(
                       child: m.Text(g.memberName,
-                          style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800)),
+                          style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
                     ),
                     if (g.isMe) ...[
                       const SizedBox(width: 6),
@@ -457,7 +457,7 @@ class _GrantRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(g.jobName,
-                        style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w800)),
+                        style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                     m.Text([tr(g.place), if (g.detail.isNotEmpty) tr(g.detail)].join(' · '),
                         style: const TextStyle(color: OrgColors.text, fontSize: 13)),
                     m.Text(
@@ -677,7 +677,7 @@ class _ReviewScreenState extends State<_ReviewScreen> {
       appBar: AppBar(
         backgroundColor: OrgColors.background,
         surfaceTintColor: Colors.transparent,
-        title: const Text('Keep or remove', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('Keep or remove', style: TextStyle(fontWeight: FontWeight.w600)),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
@@ -701,7 +701,7 @@ class _ReviewScreenState extends State<_ReviewScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     m.Text(g.memberName,
-                        style: const TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800)),
+                        style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 6),
                     _GrantRow(
                       grant: g,
@@ -833,7 +833,7 @@ class _PlacesTabState extends State<_PlacesTab> with _Search {
               load();
             },
             title: const Text('Only places with no one',
-                style: TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                style: TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
             subtitle: Text('${places.empty} of ${places.total} places have no one',
                 style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
           ),
@@ -903,7 +903,7 @@ class _PlaceCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(p.name, style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800)),
+                Text(p.name, style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
                 m.Text(
                   [if (p.subtitle.isNotEmpty) p.subtitle, if ((p.voters ?? 0) > 0) tr('${p.voters} voters')].join(' · '),
                   style: const TextStyle(color: OrgColors.muted, fontSize: 12),
@@ -911,10 +911,10 @@ class _PlaceCard extends StatelessWidget {
                 const SizedBox(height: 3),
                 if (p.people.isEmpty)
                   const Text('No one yet',
-                      style: TextStyle(color: OrgColors.warning, fontSize: 12.5, fontWeight: FontWeight.w700))
+                      style: TextStyle(color: OrgColors.warning, fontSize: 12.5, fontWeight: FontWeight.w600))
                 else
                   m.Text(p.people.map((x) => x.name).join(', '),
-                      style: const TextStyle(color: OrgColors.success, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                      style: const TextStyle(color: OrgColors.success, fontSize: 12.5, fontWeight: FontWeight.w600)),
                 if (p.voters == 0)
                   const Text('No houses linked yet', style: TextStyle(color: OrgColors.muted, fontSize: 12)),
               ],
@@ -1021,7 +1021,7 @@ class _HistoryTabState extends State<_HistoryTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    m.Text(_line(r), style: const TextStyle(color: OrgColors.text, fontSize: 13.5, height: 1.35)),
+                    m.Text(_line(r), style: const TextStyle(color: OrgColors.text, fontSize: 13, height: 1.35)),
                     if (at != null) m.Text(_when(at), style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
                   ],
                 ),

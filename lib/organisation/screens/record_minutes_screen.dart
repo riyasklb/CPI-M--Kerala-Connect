@@ -5,6 +5,7 @@ import '../data/org_repository.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
 import '../../l10n/l10n.dart';
+import '../../home/party_style.dart' show Pal;
 
 /// Minutes for one meeting: what was discussed under each agenda item and
 /// the decisions taken. Saving turns every decision into a task for the
@@ -177,13 +178,13 @@ class _RecordMinutesScreenState extends State<RecordMinutesScreen> {
             children: [
               const Text(
                 'Record minutes',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+                style: TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, fontWeight: FontWeight.w600, fontSize: 19),
               ),
               Text(
                 '${_unit.name} · ${formatDate(_meeting.startsAt)}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
+                style: const TextStyle(fontFamily: Pal.sansFont, fontFamilyFallback: Pal.sansFallback, color: OrgColors.muted, fontSize: 12.5, fontWeight: FontWeight.w400),
               ),
             ],
           ),
@@ -238,7 +239,7 @@ class _RecordMinutesScreenState extends State<RecordMinutesScreen> {
                     style: TextStyle(
                       color: OrgColors.text,
                       fontSize: 15,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -341,7 +342,7 @@ class _RecordMinutesScreenState extends State<RecordMinutesScreen> {
                   style: TextStyle(
                     color: OrgColors.deepRed,
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -442,7 +443,7 @@ class _AgendaCard extends StatelessWidget {
                     style: const TextStyle(
                       color: OrgColors.text,
                       fontSize: 15,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       height: 1.3,
                     ),
                   ),
@@ -504,7 +505,7 @@ class AgendaNumber extends StatelessWidget {
         style: const TextStyle(
           color: OrgColors.brandRed,
           fontSize: 12,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );

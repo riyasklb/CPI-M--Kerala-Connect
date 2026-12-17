@@ -91,15 +91,15 @@ class MyTaskCard extends StatelessWidget {
                         a.kind == TaskKind.other ? unit.name : '${tr(a.kind.label)} · ${unit.name}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: unit.level.color, fontSize: 11.5, fontWeight: FontWeight.w700),
+                        style: TextStyle(color: unit.level.color, fontSize: 11.5, fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         a.title,
                         style: TextStyle(
                           color: a.isDone ? OrgColors.muted : OrgColors.text,
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
                           height: 1.25,
                           decoration: a.isDone ? TextDecoration.lineThrough : null,
                         ),
@@ -238,7 +238,7 @@ class StatusSwitch extends StatelessWidget {
                           style: TextStyle(
                             color: st == value ? Colors.white : OrgColors.muted,
                             fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -279,7 +279,7 @@ class DuePill extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w800),
+        style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w600),
       ),
     );
   }

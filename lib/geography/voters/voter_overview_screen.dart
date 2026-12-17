@@ -418,7 +418,7 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
           children: [
             const Expanded(
               child: Text('Break down by',
-                  style: TextStyle(color: OrgColors.text, fontSize: 18, fontWeight: FontWeight.w800)),
+                  style: TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, color: OrgColors.text, fontSize: 18, fontWeight: FontWeight.w600)),
             ),
             if (level != _Level.ward)
               PopupMenuButton<_Sort>(
@@ -619,7 +619,7 @@ class _Trail extends StatelessWidget {
                         style: TextStyle(
                           color: i == trail.length - 1 ? OrgColors.text : OrgColors.brandRed,
                           fontSize: i == trail.length - 1 ? 17 : 14,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -633,7 +633,7 @@ class _Trail extends StatelessWidget {
           onPressed: onPick,
           avatar: const Icon(Icons.place_outlined, size: 16, color: OrgColors.brandRed),
           label: const Text('Change area',
-              style: TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w700, fontSize: 12.5)),
+              style: TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w600, fontSize: 12.5)),
           side: BorderSide(color: OrgColors.brandRed.withValues(alpha: 0.3)),
           backgroundColor: Colors.white,
           shape: const StadiumBorder(),
@@ -667,7 +667,7 @@ class _AreaRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(a.name,
-                        style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800)),
+                        style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
                     Text(a.subtitle, style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
                   ],
                 ),
@@ -676,7 +676,7 @@ class _AreaRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(_n(t.total),
-                      style: const TextStyle(color: OrgColors.brandRed, fontSize: 18, fontWeight: FontWeight.w900)),
+                      style: const TextStyle(color: OrgColors.brandRed, fontSize: 18, fontWeight: FontWeight.w700)),
                   const Text('voters', style: TextStyle(color: OrgColors.muted, fontSize: 10.5)),
                 ],
               ),
@@ -745,7 +745,7 @@ class _WardRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w800)),
+                    Text(title, style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                     if ((w.nameMl ?? '').isNotEmpty)
                       Text(w.nameMl!, style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
                   ],
@@ -756,7 +756,7 @@ class _WardRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(_n(w.total),
-                        style: const TextStyle(color: OrgColors.brandRed, fontSize: 17, fontWeight: FontWeight.w900)),
+                        style: const TextStyle(color: OrgColors.brandRed, fontSize: 17, fontWeight: FontWeight.w700)),
                     const Text('voters', style: TextStyle(color: OrgColors.muted, fontSize: 10.5)),
                   ],
                 ),
@@ -833,7 +833,7 @@ class _AreaPickerState extends State<_AreaPicker> {
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.public_rounded, color: OrgColors.brandRed),
-          title: Text(kerala.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+          title: Text(kerala.name, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(kerala.name == 'Kerala' ? 'The whole state' : 'Everything you can see'),
           onTap: () => Navigator.of(context).pop([kerala]),
         ),
@@ -848,7 +848,7 @@ class _AreaPickerState extends State<_AreaPicker> {
                       : Icons.location_city_rounded,
               color: OrgColors.muted,
             ),
-            title: Text(i.$1, style: const TextStyle(fontWeight: FontWeight.w700)),
+            title: Text(i.$1, style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Text(i.$2),
             onTap: () => Navigator.of(context).pop(i.$3),
           ),
@@ -876,7 +876,7 @@ class _Headline extends StatelessWidget {
             border: Border.all(color: OrgColors.line),
           ),
           child: Text(text,
-              style: const TextStyle(color: OrgColors.text, fontSize: 11.5, fontWeight: FontWeight.w700)),
+              style: const TextStyle(color: OrgColors.text, fontSize: 11.5, fontWeight: FontWeight.w600)),
         );
     Widget tile(IconData icon, int value, String label, Color color) => Expanded(
           child: Container(
@@ -894,7 +894,7 @@ class _Headline extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(voterCompact(value),
-                      style: TextStyle(color: color, fontSize: 17, fontWeight: FontWeight.w900, height: 1.1)),
+                      style: TextStyle(color: color, fontSize: 17, fontWeight: FontWeight.w700, height: 1.1)),
                 ),
                 Text(label,
                     maxLines: 1,
@@ -918,13 +918,13 @@ class _Headline extends StatelessWidget {
                   children: [
                     const Text('VOTERS',
                         style: TextStyle(
-                            color: OrgColors.muted, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+                            color: OrgColors.muted, fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1.2)),
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(voterCompact(t.total),
                           style: const TextStyle(
-                              color: OrgColors.brandRed, fontSize: 32, fontWeight: FontWeight.w900, height: 1.1)),
+                              color: OrgColors.brandRed, fontSize: 32, fontWeight: FontWeight.w700, height: 1.1)),
                     ),
                     if (big)
                       Text(_n(t.total), style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
@@ -960,7 +960,7 @@ class _Headline extends StatelessWidget {
                     style: TextStyle(
                       color: left == 0 ? OrgColors.success : OrgColors.warning,
                       fontSize: 13,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -1029,7 +1029,7 @@ class _Ring extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(label, style: TextStyle(color: colour, fontSize: 19, fontWeight: FontWeight.w900, height: 1)),
+                Text(label, style: TextStyle(color: colour, fontSize: 19, fontWeight: FontWeight.w700, height: 1)),
                 Text(caption, style: const TextStyle(color: OrgColors.muted, fontSize: 10.5)),
               ],
             ),
@@ -1067,7 +1067,7 @@ class _BoothRow extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text('${b.partNumber}',
-                    style: const TextStyle(color: OrgColors.brandRed, fontSize: 15, fontWeight: FontWeight.w900)),
+                    style: const TextStyle(color: OrgColors.brandRed, fontSize: 15, fontWeight: FontWeight.w600)),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1077,7 +1077,7 @@ class _BoothRow extends StatelessWidget {
                     Text(b.stationName ?? 'Booth ${b.partNumber}',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w700)),
+                        style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 2),
                     if (showArea)
                       Text('${b.localBodyName ?? ''} · ${b.acNumber} ${b.acName}',
@@ -1139,14 +1139,14 @@ class _WorkerRow extends StatelessWidget {
             backgroundColor: rank == 1 ? OrgColors.brandRed : OrgColors.line,
             child: Text(w.name.isEmpty ? '?' : w.name.characters.first.toUpperCase(),
                 style: TextStyle(
-                    color: rank == 1 ? Colors.white : OrgColors.text, fontSize: 14, fontWeight: FontWeight.w800)),
+                    color: rank == 1 ? Colors.white : OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(w.name, style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                Text(w.name, style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                 Text(
                   [
                     'Today ${w.today}',
@@ -1163,7 +1163,7 @@ class _WorkerRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text('${w.updated}',
-                  style: const TextStyle(color: OrgColors.success, fontSize: 17, fontWeight: FontWeight.w900)),
+                  style: const TextStyle(color: OrgColors.success, fontSize: 17, fontWeight: FontWeight.w700)),
               const Text('visited', style: TextStyle(color: OrgColors.muted, fontSize: 10.5)),
             ],
           ),
@@ -1203,8 +1203,8 @@ class VoterRecentTile extends StatelessWidget {
                           child: Text(u.name,
                               style: TextStyle(
                                 color: gone ? OrgColors.muted : OrgColors.text,
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
                                 decoration: gone ? TextDecoration.lineThrough : null,
                               )),
                         ),
@@ -1289,7 +1289,7 @@ class _VoterOverviewCardState extends State<VoterOverviewCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('Voter overview',
-                        style: TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800)),
+                        style: TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
                     Text(
                       t == null
                           ? 'Field work, leaning and needs by booth'

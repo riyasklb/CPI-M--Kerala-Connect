@@ -467,7 +467,7 @@ class _RestrictedBox extends StatelessWidget {
               SizedBox(width: 6),
               Expanded(
                 child: Text('Secretaries only',
-                    style: TextStyle(fontWeight: FontWeight.w800, color: OrgColors.warning, fontSize: 13)),
+                    style: TextStyle(fontWeight: FontWeight.w600, color: OrgColors.warning, fontSize: 13)),
               ),
             ],
           ),
@@ -497,7 +497,7 @@ class _RestrictedBox extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             const Text('Job through the party',
-                style: TextStyle(fontWeight: FontWeight.w700, color: OrgColors.text, fontSize: 13.5)),
+                style: TextStyle(fontWeight: FontWeight.w600, color: OrgColors.text, fontSize: 13)),
             const SizedBox(height: 6),
             Wrap(
               spacing: 8,
@@ -610,7 +610,7 @@ class _ExistingMemberCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Already in the app: ${match.name}',
-                  style: const TextStyle(fontWeight: FontWeight.w700, color: OrgColors.text),
+                  style: const TextStyle(fontWeight: FontWeight.w600, color: OrgColors.text),
                 ),
               ),
             ],
@@ -913,7 +913,7 @@ class _AddToCommitteeSheetState extends State<_AddToCommitteeSheet> {
               backgroundColor: Color(0x14B80A0A),
               child: Icon(Icons.person_add_alt_1_rounded, color: OrgColors.brandRed, size: 20),
             ),
-            title: const Text('New person', style: TextStyle(fontWeight: FontWeight.w700)),
+            title: const Text('New person', style: TextStyle(fontWeight: FontWeight.w600)),
             subtitle: const Text('Not in the app yet: add them and put them on this committee'),
             trailing: const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
             onTap: () {
@@ -935,7 +935,7 @@ class _AddToCommitteeSheetState extends State<_AddToCommitteeSheet> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: InitialsAvatar(member: m, size: 40),
-                title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text(
                   m.homeBranchId == null ? tr('Not in a branch yet') : repo.unit(m.homeBranchId!).name,
                   maxLines: 1,
@@ -948,7 +948,7 @@ class _AddToCommitteeSheetState extends State<_AddToCommitteeSheet> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: InitialsAvatar(member: _picked!, size: 44),
-            title: Text(_picked!.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+            title: Text(_picked!.name, style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Text(_picked!.displayPhone),
             trailing: TextButton(
               onPressed: () => setState(() => _picked = null),

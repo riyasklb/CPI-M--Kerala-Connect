@@ -87,8 +87,8 @@ class _OrgTasksScreenState extends State<OrgTasksScreen> {
                               '${done.length} of $total tasks completed',
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -204,7 +204,7 @@ class _HeaderCount extends StatelessWidget {
         children: [
           AnimatedCount(
             value: value,
-            style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
+            style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700),
           ),
           Text(
             label,

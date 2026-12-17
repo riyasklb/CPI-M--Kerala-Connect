@@ -65,7 +65,7 @@ class HealthRing extends StatelessWidget {
                   style: TextStyle(
                     color: onDark ? Colors.white : OrgColors.text,
                     fontSize: size * 0.3,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     height: 1,
                   ),
                 ),
@@ -193,7 +193,7 @@ class MetricBar extends StatelessWidget {
             style: const TextStyle(
               color: OrgColors.text,
               fontSize: 11.5,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
@@ -287,7 +287,7 @@ class AvatarStack extends StatelessWidget {
           ),
           child: Text(
             text,
-            style: TextStyle(color: ink, fontSize: size * 0.33, fontWeight: FontWeight.w800),
+            style: TextStyle(color: ink, fontSize: size * 0.33, fontWeight: FontWeight.w700),
           ),
         );
     return SizedBox(
@@ -361,7 +361,7 @@ class PillToggle extends StatelessWidget {
                         style: TextStyle(
                           color: i == index ? Colors.white : OrgColors.text,
                           fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),

@@ -39,7 +39,7 @@ class _LevelListScreenState extends State<LevelListScreen> {
         surfaceTintColor: Colors.transparent,
         title: Text(
           widget.level.plural,
-          style: const TextStyle(fontWeight: FontWeight.w800),
+          style: const TextStyle(fontWeight: FontWeight.w600),
         ),
       ),
       body: ListView(

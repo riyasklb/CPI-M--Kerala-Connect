@@ -12,6 +12,7 @@ import '../widgets/circular_card.dart';
 import '../widgets/luxe.dart';
 import 'circular_compose_screen.dart';
 import '../../l10n/l10n.dart';
+import '../../home/party_style.dart' show Pal;
 
 enum _Filter { all, open, urgent, closed }
 
@@ -135,7 +136,7 @@ class _CircularsScreenState extends State<CircularsScreen> {
                       style: const TextStyle(
                         color: Lux.goldDeep,
                         fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         letterSpacing: 1.4,
                       ),
                     ),
@@ -241,7 +242,7 @@ class _CircularsScreenState extends State<CircularsScreen> {
                                 style: TextStyle(
                                   color: on ? Colors.white : OrgColors.text,
                                   fontSize: 13,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                               const SizedBox(width: 6),
@@ -256,7 +257,7 @@ class _CircularsScreenState extends State<CircularsScreen> {
                                   style: TextStyle(
                                     color: OrgColors.brandRed,
                                     fontSize: 11.5,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ),
@@ -336,7 +337,7 @@ class _MonthButton extends StatelessWidget {
               const SheetHandle(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
-                child: Text('Show month', style: Lux.serif(size: 18, weight: FontWeight.w700)),
+                child: Text('Show month', style: Lux.serif(size: 18, weight: FontWeight.w600)),
               ),
               Flexible(
                 child: ListView(
@@ -353,10 +354,10 @@ class _MonthButton extends StatelessWidget {
                         title: Text(label,
                             style: TextStyle(
                               color: m == selected ? OrgColors.brandRed : OrgColors.text,
-                              fontWeight: m == selected ? FontWeight.w800 : FontWeight.w600,
+                              fontWeight: m == selected ? FontWeight.w700 : FontWeight.w600,
                             )),
                         trailing: Text('$n',
-                            style: const TextStyle(color: OrgColors.muted, fontWeight: FontWeight.w700)),
+                            style: const TextStyle(color: OrgColors.muted, fontWeight: FontWeight.w600)),
                         onTap: () => Navigator.of(sheet).pop((m,)),
                       ),
                   ],
@@ -393,7 +394,7 @@ class _MonthButton extends StatelessWidget {
               style: TextStyle(
                 color: on ? OrgColors.brandRed : OrgColors.text,
                 fontSize: 13,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
               ),
             ),
             Icon(Icons.expand_more_rounded, size: 18, color: on ? OrgColors.brandRed : OrgColors.muted),
@@ -466,7 +467,7 @@ class _Header extends StatelessWidget {
                             style: const TextStyle(
                               color: Color(0xFFE9BE72),
                               fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               letterSpacing: 1.4,
                             ),
                           ),
@@ -529,7 +530,7 @@ class _HeaderStat extends StatelessWidget {
           children: [
             Icon(icon, size: 15, color: const Color(0xFFE9BE72)),
             const SizedBox(width: 5),
-            Text(value, style: Lux.serif(size: 22, color: Colors.white, height: 1.1)),
+            Text(value, style: Pal.number(size: 22, color: Colors.white, height: 1.1)),
           ],
         ),
         const SizedBox(height: 2),
@@ -584,7 +585,7 @@ class _WriteCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Write a circular', style: Lux.serif(size: 18, weight: FontWeight.w700)),
+                    Text('Write a circular', style: Lux.serif(size: 18, weight: FontWeight.w600)),
                     const SizedBox(height: 2),
                     Text(
                       'To secretaries, members, or the committees you choose',
@@ -693,8 +694,8 @@ class _DraftsCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: d.title.isEmpty ? OrgColors.muted : OrgColors.text,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           Text(

@@ -32,7 +32,7 @@ class TaskListScreen extends StatelessWidget {
           appBar: AppBar(
             backgroundColor: OrgColors.background,
             surfaceTintColor: Colors.transparent,
-            title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+            title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
           body: ListView(
             padding: EdgeInsets.fromLTRB(16, 4, 16, 32 + MediaQuery.paddingOf(context).bottom),

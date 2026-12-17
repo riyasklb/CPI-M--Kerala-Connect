@@ -158,7 +158,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                         if (AppFeatures.meetings)
                           ModuleTile(
                             icon: Icons.calendar_month_rounded,
-                            color: Pal.red,
                             sketch: 'assets/images/home/rally_sketch.webp',
                             title: 'Meetings',
                             subtitle: upcomingMine == 0 ? 'Calendar and minutes' : '$upcomingMine ${tr('coming up')}',
@@ -167,7 +166,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                         if (AppFeatures.tasks)
                           ModuleTile(
                             icon: Icons.assignment_turned_in_rounded,
-                            color: Pal.gold,
                             title: 'Tasks',
                             subtitle: lateBelow > 0
                                 ? '$lateBelow ${tr(lateBelow == 1 ? 'task past its date' : 'tasks past their date')}'
@@ -178,7 +176,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                         if (session.receivesCirculars)
                           ModuleTile(
                             icon: office ? Icons.edit_note_rounded : Icons.mail_rounded,
-                            color: Pal.red,
                             title: office ? 'Circulars' : 'Circulars',
                             subtitle: office
                                 ? 'Write and follow up'
@@ -192,7 +189,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                         if (runsIt && unit.level != OrgLevel.branch) ...[
                           ModuleTile(
                             icon: Icons.summarize_rounded,
-                            color: Pal.study,
                             title: 'Reports',
                             subtitle: 'How every committee below is doing',
                             onTap: () => openReports(context, unit.id),
@@ -201,7 +197,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                         if (runsIt)
                           ModuleTile(
                             icon: Icons.insights_rounded,
-                            color: Pal.red,
                             title: 'Analysis',
                             subtitle: 'Members, attendance and work',
                             onTap: () => openAnalysis(context, unit.id),
@@ -217,7 +212,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                         if (unit.level == OrgLevel.state)
                           ModuleTile(
                             icon: Icons.account_tree_rounded,
-                            color: Pal.party,
                             title: 'Committees & members',
                             subtitle: 'From the State to every branch',
                             onTap: () => openCommittee(context, unit.id),
@@ -225,7 +219,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                         else
                           ModuleTile(
                             icon: Icons.contacts_rounded,
-                            color: Pal.voters,
                             title: 'Members',
                             subtitle: unit.level == OrgLevel.branch
                                 ? '${unit.seats.length} ${tr('in this branch')}'
@@ -235,7 +228,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                         if (AppFeatures.chat)
                           ModuleTile(
                             icon: Icons.forum_rounded,
-                            color: Pal.media,
                             title: 'Chats',
                             subtitle: chats == 0 ? 'Committee and branch groups' : '$chats ${tr('unread')}',
                             count: chats,
@@ -244,7 +236,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                         if (AccessService.canGive.value)
                           ModuleTile(
                             icon: Icons.key_rounded,
-                            color: Pal.gold,
                             title: 'Access',
                             subtitle: 'Who can do what',
                             count: AccessService.review.value,
@@ -257,7 +248,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                       reveal(TileGrid(children: [
                         ModuleTile(
                           icon: Icons.how_to_vote_rounded,
-                          color: Pal.gold,
                           title: 'Quick polls',
                           subtitle: polls.waiting > 0
                               ? '${polls.waiting} ${tr('waiting for your vote')}'
@@ -268,7 +258,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                         if (session.isSecretary && unit.level == OrgLevel.district)
                           ModuleTile(
                             icon: Icons.mark_email_unread_rounded,
-                            color: Pal.red,
                             title: 'Complaints',
                             subtitle: 'From members of the district',
                             onTap: () => openComplaints(context),
@@ -276,7 +265,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                         else if (canSendComplaint())
                           ModuleTile(
                             icon: Icons.outgoing_mail,
-                            color: Pal.red,
                             title: 'Complaint',
                             subtitle: 'Straight to the district secretary',
                             onTap: () => openComplaints(context),
@@ -316,7 +304,7 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                             child: TextButton(
                               onPressed: () => openCommittee(context, unit.id),
                               child: Text('See all ${children.length} ${unit.level.below!.plural.toLowerCase()}',
-                                  style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w700)),
+                                  style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w600)),
                             ),
                           ),
                         if (unit.level.index + 2 < OrgLevel.values.length) ...[
@@ -411,7 +399,7 @@ class _CommitteeSummary extends StatelessWidget {
                     ),
                   ),
                 ),
-                // One font for the whole box, the same as the member's card.
+                // The name in the heading font, as on the red cards of Home and Voters.
                 Padding(
                   padding: const EdgeInsets.all(20),
                   child: Column(
@@ -434,10 +422,10 @@ class _CommitteeSummary extends StatelessWidget {
                               unit.name,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, 
                                 color: Colors.white,
                                 fontSize: 19,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 height: 1.25,
                               ),
                             ),
@@ -673,7 +661,7 @@ class _StrengthCard extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   child: Text(
                     value,
-                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, height: 1.1),
+                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700, height: 1.1),
                   ),
                 ),
                 Text(label, maxLines: 1, style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 11)),
@@ -744,7 +732,7 @@ class _StrengthCard extends StatelessWidget {
                                   style: const TextStyle(
                                     color: Lux.goldLight,
                                     fontSize: 10.5,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                     letterSpacing: 1.6,
                                   ),
                                 ),
@@ -776,8 +764,8 @@ class _StrengthCard extends StatelessWidget {
                                       'members',
                                       style: TextStyle(
                                         color: Colors.white,
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
                                         height: 1.1,
                                       ),
                                     ),
@@ -951,7 +939,7 @@ class _OfficeCircularCard extends StatelessWidget {
                 ),
                 child: const Text(
                   'LATEST',
-                  style: TextStyle(color: Lux.goldLight, fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 1.4),
+                  style: TextStyle(color: Lux.goldLight, fontSize: 9.5, fontWeight: FontWeight.w600, letterSpacing: 1.4),
                 ),
               ),
               CircularCategoryChip(category: c.category),
@@ -960,7 +948,7 @@ class _OfficeCircularCard extends StatelessWidget {
               if (c.refNo.isNotEmpty)
                 Text(
                   c.refNo,
-                  style: const TextStyle(color: Lux.goldDeep, fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.3),
+                  style: const TextStyle(color: Lux.goldDeep, fontSize: 11.5, fontWeight: FontWeight.w600, letterSpacing: 0.3),
                 ),
             ],
           ),
@@ -991,7 +979,7 @@ class _OfficeCircularCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Sent to ${formatIndian(c.targetIds.length)} committees',
-                    style: const TextStyle(color: Lux.ink, fontSize: 14.5, fontWeight: FontWeight.w800),
+                    style: const TextStyle(color: Lux.ink, fontSize: 14, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -1095,7 +1083,7 @@ class _MyCircularsCard extends StatelessWidget {
                   children: [
                     Text(
                       mine.length == 1 ? '1 circular' : '${mine.length} circulars',
-                      style: const TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800),
+                      style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600),
                     ),
                     Text(
                       'From the State Committee · ${mine.where(circularIsOpen).length} still current',
@@ -1127,8 +1115,8 @@ class _MyCircularsCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: OrgColors.text,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           Text(
@@ -1195,7 +1183,7 @@ class _CardButton extends StatelessWidget {
               children: [
                 Icon(icon, size: 18, color: filled ? Lux.goldLight : Lux.goldDeep),
                 const SizedBox(width: 6),
-                Text(label, style: TextStyle(color: fg, fontSize: 13.5, fontWeight: FontWeight.w800)),
+                Text(label, style: TextStyle(color: fg, fontSize: 13, fontWeight: FontWeight.w600)),
               ],
             ),
           ),
@@ -1303,7 +1291,7 @@ class _ActionTile extends StatelessWidget {
                   decoration: BoxDecoration(color: Lux.ruby, borderRadius: BorderRadius.circular(10)),
                   child: Text(
                     '${a.badge}',
-                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
                   ),
                 )
               else
@@ -1317,8 +1305,8 @@ class _ActionTile extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: dark ? Colors.white : Lux.ink,
-              fontSize: 14.5,
-              fontWeight: FontWeight.w800,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
             ),
           ),
           Text(
@@ -1402,7 +1390,7 @@ class _SwitchButton extends StatelessWidget {
               SizedBox(width: 4),
               Text(
                 'Profile',
-                style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700),
+                style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
               ),
             ],
           ),
@@ -1450,7 +1438,7 @@ class _AttentionTile extends StatelessWidget {
             style: TextStyle(
               color: value > 0 ? color : OrgColors.text,
               fontSize: 25,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               height: 1,
             ),
           ),
@@ -1524,7 +1512,7 @@ class _NextMeetingCard extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(monthShort(d).toUpperCase(), style: Pal.eyebrow(color: Pal.red, size: 11)),
-                            Text('${d.day}', style: Pal.serif(size: 30, weight: FontWeight.w700, height: 1.1)),
+                            Text('${d.day}', style: Pal.serif(size: 30, weight: FontWeight.w600, height: 1.1)),
                             Text(weekdayShort(d), style: const TextStyle(color: Pal.inkSoft, fontSize: 12)),
                           ],
                         ),
@@ -1536,7 +1524,7 @@ class _NextMeetingCard extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(meeting.title,
-                                maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 18, weight: FontWeight.w700)),
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 18, weight: FontWeight.w600)),
                             const SizedBox(height: 6),
                             Row(
                               children: [
@@ -1659,8 +1647,8 @@ class _StructureLadder extends StatelessWidget {
                             levels[i].plural,
                             style: const TextStyle(
                               color: OrgColors.text,
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           Text(
@@ -1675,7 +1663,7 @@ class _StructureLadder extends StatelessWidget {
                       style: TextStyle(
                         color: levels[i].color,
                         fontSize: 18,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(width: 4),

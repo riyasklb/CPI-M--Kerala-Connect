@@ -94,7 +94,7 @@ class LifeEventsCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text('Family events',
-                    style: TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800)),
+                    style: TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
                 Text(
                   week + deaths == 0
                       ? 'Birthdays, weddings and deaths in your families'
@@ -247,9 +247,9 @@ class _EventTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 m.Text(e.name,
-                    style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w700)),
+                    style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
                 m.Text('$what · ${formatDayMonth(e.on)}',
-                    style: TextStyle(color: e.kind.color, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                    style: TextStyle(color: e.kind.color, fontSize: 12.5, fontWeight: FontWeight.w600)),
                 m.Text(
                   [
                     if (e.familyLabel != null) e.familyLabel!,

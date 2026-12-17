@@ -10,6 +10,7 @@ import '../data/org_models.dart';
 import '../data/org_repository.dart';
 import '../org_ui.dart';
 import 'top_toast.dart' show ToastKind;
+import '../../home/party_style.dart' show Pal;
 
 /// Member photos live in the private 'member-photos' bucket, at
 /// <member id>/<random>.jpg. They are shown through short-lived signed links,
@@ -182,7 +183,7 @@ class _PhotoViewer extends StatelessWidget {
                   child: Text(member.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
+                      style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
                 ),
               ],
             ),

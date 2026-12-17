@@ -73,7 +73,7 @@ class LeaningPill extends StatelessWidget {
         children: [
           Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
           const SizedBox(width: 5),
-          Text(leaning.label, style: TextStyle(color: c, fontSize: 11, fontWeight: FontWeight.w700)),
+          Text(leaning.label, style: TextStyle(color: c, fontSize: 11, fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -98,7 +98,7 @@ class IconPill extends StatelessWidget {
         children: [
           Icon(icon, size: 12, color: color),
           const SizedBox(width: 4),
-          Text(text, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
+          Text(text, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -135,7 +135,7 @@ class UpdateMark extends StatelessWidget {
         children: [
           const Icon(Icons.check_circle_rounded, size: 13, color: OrgColors.success),
           const SizedBox(width: 4),
-          Text(voterDay(at), style: const TextStyle(color: OrgColors.success, fontSize: 10.5, fontWeight: FontWeight.w700)),
+          Text(voterDay(at), style: const TextStyle(color: OrgColors.success, fontSize: 10.5, fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -166,7 +166,7 @@ class VoterTile extends StatelessWidget {
     final nameStyle = TextStyle(
       color: gone ? OrgColors.muted : OrgColors.text,
       fontSize: 15,
-      fontWeight: FontWeight.w700,
+      fontWeight: FontWeight.w600,
       decoration: gone ? TextDecoration.lineThrough : null,
     );
     final badges = <Widget>[
@@ -208,7 +208,7 @@ class VoterTile extends StatelessWidget {
                               style: TextStyle(
                                   color: gone ? OrgColors.muted : OrgColors.brandRed,
                                   fontSize: 15,
-                                  fontWeight: FontWeight.w800)),
+                                  fontWeight: FontWeight.w600)),
                           if (showBooth)
                             Text('B ${v.partNumber}', style: const TextStyle(color: OrgColors.muted, fontSize: 10.5)),
                         ],
@@ -244,7 +244,7 @@ class VoterTile extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text('${v.age ?? '–'} ${v.genderShort}',
-                            style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w700)),
+                            style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600)),
                         const SizedBox(height: 6),
                         UpdateMark(voter: v),
                       ],
@@ -339,7 +339,7 @@ class LeaningBar extends StatelessWidget {
                       Text(l.label, style: const TextStyle(color: OrgColors.text, fontSize: 11.5)),
                       const SizedBox(width: 5),
                       Text(voterNum(counts[l] ?? 0),
-                          style: TextStyle(color: l.color, fontSize: 12, fontWeight: FontWeight.w800)),
+                          style: TextStyle(color: l.color, fontSize: 12, fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ),
@@ -377,7 +377,7 @@ class UpdateProgress extends StatelessWidget {
                 style: TextStyle(
                     color: value >= 1 ? OrgColors.success : OrgColors.muted,
                     fontSize: compact ? 12 : 13,
-                    fontWeight: FontWeight.w800)),
+                    fontWeight: FontWeight.w700)),
           ],
         ),
         const SizedBox(height: 6),
@@ -467,7 +467,7 @@ class SmallHeading extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(text, style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w800)),
+            child: Text(text, style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
           ),
           if (trailing != null) trailing!,
         ],

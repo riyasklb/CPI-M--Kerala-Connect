@@ -81,7 +81,7 @@ class GeoFact extends StatelessWidget {
           Expanded(
             child: Text(
               v,
-              style: const TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w600),
+              style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600),
             ),
           ),
         ],

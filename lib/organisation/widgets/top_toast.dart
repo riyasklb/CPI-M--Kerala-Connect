@@ -258,7 +258,7 @@ class _TopToastState extends State<_TopToast> with TickerProviderStateMixin {
                                   style: TextStyle(
                                     color: special ? const Color(0xFFFFD27A) : s.accent,
                                     fontSize: 12,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                     letterSpacing: special ? 0.6 : 0,
                                   ),
                                 ),
@@ -289,7 +289,7 @@ class _TopToastState extends State<_TopToast> with TickerProviderStateMixin {
                               style: TextStyle(
                                 color: special ? const Color(0xFF8E0606) : Colors.white,
                                 fontSize: 12.5,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),

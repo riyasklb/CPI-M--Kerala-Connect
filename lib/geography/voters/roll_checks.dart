@@ -201,7 +201,7 @@ class _CheckCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title,
-                        style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                        style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                     Text(subtitle, style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
                   ],
                 ),
@@ -211,7 +211,7 @@ class _CheckCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                   decoration: BoxDecoration(color: OrgColors.brandRed, borderRadius: BorderRadius.circular(20)),
                   child: m.Text(voterNum(count!),
-                      style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800)),
+                      style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
                 ),
                 const SizedBox(width: 4),
               ],

@@ -8,6 +8,7 @@ import '../org_routes.dart';
 import 'report_tree_screen.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
+import '../../home/party_style.dart' show Pal;
 
 export 'analysis_screen.dart' show openAnalysis;
 
@@ -91,7 +92,7 @@ class _PctBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(color: c.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
-      child: Text(pct == null ? '–' : '$pct%', style: TextStyle(color: c, fontWeight: FontWeight.w800)),
+      child: Text(pct == null ? '–' : '$pct%', style: TextStyle(color: c, fontWeight: FontWeight.w600)),
     );
   }
 }
@@ -164,8 +165,8 @@ class _ReportsScreenState extends State<MeetingReportsScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Meetings', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-            Text('${unit.name} ${tr('and below')}', style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+            const Text('Meetings', style: TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, fontWeight: FontWeight.w600, fontSize: 19)),
+            Text('${unit.name} ${tr('and below')}', style: const TextStyle(fontFamily: Pal.sansFont, fontFamilyFallback: Pal.sansFallback, color: OrgColors.muted, fontSize: 12.5, fontWeight: FontWeight.w400)),
           ],
         ),
       ),
@@ -226,7 +227,7 @@ class _ReportsScreenState extends State<MeetingReportsScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(m.unitName,
-                                    style: const TextStyle(fontWeight: FontWeight.w800, color: OrgColors.text)),
+                                    style: const TextStyle(fontWeight: FontWeight.w600, color: OrgColors.text)),
                                 const SizedBox(height: 2),
                                 Text(
                                   [
@@ -267,7 +268,7 @@ class _ReportsScreenState extends State<MeetingReportsScreen> {
                           Expanded(
                             child: Text(
                               '${d.silent.length} ${tr('committees below gave no report in this period')}',
-                              style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w800, fontSize: 13),
+                              style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w600, fontSize: 13),
                             ),
                           ),
                         ],
@@ -313,7 +314,7 @@ class _Tile extends StatelessWidget {
       child: Column(
         children: [
           FittedBox(
-            child: Text(value, style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.w800)),
+            child: Text(value, style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.w700)),
           ),
           const SizedBox(height: 2),
           Text(label,

@@ -76,7 +76,7 @@ class _MediaAccountsScreenState extends State<MediaAccountsScreen> {
       appBar: AppBar(
         backgroundColor: Pal.page,
         surfaceTintColor: Colors.transparent,
-        title: Text('Official accounts', style: Pal.serif(size: 20, weight: FontWeight.w700)),
+        title: Text('Official accounts', style: Pal.serif(size: 21, weight: FontWeight.w600)),
       ),
       floatingActionButton: _store.accountUnits.isEmpty
           ? null
@@ -102,7 +102,7 @@ class _MediaAccountsScreenState extends State<MediaAccountsScreen> {
                 children: [
                   PaperCard(padding: const EdgeInsets.all(14), child: Text(fakeText(14))),
                   const SizedBox(height: 20),
-                  Text(fakeText(3), style: Pal.serif(size: 16, weight: FontWeight.w700)),
+                  Text(fakeText(3), style: Pal.serif(size: 16, weight: FontWeight.w600)),
                   const SizedBox(height: 8),
                   PaperCard(
                     padding: const EdgeInsets.symmetric(vertical: 4),
@@ -145,7 +145,7 @@ class _MediaAccountsScreenState extends State<MediaAccountsScreen> {
               for (final unit in order) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(2, 6, 0, 8),
-                  child: Text(_unitName(unit), style: Pal.serif(size: 16, weight: FontWeight.w700)),
+                  child: Text(_unitName(unit), style: Pal.serif(size: 16, weight: FontWeight.w600)),
                 ),
                 PaperCard(
                   padding: const EdgeInsets.symmetric(vertical: 4),
@@ -204,7 +204,7 @@ class _AccountRow extends StatelessWidget {
         decoration: BoxDecoration(color: color.withValues(alpha: 0.12), shape: BoxShape.circle),
         child: Icon(icon, color: color, size: 21),
       ),
-      title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800)),
+      title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: account.label.isEmpty ? null : m.Text(account.label),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         if (onRemove != null)

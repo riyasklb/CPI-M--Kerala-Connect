@@ -5,6 +5,7 @@ import '../data/org_models.dart';
 import '../data/org_repository.dart';
 import '../org_ui.dart';
 import '../../l10n/l10n.dart';
+import '../../home/party_style.dart' show Pal;
 
 /// Opens the branch chooser; returns the chosen branch id (null if closed).
 Future<String?> showBranchPicker(BuildContext context, {String? selectedId, String? withinUnitId}) {
@@ -133,10 +134,10 @@ class _BranchPickerState extends State<BranchPicker> {
                       children: [
                         Text(
                           'Choose your branch',
-                          style: TextStyle(
+                          style: TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, 
                             color: OrgColors.text,
                             fontSize: 19,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         SizedBox(height: 2),
@@ -244,7 +245,7 @@ class _BranchPickerState extends State<BranchPicker> {
                                     style: const TextStyle(
                                       color: OrgColors.text,
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w700,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ],
@@ -361,7 +362,7 @@ class _BranchCard extends StatelessWidget {
                         style: const TextStyle(
                           color: OrgColors.text,
                           fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       if (local.isNotEmpty) ...[
@@ -438,7 +439,7 @@ class _NoResults extends StatelessWidget {
           SizedBox(height: 10),
           Text(
             'No branch found',
-            style: TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w700),
+            style: TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600),
           ),
           SizedBox(height: 4),
           Text(

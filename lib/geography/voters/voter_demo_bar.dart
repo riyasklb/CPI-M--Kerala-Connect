@@ -38,7 +38,7 @@ class VoterDemoBar extends StatelessWidget {
           TextButton(
             onPressed: () => demo.set(!on),
             child: Text(on ? 'Show real' : 'Show demo',
-                style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w800)),
+                style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w600)),
           ),
         ],
       ),

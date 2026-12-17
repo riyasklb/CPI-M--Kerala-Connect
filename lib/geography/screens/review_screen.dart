@@ -112,7 +112,7 @@ class _ReviewTile extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text(item.title, style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800)),
+          Text(item.title, style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
           if (item.subtitle.isNotEmpty)
             Text(item.subtitle, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
           if (item.detail.isNotEmpty) GeoNote(item.detail, icon: Icons.lightbulb_outline_rounded),

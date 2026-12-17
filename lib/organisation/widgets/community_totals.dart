@@ -107,7 +107,7 @@ class _Figure extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(value, style: Pal.serif(size: 22, weight: FontWeight.w700, height: 1.1)),
+          Text(value, style: Pal.number(size: 22, height: 1.1)),
           Text(label, maxLines: 2, style: const TextStyle(color: Pal.muted, fontSize: 11.5, height: 1.25)),
         ],
       ),
@@ -138,7 +138,7 @@ class _Bar extends StatelessWidget {
                 child: Text(name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: muted ? Pal.muted : Pal.ink, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                    style: TextStyle(color: muted ? Pal.muted : Pal.ink, fontSize: 13, fontWeight: FontWeight.w600)),
               ),
               Text('$count · $pct%', style: const TextStyle(color: Pal.inkSoft, fontSize: 12.5)),
             ],

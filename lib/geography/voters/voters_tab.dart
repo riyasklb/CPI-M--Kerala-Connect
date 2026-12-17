@@ -160,7 +160,7 @@ class _VotersTabState extends State<VotersTab> {
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.location_city_rounded, color: OrgColors.brandRed),
-                    title: Text(a.$2, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    title: Text(a.$2, style: const TextStyle(fontWeight: FontWeight.w600)),
                     subtitle: Text(a.$3),
                     onTap: () => Navigator.of(context).pop(a),
                   ),
@@ -233,7 +233,6 @@ class _VotersTabState extends State<VotersTab> {
         if (booths.isNotEmpty)
           ModuleTile(
             icon: Icons.history_rounded,
-            color: Pal.voters,
             title: 'Latest visits',
             subtitle: 'Who noted what, and when',
             onTap: () => _push(const LatestVisitsScreen()),
@@ -241,7 +240,6 @@ class _VotersTabState extends State<VotersTab> {
         if (booths.isNotEmpty && _today == null && GeoRepository.instance.seesFamilyEvents)
           ModuleTile(
             icon: Icons.cake_rounded,
-            color: Pal.gold,
             title: 'Family events',
             subtitle: 'Birthdays, weddings and deaths',
             onTap: () => _push(const LifeEventsScreen()),
@@ -249,7 +247,6 @@ class _VotersTabState extends State<VotersTab> {
         if (_access.secretary)
           ModuleTile(
             icon: Icons.manage_accounts_rounded,
-            color: Pal.red,
             title: 'Voter admins',
             subtitle: 'Who looks after which branch',
             onTap: () => AccessService.open(context, job: AccessJob.voter),
@@ -258,7 +255,6 @@ class _VotersTabState extends State<VotersTab> {
         if (_canLink && !GeoRepository.instance.isElectoralAdmin)
           ModuleTile(
             icon: Icons.link_rounded,
-            color: Pal.study,
             title: 'Link houses',
             subtitle: 'Which house is in which branch',
             onTap: _link,
@@ -266,7 +262,6 @@ class _VotersTabState extends State<VotersTab> {
         if (!_branchOnly)
           ModuleTile(
             icon: Icons.upload_file_rounded,
-            color: Pal.red,
             title: 'Add voters',
             subtitle: 'Upload roll PDFs',
             onTap: () => _push(const RollUploadScreen()),
@@ -455,7 +450,7 @@ class _AreaCard extends StatelessWidget {
                     style: TextStyle(
                       color: left == 0 ? OrgColors.success : Pal.red,
                       fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 CheckPills(parts: {for (final b in area.booths) b.partId}),

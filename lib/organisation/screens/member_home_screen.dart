@@ -81,7 +81,6 @@ class MemberHomeScreen extends StatelessWidget {
                       if (AppFeatures.meetings)
                         ModuleTile(
                           icon: Icons.event_note_rounded,
-                          color: Pal.voters,
                           title: 'Meetings',
                           subtitle: next == null
                               ? 'Branch meetings and general body'
@@ -91,7 +90,6 @@ class MemberHomeScreen extends StatelessWidget {
                       if (AppFeatures.tasks)
                         ModuleTile(
                           icon: Icons.assignment_turned_in_rounded,
-                          color: Pal.gold,
                           title: 'My tasks',
                           subtitle: myTasks.where((a) => !a.isDone).isEmpty
                               ? 'Nothing given to you'
@@ -102,7 +100,6 @@ class MemberHomeScreen extends StatelessWidget {
                       if (session.receivesCirculars)
                         ModuleTile(
                           icon: Icons.mail_rounded,
-                          color: Pal.red,
                           title: 'Circulars',
                           subtitle: circulars == 0 ? 'From the State Committee' : '$circulars ${tr('to act on')}',
                           count: circulars,
@@ -111,7 +108,6 @@ class MemberHomeScreen extends StatelessWidget {
                       if (AppFeatures.chat)
                         ModuleTile(
                           icon: Icons.forum_rounded,
-                          color: Pal.media,
                           title: 'Chats',
                           subtitle: 'Your branch group',
                           count: ChatService.instance.totalUnread,
@@ -138,7 +134,7 @@ class MemberHomeScreen extends StatelessWidget {
                                       style: const TextStyle(
                                         color: OrgColors.text,
                                         fontSize: 15,
-                                        fontWeight: FontWeight.w700,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                     Text(
@@ -204,7 +200,7 @@ class MemberHomeScreen extends StatelessWidget {
                           style: TextStyle(
                             color: OrgColors.muted,
                             fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                             letterSpacing: 0.8,
                           ),
                         ),
@@ -433,10 +429,10 @@ class _MembershipCard extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             member.name,
-            style: const TextStyle(
+            style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, 
               color: Colors.white,
               fontSize: 20,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 2),
@@ -605,7 +601,7 @@ class _Shortcut extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(title,
-                  style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w700)),
+                  style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
               const SizedBox(height: 2),
               Text(subtitle, style: const TextStyle(color: OrgColors.muted, fontSize: 12, height: 1.3)),
             ],

@@ -245,7 +245,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                 chat.title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700),
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                               ),
                               Text(
                                 _subtitle(chat),
@@ -301,7 +301,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 ? 'No messages yet. Say hello to the committee.'
                 : 'No messages yet. Say hello.',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Color(0xFF6B5B2E), fontSize: 13.5),
+            style: const TextStyle(color: Color(0xFF6B5B2E), fontSize: 13),
           ),
         ),
       );
@@ -578,7 +578,7 @@ class _BubbleState extends State<_Bubble> {
                 style: TextStyle(
                   color: _nameColor(chat.nameOf(m.senderId)),
                   fontSize: 13,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -707,7 +707,7 @@ class _ReplyQuote extends StatelessWidget {
                 if (m != null)
                   Text(
                     name,
-                    style: TextStyle(color: color, fontSize: 12.5, fontWeight: FontWeight.w700),
+                    style: TextStyle(color: color, fontSize: 12.5, fontWeight: FontWeight.w600),
                   ),
                 Text.rich(
                   TextSpan(text: text),

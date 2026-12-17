@@ -372,7 +372,7 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text('How it works',
-                  style: TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800)),
+                  style: TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
               const SizedBox(height: 10),
               const _Step(
                 n: 1,
@@ -432,7 +432,7 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
                         children: [
                           Text(
                             p.booth == null ? p.file.name : 'Constituency ${p.booth!.ac} · Booth ${p.booth!.part}',
-                            style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700),
+                            style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600),
                           ),
                           Text(
                             p.problem ?? (p.state == 'uploading' ? 'Uploading…' : 'Ready to upload'),
@@ -493,7 +493,7 @@ class _RollUploadScreenState extends State<RollUploadScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text('${_unloaded(jobs).length} rolls were not loaded',
-                    style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800)),
+                    style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
                 Text('Booths ${_unloaded(jobs).map((j) => j.part).join(', ')}',
                     style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, height: 1.35)),
@@ -561,7 +561,7 @@ class _JobCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Constituency ${j.ac} · Booth ${j.part}',
-                    style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                    style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Column(
@@ -605,7 +605,7 @@ class _JobCard extends StatelessWidget {
                           Icon(Icons.refresh_rounded, size: 16, color: OrgColors.brandRed),
                           SizedBox(width: 4),
                           Text('Try again',
-                              style: TextStyle(color: OrgColors.brandRed, fontSize: 13, fontWeight: FontWeight.w700)),
+                              style: TextStyle(color: OrgColors.brandRed, fontSize: 13, fontWeight: FontWeight.w600)),
                         ],
                       ),
                     ),
@@ -614,7 +614,7 @@ class _JobCard extends StatelessWidget {
                   const Padding(
                     padding: EdgeInsets.only(top: 6),
                     child: Text('Open voter list →',
-                        style: TextStyle(color: OrgColors.brandRed, fontSize: 13, fontWeight: FontWeight.w700)),
+                        style: TextStyle(color: OrgColors.brandRed, fontSize: 13, fontWeight: FontWeight.w600)),
                   ),
               ],
             ),
@@ -645,14 +645,14 @@ class _Step extends StatelessWidget {
           CircleAvatar(
             radius: 12,
             backgroundColor: OrgColors.brandRed,
-            child: Text('$n', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+            child: Text('$n', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                Text(title, style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
                 Text(body, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, height: 1.4)),
               ],

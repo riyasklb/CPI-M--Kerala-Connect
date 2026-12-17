@@ -77,8 +77,8 @@ class _MediaFeedScreenState extends State<MediaFeedScreen> {
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text("Today's posts", style: Pal.serif(size: 20, weight: FontWeight.w700)),
-                m.Text(_counts(_store), style: const TextStyle(color: Pal.muted, fontSize: 12)),
+                Text("Today's posts", style: Pal.serif(size: 19, weight: FontWeight.w600)),
+                m.Text(_counts(_store), style: const TextStyle(fontFamily: Pal.sansFont, fontFamilyFallback: Pal.sansFallback, color: Pal.muted, fontSize: 12, fontWeight: FontWeight.w400)),
               ],
             ),
           ),
@@ -133,7 +133,7 @@ class _MediaFeedScreenState extends State<MediaFeedScreen> {
                       child: Row(children: [
                         const Icon(Icons.check_circle_rounded, color: whatsappGreen, size: 18),
                         const SizedBox(width: 6),
-                        Text('Shared', style: Pal.serif(size: 17, weight: FontWeight.w700)),
+                        Text('Shared', style: Pal.serif(size: 17, weight: FontWeight.w600)),
                       ]),
                     ),
                     for (final p in done)
@@ -207,7 +207,15 @@ class _TodayPostsSectionState extends State<TodayPostsSection> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text("Today's posts", style: Pal.serif(size: 21, weight: FontWeight.w700)),
+                      Row(children: [
+                        Container(
+                          width: 3.5,
+                          height: 20,
+                          decoration: BoxDecoration(color: Pal.red, borderRadius: BorderRadius.circular(2)),
+                        ),
+                        const SizedBox(width: 12),
+                        Flexible(child: Text("Today's posts", style: Pal.serif(size: 20.5))),
+                      ]),
                       const SizedBox(height: 2),
                       m.Text(_counts(_store), style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
                     ],
@@ -241,7 +249,7 @@ class _TodayPostsSectionState extends State<TodayPostsSection> {
                   Expanded(
                     child: Text(
                       _store.live.isEmpty ? 'Posts from your committees will appear here.' : 'All shared. Well done, comrade.',
-                      style: const TextStyle(color: Pal.inkSoft, fontSize: 13.5, height: 1.4),
+                      style: const TextStyle(color: Pal.inkSoft, fontSize: 13, height: 1.4),
                     ),
                   ),
                 ]),
@@ -257,7 +265,7 @@ class _TodayPostsSectionState extends State<TodayPostsSection> {
                   more > 0
                       ? tr('See all posts ({#0})').replaceFirst('{#0}', '${_store.live.length}')
                       : tr('See all posts'),
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
             ),
           ],
         );
@@ -299,7 +307,7 @@ class MediaPostCard extends StatelessWidget {
                       Text(post.unitName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 13.5)),
+                          style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 13)),
                       m.Text(
                         [
                           if (post.allKerala && post.unitLevel != 'state') tr('Shared to all Kerala') else tr(levelLabel(post.unitLevel)),
@@ -341,7 +349,7 @@ class MediaPostCard extends StatelessWidget {
                         foregroundColor: Colors.white,
                         minimumSize: const Size.fromHeight(50),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        textStyle: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+                        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                       ),
                       icon: const Icon(Icons.chat_rounded, size: 20),
                       label: const Text('Share on WhatsApp'),
@@ -388,7 +396,7 @@ class _SharedTick extends StatelessWidget {
       child: const Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(Icons.check_rounded, size: 15, color: whatsappGreen),
         SizedBox(width: 3),
-        Text('Shared', style: TextStyle(color: whatsappGreen, fontWeight: FontWeight.w800, fontSize: 11.5)),
+        Text('Shared', style: TextStyle(color: whatsappGreen, fontWeight: FontWeight.w600, fontSize: 11.5)),
       ]),
     );
   }
@@ -426,7 +434,7 @@ class _CaptionState extends State<_Caption> {
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Text(_open ? 'Show less' : 'Read more',
-                  style: const TextStyle(color: Pal.red, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                  style: const TextStyle(color: Pal.red, fontWeight: FontWeight.w600, fontSize: 12.5)),
             ),
         ],
       ),
@@ -700,7 +708,7 @@ class _SheetOption extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: Pal.ink)),
+                      Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: Pal.ink)),
                       m.Text(tr(subtitle), style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
                     ],
                   ),
@@ -780,7 +788,7 @@ class _PendingPostCardState extends State<PendingPostCard> {
                       ? tr('Goes live in {0}').replaceFirst('{0}', clock)
                       : tr('Scheduled for {0}')
                           .replaceFirst('{0}', '${relativeDay(widget.post.publishAt)} ${formatTime(widget.post.publishAt)}'),
-                  style: const TextStyle(fontWeight: FontWeight.w800, color: Pal.ink),
+                  style: const TextStyle(fontWeight: FontWeight.w600, color: Pal.ink),
                 ),
                 m.Text(
                   widget.post.caption.trim().isEmpty ? tr(levelLabel(widget.post.unitLevel)) : widget.post.caption.trim(),
@@ -794,7 +802,7 @@ class _PendingPostCardState extends State<PendingPostCard> {
           TextButton(
             onPressed: _busy ? null : _undo,
             style: TextButton.styleFrom(foregroundColor: Pal.red),
-            child: Text(soon ? 'Undo' : 'Cancel', style: const TextStyle(fontWeight: FontWeight.w800)),
+            child: Text(soon ? 'Undo' : 'Cancel', style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -818,7 +826,7 @@ class MediaEmpty extends StatelessWidget {
         children: [
           Icon(icon, size: 44, color: Pal.muted),
           const SizedBox(height: 12),
-          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, fontSize: 16, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
           Text(text, textAlign: TextAlign.center, style: const TextStyle(color: Pal.muted)),
           if (action != null) ...[const SizedBox(height: 16), action!],

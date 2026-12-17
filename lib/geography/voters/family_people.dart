@@ -199,7 +199,7 @@ class FamilyPersonTile extends StatelessWidget {
                         style: TextStyle(
                           color: gone ? OrgColors.muted : OrgColors.text,
                           fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           decoration: gone ? TextDecoration.lineThrough : null,
                         )),
                     if (relation != null)
@@ -237,7 +237,7 @@ class FamilyPersonTile extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  m.Text('${age ?? '–'}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                  m.Text('${age ?? '–'}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                   if (onTap != null) ...[
                     const SizedBox(height: 6),
                     const Icon(Icons.edit_outlined, size: 18, color: OrgColors.muted),
@@ -258,10 +258,10 @@ class FamilyPersonTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text('Is this the same person on the roll?',
-                      style: TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w800)),
+                      style: TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 4),
                   m.Text('${match.serial} · ${match.name} · ${match.age ?? '–'}',
-                      style: const TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                      style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600)),
                   if (match.relationName != null || match.house != null)
                     m.Text([match.relationName, match.house].whereType<String>().join(' · '),
                         style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
@@ -469,7 +469,7 @@ class _FamilyPersonScreenState extends State<FamilyPersonScreen> {
         children: [
           if (widget.house != null)
             m.Text(widget.house!.label,
-                style: const TextStyle(color: OrgColors.muted, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                style: const TextStyle(color: OrgColors.muted, fontSize: 13, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           TextField(
             controller: _name,
@@ -636,7 +636,7 @@ class _FamilyPersonScreenState extends State<FamilyPersonScreen> {
               controlAffinity: ListTileControlAffinity.leading,
               title: Text(
                 child ? 'A parent agreed that we note this' : 'The family agreed that we note this',
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
               ),
             ),
           const GeoNote(

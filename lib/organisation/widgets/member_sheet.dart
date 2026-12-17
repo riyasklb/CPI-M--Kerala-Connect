@@ -158,7 +158,7 @@ class _MemberSheet extends StatelessWidget {
                   fontFamilyFallback: ['NotoSerifMalayalam', 'NotoSansMalayalam'],
                   color: OrgColors.text,
                   fontSize: 23,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 2),
@@ -270,7 +270,7 @@ class _MemberSheet extends StatelessWidget {
                                   style: const TextStyle(
                                     color: OrgColors.text,
                                     fontSize: 14,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                                 Text(
@@ -395,7 +395,7 @@ class _ContactButton extends StatelessWidget {
                 style: TextStyle(
                   color: primary ? Colors.white : color,
                   fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
@@ -481,7 +481,7 @@ class _Detail extends StatelessWidget {
               child: Text(
                 value,
                 textAlign: TextAlign.end,
-                style: const TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w600),
+                style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600),
               ),
             ),
           ],
@@ -531,7 +531,7 @@ class _ManageRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                  Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                   if (detail.isNotEmpty)
                     Text(detail, style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
                 ],
@@ -578,7 +578,7 @@ class _UnattachedCard extends StatelessWidget {
               SizedBox(width: 8),
               Expanded(
                 child: Text('Not in a branch or committee yet',
-                    style: TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w800)),
+                    style: TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
               ),
             ],
           ),
@@ -656,7 +656,7 @@ class _CommitteePickSheetState extends State<_CommitteePickSheet> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: LevelBadge(level: u.level),
-            title: Text(u.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+            title: Text(u.name, style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Text(u.place),
             onTap: () => Navigator.of(context).pop(u),
           ),

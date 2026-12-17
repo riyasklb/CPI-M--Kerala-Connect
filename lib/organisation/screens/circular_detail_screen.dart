@@ -88,8 +88,8 @@ class _CircularDetailScreenState extends State<CircularDetailScreen> with Single
                   splashBorderRadius: BorderRadius.circular(20),
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
                   dividerColor: Colors.transparent,
-                  labelStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
-                  unselectedLabelStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                  labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  unselectedLabelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                   tabs: [for (final t in tabNames) Tab(text: tr(t), height: 38)],
                 ),
                 Expanded(
@@ -169,7 +169,7 @@ class _Header extends StatelessWidget {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                         ),
                         icon: const Icon(Icons.edit_rounded, size: 17),
-                        label: const Text('Edit', style: TextStyle(fontWeight: FontWeight.w700)),
+                        label: const Text('Edit', style: TextStyle(fontWeight: FontWeight.w600)),
                       ),
                   ],
                 ),
@@ -192,7 +192,7 @@ class _Header extends StatelessWidget {
                               style: const TextStyle(
                                 color: Colors.white70,
                                 fontSize: 12,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 letterSpacing: 0.4,
                               ),
                             ),
@@ -201,7 +201,7 @@ class _Header extends StatelessWidget {
                       const SizedBox(height: 10),
                       Text(
                         c.title,
-                        style: Lux.serif(size: 23, color: Colors.white, weight: FontWeight.w700, height: 1.25),
+                        style: Lux.serif(size: 23, color: Colors.white, weight: FontWeight.w600, height: 1.25),
                       ),
                       const SizedBox(height: 10),
                       Wrap(
@@ -254,7 +254,7 @@ class _DuePill extends StatelessWidget {
             style: TextStyle(
               color: soon ? const Color(0xFF5A1B05) : Colors.white,
               fontSize: 12.5,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -302,7 +302,7 @@ class _ShareBar extends StatelessWidget {
                               children: [
                                 const SheetHandle(),
                                 const SizedBox(height: 10),
-                                Text('Attachments', style: Lux.serif(size: 18, weight: FontWeight.w700)),
+                                Text('Attachments', style: Lux.serif(size: 18, weight: FontWeight.w600)),
                                 const SizedBox(height: 10),
                                 for (final a in circular.attachments)
                                   AttachmentTile(attachment: a, onTap: () => openCircularAttachment(sheet, a)),
@@ -466,7 +466,7 @@ class _LetterTab extends StatelessWidget {
                               children: [
                                 Text(
                                   'Updated${c.updatedAt == null ? '' : ' on ${formatDayMonth(c.updatedAt!)}'} · version ${c.version}',
-                                  style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w700),
+                                  style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600),
                                 ),
                                 if (note != null && note.isNotEmpty)
                                   Text(note, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
@@ -475,7 +475,7 @@ class _LetterTab extends StatelessWidget {
                           ),
                           const Text(
                             'History',
-                            style: TextStyle(color: circularGold, fontSize: 12.5, fontWeight: FontWeight.w700),
+                            style: TextStyle(color: circularGold, fontSize: 12.5, fontWeight: FontWeight.w600),
                           ),
                         ],
                       ),
@@ -522,11 +522,11 @@ class _LetterTab extends StatelessWidget {
                         children: [
                           const Text(
                             'Communist Party of India (Marxist)',
-                            style: TextStyle(color: OrgColors.brandRed, fontSize: 14.5, fontWeight: FontWeight.w800),
+                            style: TextStyle(color: OrgColors.brandRed, fontSize: 14, fontWeight: FontWeight.w600),
                           ),
                           Text(
                             isState ? 'Kerala State Committee' : from.name,
-                            style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w700),
+                            style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600),
                           ),
                           if (from.office.address.isNotEmpty || isState)
                             Text(
@@ -549,7 +549,7 @@ class _LetterTab extends StatelessWidget {
                         if (c.refNo.isNotEmpty)
                           Text(
                             'No. ${c.refNo}',
-                            style: const TextStyle(color: OrgColors.text, fontSize: 12.5, fontWeight: FontWeight.w700),
+                            style: const TextStyle(color: OrgColors.text, fontSize: 12.5, fontWeight: FontWeight.w600),
                           ),
                         const Spacer(),
                         Text(formatDate(c.issuedAt), style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
@@ -564,27 +564,27 @@ class _LetterTab extends StatelessWidget {
                     Text.rich(
                       TextSpan(
                         children: [
-                          const TextSpan(text: 'Sub: ', style: TextStyle(fontWeight: FontWeight.w800)),
+                          const TextSpan(text: 'Sub: ', style: TextStyle(fontWeight: FontWeight.w600)),
                           TextSpan(
                             text: c.title,
-                            style: const TextStyle(fontWeight: FontWeight.w800, decoration: TextDecoration.underline),
+                            style: const TextStyle(fontWeight: FontWeight.w600, decoration: TextDecoration.underline),
                           ),
                         ],
                       ),
-                      style: const TextStyle(color: OrgColors.text, fontSize: 14.5, height: 1.4),
+                      style: const TextStyle(color: OrgColors.text, fontSize: 14, height: 1.4),
                     ),
                     const SizedBox(height: 14),
-                    const Text('Comrades,', style: TextStyle(color: OrgColors.text, fontSize: 14.5)),
+                    const Text('Comrades,', style: TextStyle(color: OrgColors.text, fontSize: 14)),
                     const SizedBox(height: 8),
                     SelectableText(
                       c.body,
-                      style: const TextStyle(color: OrgColors.text, fontSize: 14.5, height: 1.65),
+                      style: const TextStyle(color: OrgColors.text, fontSize: 14, height: 1.65),
                     ),
                     if (c.attachments.isNotEmpty) ...[
                       const SizedBox(height: 16),
                       Text(
                         c.attachments.length == 1 ? 'Attachment' : 'Attachments (${c.attachments.length})',
-                        style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w800),
+                        style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 8),
                       for (final a in c.attachments)
@@ -620,7 +620,7 @@ class _LetterTab extends StatelessWidget {
                     const Text('With comradely greetings,', style: TextStyle(color: OrgColors.muted, fontSize: 13)),
                     const SizedBox(height: 6),
                     if (signer != null) ...[
-                      Text(signer.name, style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800)),
+                      Text(signer.name, style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
                       Text(
                         signerSeat == null
                             ? from.name
@@ -630,7 +630,7 @@ class _LetterTab extends StatelessWidget {
                     ] else ...[
                       Text(
                         isState ? 'State Secretary' : 'Secretary',
-                        style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w800),
+                        style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600),
                       ),
                       Text(
                         isState ? 'Kerala State Committee' : from.name,
@@ -782,7 +782,7 @@ class _TimelineRowState extends State<_TimelineRow> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.3)),
+                  Text(title, style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600, height: 1.3)),
                   const SizedBox(height: 2),
                   Text(
                     [
@@ -801,7 +801,7 @@ class _TimelineRowState extends State<_TimelineRow> {
                         children: [
                           Text(
                             _open ? 'Hide version ${widget.replaced!.version}' : 'Show version ${widget.replaced!.version}',
-                            style: const TextStyle(color: circularGold, fontSize: 12.5, fontWeight: FontWeight.w700),
+                            style: const TextStyle(color: circularGold, fontSize: 12.5, fontWeight: FontWeight.w600),
                           ),
                           Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: circularGold, size: 18),
                         ],
@@ -827,7 +827,7 @@ class _TimelineRowState extends State<_TimelineRow> {
                                 children: [
                                   Text(
                                     widget.replaced!.title,
-                                    style: const TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w800),
+                                    style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(

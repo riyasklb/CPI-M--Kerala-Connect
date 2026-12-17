@@ -11,6 +11,7 @@ import '../geo_ui.dart';
 import '../voters/roll_upload_screen.dart';
 import 'booths_screen.dart';
 import 'wards_screen.dart';
+import '../../home/party_style.dart' show Pal;
 
 /// Booths & wards home: the person's areas, what waits for their check,
 /// and where to get official roll PDFs.
@@ -203,7 +204,7 @@ class _LocalBodyCard extends StatelessWidget {
                   children: [
                     Text(
                       localBody.name,
-                      style: const TextStyle(color: OrgColors.text, fontSize: 17, fontWeight: FontWeight.w800),
+                      style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, color: OrgColors.text, fontSize: 17, fontWeight: FontWeight.w600),
                     ),
                     Text(
                       [repo.localBodyDetail(localBody), if (acs.isNotEmpty) '$acs constituency'].join(' · '),
@@ -250,7 +251,7 @@ class _ConstituencyCard extends StatelessWidget {
               children: [
                 Text(
                   ac.label,
-                  style: const TextStyle(color: OrgColors.text, fontSize: 17, fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, color: OrgColors.text, fontSize: 17, fontWeight: FontWeight.w600),
                 ),
                 Text(
                   [
@@ -281,7 +282,7 @@ class _Count extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(value, style: const TextStyle(color: OrgColors.text, fontSize: 20, fontWeight: FontWeight.w800)),
+          Text(value, style: const TextStyle(color: OrgColors.text, fontSize: 20, fontWeight: FontWeight.w700)),
           Text(label, style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
         ],
       ),
@@ -308,7 +309,7 @@ class _UploadCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Upload roll PDFs',
-                    style: TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800)),
+                    style: TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
                 Text('Many booths at once: booth details and voters load automatically',
                     style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
               ],
@@ -338,7 +339,7 @@ class _RollPortalCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Get official roll PDFs',
-                  style: TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800),
+                  style: TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600),
                 ),
               ),
               Icon(Icons.open_in_new_rounded, color: OrgColors.muted, size: 18),

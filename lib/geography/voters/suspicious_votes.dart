@@ -345,7 +345,7 @@ class _ReportVoteScreenState extends State<ReportVoteScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                m.Text(v.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                m.Text(v.name, style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, fontSize: 17, fontWeight: FontWeight.w600)),
                 m.Text(
                   [tr('Booth ${v.partNumber} · Serial ${v.serial}'), if (v.house != null) v.house!].join(' · '),
                   style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
@@ -374,7 +374,7 @@ class _ReportVoteScreenState extends State<ReportVoteScreen> {
               activeTrackColor: OrgColors.brandRed,
               contentPadding: const EdgeInsets.only(top: 8),
               title: Text('Everyone on the roll in this house (${_house.length})',
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
             ),
           const SmallHeading('What did you see or hear?'),
           TextField(
@@ -533,9 +533,9 @@ class _SuspiciousVotesScreenState extends State<SuspiciousVotesScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          m.Text(f.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                          m.Text(f.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                           Text(f.reason.label,
-                              style: TextStyle(color: f.stage.color, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                              style: TextStyle(color: f.stage.color, fontSize: 12.5, fontWeight: FontWeight.w600)),
                           m.Text(
                             [
                               tr('Booth ${f.partNumber} · Serial ${f.serial}'),
@@ -587,7 +587,7 @@ class _FlagScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               m.Text('${f.name}${f.age == null ? '' : ' · ${f.age}'}',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, fontSize: 18, fontWeight: FontWeight.w600)),
               if (f.relationName != null || f.house != null)
                 m.Text([f.relationName, f.house].whereType<String>().join(' · '),
                     style: const TextStyle(color: OrgColors.muted, fontSize: 13)),
@@ -616,10 +616,10 @@ class _FlagScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(s.stage == FlagStage.suspected ? 'Reported' : s.stage.label,
-                      style: TextStyle(color: s.stage.color, fontSize: 13.5, fontWeight: FontWeight.w800)),
+                      style: TextStyle(color: s.stage.color, fontSize: 13, fontWeight: FontWeight.w600)),
                   if (s.note.isNotEmpty) ...[
                     const SizedBox(height: 4),
-                    m.Text(tr(s.note), style: const TextStyle(fontSize: 13.5, height: 1.4)),
+                    m.Text(tr(s.note), style: const TextStyle(fontSize: 13, height: 1.4)),
                   ],
                   if (s.photo != null) ...[const SizedBox(height: 8), _Photo(s.photo!)],
                   const SizedBox(height: 4),
@@ -714,7 +714,7 @@ class _FlagStepScreenState extends State<_FlagStepScreen> {
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            m.Text(widget.flag.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            m.Text(widget.flag.name, style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, fontSize: 17, fontWeight: FontWeight.w600)),
             Text(widget.flag.reason.label, style: const TextStyle(color: OrgColors.muted, fontSize: 13)),
             SmallHeading(_needsNote ? 'What did you find?' : 'Note (optional)'),
             TextField(

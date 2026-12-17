@@ -109,7 +109,7 @@ class _BirthdaysCardState extends State<BirthdaysCard> {
                     MaterialPageRoute<void>(builder: (_) => const BirthdaysScreen()),
                   ),
                   child: const Text('See all',
-                      style: TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w700, fontSize: 13)),
+                      style: TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w600, fontSize: 13)),
                 ),
               ),
               const SizedBox(height: 10),
@@ -168,7 +168,7 @@ class _BirthdayRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 m.Text(b.isMe ? '${b.name} (${tr('You')})' : b.name,
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                 m.Text(
                   [
                     _when(b),
@@ -219,7 +219,7 @@ class _BirthdaysScreenState extends State<BirthdaysScreen> {
       appBar: AppBar(
         backgroundColor: OrgColors.background,
         surfaceTintColor: Colors.transparent,
-        title: const Text('Birthdays', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text('Birthdays', style: TextStyle(fontWeight: FontWeight.w600)),
       ),
       body: ListenableBuilder(
         listenable: Birthdays.instance,
@@ -355,7 +355,7 @@ class _MyBirthdayRowState extends State<MyBirthdayRow> {
             const Icon(Icons.cake_outlined, color: OrgColors.brandRed, size: 22),
             const SizedBox(width: 16),
             const Expanded(
-              child: Text('Birthday', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
+              child: Text('Birthday', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
             ),
             m.Text(
               d == null ? tr(_loaded ? 'Add' : '…') : formatDate(d),

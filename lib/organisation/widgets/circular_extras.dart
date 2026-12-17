@@ -13,6 +13,7 @@ import '../utils/org_format.dart';
 import 'circular_card.dart';
 import 'top_toast.dart';
 import '../../l10n/l10n.dart';
+import '../../home/party_style.dart' show Pal;
 
 // Attachments and sharing, shared by the circular screens.
 
@@ -90,7 +91,7 @@ class AttachmentTile extends StatelessWidget {
                         a.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w700),
+                        style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600),
                       ),
                       Text(
                         uploading
@@ -194,7 +195,7 @@ Future<void> shareCircular(BuildContext context, Circular c) async {
             padding: EdgeInsets.fromLTRB(20, 12, 20, 2),
             child: Text(
               'Share this circular',
-              style: TextStyle(color: OrgColors.text, fontSize: 18, fontWeight: FontWeight.w800),
+              style: TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, color: OrgColors.text, fontSize: 18, fontWeight: FontWeight.w600),
             ),
           ),
           const Padding(
@@ -206,7 +207,7 @@ Future<void> shareCircular(BuildContext context, Circular c) async {
           ),
           ListTile(
             leading: const _ShareIcon(icon: Icons.chat_rounded, color: Color(0xFF1FA855)),
-            title: const Text('WhatsApp', style: TextStyle(fontWeight: FontWeight.w700)),
+            title: const Text('WhatsApp', style: TextStyle(fontWeight: FontWeight.w600)),
             subtitle: const Text('Choose a chat or group'),
             onTap: () async {
               Navigator.of(sheet).pop();
@@ -219,7 +220,7 @@ Future<void> shareCircular(BuildContext context, Circular c) async {
           ),
           ListTile(
             leading: const _ShareIcon(icon: Icons.ios_share_rounded, color: Color(0xFF2563A8)),
-            title: const Text('Other apps', style: TextStyle(fontWeight: FontWeight.w700)),
+            title: const Text('Other apps', style: TextStyle(fontWeight: FontWeight.w600)),
             subtitle: const Text('Messages, email, Telegram…'),
             onTap: () async {
               Navigator.of(sheet).pop();
@@ -230,7 +231,7 @@ Future<void> shareCircular(BuildContext context, Circular c) async {
           ),
           ListTile(
             leading: const _ShareIcon(icon: Icons.copy_rounded, color: OrgColors.brandRed),
-            title: const Text('Copy text', style: TextStyle(fontWeight: FontWeight.w700)),
+            title: const Text('Copy text', style: TextStyle(fontWeight: FontWeight.w600)),
             onTap: () async {
               Navigator.of(sheet).pop();
               await Clipboard.setData(ClipboardData(text: text));

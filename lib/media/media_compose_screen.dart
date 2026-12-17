@@ -119,7 +119,7 @@ class _MediaComposeScreenState extends State<MediaComposeScreen> {
   Widget _choice(IconData icon, String label, String value) => ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 4),
         leading: Icon(icon, color: Pal.red),
-        title: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+        title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
         onTap: () => Navigator.of(context).pop(value),
       );
 
@@ -260,7 +260,7 @@ class _MediaComposeScreenState extends State<MediaComposeScreen> {
       appBar: AppBar(
         backgroundColor: Pal.page,
         surfaceTintColor: Colors.transparent,
-        title: Text('New post', style: Pal.serif(size: 20, weight: FontWeight.w700)),
+        title: Text('New post', style: Pal.serif(size: 21, weight: FontWeight.w600)),
       ),
       bottomNavigationBar: SafeArea(
         minimum: EdgeInsets.fromLTRB(16, 8, 16, bottom > 0 ? 0 : 12),
@@ -274,7 +274,7 @@ class _MediaComposeScreenState extends State<MediaComposeScreen> {
                 foregroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(54),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
               icon: _sending
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
@@ -366,7 +366,7 @@ class _AttachmentBox extends StatelessWidget {
             children: [
               Icon(Icons.add_photo_alternate_outlined, color: Pal.red, size: 36),
               SizedBox(height: 8),
-              Text('Add photo or video', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: Pal.ink)),
+              Text('Add photo or video', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: Pal.ink)),
               SizedBox(height: 2),
               Text('Poster, video or YouTube link', style: TextStyle(color: Pal.muted, fontSize: 12.5)),
             ],
@@ -419,7 +419,7 @@ class _FileRow extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: m.Text(text, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w700, color: Pal.ink)),
+              style: const TextStyle(fontWeight: FontWeight.w600, color: Pal.ink)),
         ),
       ]),
     );
@@ -453,7 +453,7 @@ class _AudienceLine extends StatelessWidget {
                     children: [
                       m.Text(
                         tr('Goes to {0} and everything below it').replaceFirst('{0}', tr(a.unitName)),
-                        style: const TextStyle(fontWeight: FontWeight.w700, color: Pal.ink, height: 1.35),
+                        style: const TextStyle(fontWeight: FontWeight.w600, color: Pal.ink, height: 1.35),
                       ),
                       const SizedBox(height: 4),
                       m.Text(
@@ -551,11 +551,11 @@ class _PostedScreenState extends State<_PostedScreen> {
                   else if (widget.scheduled)
                     const Icon(Icons.schedule_send_rounded, size: 52, color: Pal.gold)
                   else
-                    m.Text(clock, style: Pal.serif(size: 34, weight: FontWeight.w700)),
+                    m.Text(clock, style: Pal.serif(size: 34, weight: FontWeight.w600)),
                 ]),
               ),
               const SizedBox(height: 26),
-              Text(live ? 'Posted' : 'Post ready', style: Pal.serif(size: 26, weight: FontWeight.w700)),
+              Text(live ? 'Posted' : 'Post ready', style: Pal.serif(size: 26, weight: FontWeight.w600)),
               const SizedBox(height: 8),
               m.Text(
                 live
@@ -577,7 +577,7 @@ class _PostedScreenState extends State<_PostedScreen> {
                     side: const BorderSide(color: Pal.red, width: 1.4),
                     minimumSize: const Size.fromHeight(52),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                    textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                   ),
                   icon: const Icon(Icons.undo_rounded),
                   label: Text(widget.scheduled ? 'Cancel' : 'Undo'),
@@ -589,7 +589,7 @@ class _PostedScreenState extends State<_PostedScreen> {
                   backgroundColor: Pal.red,
                   minimumSize: const Size.fromHeight(52),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
                 child: const Text('Done'),
               ),

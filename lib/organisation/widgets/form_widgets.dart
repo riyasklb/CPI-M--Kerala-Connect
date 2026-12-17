@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../org_ui.dart';
 import '../../l10n/l10n.dart';
+import '../../home/party_style.dart' show Pal;
 
 // Building blocks for the longer public forms (membership, volunteering):
 // a titled card around a group of fields, a tap-to-choose field, a consent
@@ -65,7 +66,7 @@ class FormCard extends StatelessWidget {
                       style: const TextStyle(
                         color: OrgColors.text,
                         fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     if (subtitle != null)
@@ -174,8 +175,8 @@ class ChoiceField extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: chosen ? OrgColors.text : OrgColors.brandRed,
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         if (detail != null && detail!.isNotEmpty)
@@ -193,7 +194,7 @@ class ChoiceField extends StatelessWidget {
                     style: const TextStyle(
                       color: OrgColors.brandRed,
                       fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
@@ -296,7 +297,7 @@ class ConsentTile extends StatelessWidget {
                     children: [
                       Text(
                         text,
-                        style: const TextStyle(color: OrgColors.text, fontSize: 13.5, height: 1.45),
+                        style: const TextStyle(color: OrgColors.text, fontSize: 13, height: 1.45),
                       ),
                       if (hasError)
                         Padding(
@@ -383,8 +384,8 @@ class SendButton extends StatelessWidget {
                         label,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -474,7 +475,7 @@ class FormIntroBand extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800),
+                        style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 3),
                       Text(
@@ -541,7 +542,7 @@ class SelectTile extends StatelessWidget {
               style: TextStyle(
                 color: selected ? OrgColors.brandRed : OrgColors.text,
                 fontSize: 12.5,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
               ),
             ),
           )
@@ -554,7 +555,7 @@ class SelectTile extends StatelessWidget {
             style: TextStyle(
               color: selected ? OrgColors.brandRed : OrgColors.text,
               fontSize: 13,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               height: 1.2,
             ),
           ),
@@ -756,7 +757,7 @@ class FormSuccessScreen extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: OrgColors.text, fontSize: 24, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, color: OrgColors.text, fontSize: 24, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
             Text(
@@ -792,14 +793,14 @@ class FormSuccessScreen extends StatelessWidget {
                             decoration: const BoxDecoration(shape: BoxShape.circle, color: OrgColors.brandRed),
                             child: Text(
                               '${i + 1}',
-                              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
+                              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Padding(
                               padding: const EdgeInsets.only(top: 2),
-                              child: Text(s, style: const TextStyle(color: OrgColors.text, fontSize: 13.5, height: 1.4)),
+                              child: Text(s, style: const TextStyle(color: OrgColors.text, fontSize: 13, height: 1.4)),
                             ),
                           ),
                         ],

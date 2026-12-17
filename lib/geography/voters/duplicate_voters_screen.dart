@@ -218,7 +218,7 @@ class _DuplicateVotersScreenState extends State<DuplicateVotersScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text('How they are found',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
               const SizedBox(height: 8),
               const _Rule(
                 color: OrgColors.brandRed,
@@ -348,7 +348,7 @@ class _Count extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               m.Text('$value',
-                  style: TextStyle(color: color, fontSize: 20, fontWeight: FontWeight.w900, height: 1.1)),
+                  style: TextStyle(color: color, fontSize: 20, fontWeight: FontWeight.w700, height: 1.1)),
               Text(label, style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
             ],
           ),
@@ -376,7 +376,7 @@ class _KeepSheet extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     m.Text('${v.nameMl}${v.age == null ? '' : ' · ${v.age}'}',
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                     if (v.house.isNotEmpty)
                       m.Text(v.house, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
                     m.Text([tr('Booth ${v.partNumber} · Serial ${v.serial}'), if (v.epic.isNotEmpty) v.epic].join(' · '),
@@ -517,12 +517,12 @@ class _VoterRow extends StatelessWidget {
                     children: [
                       Flexible(
                         child: m.Text(v.nameMl,
-                            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                       ),
                       if (v.age != null) ...[
                         const SizedBox(width: 8),
                         m.Text('${v.age} $g',
-                            style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w700)),
+                            style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600)),
                       ],
                     ],
                   ),

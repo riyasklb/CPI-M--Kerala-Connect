@@ -51,17 +51,35 @@ class Pal {
         BoxShadow(color: const Color(0xFF7A3A2A).withValues(alpha: 0.08), blurRadius: 26, offset: const Offset(0, 11)),
       ];
 
+  /// The heading font, for a const TextStyle; elsewhere use [serif].
+  static const String serifFont = 'Fraunces';
+  static const List<String> serifFallback = ['NotoSerifMalayalam', 'NotoSansMalayalam'];
+
+  /// The plain font, for a line under a page title (titles set the serif).
+  static const String sansFont = 'Inter';
+  static const List<String> sansFallback = ['NotoSansMalayalam'];
+
+  // One set of text rules for every tab (as on Home and Study):
+  //   page title  serif 32 w600        section     serif 20.5 w600
+  //   tile        serif 18 w600        card title  serif 15-18 w600
+  //   row title   Inter 14-15 w600     line under  Inter 12.5 w400
+  //   big number  Inter 17+ w700       nothing heavier than w700
+
   /// Serif for headings, in English and Malayalam.
   static TextStyle serif({double size = 20, Color color = ink, FontWeight weight = FontWeight.w600, double? height}) =>
       TextStyle(
-        fontFamily: 'Fraunces',
-        fontFamilyFallback: const ['NotoSerifMalayalam', 'NotoSansMalayalam'],
+        fontFamily: serifFont,
+        fontFamilyFallback: serifFallback,
         fontSize: size,
         fontWeight: weight,
         color: color,
         height: height,
         letterSpacing: -0.3,
       );
+
+  /// Big numbers: always in the plain font (a date's day keeps the serif).
+  static TextStyle number({double size = 22, Color color = ink, double? height}) =>
+      TextStyle(fontSize: size, fontWeight: FontWeight.w700, color: color, height: height);
 
   /// Small spaced capitals for labels ("NEXT MEETING", "BRANCH").
   static TextStyle eyebrow({Color color = muted, double size = 10.5}) => TextStyle(
@@ -160,8 +178,8 @@ class StarTitle extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(action!, style: const TextStyle(color: Pal.red, fontWeight: FontWeight.w600, fontSize: 13)),
-                  const SizedBox(width: 5),
-                  const Icon(Icons.arrow_forward_rounded, size: 16, color: Pal.red),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.chevron_right_rounded, size: 19, color: Pal.red),
                 ],
               ),
             ),
@@ -246,10 +264,10 @@ class ChevronDot extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: onDark ? Colors.transparent : Pal.cream,
+        color: onDark ? Colors.transparent : Pal.redSoft.withValues(alpha: 0.7),
         border: onDark ? Border.all(color: Colors.white.withValues(alpha: 0.75), width: 1.2) : null,
       ),
-      child: Icon(icon, color: onDark ? Colors.white : Pal.inkSoft, size: size * 0.62),
+      child: Icon(icon, color: onDark ? Colors.white : Pal.red, size: size * 0.6),
     );
   }
 }
@@ -261,7 +279,6 @@ class ModuleTile extends StatelessWidget {
     super.key,
     this.icon,
     this.emblem = false,
-    required this.color,
     required this.title,
     required this.subtitle,
     required this.onTap,
@@ -272,7 +289,6 @@ class ModuleTile extends StatelessWidget {
 
   final IconData? icon;
   final bool emblem;
-  final Color color;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
@@ -307,7 +323,7 @@ class ModuleTile extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ModuleBadge(icon: icon, emblem: emblem, color: color, size: 42),
+                    ModuleBadge(icon: icon, emblem: emblem, color: Pal.red, size: 42),
                     const Spacer(),
                     if (count > 0)
                       Container(
@@ -324,7 +340,15 @@ class ModuleTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 // Malayalam names are longer: a second line instead of a cut.
-                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 19, height: 1.2)),
+                // One long word gets a little smaller instead of breaking.
+                if (tr(title).contains(' '))
+                  Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 18, height: 1.2))
+                else
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(title, maxLines: 1, style: Pal.serif(size: 18, height: 1.2)),
+                  ),
                 const SizedBox(height: 2),
                 Padding(
                   padding: EdgeInsets.only(right: sketch == null ? 0 : 20),
@@ -378,8 +402,8 @@ class TileGrid extends StatelessWidget {
   }
 }
 
-/// Page header for the module tabs: the emblem and "CPI(M) KERALA", a large
-/// serif title and a line under it, with the party flag fading in on the
+/// Page header for the module tabs, the same as on Study: the emblem and
+/// "CPI(M) KERALA", a serif title, a short red rule and a line in italics, with the party flag fading in on the
 /// right and an optional round action (search) over it.
 class LightHeader extends StatelessWidget {
   const LightHeader({
@@ -435,9 +459,9 @@ class LightHeader extends StatelessWidget {
               ),
             ),
           Positioned(
-            left: canPop ? 10 : 22,
-            top: top + 14,
-            right: width * 0.30,
+            left: canPop ? 10 : 20,
+            top: top + 12,
+            right: width * 0.36,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -447,31 +471,34 @@ class LightHeader extends StatelessWidget {
                       HairlineButton(icon: Icons.arrow_back_rounded, size: 36, onTap: () => Navigator.of(context).maybePop()),
                       const SizedBox(width: 10),
                     ],
-                    const PartyEmblem(size: 32),
+                    const PartyEmblem(size: 28),
                     const SizedBox(width: 10),
-                    Container(width: 1.2, height: 26, color: Pal.muted.withValues(alpha: 0.5)),
+                    Container(width: 1.2, height: 24, color: Pal.red.withValues(alpha: 0.8)),
                     const SizedBox(width: 10),
                     Flexible(
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
-                        child: Text('CPI(M) KERALA', maxLines: 1, style: Pal.eyebrow(color: Pal.inkSoft, size: 10.5)),
+                        child: Text('CPI(M) KERALA', maxLines: 1, style: Pal.eyebrow(color: Pal.inkSoft, size: 10)),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 22),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(title, maxLines: 1, style: Pal.serif(size: 40, weight: FontWeight.w700, height: 1.05)),
+                  child: Text(title, maxLines: 1, style: Pal.serif(size: 32, height: 1.05)),
                 ),
+                const SizedBox(height: 10),
+                Container(width: 30, height: 2, color: Pal.red),
                 if (subtitle != null) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   Text(subtitle!,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Pal.inkSoft, fontSize: 13, height: 1.3)),
+                      style: Pal.serif(size: 12.5, color: Pal.inkSoft, weight: FontWeight.w400)
+                          .copyWith(fontStyle: FontStyle.italic, letterSpacing: 0)),
                 ],
               ],
             ),

@@ -27,7 +27,6 @@ class CheckRollTile extends StatelessWidget {
           final n = VoterChecks.instance.duplicates(parts: parts) + VoterChecks.instance.suspicious(parts: parts);
           return ModuleTile(
             icon: Icons.fact_check_rounded,
-            color: Pal.gold,
             title: 'Check the roll',
             subtitle: 'Duplicates and suspicious votes',
             count: n,

@@ -6,6 +6,7 @@ import '../data/org_repository.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
 import '../widgets/top_toast.dart';
+import '../../home/party_style.dart' show Pal;
 
 /// Marking attendance in about twenty seconds: everyone starts as present,
 /// those who said they can't come start as on leave, and the secretary taps
@@ -102,10 +103,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(branch == null ? 'Attendance' : '${tr('Attendance')} · ${branch.name}',
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+                style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, fontWeight: FontWeight.w600, fontSize: 19)),
             Text(
               '${meeting.title} · ${formatDate(meeting.startsAt)}${roll == null ? '' : ' · ${roll.length} ${tr('called')}'}',
-              style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
+              style: const TextStyle(fontFamily: Pal.sansFont, fontFamilyFallback: Pal.sansFallback, color: OrgColors.muted, fontSize: 12.5, fontWeight: FontWeight.w400),
             ),
           ],
         ),
@@ -211,7 +212,7 @@ class _Counter extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Text('$value', style: TextStyle(color: color, fontSize: 24, fontWeight: FontWeight.w800)),
+          Text('$value', style: TextStyle(color: color, fontSize: 24, fontWeight: FontWeight.w700)),
           Text(label, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600)),
         ],
       ),
@@ -253,14 +254,14 @@ class _PersonRow extends StatelessWidget {
             CircleAvatar(
               radius: 18,
               backgroundColor: color.withValues(alpha: 0.12),
-              child: Text(initials, style: TextStyle(color: color, fontWeight: FontWeight.w800)),
+              child: Text(initials, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(entry.name, style: const TextStyle(fontWeight: FontWeight.w700, color: OrgColors.text)),
+                  Text(entry.name, style: const TextStyle(fontWeight: FontWeight.w600, color: OrgColors.text)),
                   if (said != null)
                     Text(said,
                         maxLines: 2,
@@ -281,7 +282,7 @@ class _PersonRow extends StatelessWidget {
                 label,
                 style: TextStyle(
                   color: mark == Presence.present ? color : Colors.white,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   fontSize: 12.5,
                 ),
               ),

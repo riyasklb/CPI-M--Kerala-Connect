@@ -160,7 +160,7 @@ class _ReplyCard extends StatelessWidget {
               const SizedBox(width: 10),
               const Expanded(
                 child: Text('Will you come?',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: OrgColors.text)),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: OrgColors.text)),
               ),
               if (r != null)
                 TextPill(
@@ -367,11 +367,11 @@ class _CommitteeCard extends StatelessWidget {
               const SizedBox(width: 10),
               const Expanded(
                 child: Text('Attendance',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: OrgColors.text)),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: OrgColors.text)),
               ),
               if (pct != null)
                 Text('$pct%',
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: OrgColors.text)),
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: OrgColors.text)),
             ],
           ),
           const SizedBox(height: 8),
@@ -433,11 +433,11 @@ class _GeneralBodyCard extends StatelessWidget {
               const SizedBox(width: 10),
               const Expanded(
                 child: Text('General body attendance',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: OrgColors.text)),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: OrgColors.text)),
               ),
               if (invited > 0 && marked > 0)
                 Text('${(100 * present / invited).round()}%',
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: OrgColors.text)),
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: OrgColors.text)),
             ],
           ),
           const SizedBox(height: 4),
@@ -482,7 +482,7 @@ class _GeneralBodyCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(b.name, style: const TextStyle(fontWeight: FontWeight.w700, color: OrgColors.text)),
+                          Text(b.name, style: const TextStyle(fontWeight: FontWeight.w600, color: OrgColors.text)),
                           Text(
                             b.marked
                                 ? '${tr('Marked by')} ${b.markedBy ?? tr('the secretary')}'
@@ -497,7 +497,7 @@ class _GeneralBodyCard extends StatelessWidget {
                     ),
                     if (b.marked)
                       Text('${b.present}/${b.invited}',
-                          style: const TextStyle(fontWeight: FontWeight.w800, color: OrgColors.text)),
+                          style: const TextStyle(fontWeight: FontWeight.w600, color: OrgColors.text)),
                     if (started && session.manages(b.branchId))
                       TextButton(
                         onPressed: () => onMark(b.branchId),

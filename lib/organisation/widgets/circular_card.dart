@@ -75,7 +75,7 @@ class CircularCategoryChip extends StatelessWidget {
           const SizedBox(width: 4),
           Text(
             AppLanguage.instance.isMalayalam ? tr(category.label) : category.label.toUpperCase(),
-            style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.6),
+            style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w600, letterSpacing: 0.6),
           ),
         ],
       ),
@@ -101,7 +101,7 @@ class SamplePill extends StatelessWidget {
       ),
       child: Text(
         'SAMPLE',
-        style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+        style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: 0.8),
       ),
     );
   }
@@ -130,7 +130,7 @@ class UrgentPill extends StatelessWidget {
             style: TextStyle(
               color: onDark ? const Color(0xFF5A0A0A) : Colors.white,
               fontSize: 10.5,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               letterSpacing: 0.6,
             ),
           ),
@@ -220,7 +220,7 @@ class CircularCard extends StatelessWidget {
                                   style: const TextStyle(
                                     color: Lux.goldDeep,
                                     fontSize: 11.5,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                     letterSpacing: 0.4,
                                   ),
                                 ),
@@ -255,7 +255,7 @@ class CircularCard extends StatelessWidget {
                               const SizedBox(width: 5),
                               Text(
                                 'Sent to ${formatIndian(c.targetIds.length)} committees',
-                                style: const TextStyle(color: OrgColors.text, fontSize: 12, fontWeight: FontWeight.w700),
+                                style: const TextStyle(color: OrgColors.text, fontSize: 12, fontWeight: FontWeight.w600),
                               ),
                             ],
                           ),
@@ -273,7 +273,7 @@ class CircularCard extends StatelessWidget {
                               const SizedBox(width: 8),
                               Text(
                                 'Edited · v${c.version}',
-                                style: const TextStyle(color: circularGold, fontSize: 11.5, fontWeight: FontWeight.w700),
+                                style: const TextStyle(color: circularGold, fontSize: 11.5, fontWeight: FontWeight.w600),
                               ),
                             ],
                             const Spacer(),

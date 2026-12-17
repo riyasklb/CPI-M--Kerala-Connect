@@ -498,7 +498,7 @@ class _UnitRow extends StatelessWidget {
                     Text(u.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                        style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                     m.Text(sub, style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
                     if (!none && measure == TreeMeasure.fieldWork) ...[
                       const SizedBox(height: 5),
@@ -520,7 +520,7 @@ class _UnitRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              m.Text(value, style: TextStyle(color: color, fontSize: 15.5, fontWeight: FontWeight.w900)),
+              m.Text(value, style: TextStyle(color: color, fontSize: 15, fontWeight: FontWeight.w600)),
               if (onTap != null)
                 Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: OrgColors.muted, size: 20),
             ],
@@ -616,7 +616,7 @@ class _Figures extends StatelessWidget {
                                   style: TextStyle(
                                       color: n == 0 ? OrgColors.muted : color,
                                       fontSize: 16,
-                                      fontWeight: FontWeight.w900)),
+                                      fontWeight: FontWeight.w600)),
                             ),
                             Text(label, style: const TextStyle(color: OrgColors.muted, fontSize: 11)),
                           ],
@@ -643,7 +643,7 @@ class _Figures extends StatelessWidget {
                           children: [
                             Text(secretary.name,
                                 style: const TextStyle(
-                                    color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w700)),
+                                    color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600)),
                             const Text('Secretary', style: TextStyle(color: OrgColors.muted, fontSize: 11.5)),
                           ],
                         ),
@@ -780,7 +780,7 @@ class _Attention extends StatelessWidget {
                         children: [
                           m.Text(r.$3,
                               style:
-                                  const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                                  const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                           m.Text(r.$4, style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
                         ],
                       ),

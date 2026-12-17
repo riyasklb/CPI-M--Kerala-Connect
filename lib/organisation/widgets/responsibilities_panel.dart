@@ -239,7 +239,7 @@ class _ResponsibilityRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(r.title, style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w800)),
+                Text(r.title, style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
                 Text(sub, style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
               ],
@@ -288,10 +288,10 @@ class _PickMemberSheet extends StatelessWidget {
               foregroundColor: OrgColors.deepRed,
               child: Text(
                 repo.member(id).name.replaceAll(RegExp(r'^([A-Z]\.\s*)+'), '').characters.first,
-                style: const TextStyle(fontWeight: FontWeight.w800),
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
-            title: Text(repo.member(id).name, style: const TextStyle(fontWeight: FontWeight.w700)),
+            title: Text(repo.member(id).name, style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: () {
               final seat = unit.seats.where((s) => s.memberId == id).firstOrNull;
               return seat == null ? null : Text(seat.role.labelAt(unit.level));

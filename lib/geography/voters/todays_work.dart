@@ -260,7 +260,7 @@ class _WorkRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title,
-                        style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w700)),
+                        style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                     if (subtitle != null)
                       m.Text(subtitle!,
                           maxLines: 1,
@@ -270,7 +270,7 @@ class _WorkRow extends StatelessWidget {
                 ),
               ),
               if (count > 0)
-                m.Text(voterNum(count), style: TextStyle(color: color, fontSize: 17, fontWeight: FontWeight.w900)),
+                m.Text(voterNum(count), style: TextStyle(color: color, fontSize: 17, fontWeight: FontWeight.w700)),
               if (onTap != null) const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
             ],
           ),
@@ -352,7 +352,7 @@ class _WorkHousesScreenState extends State<WorkHousesScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          m.Text(h.label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                          m.Text(h.label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                           if (h.names.isNotEmpty)
                             m.Text(h.names,
                                 maxLines: 1,

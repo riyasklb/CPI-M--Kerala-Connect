@@ -251,7 +251,7 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
               Text('Booth ${v.partNumber} · Serial ${v.serial}', style: Pal.serif(size: 19)),
               if (_list.length > 1)
                 Text('${_i + 1} of ${_list.length} in this list',
-                    style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
+                    style: const TextStyle(fontFamily: Pal.sansFont, fontFamilyFallback: Pal.sansFallback, color: OrgColors.muted, fontSize: 12, fontWeight: FontWeight.w400)),
             ],
           ),
           actions: [
@@ -381,7 +381,7 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
                     childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
                     expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
                     title: const Text('More details (optional)',
-                        style: TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w800)),
+                        style: TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                     subtitle: const Text('Occupation, birthday, wedding day',
                         style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
                     children: [
@@ -532,7 +532,7 @@ class _RollCard extends StatelessWidget {
             children: [
               Icon(icon, size: 16, color: OrgColors.muted),
               const SizedBox(width: 8),
-              Expanded(child: Text(text, style: const TextStyle(color: OrgColors.text, fontSize: 13.5))),
+              Expanded(child: Text(text, style: const TextStyle(color: OrgColors.text, fontSize: 13))),
             ],
           ),
         );
@@ -545,7 +545,7 @@ class _RollCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(v.name,
-                    style: const TextStyle(color: OrgColors.text, fontSize: 21, fontWeight: FontWeight.w800)),
+                    style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, color: OrgColors.text, fontSize: 21, fontWeight: FontWeight.w600)),
               ),
               const SizedBox(width: 8),
               Container(
@@ -555,7 +555,7 @@ class _RollCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text('${v.age ?? '–'} · ${tr(v.genderLabel)}',
-                    style: const TextStyle(color: OrgColors.brandRed, fontSize: 13, fontWeight: FontWeight.w800)),
+                    style: const TextStyle(color: OrgColors.brandRed, fontSize: 13, fontWeight: FontWeight.w600)),
               ),
             ],
           ),
@@ -573,7 +573,7 @@ class _RollCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text('${tr('Voter ID')}: ${v.epic}',
-                        style: const TextStyle(color: OrgColors.text, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                        style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600)),
                   ),
                   InkWell(
                     borderRadius: BorderRadius.circular(16),

@@ -66,7 +66,7 @@ class _MeetingReportCardState extends State<MeetingReportCard> {
                     SizedBox(width: 10),
                     Expanded(
                       child: Text("The secretary hasn't written the report for this meeting yet.",
-                          style: TextStyle(color: OrgColors.muted, fontSize: 13.5, height: 1.35)),
+                          style: TextStyle(color: OrgColors.muted, fontSize: 13, height: 1.35)),
                     ),
                   ],
                 ),
@@ -87,7 +87,7 @@ class _MeetingReportCardState extends State<MeetingReportCard> {
                     Icon(Icons.summarize_rounded, color: o.health.color, size: 20),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text("Secretary's report", style: Lux.serif(size: 18, weight: FontWeight.w700)),
+                      child: Text("Secretary's report", style: Lux.serif(size: 18, weight: FontWeight.w600)),
                     ),
                     if (isSecretary)
                       TextButton.icon(
@@ -147,7 +147,7 @@ class _Prompt extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text('Write your report',
-                    style: Lux.serif(size: 19, weight: FontWeight.w700, color: Colors.white)),
+                    style: Lux.serif(size: 19, weight: FontWeight.w600, color: Colors.white)),
               ),
             ],
           ),
@@ -156,7 +156,7 @@ class _Prompt extends StatelessWidget {
             parentName == null
                 ? tr('A short overview of how things are going, the work done and the issues.')
                 : tr('Tell $parentName how things are going here: the work done, issues in the area, and any help you need.'),
-            style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 13.5, height: 1.4),
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 13, height: 1.4),
           ),
           const SizedBox(height: 14),
           SizedBox(
@@ -168,7 +168,7 @@ class _Prompt extends StatelessWidget {
                 foregroundColor: OrgColors.brandRed,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
               ),
               icon: const Icon(Icons.edit_note_rounded),
               label: const Text('Write report'),

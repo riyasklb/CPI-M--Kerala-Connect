@@ -272,7 +272,6 @@ class _StateVotersViewState extends State<StateVotersView> {
 
   Widget _closeFights() => ModuleTile(
         icon: Icons.balance_rounded,
-        color: Pal.red,
         title: 'Close fights',
         subtitle: 'Constituencies to watch',
         onTap: () => _page(
@@ -375,7 +374,7 @@ class _DistrictList extends StatelessWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style:
-                                  const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                                  const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                           Text('${voterCompact(d.t.total)} ${tr('voters')}',
                               style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
                         ],
@@ -417,7 +416,7 @@ class _DistrictList extends StatelessWidget {
                                       ? '–'
                                       : voterNum(d.t.withUs),
                               style: TextStyle(
-                                  color: VoterLeaning.supporter.color, fontSize: 15, fontWeight: FontWeight.w900)),
+                                  color: VoterLeaning.supporter.color, fontSize: 15, fontWeight: FontWeight.w600)),
                           const Text('with us', style: TextStyle(color: OrgColors.muted, fontSize: 10.5)),
                         ],
                       ),
@@ -479,7 +478,7 @@ class _WatchList extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style:
-                                  const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                                  const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                           Text(
                             '${a.sub} · ${voterCompact(a.undecided)} ${tr('undecided')} · '
                             '${(a.updatedRate * 100).round()}% ${tr('visited')}',
@@ -521,7 +520,7 @@ class _MarginBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-      child: Text(text, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w900)),
+      child: Text(text, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600)),
     );
   }
 }
@@ -551,7 +550,7 @@ class _GoToSheetState extends State<_GoToSheet> {
     Widget row(_Agg a, IconData icon) => ListTile(
           contentPadding: EdgeInsets.zero,
           leading: Icon(icon, color: OrgColors.brandRed),
-          title: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+          title: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text('${a.sub} · ${voterCompact(a.t.total)} ${tr('voters')}'),
           onTap: () => Navigator.of(context).pop(a),
         );

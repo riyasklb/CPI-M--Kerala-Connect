@@ -8,6 +8,7 @@ import '../geo_repository.dart';
 import '../geo_ui.dart';
 import '../voters/voter_data.dart';
 import 'booths_screen.dart';
+import '../../home/party_style.dart' show Pal;
 
 /// Every ward of one local body, with a filter box.
 class WardsScreen extends StatefulWidget {
@@ -108,7 +109,7 @@ class _WardTile extends StatelessWidget {
             ),
             child: Text(
               '${ward.number}',
-              style: const TextStyle(color: OrgColors.brandRed, fontSize: 16, fontWeight: FontWeight.w800),
+              style: const TextStyle(color: OrgColors.brandRed, fontSize: 16, fontWeight: FontWeight.w600),
             ),
           ),
           const SizedBox(width: 12),
@@ -118,7 +119,7 @@ class _WardTile extends StatelessWidget {
               children: [
                 Text(
                   ward.name,
-                  style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w700),
+                  style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600),
                 ),
                 if (ward.nameMl != null)
                   Text(ward.nameMl!, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
@@ -174,7 +175,7 @@ class WardDetailScreen extends StatelessWidget {
                       Expanded(
                         child: Text(
                           ward.name,
-                          style: const TextStyle(color: OrgColors.text, fontSize: 19, fontWeight: FontWeight.w800),
+                          style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, color: OrgColors.text, fontSize: 19, fontWeight: FontWeight.w600),
                         ),
                       ),
                       GeoStatusPill(ward.status),
@@ -246,7 +247,7 @@ class _StationCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   station.building ?? station.name,
-                  style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w700),
+                  style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600),
                 ),
               ),
               GeoStatusPill(station.status),

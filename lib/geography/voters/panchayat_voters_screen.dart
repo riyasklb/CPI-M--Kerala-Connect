@@ -246,14 +246,12 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
                           if (canLink && !electoral)
                             ModuleTile(
                               icon: Icons.link_rounded,
-                              color: Pal.study,
                               title: 'Link houses',
                               subtitle: 'Which house is in which branch',
                               onTap: () => _push(BranchLinksScreen(localBodyId: id, name: widget.name)),
                             ),
                           ModuleTile(
                             icon: Icons.upload_file_rounded,
-                            color: Pal.red,
                             title: 'Add voters',
                             subtitle: 'Upload roll PDFs',
                             onTap: () => _push(const RollUploadScreen()),
@@ -361,7 +359,7 @@ class VoterRing extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(label,
-                    style: TextStyle(color: colour, fontSize: size / 4.4, fontWeight: FontWeight.w900, height: 1)),
+                    style: TextStyle(color: colour, fontSize: size / 4.4, fontWeight: FontWeight.w700, height: 1)),
                 if (caption != null)
                   Text(caption!, style: TextStyle(color: OrgColors.muted, fontSize: size / 8)),
               ],
@@ -451,7 +449,7 @@ class _WorkLists extends StatelessWidget {
                               children: [
                                 Text(voterNum(w.count(t)),
                                     style: TextStyle(
-                                        color: w.color, fontSize: 17, fontWeight: FontWeight.w900, height: 1.1)),
+                                        color: w.color, fontSize: 17, fontWeight: FontWeight.w700, height: 1.1)),
                                 Text(w.title,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -507,12 +505,12 @@ class _BoothCard extends StatelessWidget {
                   ],
                 ),
                 child: Text('${b.partNumber}',
-                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
               ),
               const SizedBox(height: 4),
               const Text('BOOTH',
                   style: TextStyle(
-                      color: OrgColors.muted, fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 1)),
+                      color: OrgColors.muted, fontSize: 9.5, fontWeight: FontWeight.w600, letterSpacing: 1)),
             ],
           ),
           const SizedBox(width: 14),
@@ -524,7 +522,7 @@ class _BoothCard extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w800, height: 1.3)),
+                        color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600, height: 1.3)),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 12,
@@ -556,7 +554,7 @@ class _BoothCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     Text('${voterPct(b.updated, b.total)}% visited',
-                        style: const TextStyle(color: OrgColors.muted, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                        style: const TextStyle(color: OrgColors.muted, fontSize: 11.5, fontWeight: FontWeight.w600)),
                   ],
                 ),
                 CheckPills(parts: {b.partId}),
@@ -592,7 +590,7 @@ class LinkHousesCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text('Houses to branches',
-                      style: TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800)),
+                      style: TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
                   Text(
                       started
                           ? 'See or change which houses each branch looks after'
@@ -635,7 +633,7 @@ class BranchVotersCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(b.branchName ?? 'No branch yet',
-                    style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w800)),
+                    style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 4),
                 Wrap(
                   spacing: 12,
@@ -686,7 +684,7 @@ class _NoListsYet extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           const Text('No voter lists here yet',
-              style: TextStyle(color: OrgColors.text, fontSize: 17, fontWeight: FontWeight.w800)),
+              style: TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, color: OrgColors.text, fontSize: 17, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
           const Text(
             'Upload the roll PDFs for this panchayat\'s booths. Voters load automatically.',

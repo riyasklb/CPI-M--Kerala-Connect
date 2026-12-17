@@ -12,6 +12,7 @@ import '../utils/org_format.dart';
 import '../widgets/luxe.dart';
 import '../widgets/page_header.dart';
 import '../widgets/top_toast.dart';
+import '../../home/party_style.dart' show Pal;
 
 // Quick polls (tables polls, poll_votes; rpc my_polls, vote_poll). A
 // secretary asks a question; every member of that committee and the units
@@ -255,7 +256,7 @@ class _PollsScreenState extends State<PollsScreen> {
                       padding: const EdgeInsets.fromLTRB(28, 30, 28, 0),
                       child: Column(
                         children: [
-                          const Text('Could not load.', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                          const Text('Could not load.', style: TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, fontSize: 16, fontWeight: FontWeight.w600)),
                           const SizedBox(height: 12),
                           FilledButton(
                             onPressed: _polls.load,
@@ -273,7 +274,7 @@ class _PollsScreenState extends State<PollsScreen> {
                           const Icon(Icons.poll_outlined, size: 44, color: OrgColors.muted),
                           const SizedBox(height: 12),
                           const Text('No polls yet.',
-                              style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                           const SizedBox(height: 4),
                           Text(
                             _polls.canStart
@@ -433,7 +434,7 @@ class _PollCardState extends State<PollCard> {
                     m.Text(from.isEmpty ? tr('Poll') : from,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w800)),
+                        style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600)),
                     m.Text(
                       [
                         relativeDay(p.createdAt),
@@ -451,7 +452,7 @@ class _PollCardState extends State<PollCard> {
             ],
           ),
           const SizedBox(height: 12),
-          m.Text(p.question, style: Lux.serif(size: 19, weight: FontWeight.w700, height: 1.3)),
+          m.Text(p.question, style: Lux.serif(size: 19, weight: FontWeight.w600, height: 1.3)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 6,
@@ -480,7 +481,7 @@ class _PollCardState extends State<PollCard> {
                   const SizedBox(width: 6),
                   Text(
                     showResults ? 'Tap an answer to cast your vote' : 'Tap an answer to vote',
-                    style: const TextStyle(color: OrgColors.brandRed, fontSize: 12.5, fontWeight: FontWeight.w700),
+                    style: const TextStyle(color: OrgColors.brandRed, fontSize: 12.5, fontWeight: FontWeight.w600),
                   ),
                 ],
               ),
@@ -544,7 +545,7 @@ class _PollCardState extends State<PollCard> {
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                   ),
                   icon: const Icon(Icons.lock_outline_rounded, size: 16),
-                  label: const Text('Close poll', style: TextStyle(fontWeight: FontWeight.w700)),
+                  label: const Text('Close poll', style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
             ],
           ),
@@ -571,7 +572,7 @@ class _StatusPill extends StatelessWidget {
         children: [
           Icon(open ? Icons.schedule_rounded : Icons.lock_rounded, size: 13, color: color),
           const SizedBox(width: 4),
-          m.Text(_closesText(poll), style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w800)),
+          m.Text(_closesText(poll), style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -599,7 +600,7 @@ class _Tag extends StatelessWidget {
         children: [
           Icon(icon, size: 13, color: color),
           const SizedBox(width: 4),
-          Text(text, style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w700)),
+          Text(text, style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -743,13 +744,13 @@ class _ResultBar extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 15,
                           color: OrgColors.text,
-                          fontWeight: mine || leading ? FontWeight.w800 : FontWeight.w600,
+                          fontWeight: mine || leading ? FontWeight.w700 : FontWeight.w600,
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     m.Text('${(share * 100).round()}%',
-                        style: TextStyle(color: accent, fontSize: 15, fontWeight: FontWeight.w800)),
+                        style: TextStyle(color: accent, fontSize: 15, fontWeight: FontWeight.w600)),
                     const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -758,7 +759,7 @@ class _ResultBar extends StatelessWidget {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: m.Text('$count',
-                          style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.w800)),
+                          style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.w600)),
                     ),
                   ],
                 ),
@@ -830,7 +831,7 @@ class _Turnout extends StatelessWidget {
       child: Row(
         children: [
           m.Text(tr('$voted of $of voted'),
-              style: const TextStyle(color: OrgColors.text, fontSize: 12.5, fontWeight: FontWeight.w700)),
+              style: const TextStyle(color: OrgColors.text, fontSize: 12.5, fontWeight: FontWeight.w600)),
           const SizedBox(width: 10),
           Expanded(
             child: ClipRRect(
@@ -908,13 +909,13 @@ class _OpenPollBannerState extends State<OpenPollBanner> {
                         children: [
                           Text(
                             waiting.length == 1 ? 'A poll is waiting for your vote' : '${waiting.length} polls are waiting for your vote',
-                            style: const TextStyle(color: OrgColors.warning, fontSize: 12, fontWeight: FontWeight.w800),
+                            style: const TextStyle(color: OrgColors.warning, fontSize: 12, fontWeight: FontWeight.w600),
                           ),
                           const SizedBox(height: 2),
                           m.Text(p.question,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                         ],
                       ),
                     ),
@@ -1094,8 +1095,8 @@ class _NewPollFormState extends State<NewPollForm> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('New poll', style: Lux.serif(size: 20, weight: FontWeight.w700)),
-            Text(unit.name, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+            Text('New poll', style: Lux.serif(size: 19, weight: FontWeight.w600)),
+            Text(unit.name, style: const TextStyle(fontFamily: Pal.sansFont, fontFamilyFallback: Pal.sansFallback, color: OrgColors.muted, fontSize: 12.5, fontWeight: FontWeight.w400)),
           ],
         ),
       ),
@@ -1132,7 +1133,7 @@ class _NewPollFormState extends State<NewPollForm> {
                     backgroundColor: Colors.white,
                     side: const BorderSide(color: OrgColors.line),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    labelStyle: const TextStyle(color: OrgColors.text, fontWeight: FontWeight.w700, fontSize: 13),
+                    labelStyle: const TextStyle(color: OrgColors.text, fontWeight: FontWeight.w600, fontSize: 13),
                   ),
                   const SizedBox(width: 8),
                 ],
@@ -1151,7 +1152,7 @@ class _NewPollFormState extends State<NewPollForm> {
                     alignment: Alignment.center,
                     decoration: const BoxDecoration(color: Color(0xFFF7E3DF), shape: BoxShape.circle),
                     child: m.Text('${i + 1}',
-                        style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w800, fontSize: 13)),
+                        style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w600, fontSize: 13)),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -1225,7 +1226,7 @@ class _NewPollFormState extends State<NewPollForm> {
                   secondary: Icon(_openVote ? Icons.visibility_rounded : Icons.lock_rounded,
                       color: _openVote ? OrgColors.warning : OrgColors.muted),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  title: const Text('Open vote', style: TextStyle(fontWeight: FontWeight.w700)),
+                  title: const Text('Open vote', style: TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: const Text('Committee members see who voted for what, like a show of hands.',
                       style: TextStyle(fontSize: 12.5, color: OrgColors.muted)),
                 ),
@@ -1284,7 +1285,7 @@ class _NewPollFormState extends State<NewPollForm> {
                   _question.text.trim().isEmpty ? tr('Your question') : _question.text.trim(),
                   style: Lux.serif(
                     size: 17,
-                    weight: FontWeight.w700,
+                    weight: FontWeight.w600,
                     color: _question.text.trim().isEmpty ? OrgColors.muted : OrgColors.text,
                   ),
                 ),
@@ -1363,7 +1364,7 @@ class _NewPollFormState extends State<NewPollForm> {
         onSelected: (_) => onTap(),
         selectedColor: OrgColors.brandRed,
         backgroundColor: Colors.white,
-        labelStyle: TextStyle(color: selected ? Colors.white : OrgColors.text, fontWeight: FontWeight.w700),
+        labelStyle: TextStyle(color: selected ? Colors.white : OrgColors.text, fontWeight: FontWeight.w600),
         side: BorderSide(color: selected ? OrgColors.brandRed : OrgColors.line),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         showCheckmark: false,
@@ -1388,10 +1389,10 @@ class _StepTitle extends StatelessWidget {
             height: 24,
             alignment: Alignment.center,
             decoration: const BoxDecoration(color: OrgColors.brandRed, shape: BoxShape.circle),
-            child: m.Text('$n', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5)),
+            child: m.Text('$n', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12.5)),
           ),
           const SizedBox(width: 10),
-          Text(title, style: Lux.serif(size: 18, weight: FontWeight.w700)),
+          Text(title, style: Lux.serif(size: 18, weight: FontWeight.w600)),
         ],
       ),
     );
@@ -1435,7 +1436,7 @@ class _AudienceChoice extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+                    Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                     const SizedBox(height: 2),
                     m.Text(detail, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, height: 1.3)),
                   ],
@@ -1476,7 +1477,7 @@ class _Summary extends StatelessWidget {
                   style: TextStyle(
                     color: strong ? OrgColors.brandRed : Colors.white,
                     fontSize: 13,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                   )),
             ],
           ),
@@ -1527,7 +1528,7 @@ class _ResultBanner extends StatelessWidget {
           Icon(total == 0 ? Icons.remove_circle_outline_rounded : Icons.emoji_events_rounded, color: color, size: 18),
           const SizedBox(width: 8),
           Expanded(
-            child: m.Text(text, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 13.5)),
+            child: m.Text(text, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 13)),
           ),
         ],
       ),
@@ -1604,7 +1605,7 @@ class _ChaseVotesState extends State<_ChaseVotes> {
                         Flexible(
                           child: m.Text(tr('$left not voted yet'),
                               style: const TextStyle(
-                                  color: OrgColors.text, fontWeight: FontWeight.w800, fontSize: 13)),
+                                  color: OrgColors.text, fontWeight: FontWeight.w600, fontSize: 13)),
                         ),
                         Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
                             size: 20, color: OrgColors.muted),
@@ -1630,7 +1631,7 @@ class _ChaseVotesState extends State<_ChaseVotes> {
                                 height: 14,
                                 child: CircularProgressIndicator(strokeWidth: 2, color: OrgColors.brandRed))
                             : const Icon(Icons.notifications_active_rounded, size: 16),
-                        label: const Text('Remind', style: TextStyle(fontWeight: FontWeight.w800)),
+                        label: const Text('Remind', style: TextStyle(fontWeight: FontWeight.w600)),
                       )
                     : Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8),

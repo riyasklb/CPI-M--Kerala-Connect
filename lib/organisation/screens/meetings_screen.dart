@@ -130,7 +130,7 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
                     icon: const Icon(Icons.add_rounded),
                     label: Text(
                       unit.level == OrgLevel.local ? 'Meeting or GB' : 'Schedule',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
                 ),
@@ -292,7 +292,7 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 decoration: BoxDecoration(color: Pal.redSoft, borderRadius: BorderRadius.circular(20)),
-                child: const Text('Today', style: TextStyle(color: Pal.red, fontWeight: FontWeight.w700, fontSize: 12)),
+                child: const Text('Today', style: TextStyle(color: Pal.red, fontWeight: FontWeight.w600, fontSize: 12)),
               ),
           ],
         ),
@@ -390,7 +390,7 @@ class _Header extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Meetings', style: Pal.serif(size: 28, color: Colors.white, weight: FontWeight.w700)),
+                          Text('Meetings', style: Pal.serif(size: 28, color: Colors.white, weight: FontWeight.w600)),
                           Text(subtitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -497,7 +497,7 @@ class _WeekStrip extends StatelessWidget {
                   Text(i == 0 ? 'Today' : weekdayShort(d),
                       maxLines: 1,
                       style: TextStyle(color: fg.withValues(alpha: 0.85), fontSize: 10.5, fontWeight: FontWeight.w600)),
-                  Text('${d.day}', style: TextStyle(color: fg, fontSize: 19, fontWeight: FontWeight.w800, height: 1.2)),
+                  Text('${d.day}', style: TextStyle(color: fg, fontSize: 19, fontWeight: FontWeight.w700, height: 1.2)),
                   const SizedBox(height: 3),
                   SizedBox(
                     height: 6,
@@ -553,9 +553,8 @@ class _Tabs extends StatelessWidget {
             child: Column(
               children: [
                 Text('$count',
-                    style: Pal.serif(
+                    style: Pal.number(
                       size: 19,
-                      weight: FontWeight.w700,
                       color: on ? Colors.white : (alert && count > 0 ? Pal.red : Pal.ink),
                       height: 1.1,
                     )),
@@ -670,7 +669,7 @@ class _MeetingCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(monthShort(d).toUpperCase(), style: Pal.eyebrow(color: accent, size: 10.5)),
-                    Text('${d.day}', style: Pal.serif(size: 24, weight: FontWeight.w700, height: 1.1)),
+                    Text('${d.day}', style: Pal.serif(size: 24, weight: FontWeight.w600, height: 1.1)),
                     Text(weekdayShort(d), style: const TextStyle(color: Pal.muted, fontSize: 11.5)),
                   ],
                 ),
@@ -690,7 +689,7 @@ class _MeetingCard extends StatelessWidget {
                           child: Text(unit.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: unit.level.color, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                              style: TextStyle(color: unit.level.color, fontSize: 11.5, fontWeight: FontWeight.w600)),
                         ),
                         if (gb) ...[
                           const SizedBox(width: 6),
@@ -701,7 +700,7 @@ class _MeetingCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: const Text('General body',
-                                style: TextStyle(color: _gbColor, fontSize: 10, fontWeight: FontWeight.w800)),
+                                style: TextStyle(color: _gbColor, fontSize: 10, fontWeight: FontWeight.w600)),
                           ),
                         ],
                       ],
@@ -710,7 +709,7 @@ class _MeetingCard extends StatelessWidget {
                     Text(meeting.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Pal.ink, fontSize: 15.5, fontWeight: FontWeight.w700)),
+                        style: const TextStyle(color: Pal.ink, fontSize: 15, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 4),
                     Row(
                       children: [
@@ -775,7 +774,7 @@ class _Chip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[Icon(icon, size: 12.5, color: fg), const SizedBox(width: 4)],
-          Text(text, style: TextStyle(color: fg, fontSize: 11.5, fontWeight: FontWeight.w700)),
+          Text(text, style: TextStyle(color: fg, fontSize: 11.5, fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -837,7 +836,7 @@ class _MonthCalendar extends StatelessWidget {
                     child: Text(
                       '${tr(_months[month.month - 1])} ${month.year}',
                       textAlign: TextAlign.center,
-                      style: Pal.serif(size: 20, weight: FontWeight.w700),
+                      style: Pal.serif(size: 20, weight: FontWeight.w600),
                     ),
                   ),
                 ),
@@ -875,7 +874,7 @@ class _MonthCalendar extends StatelessWidget {
                           style: TextStyle(
                             color: i == 0 ? Pal.red : Pal.muted,
                             fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -958,7 +957,7 @@ class _DayCell extends StatelessWidget {
                 style: TextStyle(
                   color: color,
                   fontSize: 15,
-                  fontWeight: isToday || isSelected ? FontWeight.w800 : FontWeight.w500,
+                  fontWeight: isToday || isSelected ? FontWeight.w700 : FontWeight.w500,
                 ),
               ),
             ),

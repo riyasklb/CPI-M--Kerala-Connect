@@ -48,7 +48,7 @@ class _MediaArchiveScreenState extends State<MediaArchiveScreen> {
       appBar: AppBar(
         backgroundColor: Pal.page,
         surfaceTintColor: Colors.transparent,
-        title: Text('Older posts', style: Pal.serif(size: 20, weight: FontWeight.w700)),
+        title: Text('Older posts', style: Pal.serif(size: 21, weight: FontWeight.w600)),
       ),
       body: Column(children: [
         Padding(
@@ -126,7 +126,7 @@ class _MediaArchiveScreenState extends State<MediaArchiveScreen> {
                   for (final g in groups.entries) ...[
                     Padding(
                       padding: const EdgeInsets.fromLTRB(2, 6, 0, 8),
-                      child: m.Text(g.key, style: Pal.serif(size: 16, weight: FontWeight.w700)),
+                      child: m.Text(g.key, style: Pal.serif(size: 16, weight: FontWeight.w600)),
                     ),
                     GridView.count(
                       crossAxisCount: 2,
@@ -206,7 +206,7 @@ class _Tile extends StatelessWidget {
             Text(post.unitName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: levelColor(post.unitLevel), fontWeight: FontWeight.w800, fontSize: 11.5)),
+                style: TextStyle(color: levelColor(post.unitLevel), fontWeight: FontWeight.w600, fontSize: 11.5)),
             m.Text(formatDayMonth(post.publishAt), style: const TextStyle(color: Pal.muted, fontSize: 11)),
           ]),
         ),

@@ -100,8 +100,8 @@ class _OrgSearchScreenState extends State<OrgSearchScreen> {
                                       m.name,
                                       style: const TextStyle(
                                         color: OrgColors.text,
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                     Text(

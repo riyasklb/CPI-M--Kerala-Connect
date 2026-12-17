@@ -8,6 +8,7 @@ import '../data/org_repository.dart';
 import '../org_tiles.dart' show unitPathLabel;
 import '../org_ui.dart';
 import '../utils/org_format.dart';
+import '../../home/party_style.dart' show Pal;
 
 // Who receives a circular. Three choices: all secretaries, all secretaries
 // and members, or the committees and branches the sender picks.
@@ -130,7 +131,7 @@ class CircularSendTo extends StatelessWidget {
                     if (units.isNotEmpty) ...[
                       const SizedBox(height: 18),
                       const Text('Who in them?',
-                          style: TextStyle(fontWeight: FontWeight.w800, color: OrgColors.text, fontSize: 13.5)),
+                          style: TextStyle(fontWeight: FontWeight.w600, color: OrgColors.text, fontSize: 13)),
                       const SizedBox(height: 8),
                       Row(
                         children: [
@@ -161,7 +162,7 @@ class CircularSendTo extends StatelessWidget {
                             onChanged: (v) => onChanged(value.copyWith(below: v)),
                             activeTrackColor: _red,
                             title: const Text('Also everything under them',
-                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: OrgColors.text)),
+                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: OrgColors.text)),
                             subtitle: const Text('All their committees and branches',
                                 style: TextStyle(fontSize: 12, color: OrgColors.muted)),
                           ),
@@ -252,7 +253,7 @@ class _ChoiceState extends State<_Choice> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(widget.title,
-                            style: const TextStyle(fontWeight: FontWeight.w800, color: OrgColors.text, fontSize: 15)),
+                            style: const TextStyle(fontWeight: FontWeight.w600, color: OrgColors.text, fontSize: 15)),
                         const SizedBox(height: 2),
                         Text(widget.about,
                             style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, height: 1.35)),
@@ -260,7 +261,7 @@ class _ChoiceState extends State<_Choice> {
                           const SizedBox(height: 4),
                           Text(
                             n == 1 ? tr('1 person in the app') : '${formatIndian(n)} ${tr('people in the app')}',
-                            style: const TextStyle(color: _red, fontSize: 12.5, fontWeight: FontWeight.w700),
+                            style: const TextStyle(color: _red, fontSize: 12.5, fontWeight: FontWeight.w600),
                           ),
                         ],
                       ],
@@ -324,7 +325,7 @@ class _UnitText extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(unit.name,
-            style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700, height: 1.3)),
+            style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600, height: 1.3)),
         if (path != null && path.isNotEmpty)
           Text(path, style: const TextStyle(color: OrgColors.muted, fontSize: 12, height: 1.35)),
       ],
@@ -368,7 +369,7 @@ class _Half extends StatelessWidget {
                 color: selected ? Colors.white : OrgColors.text,
                 fontSize: 13,
                 height: 1.25,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -458,7 +459,7 @@ class _UnitPickerState extends State<_UnitPicker> {
                 children: [
                   const Expanded(
                     child: Text('Choose committees or branches',
-                        style: TextStyle(color: OrgColors.text, fontSize: 18, fontWeight: FontWeight.w800)),
+                        style: TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, color: OrgColors.text, fontSize: 18, fontWeight: FontWeight.w600)),
                   ),
                   IconButton(
                     tooltip: tr('Close'),
@@ -495,7 +496,7 @@ class _UnitPickerState extends State<_UnitPicker> {
                     style: TextButton.styleFrom(foregroundColor: _red),
                     icon: const Icon(Icons.arrow_back_rounded, size: 18),
                     label: Text(_repo.unit(here.parentId!).name,
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
                   ),
                 ),
               ),
@@ -569,7 +570,7 @@ class _UnitPickerState extends State<_UnitPicker> {
                                 children: [
                                   Text(u.name,
                                       style: const TextStyle(
-                                          color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.3)),
+                                          color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600, height: 1.3)),
                                   if (path != null && path.isNotEmpty)
                                     Text(path, style: const TextStyle(color: OrgColors.muted, fontSize: 12, height: 1.35)),
                                 ],
@@ -597,7 +598,7 @@ class _UnitPickerState extends State<_UnitPicker> {
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                    color: _red, fontSize: 12, fontWeight: FontWeight.w700, height: 1.25)),
+                                    color: _red, fontSize: 12, fontWeight: FontWeight.w600, height: 1.25)),
                           ),
                           const Icon(Icons.chevron_right_rounded, color: _red, size: 22),
                         ],

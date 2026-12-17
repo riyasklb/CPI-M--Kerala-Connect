@@ -36,7 +36,7 @@ class Lux {
   );
 
   /// Serif for titles, with Malayalam falling back to Noto.
-  static TextStyle serif({double size = 20, Color color = ink, FontWeight weight = FontWeight.w700, double? height}) =>
+  static TextStyle serif({double size = 20, Color color = ink, FontWeight weight = FontWeight.w600, double? height}) =>
       TextStyle(
         fontFamily: 'Fraunces',
         fontFamilyFallback: const ['NotoSerifMalayalam', 'NotoSansMalayalam'],
@@ -215,7 +215,7 @@ class LuxSectionHead extends StatelessWidget {
                         style: const TextStyle(
                           color: Lux.goldDeep,
                           fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           letterSpacing: 1.6,
                         ),
                       ),
@@ -248,7 +248,7 @@ class LuxSectionHead extends StatelessWidget {
                 children: [
                   Text(
                     action!,
-                    style: const TextStyle(color: Lux.crimson, fontSize: 12.5, fontWeight: FontWeight.w700),
+                    style: const TextStyle(color: Lux.crimson, fontSize: 12.5, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(width: 2),
                   const Icon(Icons.chevron_right_rounded, size: 17, color: Lux.goldDeep),
@@ -392,7 +392,7 @@ class LuxRing extends StatelessWidget {
                     style: TextStyle(
                       color: onDark ? Colors.white : Lux.ink,
                       fontSize: size * 0.24,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       height: 1,
                     ),
                   ),

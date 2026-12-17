@@ -185,7 +185,7 @@ class _BoothLinkCard extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(gradient: OrgColors.header, borderRadius: BorderRadius.circular(13)),
             child: m.Text('${b.partNumber}',
-                style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
+                style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -196,7 +196,7 @@ class _BoothLinkCard extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w800, height: 1.3)),
+                        color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600, height: 1.3)),
                 const SizedBox(height: 2),
                 Text('${voterNum(voters)} voters', style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
                 const SizedBox(height: 8),
@@ -209,8 +209,8 @@ class _BoothLinkCard extends StatelessWidget {
                         child: Text(b.canLink ? 'Choose main branch' : 'Not linked yet',
                             style: TextStyle(
                                 color: b.canLink ? OrgColors.brandRed : OrgColors.muted,
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800)),
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600)),
                       ),
                     ],
                   )
@@ -385,11 +385,11 @@ class _BoothBranchesScreenState extends State<BoothBranchesScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(main?.branchName ?? 'Choose main branch',
-                    style: const TextStyle(color: OrgColors.text, fontSize: 15.5, fontWeight: FontWeight.w800)),
+                    style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
               ),
               if (b.canLink)
                 Text(main == null ? 'Choose' : 'Change',
-                    style: const TextStyle(color: OrgColors.brandRed, fontSize: 13, fontWeight: FontWeight.w700)),
+                    style: const TextStyle(color: OrgColors.brandRed, fontSize: 13, fontWeight: FontWeight.w600)),
             ],
           ),
         ),
@@ -411,7 +411,7 @@ class _BoothBranchesScreenState extends State<BoothBranchesScreen> {
                         children: [
                           Text(r.label,
                               style: const TextStyle(
-                                  color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w700)),
+                                  color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                           const SizedBox(height: 4),
                           TextPill(text: r.branchName, color: branchBlue),
                         ],
@@ -452,7 +452,7 @@ class _BoothBranchesScreenState extends State<BoothBranchesScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('${voterNum(b.check)} families have no house number',
-                          style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w800)),
+                          style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 2),
                       const Text('They are in the main branch for now. Check them and move the ones that belong elsewhere.',
                           style: TextStyle(color: OrgColors.muted, fontSize: 12.5, height: 1.35)),
@@ -522,7 +522,7 @@ class _ShareRow extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(name,
-                      style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+                      style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                 ),
                 Text('${voterNum(voters)} voters · ${voterNum(families)} families',
                     style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
@@ -628,7 +628,7 @@ class _NumbersSheetState extends State<_NumbersSheet> {
       children: [
         if (widget.booth.prefixes.isNotEmpty) ...[
           const Text('First part of the number',
-              style: TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+              style: TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
           const SizedBox(height: 2),
           const Text('In 12/400, the first part is 12. It is usually the ward.',
               style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
@@ -688,8 +688,8 @@ class _NumbersSheetState extends State<_NumbersSheet> {
                       : '${voterNum(_preview!.families)} families, ${voterNum(_preview!.voters)} voters',
                   style: TextStyle(
                     color: _preview!.voters == 0 ? OrgColors.brandRed : OrgColors.success,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
         ),
@@ -830,7 +830,7 @@ class _BranchHousesScreenState extends State<BranchHousesScreen> {
                 }
               }),
               child: Text(all ? 'Clear' : 'Select all',
-                  style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w700)),
+                  style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w600)),
             ),
         ],
       ),
@@ -924,7 +924,7 @@ class _BranchHousesScreenState extends State<BranchHousesScreen> {
     if (_houses.length >= _total) return const SizedBox.shrink();
     return TextButton(
       onPressed: _page,
-      child: const Text('Show more', style: TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w700)),
+      child: const Text('Show more', style: TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w600)),
     );
   }
 }
@@ -957,7 +957,7 @@ class _HouseRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                m.Text(h.label, style: const TextStyle(color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w800)),
+                m.Text(h.label, style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
                 m.Text('${h.names}${h.members > 3 ? ' +${h.members - 3}' : ''}',
                     maxLines: 2,
@@ -1041,7 +1041,7 @@ class _BranchPickerState extends State<_BranchPicker> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.undo_rounded, color: OrgColors.muted),
-            title: const Text('Undo the hand choice', style: TextStyle(fontWeight: FontWeight.w700)),
+            title: const Text('Undo the hand choice', style: TextStyle(fontWeight: FontWeight.w600)),
             subtitle: const Text('Back to the branch its house number gives'),
             onTap: () => Navigator.of(context).pop((branch: null)),
           ),
@@ -1050,12 +1050,12 @@ class _BranchPickerState extends State<_BranchPicker> {
             Padding(
               padding: const EdgeInsets.only(top: 10, bottom: 2),
               child: Text(o.localName,
-                  style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, fontWeight: FontWeight.w600)),
             ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(Icons.account_tree_outlined, color: o.id == widget.selected ? OrgColors.brandRed : branchBlue),
-            title: Text(o.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+            title: Text(o.name, style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: o.voters == 0 ? null : Text('${voterNum(o.voters)} voters here'),
             trailing: o.id == widget.selected ? const Icon(Icons.check_rounded, color: OrgColors.brandRed) : null,
             onTap: () => Navigator.of(context).pop((branch: o)),

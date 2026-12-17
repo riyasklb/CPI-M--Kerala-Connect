@@ -10,6 +10,7 @@ import 'family_circle_data.dart';
 import 'family_screens.dart';
 import 'voter_data.dart';
 import 'voter_widgets.dart';
+import '../../home/party_style.dart' show Pal;
 
 // Who influences whom, drawn as a tree on a family's page:
 //
@@ -198,12 +199,12 @@ class _FamilyCircleSectionState extends State<FamilyCircleSection> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(i.person?.name ?? 'Not on the roll now', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              Text(i.person?.name ?? 'Not on the roll now', style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, fontSize: 17, fontWeight: FontWeight.w600)),
               if (i.person?.familyLabel != null)
                 Text(i.person!.familyLabel!, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
               const SizedBox(height: 8),
               Text(i.targetName == null ? 'Can influence: the whole family' : 'Can influence: ${i.targetName}',
-                  style: const TextStyle(color: OrgColors.brandRed, fontSize: 13, fontWeight: FontWeight.w700)),
+                  style: const TextStyle(color: OrgColors.brandRed, fontSize: 13, fontWeight: FontWeight.w600)),
               if (i.note.isNotEmpty) Text(i.note, style: const TextStyle(fontSize: 14)),
               if (i.by != null) Text('Added by ${i.by}', style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
               const SizedBox(height: 12),
@@ -232,7 +233,7 @@ class _FamilyCircleSectionState extends State<FamilyCircleSection> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(m.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              Text(m.name, style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, fontSize: 17, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               _ActionTile(
                 icon: Icons.person_add_alt_rounded,
@@ -411,7 +412,7 @@ class _FamilyNode extends StatelessWidget {
                 Text(family.label,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14.5)),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14)),
                 Text(
                   [
                     tr('${family.members} voters'),
@@ -486,7 +487,7 @@ class _MemberNode extends StatelessWidget {
                     child: Text(v.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                   ),
                   Text('${v.age ?? '–'} ${v.genderShort}',
                       style: const TextStyle(color: OrgColors.muted, fontSize: 12, fontWeight: FontWeight.w600)),
@@ -553,7 +554,7 @@ class _PersonPill extends StatelessWidget {
                 decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white, border: Border.all(color: ring, width: 2)),
                 alignment: Alignment.center,
                 child: Text(p == null || p.name.isEmpty ? '?' : p.name.characters.first,
-                    style: TextStyle(color: ring, fontWeight: FontWeight.w800, fontSize: compact ? 12 : 14)),
+                    style: TextStyle(color: ring, fontWeight: FontWeight.w700, fontSize: compact ? 12 : 14)),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -617,7 +618,7 @@ class _OutPill extends StatelessWidget {
                   out.targetName == null ? out.family.label : '${out.targetName} · ${out.family.label}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: OrgColors.info, fontSize: 12.5, fontWeight: FontWeight.w700),
+                  style: const TextStyle(color: OrgColors.info, fontSize: 12.5, fontWeight: FontWeight.w600),
                 ),
               ),
             ],
@@ -650,7 +651,7 @@ class _AddPill extends StatelessWidget {
               const Icon(Icons.person_add_alt_rounded, size: 18, color: OrgColors.brandRed),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(text, style: const TextStyle(color: OrgColors.brandRed, fontSize: 13, fontWeight: FontWeight.w700)),
+                child: Text(text, style: const TextStyle(color: OrgColors.brandRed, fontSize: 13, fontWeight: FontWeight.w600)),
               ),
             ],
           ),
@@ -670,7 +671,7 @@ class _ActionTile extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
         contentPadding: EdgeInsets.zero,
         leading: CircleAvatar(backgroundColor: color.withValues(alpha: 0.1), child: Icon(icon, color: color, size: 21)),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
         onTap: onTap,
       );
 }
@@ -777,7 +778,7 @@ class _InfluencerSheetState extends State<_InfluencerSheet> {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
               children: [
                 Text(targetName == null ? 'Who can influence this family?' : 'Who can influence $targetName?',
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: OrgColors.text)),
+                    style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, fontSize: 18, fontWeight: FontWeight.w600, color: OrgColors.text)),
                 const SizedBox(height: 4),
                 const Text('A person on the roll whose word they respect.',
                     style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
@@ -810,7 +811,7 @@ class _InfluencerSheetState extends State<_InfluencerSheet> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(picked.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                              Text(picked.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
                               if (picked.house != null)
                                 Text(picked.house!, style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
                             ],

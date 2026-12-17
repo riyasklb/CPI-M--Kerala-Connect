@@ -83,7 +83,7 @@ class _WriteReportScreenState extends State<WriteReportScreen> {
         backgroundColor: OrgColors.background,
         surfaceTintColor: Colors.transparent,
         title: Text(widget.existing == null ? 'Write report' : 'Edit report',
-            style: Lux.serif(size: 20, weight: FontWeight.w700)),
+            style: Lux.serif(size: 21, weight: FontWeight.w600)),
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 4, 16, 120 + bottom),
@@ -226,7 +226,7 @@ class _HealthChoice extends StatelessWidget {
                 style: TextStyle(
                   color: selected ? health.color : OrgColors.text,
                   fontSize: 12.5,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   height: 1.2,
                 ),
               ),
