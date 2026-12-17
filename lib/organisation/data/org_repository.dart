@@ -487,6 +487,19 @@ class OrgRepository extends ChangeNotifier {
   List<Circular> circularsFrom(String unitId) =>
       _circulars.where((c) => c.fromUnitId == unitId).toList()..sort(_newestFirst);
 
+  /// State circulars sent to [memberId] through any of their positions: a
+  /// branch member who also sits on the local committee gets both.
+  List<Circular> circularsFor(String? memberId) {
+    if (memberId == null) return const [];
+    final seats = seatsOf(memberId);
+    return [
+      for (final c in _circulars)
+        if (c.fromUnitId == root.id &&
+            seats.any((s) => c.targetIds.contains(s.unit.id) && c.isFor(s.unit.level, s.role)))
+          c,
+    ]..sort(_newestFirst);
+  }
+
   /// Circulars this unit has received.
   List<Circular> circularsTo(String unitId) =>
       _circulars.where((c) => c.targetIds.contains(unitId)).toList()

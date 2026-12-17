@@ -5,7 +5,6 @@ import '../../backend/backend.dart';
 
 import '../data/org_models.dart';
 import '../data/org_repository.dart';
-import '../data/party_strength.dart';
 import '../data/org_session.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
@@ -70,12 +69,11 @@ class _CircularsScreenState extends State<CircularsScreen> {
         listenable: Listenable.merge([repo, session]),
         builder: (context, _) {
           final office = repo.isStateOffice(session.memberId);
-          // State circulars only: every one for the State office, the ones
-          // addressed to their own committee for everyone else.
-          final all = repo
-              .allCirculars()
-              .where((c) => c.fromUnitId == repo.root.id && (office || c.targetIds.contains(session.unitId)))
-              .toList();
+          // Every one for the State office, the ones sent to them for
+          // everyone else.
+          final all = office
+              ? repo.stateCirculars()
+              : repo.circularsFor(session.memberId);
           const filters = [_Filter.all, _Filter.open, _Filter.urgent, _Filter.closed];
           List<Circular> apply(_Filter f) => switch (f) {
                 _Filter.all => all,
@@ -160,9 +158,7 @@ class _CircularsScreenState extends State<CircularsScreen> {
               children: [
                 _Header(
                   office: office,
-                  subtitle: office
-                      ? 'From the State Committee to every secretary.'
-                      : 'From the State Committee to ${session.unit.name}.',
+                  subtitle: 'From the State Committee',
                   stats: stats,
                 ),
                 if (office) ...[
@@ -284,7 +280,9 @@ class _CircularsScreenState extends State<CircularsScreen> {
                                 ? 'No circulars in this month.'
                                 : office && all.isEmpty
                                     ? 'No circulars yet. Write the first one above.'
-                                    : 'Nothing in this list.',
+                                    : all.isEmpty
+                                        ? 'No circulars for you yet. New ones from the State Committee appear here.'
+                                        : 'Nothing in this list.',
                           ),
                         )
                       : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
@@ -555,7 +553,6 @@ class _WriteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final count = PartyStrength.belowState;
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(22),
@@ -590,7 +587,7 @@ class _WriteCard extends StatelessWidget {
                     Text('Write a circular', style: Lux.serif(size: 18, weight: FontWeight.w700)),
                     const SizedBox(height: 2),
                     Text(
-                      'Reaches up to ${compactCount(count)} committee secretaries at once',
+                      'To secretaries, members, or the committees you choose',
                       style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, height: 1.3),
                     ),
                   ],

@@ -7,9 +7,10 @@ import '../data/org_session.dart';
 import '../org_tiles.dart';
 import '../org_ui.dart';
 import '../../home/party_style.dart';
-import '../utils/org_format.dart' show relativeDay;
+import '../utils/org_format.dart' show daysFromToday, relativeDay;
 import '../../chat/chat_list_screen.dart';
 import '../../chat/chat_service.dart';
+import 'circulars_screen.dart';
 import 'meetings_screen.dart';
 import 'tasks_screen.dart';
 import 'complaints_screen.dart';
@@ -22,7 +23,7 @@ import '../../l10n/l10n.dart';
 import '../../app_features.dart';
 
 /// Party tab for an ordinary branch member: their membership card, branch,
-/// meetings, own tasks, branch circulars and fellow members. Read-only
+/// meetings, own tasks, circulars sent to them and fellow members. Read-only
 /// except for updating their own tasks.
 class MemberHomeScreen extends StatelessWidget {
   const MemberHomeScreen({super.key});
@@ -49,7 +50,7 @@ class MemberHomeScreen extends StatelessWidget {
           final next = repo.nextMeetingFor(branch.id);
           final lastHeld = repo.heldMeetings(branch.id).firstOrNull;
           final myTasks = repo.actionsAssignedTo(me.id);
-          final circulars = repo.circularsTo(branch.id).take(3).toList();
+          final circulars = repo.circularsFor(me.id).where((c) => daysFromToday(c.dueBy) >= 0).length;
           final others = [
             for (final s in branch.seats)
               if (s.memberId != me.id) (member: repo.member(s.memberId), role: s.role),
@@ -97,6 +98,15 @@ class MemberHomeScreen extends StatelessWidget {
                               : '${myTasks.where((a) => !a.isDone).length} ${tr('open')}',
                           alert: myTasks.any((a) => a.isOverdue),
                           onTap: () => openAsPage(context, const OrgTasksScreen()),
+                        ),
+                      if (session.receivesCirculars)
+                        ModuleTile(
+                          icon: Icons.mail_rounded,
+                          color: Pal.red,
+                          title: 'Circulars',
+                          subtitle: circulars == 0 ? 'From the State Committee' : '$circulars ${tr('to act on')}',
+                          count: circulars,
+                          onTap: () => openAsPage(context, const CircularsScreen()),
                         ),
                       if (AppFeatures.chat)
                         ModuleTile(
@@ -222,16 +232,6 @@ class MemberHomeScreen extends StatelessWidget {
                         reveal(Padding(
                           padding: const EdgeInsets.only(bottom: 10),
                           child: ActionTile(action: a),
-                        )),
-                    ],
-                    if (OrgSession.instance.receivesCirculars && circulars.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      reveal(const OrgSectionTitle('Circulars to your branch')),
-                      const SizedBox(height: 10),
-                      for (final c in circulars)
-                        reveal(Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: CircularTile(circular: c, viewingUnitId: branch.id),
                         )),
                     ],
                     const SizedBox(height: 12),

@@ -3,8 +3,8 @@
 class AppFeatures {
   AppFeatures._();
 
-  /// Circulars from the State Committee to every committee secretary, with
-  /// replies, edits and full history.
+  /// Circulars from the State Committee to secretaries, to
+  /// secretaries and members, or to chosen committees; edits and history kept.
   static const bool circulars = true;
 
   /// Committee meetings, minutes and decisions, with the Meetings tab.

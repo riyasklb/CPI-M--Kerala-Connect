@@ -57,17 +57,10 @@ class OrgSession extends ChangeNotifier {
   /// Member of a committee above branch level (not its secretary).
   bool get isCommitteeMember => _role == SessionRole.committeeMember;
 
-  /// State circulars are for secretaries (and the State office, which sends
-  /// them). Committee and branch members don't get the Circulars tab,
-  /// banners or alerts.
-  bool get receivesCirculars =>
-      AppFeatures.circulars &&
-      (isSecretary ||
-          OrgRepository.instance.isStateOffice(_memberId) ||
-          // Circulars can now go to State and district committee members.
-          (isCommitteeMember &&
-              OrgRepository.instance.hasUnit(_unitId) &&
-              (unit.level == OrgLevel.state || unit.level == OrgLevel.district)));
+  /// Everyone with a place in the party has the Circulars option: circulars
+  /// go to secretaries, or to secretaries and members. Each person sees the
+  /// ones sent to them (the server checks the same).
+  bool get receivesCirculars => AppFeatures.circulars && !isGuest && !isDataAdmin;
 
   /// Ordinary member of a branch.
   bool get isBranchMember => _role == SessionRole.branchMember;

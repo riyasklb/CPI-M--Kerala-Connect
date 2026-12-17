@@ -214,7 +214,8 @@ class Backend {
   // ---------------------------------------------------------------- reading
 
   static const String _circularColumns = 'id, from_unit_id, parent_id, subject, body, urgent, issued_at, due_by, '
-      'ref_no, category, version, updated_at, created_by, attachments, is_sample';
+      'ref_no, category, version, updated_at, created_by, attachments, is_sample, '
+      'audience, sent_units, sent_below';
   static const String _targetColumns = 'circular_id, unit_id';
 
   static const String _unitColumns = 'id, parent_id, level, name, place, reported_membership, '
@@ -438,10 +439,22 @@ class Backend {
             createdBy: r['created_by'] as String?,
             attachments: CircularAttachment.listFrom(r['attachments']),
             isSample: r['is_sample'] == true,
+            audience: _audience(r['audience']),
+            sentUnits: (r['sent_units'] as List?)?.cast<String>(),
+            sentBelow: r['sent_below'] == true,
           );
         }(),
     ];
   }
+
+  static Map<OrgLevel, Set<CommitteeRole>>? _audience(Object? json) => json is! List
+      ? null
+      : {
+          for (final a in json.cast<Map<String, dynamic>>())
+            OrgLevel.values.byName(a['level'] as String): {
+              for (final r in a['roles'] as List) CommitteeRole.values.byName(r as String),
+            },
+        };
 
   static IssueStatus _issueStatus(String s) => switch (s) {
         'in_progress' => IssueStatus.inProgress,
@@ -552,50 +565,25 @@ class Backend {
 
   // ---------------------------------------------------------------- circulars
 
-  static Future<String?> issueCircular({
+  static Future<String?> sendCircular({
     required String title,
     required String body,
     required CircularCategory category,
     required bool urgent,
     required DateTime dueBy,
-    required List<OrgLevel> levels,
+    required CircularRecipients to,
     List<CircularAttachment> attachments = const [],
     String? draftId,
   }) async {
-    final id = await _memberAction<String>('issue_circular', {
+    final id = await _memberAction<String>('send_circular', {
       'p_subject': title,
       'p_body': body,
       'p_category': category.name,
       'p_urgent': urgent,
       'p_due_by': _dateText(dueBy),
-      'p_levels': [for (final l in levels) l.name],
-      'p_attachments': [for (final a in attachments) a.toJson()],
-      'p_draft_id': (draftId == null || draftId.isEmpty) ? null : draftId,
-    });
-    if (draftId != null && draftId.isNotEmpty) unawaited(loadCircularDrafts());
-    return id;
-  }
-
-  /// A circular to a chosen group: levels × positions, maybe some districts.
-  static Future<String?> issueCircularTo({
-    required String title,
-    required String body,
-    required CircularCategory category,
-    required bool urgent,
-    required DateTime dueBy,
-    required List<Map<String, dynamic>> audience,
-    List<String> districts = const [],
-    List<CircularAttachment> attachments = const [],
-    String? draftId,
-  }) async {
-    final id = await _memberAction<String>('issue_circular_to', {
-      'p_subject': title,
-      'p_body': body,
-      'p_category': category.name,
-      'p_urgent': urgent,
-      'p_due_by': _dateText(dueBy),
-      'p_audience': audience,
-      'p_districts': districts.isEmpty ? null : districts,
+      'p_members': to.toMembers,
+      'p_units': to.units,
+      'p_below': to.below,
       'p_attachments': [for (final a in attachments) a.toJson()],
       'p_draft_id': (draftId == null || draftId.isEmpty) ? null : draftId,
     });
@@ -669,7 +657,7 @@ class Backend {
     try {
       final rows = await db
           .from('circular_drafts')
-          .select('id, subject, body, category, urgent, due_by, levels, attachments, updated_at, updated_by')
+          .select('id, subject, body, category, urgent, due_by, send_to, attachments, updated_at, updated_by')
           .order('updated_at', ascending: false);
       circularDrafts.value = [for (final r in rows) _draft(r)];
     } catch (error) {
@@ -684,10 +672,7 @@ class Backend {
         category: CircularCategory.fromDb(r['category'] as String?),
         urgent: r['urgent'] == true,
         dueBy: r['due_by'] == null ? null : _date(r['due_by']),
-        levels: [
-          for (final l in (r['levels'] as List? ?? const []))
-            if (OrgLevel.values.any((v) => v.name == l)) OrgLevel.values.byName(l as String),
-        ],
+        sendTo: CircularRecipients.fromJson(r['send_to']),
         attachments: CircularAttachment.listFrom(r['attachments']),
         updatedAt: r['updated_at'] == null ? null : _time(r['updated_at']),
         updatedBy: r['updated_by'] as String?,
@@ -701,7 +686,7 @@ class Backend {
       'category': d.category.name,
       'urgent': d.urgent,
       'due_by': d.dueBy == null ? null : _dateText(d.dueBy!),
-      'levels': [for (final l in d.levels) l.name],
+      'send_to': d.sendTo.toJson(),
       'attachments': [for (final a in d.attachments) a.toJson()],
     };
     try {
@@ -774,11 +759,11 @@ class Backend {
       ]);
       final list = _circulars(rows, targets);
       OrgRepository.instance.replaceCirculars(list);
-      // Tell a secretary when one arrives for their committee.
+      // Say so when one arrives for this person.
       final session = OrgSession.instance;
       for (final id in [..._issuedWaiting]) {
-        final c = list.where((c) => c.id == id).firstOrNull;
-        if (c != null && session.isSecretary && c.targetIds.contains(session.unitId)) {
+        final mine = OrgRepository.instance.circularsFor(session.memberId).where((c) => c.id == id).firstOrNull;
+        if (mine != null && mine.createdBy != session.memberId) {
           arrivedCircular.value = id;
         }
       }

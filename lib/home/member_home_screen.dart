@@ -396,7 +396,7 @@ class _TodayCard extends StatelessWidget {
     final late = mine.where((a) => a.isOverdue).length;
     final week = mine.where((a) => !a.isOverdue && daysFromToday(a.due) <= 7).length;
     final circulars = session.receivesCirculars
-        ? repo.circularsTo(session.unitId).where((c) => daysFromToday(c.dueBy) >= 0).length
+        ? repo.circularsFor(session.memberId).where((c) => daysFromToday(c.dueBy) >= 0).length
         : 0;
     void openTasks() => Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => TaskListScreen(

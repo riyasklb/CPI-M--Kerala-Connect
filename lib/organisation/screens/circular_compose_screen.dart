@@ -5,8 +5,6 @@ import 'package:flutter/services.dart';
 import '../../backend/backend.dart';
 import '../../home/public_post_forms.dart' show pickOnePhoto;
 import '../data/org_models.dart';
-import '../data/org_repository.dart';
-import '../data/party_strength.dart';
 import '../org_ui.dart';
 import '../widgets/circular_audience.dart';
 import '../utils/org_format.dart';
@@ -15,6 +13,7 @@ import '../widgets/circular_extras.dart';
 import '../widgets/form_widgets.dart';
 import '../widgets/luxe.dart';
 import '../widgets/member_manage.dart' show runMemberAction;
+import '../widgets/top_toast.dart' show ToastKind;
 import 'circular_detail_screen.dart';
 import '../../l10n/l10n.dart';
 
@@ -38,8 +37,6 @@ class CircularComposeScreen extends StatefulWidget {
   State<CircularComposeScreen> createState() => _CircularComposeScreenState();
 }
 
-const List<OrgLevel> _receivingLevels = [OrgLevel.district, OrgLevel.area, OrgLevel.local, OrgLevel.branch];
-
 const int _maxFiles = 5;
 const int _maxFileBytes = 10 * 1024 * 1024;
 
@@ -51,33 +48,14 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
       widget.editing?.category ?? widget.draft?.category ?? CircularCategory.directive;
   late bool _urgent = widget.editing?.isUrgent ?? widget.draft?.urgent ?? false;
   late DateTime _due = widget.editing?.dueBy ?? _draftDue();
-  late final Set<OrgLevel> _levels = {
-    ...(widget.draft != null ? widget.draft!.levels : _receivingLevels),
-  };
   late final List<CircularAttachment> _files = [
     ...(widget.editing?.attachments ?? widget.draft?.attachments ?? const <CircularAttachment>[]),
   ];
   final List<String> _uploading = [];
 
-  /// A chosen group other than the usual "all committee secretaries"
-  /// (null: secretaries of the levels ticked below).
-  CircularAudience? _audience;
-  List<CircularAudience> _savedGroups = const [];
+  /// Who it goes to: all secretaries unless something else is chosen.
+  late CircularRecipients _to = widget.draft?.sendTo ?? const CircularRecipients();
 
-  Future<void> _loadGroups() async {
-    final list = await AudienceApi.presets();
-    if (mounted) setState(() => _savedGroups = list);
-  }
-
-  Future<void> _custom() async {
-    final a = await showCustomAudienceSheet(context, start: _audience);
-    if (a == null || !mounted) return;
-    setState(() {
-      _audience = a;
-      _errors.remove('levels');
-    });
-    _loadGroups();
-  }
   final Map<String, String> _errors = {};
 
   /// Empty until the draft is first saved.
@@ -100,7 +78,7 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
         _category.name,
         _urgent,
         _due.toIso8601String(),
-        [for (final l in _receivingLevels) if (_levels.contains(l)) l.name].join(','),
+        _to.key,
         [for (final f in _files) f.path].join(','),
       ].join('|');
 
@@ -110,20 +88,11 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
 
   bool get _editing => widget.editing != null;
 
-  /// Committees at the chosen levels, by the party's official count.
-  int get _recipients => _levels.fold<int>(0, (s, l) => s + PartyStrength.committeesAt(l));
-
-  /// How many of those are set up in the app so far: they receive it now.
-  int get _inApp {
-    final repo = OrgRepository.instance;
-    return _levels.fold<int>(0, (s, l) => s + repo.countAt(l));
-  }
-
   @override
   void initState() {
     super.initState();
     _saved = _signature;
-    if (widget.editing == null) _loadGroups();
+    CircularReach.forget();
     for (final c in [_title, _body, _change]) {
       c.addListener(() => setState(() {
             // A highlighted field stops being red once it is filled in.
@@ -154,7 +123,7 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
         category: _category,
         urgent: _urgent,
         dueBy: _due,
-        levels: [for (final l in _receivingLevels) if (_levels.contains(l)) l],
+        sendTo: _to,
         attachments: _files,
       ));
       _saved = _signature;
@@ -262,23 +231,10 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
   /// What is still missing, in the order the form asks for it.
   List<String> get _missing => [
         if (_editing && _change.text.trim().length < 3) 'what changed',
-        if (!_editing && _audience == null && _levels.isEmpty) 'who receives it',
+        if (!_editing && !_to.isComplete) 'who receives it',
         if (_title.text.trim().length < 5) 'a subject',
         if (_body.text.trim().length < 20) 'the text',
       ];
-
-  /// "District, Area and Local committees and branches".
-  String get _addressees {
-    final a = _audience;
-    if (a != null) return a.name;
-    final names = [for (final l in _receivingLevels) if (_levels.contains(l) && l != OrgLevel.branch) l.short];
-    final committees = switch (names.length) {
-      0 => '',
-      1 => '${names.first} committees',
-      _ => '${names.sublist(0, names.length - 1).join(', ')} and ${names.last} committees',
-    };
-    return [if (committees.isNotEmpty) committees, if (_levels.contains(OrgLevel.branch)) 'branches'].join(' and ');
-  }
 
   Future<void> _pickDate() async {
     final today = dateOnly(DateTime.now());
@@ -301,7 +257,7 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
     final errors = <String, String>{};
     if (_title.text.trim().length < 5) errors['title'] = 'Give the circular a subject';
     if (_body.text.trim().length < 20) errors['body'] = 'Write the circular (at least a sentence or two)';
-    if (!_editing && _audience == null && _levels.isEmpty) errors['levels'] = 'Choose who receives it';
+    if (!_editing && !_to.isComplete) errors['to'] = 'Choose who receives it';
     if (_editing && _change.text.trim().length < 3) errors['change'] = 'Say briefly what you changed';
     setState(() {
       _errors
@@ -310,8 +266,9 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
     });
     if (errors.isNotEmpty) {
       // Back to the step where the problem is.
-      if (errors.keys.any((k) => k != 'levels')) setState(() => _page = 0);
-      showOrgSnack(context, 'Please complete the highlighted fields.');
+      final written = errors.keys.every((k) => k == 'to');
+      if (!written) setState(() => _page = 0);
+      showOrgSnack(context, written ? 'Choose who receives it' : 'Please complete the highlighted fields.');
       return;
     }
     if (_uploading.isNotEmpty) {
@@ -320,8 +277,12 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
     }
     final navigator = Navigator.of(context);
     // Look it over before it goes out.
-    final people = _audience == null ? null : (await AudienceApi.count(_audience!))?.people;
+    final people = _editing ? null : await CircularReach.people(_to);
     if (!mounted) return;
+    if (people == 0) {
+      showOrgSnack(context, 'Nobody in the app is in this group yet.', kind: ToastKind.error);
+      return;
+    }
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -334,9 +295,7 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
         title: _title.text.trim(),
         body: _body.text.trim(),
         due: _due,
-        addressees: _addressees,
-        recipients: _recipients,
-        inApp: _inApp,
+        addressees: recipientsLabel(_to),
         people: people,
         changeNote: _change.text.trim(),
         files: _files,
@@ -358,26 +317,14 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
             changeNote: _change.text.trim(),
             attachments: _files,
           );
-        } else if (_audience case final a?) {
-          newId = await Backend.issueCircularTo(
-            title: _title.text.trim(),
-            body: _body.text.trim(),
-            category: _category,
-            urgent: _urgent,
-            dueBy: _due,
-            audience: a.toJson(),
-            districts: a.districts,
-            attachments: _files,
-            draftId: _draftId,
-          );
         } else {
-          newId = await Backend.issueCircular(
+          newId = await Backend.sendCircular(
             title: _title.text.trim(),
             body: _body.text.trim(),
             category: _category,
             urgent: _urgent,
             dueBy: _due,
-            levels: [for (final l in _receivingLevels) if (_levels.contains(l)) l],
+            to: _to,
             attachments: _files,
             draftId: _draftId,
           );
@@ -450,8 +397,7 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
               title: _editing ? 'Editing ${widget.editing!.refNo}' : 'From the State Committee',
               text: _editing
                   ? 'Committees see the new text as soon as you save. The earlier version stays in the history.'
-                  : 'It goes one way to the committee secretaries you choose: nobody replies, and nothing '
-                      'records who has opened it.',
+                  : 'It goes one way: nobody replies, and nothing records who has opened it.',
             ),
             if (_editing)
               _Step(
@@ -554,7 +500,7 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'PDF or photo, up to 10 MB each. Secretaries open them from the circular.',
+                  'PDF or photo, up to 10 MB each. They open from the circular.',
                   style: TextStyle(color: OrgColors.muted, fontSize: 12),
                 ),
                 const SizedBox(height: 10),
@@ -652,71 +598,8 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
     Widget sendToPage() => _Step(
           icon: Icons.groups_rounded,
           title: 'Who receives it',
-          subtitle: 'Choose a group. Before sending you see how many it reaches.',
           children: [
-            for (final (i, a) in builtInAudiences(_levels.isEmpty ? _receivingLevels.toSet() : _levels).indexed)
-              AudienceOption(
-                audience: a,
-                isDefault: i == 0,
-                selected: i == 0 ? _audience == null : _audience?.name == a.name && _audience?.presetId == null,
-                onTap: () => setState(() {
-                  _audience = i == 0 ? null : a;
-                  _errors.remove('levels');
-                }),
-              ),
-            for (final a in _savedGroups)
-              AudienceOption(
-                audience: a,
-                selected: _audience?.presetId == a.presetId,
-                onTap: () => setState(() {
-                  _audience = a;
-                  _errors.remove('levels');
-                }),
-                onDelete: () async {
-                  await AudienceApi.delete(a.presetId!);
-                  if (_audience?.presetId == a.presetId) setState(() => _audience = null);
-                  _loadGroups();
-                },
-              ),
-            OutlinedButton.icon(
-              onPressed: _custom,
-              style: orgOutlinedButton,
-              icon: const Icon(Icons.tune_rounded, size: 18),
-              label: Text(_audience != null &&
-                      _audience!.presetId == null &&
-                      !builtInAudiences(const {}).any((b) => b.name == _audience!.name)
-                  ? '${tr('Custom')}: ${_audience!.name}'
-                  : 'Custom group…'),
-            ),
-            if (_audience == null) ...[
-              const SizedBox(height: 16),
-              const Text('Which levels',
-                  style: TextStyle(fontWeight: FontWeight.w800, color: OrgColors.text, fontSize: 13.5)),
-              const SizedBox(height: 2),
-              const Text('Secretaries of these committees receive it.',
-                  style: TextStyle(color: OrgColors.muted, fontSize: 12)),
-              const SizedBox(height: 8),
-              _AllToggle(
-                all: _levels.length == _receivingLevels.length,
-                onTap: () => setState(() {
-                  _levels.length == _receivingLevels.length ? _levels.clear() : _levels.addAll(_receivingLevels);
-                  _errors.remove('levels');
-                }),
-              ),
-              const SizedBox(height: 8),
-              for (final l in _receivingLevels)
-                _LevelRow(
-                  level: l,
-                  count: PartyStrength.committeesAt(l),
-                  selected: _levels.contains(l),
-                  onTap: () => setState(() {
-                    _levels.contains(l) ? _levels.remove(l) : _levels.add(l);
-                    _errors.remove('levels');
-                  }),
-                ),
-              const SizedBox(height: 6),
-              _ReachPanel(recipients: _recipients, inApp: _inApp, error: _errors['levels']),
-            ],
+            CircularSendTo(value: _to, onChanged: (v) => setState(() => _to = v)),
           ],
         );
 
@@ -732,9 +615,12 @@ class _CircularComposeScreenState extends State<CircularComposeScreen> {
         appBar: AppBar(
           backgroundColor: OrgColors.background,
           surfaceTintColor: Colors.transparent,
-          title: Text(
-            _editing ? 'Edit circular' : (_draftId.isEmpty ? 'New circular' : 'Draft'),
-            style: Lux.serif(size: 20, weight: FontWeight.w700),
+          title: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              _editing ? 'Edit circular' : (_draftId.isEmpty ? 'New circular' : 'Draft'),
+              style: Lux.serif(size: 20, weight: FontWeight.w700),
+            ),
           ),
           actions: [
             if (!_editing)
@@ -885,6 +771,8 @@ class _ProgressSteps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Malayalam names are long: on a phone only the current step shows its name.
+    final onlyCurrent = AppLanguage.instance.isMalayalam && MediaQuery.sizeOf(context).width < 480;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
       child: Row(
@@ -942,15 +830,17 @@ class _ProgressSteps extends StatelessWidget {
                                 fontWeight: FontWeight.w800,
                               )),
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      names[i],
-                      style: TextStyle(
-                        color: i == current ? OrgColors.text : OrgColors.muted,
-                        fontSize: 12.5,
-                        fontWeight: i == current ? FontWeight.w800 : FontWeight.w600,
+                    if (!onlyCurrent || i == current) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        names[i],
+                        style: TextStyle(
+                          color: i == current ? OrgColors.text : OrgColors.muted,
+                          fontSize: 12.5,
+                          fontWeight: i == current ? FontWeight.w800 : FontWeight.w600,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
@@ -1054,221 +944,6 @@ class _Step extends StatelessWidget {
   }
 }
 
-/// "Every committee" on or off.
-class _AllToggle extends StatelessWidget {
-  const _AllToggle({required this.all, required this.onTap});
-
-  final bool all;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: TextButton.icon(
-        onPressed: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
-        style: TextButton.styleFrom(
-          foregroundColor: OrgColors.brandRed,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          visualDensity: VisualDensity.compact,
-        ),
-        icon: Icon(all ? Icons.remove_done_rounded : Icons.done_all_rounded, size: 18),
-        label: Text(
-          all ? 'Clear all' : 'Select every level',
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-        ),
-      ),
-    );
-  }
-}
-
-/// One level, with the party's count of committees at it.
-class _LevelRow extends StatelessWidget {
-  const _LevelRow({required this.level, required this.count, required this.selected, required this.onTap});
-
-  final OrgLevel level;
-  final int count;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: selected ? OrgColors.brandRed.withValues(alpha: 0.05) : const Color(0xFFFCF8F8),
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onTap();
-          },
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: selected ? OrgColors.brandRed.withValues(alpha: 0.55) : OrgColors.line,
-                width: selected ? 1.4 : 1,
-              ),
-            ),
-            child: Row(
-              children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: selected ? OrgColors.brandRed : OrgColors.brandRed.withValues(alpha: 0.08),
-                  ),
-                  child: Icon(level.icon, size: 18, color: selected ? Colors.white : OrgColors.brandRed),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    level.plural,
-                    style: TextStyle(
-                      color: selected ? OrgColors.text : OrgColors.muted,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                Text(
-                  compactCount(count),
-                  style: TextStyle(
-                    color: selected ? OrgColors.brandRed : OrgColors.muted,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Icon(
-                  selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                  size: 22,
-                  color: selected ? OrgColors.brandRed : OrgColors.line,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// How many secretaries it reaches, where the numbers come from, and (until
-/// every committee is in the app) how many receive it today.
-class _ReachPanel extends StatelessWidget {
-  const _ReachPanel({required this.recipients, required this.inApp, this.error});
-
-  final int recipients;
-  final int inApp;
-  final String? error;
-
-  @override
-  Widget build(BuildContext context) {
-    if (recipients == 0) {
-      return Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: OrgColors.brandRed.withValues(alpha: 0.06),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: OrgColors.brandRed.withValues(alpha: error == null ? 0.15 : 0.6)),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.touch_app_rounded, color: OrgColors.brandRed, size: 20),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                error ?? 'Choose at least one level.',
-                style: const TextStyle(color: OrgColors.brandRed, fontSize: 13, fontWeight: FontWeight.w700),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF6E070C), Color(0xFF7E0A0F), Color(0xFFB3121B)],
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    compactCount(recipients),
-                    style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800, height: 1),
-                  ),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(bottom: 2),
-                      child: Text(
-                        'committee secretaries',
-                        style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Party count, ${PartyStrength.source} (${PartyStrength.asOf})',
-                style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 11.5),
-              ),
-            ],
-          ),
-        ),
-        if (inApp < recipients) ...[
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF6E5),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFF1D9A6)),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.info_rounded, size: 18, color: Color(0xFFB7832F)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Only ${formatIndian(inApp)} of these committees are set up in the app yet, so only '
-                    'they receive it now. The others get it once their secretary is added.',
-                    style: const TextStyle(color: Color(0xFF6B4A12), fontSize: 12.5, height: 1.4),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
 /// Urgent on or off, with what it does.
 class _UrgentSwitch extends StatelessWidget {
   const _UrgentSwitch({required this.value, required this.onChanged});
@@ -1296,7 +971,7 @@ class _UrgentSwitch extends StatelessWidget {
                   children: [
                     Text('Urgent', style: TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
                     Text(
-                      'Shown first and in red to every secretary',
+                      'Shown first and in red',
                       style: TextStyle(color: OrgColors.muted, fontSize: 12),
                     ),
                   ],
@@ -1372,8 +1047,6 @@ class _ReviewSheet extends StatelessWidget {
     required this.body,
     required this.due,
     required this.addressees,
-    required this.recipients,
-    required this.inApp,
     this.people,
     required this.changeNote,
     this.files = const [],
@@ -1387,10 +1060,8 @@ class _ReviewSheet extends StatelessWidget {
   final String body;
   final DateTime due;
   final String addressees;
-  final int recipients;
-  final int inApp;
 
-  /// People in a chosen group (instead of committee secretaries).
+  /// How many it reaches now; null when it could not be counted.
   final int? people;
   final String changeNote;
 
@@ -1419,7 +1090,7 @@ class _ReviewSheet extends StatelessWidget {
               child: Text(
                 isEdit
                     ? 'Committees see the new version straight away.'
-                    : 'This is how secretaries will see it.',
+                    : 'This is how they will see it.',
                 style: const TextStyle(color: OrgColors.muted, fontSize: 13),
               ),
             ),
@@ -1429,19 +1100,15 @@ class _ReviewSheet extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 children: [
                   // Where it goes.
-                  if (!isEdit && people != null)
+                  if (!isEdit)
                     _ReviewFact(
                       icon: Icons.groups_rounded,
-                      title: '${formatIndian(people!)} people',
-                      text: addressees,
-                    )
-                  else if (!isEdit)
-                    _ReviewFact(
-                      icon: Icons.groups_rounded,
-                      title: '${formatIndian(recipients)} committee secretaries',
-                      text: inApp < recipients
-                          ? 'All $addressees · ${formatIndian(inApp)} in the app receive it now'
-                          : 'All $addressees',
+                      title: addressees,
+                      text: people == null
+                          ? ''
+                          : people == 1
+                              ? tr('1 person in the app')
+                              : '${formatIndian(people!)} ${tr('people in the app')}',
                     )
                   else
                     _ReviewFact(

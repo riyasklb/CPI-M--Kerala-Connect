@@ -8,6 +8,7 @@ import '../data/org_session.dart';
 import '../org_routes.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
+import '../widgets/circular_audience.dart' show recipientsLabel;
 import '../widgets/circular_card.dart';
 import '../widgets/circular_extras.dart';
 import '../widgets/luxe.dart';
@@ -326,7 +327,7 @@ class _ShareBar extends StatelessWidget {
                 onPressed: () => shareCircular(context, circular),
                 style: orgFilledButton,
                 icon: const Icon(Icons.ios_share_rounded, size: 18),
-                label: const Text('Share with your committee'),
+                label: Text(OrgSession.instance.isSecretary ? 'Share with your committee' : 'Share'),
               ),
             ),
           ),
@@ -366,8 +367,21 @@ class _LetterTab extends StatelessWidget {
   final VoidCallback onShowHistory;
   final Future<(List<CircularVersion>, List<CircularEvent>)> history;
 
-  /// "All District Committee, Area Committee and Branch secretaries".
+  /// "All secretaries and members", the chosen committees, or (circulars
+  /// from before) "The secretaries of all District and Area committees".
   String _addressee(OrgRepository repo) {
+    if (circular.audience != null) {
+      return recipientsLabel(CircularRecipients(
+        mode: circular.sentUnits != null
+            ? SendMode.chosen
+            : circular.toMembers
+                ? SendMode.everyone
+                : SendMode.secretaries,
+        unitIds: circular.sentUnits ?? const [],
+        members: circular.toMembers,
+        below: circular.sentBelow,
+      ));
+    }
     final levels = <OrgLevel>{
       for (final u in circular.targetIds)
         if (repo.hasUnit(u)) repo.unit(u).level,

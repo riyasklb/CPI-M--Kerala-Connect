@@ -121,7 +121,7 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
           final upcomingMine = upcoming.length;
           final lateBelow = overdueInScope().length;
           final current = session.receivesCirculars
-              ? repo.circularsTo(unit.id).where((c) => daysFromToday(c.dueBy) >= 0).length
+              ? repo.circularsFor(session.memberId).where((c) => daysFromToday(c.dueBy) >= 0).length
               : 0;
           final chats = ChatService.instance.totalUnread;
           return RedWavePage(
@@ -212,7 +212,7 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                             icon: Icons.add_circle_outline_rounded,
                             color: Pal.red,
                             title: 'Write a circular',
-                            subtitle: 'To every secretary, or a chosen group',
+                            subtitle: 'To secretaries, members, or the committees you choose',
                             onTap: () => openCircularCompose(context),
                           ),
                       ])),
@@ -944,7 +944,7 @@ class _OfficeCircularCard extends StatelessWidget {
             Text('No circulars yet', style: Lux.serif(size: 17)),
             const SizedBox(height: 4),
             const Text(
-              'Write the first one. Every committee secretary you choose gets it in the app.',
+              'Write the first one. Everyone you send it to gets it in the app.',
               style: TextStyle(color: Lux.mutedInk, fontSize: 13, height: 1.4),
             ),
             const SizedBox(height: 14),

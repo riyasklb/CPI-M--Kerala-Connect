@@ -397,6 +397,61 @@ class CircularAttachment {
 }
 
 /// A State circular that is still being written. Shared by the State office.
+/// The three ways to send a circular.
+enum SendMode { secretaries, everyone, chosen }
+
+/// Who a circular goes to.
+class CircularRecipients {
+  const CircularRecipients({
+    this.mode = SendMode.secretaries,
+    this.unitIds = const [],
+    this.members = false,
+    this.below = false,
+  });
+
+  final SendMode mode;
+
+  /// The committees and branches picked ([SendMode.chosen] only; the next
+  /// two also).
+  final List<String> unitIds;
+
+  /// Their members too, not only their secretaries.
+  final bool members;
+
+  /// Also every committee and branch under them.
+  final bool below;
+
+  bool get toMembers => mode == SendMode.everyone || (mode == SendMode.chosen && members);
+
+  /// What the server is told: null for all of them.
+  List<String>? get units => mode == SendMode.chosen ? unitIds : null;
+
+  /// Nothing left to choose.
+  bool get isComplete => mode != SendMode.chosen || unitIds.isNotEmpty;
+
+  /// The same for two choices that reach the same people.
+  String get key => mode == SendMode.chosen ? '$members|$below|${([...unitIds]..sort()).join(',')}' : mode.name;
+
+  CircularRecipients copyWith({SendMode? mode, List<String>? unitIds, bool? members, bool? below}) =>
+      CircularRecipients(
+        mode: mode ?? this.mode,
+        unitIds: unitIds ?? this.unitIds,
+        members: members ?? this.members,
+        below: below ?? this.below,
+      );
+
+  Map<String, dynamic> toJson() => {'mode': mode.name, 'units': unitIds, 'members': members, 'below': below};
+
+  static CircularRecipients fromJson(Object? json) => json is! Map
+      ? const CircularRecipients()
+      : CircularRecipients(
+          mode: SendMode.values.asNameMap()[json['mode']] ?? SendMode.secretaries,
+          unitIds: [for (final u in (json['units'] as List? ?? const [])) u as String],
+          members: json['members'] == true,
+          below: json['below'] == true,
+        );
+}
+
 class CircularDraft {
   const CircularDraft({
     required this.id,
@@ -405,7 +460,7 @@ class CircularDraft {
     this.category = CircularCategory.directive,
     this.urgent = false,
     this.dueBy,
-    this.levels = const [OrgLevel.district, OrgLevel.area, OrgLevel.local, OrgLevel.branch],
+    this.sendTo = const CircularRecipients(),
     this.attachments = const [],
     this.updatedAt,
     this.updatedBy,
@@ -418,7 +473,7 @@ class CircularDraft {
   final CircularCategory category;
   final bool urgent;
   final DateTime? dueBy;
-  final List<OrgLevel> levels;
+  final CircularRecipients sendTo;
   final List<CircularAttachment> attachments;
   final DateTime? updatedAt;
   final String? updatedBy;
@@ -487,6 +542,9 @@ class Circular {
     this.createdBy,
     this.attachments = const [],
     this.isSample = false,
+    this.audience,
+    this.sentUnits,
+    this.sentBelow = false,
   });
 
   final String id;
@@ -515,6 +573,20 @@ class Circular {
   final int version;
   final DateTime? updatedAt;
   final String? createdBy;
+
+  /// Which positions receive it at each level; null means secretaries only.
+  final Map<OrgLevel, Set<CommitteeRole>>? audience;
+
+  /// The committees and branches the sender picked; null when sent to all.
+  final List<String>? sentUnits;
+  final bool sentBelow;
+
+  /// Whether someone with [role] on a committee it was sent to receives it.
+  bool isFor(OrgLevel level, CommitteeRole role) =>
+      audience == null ? role == CommitteeRole.secretary : audience![level]?.contains(role) ?? false;
+
+  /// Sent to ordinary members too, not only to secretaries.
+  bool get toMembers => audience?.values.any((r) => r.contains(CommitteeRole.member)) ?? false;
 
   bool get isEdited => version > 1;
 

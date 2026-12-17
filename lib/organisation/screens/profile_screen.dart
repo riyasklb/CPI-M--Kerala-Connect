@@ -73,7 +73,7 @@ class _OrgProfileScreenState extends State<OrgProfileScreen> {
           final unit = session.unit;
           final seats = repo.seatsOf(me.id);
           final myOpen = repo.actionsAssignedTo(me.id).length;
-          final received = repo.circularsTo(unit.id);
+          final received = repo.circularsFor(me.id);
           final top = MediaQuery.paddingOf(context).top;
           final memberId = session.memberId;
           if (memberId != null && memberId != _loadedFor) _load(memberId);

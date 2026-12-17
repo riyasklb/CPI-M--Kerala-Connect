@@ -3281,8 +3281,7 @@ final Map<String, String> _exact = {
       'സേവ് ചെയ്താലുടൻ കമ്മിറ്റികൾക്ക് പുതിയ വാചകം കാണാം. പഴയ പതിപ്പ് ചരിത്രത്തിൽ സൂക്ഷിക്കും.',
   'One circular goes to every committee secretary you choose. Opening it marks it seen; nobody needs to reply.':
       'നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന എല്ലാ കമ്മിറ്റി സെക്രട്ടറിമാർക്കും സർക്കുലർ ലഭിക്കും. തുറക്കുമ്പോൾ കണ്ടതായി രേഖപ്പെടുത്തും; മറുപടി ആവശ്യമില്ല.',
-  'Review and send':
-      'പരിശോധിച്ച് അയയ്ക്കുക',
+  'Review and send': 'നോക്കി അയയ്ക്കാം',
   'Review changes':
       'മാറ്റങ്ങൾ പരിശോധിക്കുക',
   'Check before sending':
