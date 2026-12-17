@@ -206,14 +206,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
                             subtitle: 'Members, attendance and work',
                             onTap: () => openAnalysis(context, unit.id),
                           ),
-                        if (office)
-                          ModuleTile(
-                            icon: Icons.add_circle_outline_rounded,
-                            color: Pal.red,
-                            title: 'Write a circular',
-                            subtitle: 'To secretaries, members, or the committees you choose',
-                            onTap: () => openCircularCompose(context),
-                          ),
                       ])),
                       const SizedBox(height: 26),
                       reveal(const StarTitle('People')),

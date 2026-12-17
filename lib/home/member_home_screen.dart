@@ -21,7 +21,6 @@ import '../organisation/widgets/refresh_list.dart';
 import 'home_pages.dart' show openNewsPost;
 import 'party_style.dart';
 import 'public_content.dart';
-import 'public_updates_screen.dart' show openPublicEvent;
 
 // Colours of the Home screen: white page and cards, party red.
 class _C {
@@ -79,7 +78,6 @@ class HomeDashboard extends StatelessWidget {
           final me = session.me;
           final hasVoters = GeoRepository.instance.hasAccess;
           final news = content.publishedPosts.take(3).toList();
-          final programme = content.nextEvent;
           return DecoratedBox(
             decoration: const BoxDecoration(color: Pal.page),
             child: Stack(
@@ -152,12 +150,6 @@ class HomeDashboard extends StatelessWidget {
                                 _NewsCard(post: n),
                                 const SizedBox(height: 10),
                               ],
-                            ],
-                            if (programme != null) ...[
-                              const SizedBox(height: 20),
-                              const _SectionTitle('Next programme'),
-                              const SizedBox(height: 12),
-                              _ProgrammeCard(event: programme),
                             ],
                             const SizedBox(height: 90),
                           ],
@@ -915,59 +907,6 @@ class _NewsCard extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _ProgrammeCard extends StatelessWidget {
-  const _ProgrammeCard({required this.event});
-
-  final PublicEvent event;
-
-  @override
-  Widget build(BuildContext context) {
-    final d = event.startsAt;
-    return _WhiteCard(
-      onTap: () => openPublicEvent(context, event),
-      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-      child: Row(
-        children: [
-          Container(
-            width: 54,
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            decoration: BoxDecoration(color: _C.redSoft, borderRadius: BorderRadius.circular(18)),
-            child: Column(
-              children: [
-                Text(monthShort(d).toUpperCase(),
-                    style: const TextStyle(color: _C.red, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 1)),
-                Text('${d.day}', style: _serif(22, height: 1.1)),
-                Text(weekdayShort(d), style: const TextStyle(color: _C.muted, fontSize: 11.5)),
-              ],
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(event.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: _serif(15, weight: FontWeight.w600)),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    const Icon(Icons.location_on_outlined, size: 16, color: _C.body),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text('${formatTime(d)} · ${event.venue}',
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _C.body, fontSize: 12.5)),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const _ChevronDot(),
-        ],
       ),
     );
   }
