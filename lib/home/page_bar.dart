@@ -42,14 +42,15 @@ class LineTabs extends StatelessWidget {
   const LineTabs({
     super.key,
     required this.labels,
-    required this.counts,
+    this.counts,
     required this.index,
     required this.onTap,
     this.alert = const {},
   });
 
   final List<String> labels;
-  final List<int> counts;
+  /// A small number after each label; none when null.
+  final List<int>? counts;
   final int index;
   final ValueChanged<int> onTap;
   final Set<int> alert;
@@ -61,7 +62,7 @@ class LineTabs extends StatelessWidget {
     final scroll = labels.length > 3;
     Widget seg(int i) {
       final on = index == i;
-      final n = counts[i];
+      final n = counts?[i] ?? 0;
       final red = alert.contains(i) && n > 0;
       final tabWidget = Semantics(
           button: true,
@@ -89,6 +90,7 @@ class LineTabs extends StatelessWidget {
                                 fontSize: 14,
                                 fontWeight: on ? FontWeight.w600 : FontWeight.w500,
                               )),
+                          if (counts != null) ...[
                           const SizedBox(width: 6),
                           Container(
                             constraints: const BoxConstraints(minWidth: 22),
@@ -105,6 +107,7 @@ class LineTabs extends StatelessWidget {
                                   fontWeight: FontWeight.w700,
                                 )),
                           ),
+                          ],
                         ],
                       ),
                     ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
+import '../../home/page_bar.dart';
 import '../../home/party_style.dart' show Pal;
 import '../../l10n/l10n.dart';
 import '../data/org_api.dart';
@@ -260,34 +261,17 @@ class _ReportsScreenState extends State<ReportsScreen> {
         if (!didPop) _goUpTo(_path.length - 2);
       },
       child: Scaffold(
-        backgroundColor: OrgColors.background,
-        appBar: AppBar(
-          backgroundColor: OrgColors.background,
-          surfaceTintColor: Colors.transparent,
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Reports', style: Pal.serif(size: 19, weight: FontWeight.w600)),
-              Text(
-                repo.childrenOf(unit.id).isEmpty ? tr(unit.name) : '${tr(unit.name)} ${tr('and below')}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontFamily: Pal.sansFont,
-                    fontFamilyFallback: Pal.sansFallback,
-                    color: OrgColors.muted,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w400),
-              ),
-            ],
-          ),
+        backgroundColor: Pal.page,
+        appBar: palAppBar(
+          'Reports',
+          subtitle: repo.childrenOf(unit.id).isEmpty ? tr(unit.name) : '${tr(unit.name)} ${tr('and below')}',
         ),
         // The path and the tabs stay in place; only the page scrolls.
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -684,13 +668,46 @@ class _PeriodPicker extends StatelessWidget {
   final ValueChanged<ReportPeriod> onChanged;
 
   @override
-  Widget build(BuildContext context) => Row(
-        children: [
-          for (final (i, p) in ReportPeriod.values.indexed) ...[
-            if (i > 0) const SizedBox(width: 8),
-            Expanded(child: _OrderChip(label: p.label, selected: p == value, onTap: () => onChanged(p))),
-          ],
-        ],
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(color: const Color(0xFFF4F0EE), borderRadius: BorderRadius.circular(20)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final p in ReportPeriod.values)
+                Semantics(
+                  button: true,
+                  selected: p == value,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      onChanged(p);
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: p == value ? Colors.white : Colors.transparent,
+                        borderRadius: BorderRadius.circular(17),
+                        boxShadow: p == value
+                            ? const [BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 2))]
+                            : null,
+                      ),
+                      child: Text(p.label,
+                          style: TextStyle(
+                            color: p == value ? Pal.ink : Pal.muted,
+                            fontSize: 12.5,
+                            fontWeight: p == value ? FontWeight.w600 : FontWeight.w500,
+                          )),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       );
 }
 
@@ -752,48 +769,10 @@ class _PageTabs extends StatelessWidget {
   final ValueChanged<_Page> onChanged;
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: OrgColors.fill, borderRadius: BorderRadius.circular(16)),
-        child: Row(
-          children: [
-            for (final p in pages)
-              Expanded(
-                // Room by the length of the word, so no tab shrinks its text.
-                flex: tr(p.label).length.clamp(6, 10),
-                child: Semantics(
-                  selected: p == value,
-                  button: true,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      onChanged(p);
-                    },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 160),
-                      height: 44,
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.symmetric(horizontal: 5),
-                      decoration: BoxDecoration(
-                        color: p == value ? OrgColors.brandRed : Colors.transparent,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(p.label,
-                            style: TextStyle(
-                              color: p == value ? Colors.white : OrgColors.text,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            )),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+  Widget build(BuildContext context) => LineTabs(
+        labels: [for (final p in pages) p.label],
+        index: pages.indexOf(value),
+        onTap: (i) => onChanged(pages[i]),
       );
 }
 
