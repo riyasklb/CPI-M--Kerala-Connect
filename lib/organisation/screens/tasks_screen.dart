@@ -11,6 +11,8 @@ import '../widgets/org_visuals.dart';
 import '../widgets/my_task_card.dart';
 import '../widgets/page_header.dart';
 import '../widgets/responsibilities_panel.dart';
+import '../../home/page_bar.dart';
+import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 
 /// Tasks tab: what is assigned to the signed-in secretary, their committee's
@@ -35,10 +37,9 @@ class _OrgTasksScreenState extends State<OrgTasksScreen> {
   Widget build(BuildContext context) {
     final repo = OrgRepository.instance;
     final session = OrgSession.instance;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: ListenableBuilder(
-        listenable: Listenable.merge([repo, session]),
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return ListenableBuilder(
+        listenable: Listenable.merge([repo, session, AppLanguage.instance]),
         builder: (context, _) {
           final unit = session.unit;
           final all = repo.actionsWithin(unit.id);
@@ -51,164 +52,168 @@ class _OrgTasksScreenState extends State<OrgTasksScreen> {
           final tab = _tab ?? (firstWithItems < 0 ? 0 : firstWithItems);
           final shown = lists[tab];
           final total = all.length;
-          final completion = total == 0 ? 0 : (done.length / total * 100).round();
+          final units = repo.subtreeOf(unit.id).length;
 
-          return ListView(
-            key: ValueKey('${unit.id}-$tab'),
-            padding: const EdgeInsets.only(bottom: 130),
-            children: [
-              OrgPageHeader(
-                title: 'Tasks',
-                subtitle:
-                    '${total - done.length} open · ${overdue.length} overdue · ${scopeName(unit)}',
-                icon: Icons.task_alt_rounded,
-                bottom: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+          return Scaffold(
+            backgroundColor: Pal.page,
+            appBar: palAppBar(
+              'Tasks',
+              subtitle: units > 1 ? '${tr(unit.name)} ${tr('and below')}' : tr(unit.name),
+            ),
+            floatingActionButton: !session.isSecretary
+                ? null
+                : FloatingActionButton.extended(
+                    heroTag: 'new-task',
+                    onPressed: _add,
+                    backgroundColor: Pal.red,
+                    foregroundColor: Colors.white,
+                    elevation: 4,
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('New task', style: TextStyle(fontWeight: FontWeight.w600)),
                   ),
-                  child: Row(
-                    children: [
-                      HealthRing(
-                        score: completion,
-                        size: 74,
-                        stroke: 8,
-                        onDark: true,
-                        label: 'done',
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${done.length} of $total tasks completed',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Across ${repo.subtreeOf(unit.id).length} units in ${scopeName(unit)}',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.8),
-                                fontSize: 12.5,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                _HeaderCount(value: mine.length, label: 'Mine'),
-                                _HeaderCount(value: committee.length, label: 'Committee'),
-                                _HeaderCount(value: overdue.length, label: 'Overdue'),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+            body: ListView(
+              key: ValueKey('${unit.id}-$tab'),
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 110 + bottom),
+              children: [
+                _Progress(
+                  done: done.length,
+                  total: total,
+                  overdue: overdue.length,
+                  units: units,
+                  place: scopeName(unit),
+                  onOverdue: () => setState(() => _tab = 2),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    PillToggle(
-                      labels: [
-                        'Mine ${mine.length}',
-                        'Committee ${committee.length}',
-                        'Overdue ${overdue.length}',
-                        'Done ${done.length}',
-                      ],
-                      index: tab,
-                      onChanged: (i) => setState(() => _tab = i),
-                    ),
-                    if (session.isSecretary) ...[
-                    const SizedBox(height: 12),
-                    FilledButton.icon(
-                      onPressed: _add,
-                      style: orgFilledButton,
-                      icon: const Icon(Icons.add_rounded),
-                      label: Text(
-                        unit.level == OrgLevel.branch
-                            ? 'Add a task for your branch'
-                            : 'Add a task for your committee',
+                const SizedBox(height: 10),
+                LineTabs(
+                  labels: const ['Mine', 'Committee', 'Overdue', 'Done'],
+                  counts: [mine.length, committee.length, overdue.length, done.length],
+                  index: tab,
+                  alert: const {2},
+                  onTap: (i) => setState(() => _tab = i),
+                ),
+                const SizedBox(height: 16),
+                if (tab == 0 && session.memberId != null)
+                  MyResponsibilities(memberId: session.memberId!),
+                if (tab == 1) CommitteeResponsibilities(unitId: unit.id),
+                if (tab <= 1 && shown.isNotEmpty) ...[
+                  OrgSectionTitle(tab == 0 ? 'My tasks' : 'Open tasks'),
+                  const SizedBox(height: 8),
+                ],
+                if (shown.isEmpty)
+                  EmptyHint(
+                    icon: Icons.task_alt_rounded,
+                    message: switch (tab) {
+                      0 => 'Nothing assigned to you right now.',
+                      1 => 'Your committee has no open tasks.',
+                      2 => 'Nothing overdue. Well done.',
+                      _ => 'No completed tasks yet.',
+                    },
+                  )
+                else
+                  for (var i = 0; i < shown.length; i++)
+                    FadeSlideIn(
+                      index: i,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: tab == 0
+                            ? MyTaskCard(action: shown[i])
+                            : ActionTile(action: shown[i], showCommittee: true),
                       ),
                     ),
-                    ],
-                    const SizedBox(height: 16),
-                    if (tab == 0 && session.memberId != null)
-                      MyResponsibilities(memberId: session.memberId!),
-                    if (tab == 1) CommitteeResponsibilities(unitId: unit.id),
-                    if (tab <= 1 && shown.isNotEmpty) ...[
-                      OrgSectionTitle(tab == 0 ? 'My tasks' : 'Open tasks'),
-                      const SizedBox(height: 8),
-                    ],
-                    if (shown.isEmpty)
-                      EmptyHint(
-                        icon: Icons.task_alt_rounded,
-                        message: switch (tab) {
-                          0 => 'Nothing assigned to you right now.',
-                          1 => 'Your committee has no open tasks.',
-                          2 => 'Nothing overdue. Well done.',
-                          _ => 'No completed tasks yet.',
-                        },
-                      )
-                    else
-                      for (var i = 0; i < shown.length; i++)
-                        FadeSlideIn(
-                          index: i,
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: tab == 0
-                                ? MyTaskCard(action: shown[i])
-                                : ActionTile(action: shown[i], showCommittee: true),
-                          ),
-                        ),
-                    const SizedBox(height: 4),
-                    Text(
-                      tab == 0
-                          ? 'Set how each task is going. Whoever gave it sees your progress.'
-                          : 'Tap a task to see it, update it or add a note.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: OrgColors.muted, fontSize: 11.5),
-                    ),
-                  ],
+                const SizedBox(height: 4),
+                Text(
+                  tab == 0
+                      ? 'Set how each task is going. Whoever gave it sees your progress.'
+                      : 'Tap a task to see it, update it or add a note.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Pal.muted, fontSize: 11.5),
                 ),
-              ),
-            ],
+              ],
+            ),
           );
         },
-      ),
     );
   }
 }
 
-class _HeaderCount extends StatelessWidget {
-  const _HeaderCount({required this.value, required this.label});
+/// How far the tasks have got: a ring, "x of y done", and the overdue ones.
+class _Progress extends StatelessWidget {
+  const _Progress({
+    required this.done,
+    required this.total,
+    required this.overdue,
+    required this.units,
+    required this.place,
+    required this.onOverdue,
+  });
 
-  final int value;
-  final String label;
+  final int done;
+  final int total;
+  final int overdue;
+  final int units;
+  final String place;
+  final VoidCallback onOverdue;
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final pct = total == 0 ? 0 : (done / total * 100).round();
+    return PaperCard(
+      padding: EdgeInsets.zero,
+      child: Stack(
         children: [
-          AnimatedCount(
-            value: value,
-            style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700),
+          Positioned(
+            right: 4,
+            bottom: 0,
+            width: 96,
+            child: Opacity(opacity: 0.28, child: Image.asset('assets/images/home/tile_tasks.webp')),
           ),
-          Text(
-            label,
-            style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 11),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            child: Row(
+              children: [
+                HealthRing(score: pct, size: 66, stroke: 7, label: 'done'),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('$done of $total tasks completed',
+                          style: Pal.serif(size: 17, weight: FontWeight.w600, height: 1.25)),
+                      const SizedBox(height: 3),
+                      Text(
+                        units > 1 ? 'Across $units units in $place' : place,
+                        style: const TextStyle(color: Pal.muted, fontSize: 12.5),
+                      ),
+                      if (overdue > 0) ...[
+                        const SizedBox(height: 8),
+                        InkWell(
+                          onTap: onOverdue,
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
+                            decoration: BoxDecoration(
+                              color: Pal.redSoft,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.schedule_rounded, size: 14, color: Pal.red),
+                                const SizedBox(width: 5),
+                                Flexible(
+                                  child: Text('$overdue overdue',
+                                      style: const TextStyle(color: Pal.red, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),

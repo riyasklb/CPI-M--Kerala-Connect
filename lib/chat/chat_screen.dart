@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../home/party_style.dart' show Pal;
 import '../l10n/l10n.dart';
 import '../organisation/data/org_repository.dart';
 import '../organisation/org_ui.dart';
@@ -220,15 +221,12 @@ class _ChatScreenState extends State<ChatScreen> {
         return Scaffold(
           backgroundColor: _wallpaper,
           appBar: AppBar(
-            backgroundColor: OrgColors.deepRed,
-            foregroundColor: Colors.white,
+            backgroundColor: Pal.page,
+            foregroundColor: Pal.ink,
             surfaceTintColor: Colors.transparent,
-            systemOverlayStyle: SystemUiOverlayStyle.light,
+            systemOverlayStyle: SystemUiOverlayStyle.dark,
             titleSpacing: 0,
-            // Container (not DecoratedBox) so the gradient fills the whole bar.
-            flexibleSpace: Container(
-              decoration: const BoxDecoration(gradient: OrgColors.header),
-            ),
+            shape: const Border(bottom: BorderSide(color: Pal.line)),
             title: chat == null
                 ? const SizedBox.shrink()
                 : InkWell(
@@ -245,16 +243,13 @@ class _ChatScreenState extends State<ChatScreen> {
                                 chat.title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                                style: Pal.serif(size: 17, weight: FontWeight.w600),
                               ),
                               Text(
                                 _subtitle(chat),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.white.withValues(alpha: 0.8),
-                                ),
+                                style: const TextStyle(fontFamily: Pal.sansFont, fontFamilyFallback: Pal.sansFallback, fontSize: 12, color: Pal.muted),
                               ),
                             ],
                           ),

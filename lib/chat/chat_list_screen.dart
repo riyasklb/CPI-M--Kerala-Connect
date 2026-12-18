@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart' hide Text;
 
+import '../home/page_bar.dart';
+import '../home/party_style.dart' show Pal;
 import '../l10n/l10n.dart';
 import '../organisation/data/org_models.dart';
 import '../organisation/data/org_repository.dart';
 import '../organisation/data/org_session.dart';
 import '../organisation/org_ui.dart';
 import '../organisation/utils/org_format.dart';
-import '../organisation/widgets/page_header.dart';
 import 'chat_screen.dart';
 import 'chat_service.dart';
 
@@ -35,7 +36,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
   void initState() {
     super.initState();
     final chats = ChatService.instance;
-    if (!chats.loaded && !chats.loading) chats.refresh();
+    if (!chats.loaded && !chats.loading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => chats.refresh());
+    }
   }
 
   Future<void> _newChat() async {
@@ -48,63 +51,48 @@ class _ChatListScreenState extends State<ChatListScreen> {
   @override
   Widget build(BuildContext context) {
     final service = ChatService.instance;
-    return Scaffold(
-      backgroundColor: OrgColors.background,
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.only(bottom: 70),
-        child: FloatingActionButton(
-          heroTag: 'new-chat',
-          tooltip: tr('New chat'),
-          onPressed: _newChat,
-          backgroundColor: OrgColors.brandRed,
-          foregroundColor: Colors.white,
-          child: const Icon(Icons.add_comment_rounded),
-        ),
-      ),
-      body: ListenableBuilder(
-        listenable: service,
-        builder: (context, _) {
-          final q = _query.trim().toLowerCase();
-          final chats = service.chats
-              .where((c) => q.isEmpty || tr(c.title).toLowerCase().contains(q) || c.title.toLowerCase().contains(q))
-              .toList();
-          final unread = service.totalUnread;
-          return RefreshIndicator(
-            color: OrgColors.brandRed,
+    return ListenableBuilder(
+      listenable: Listenable.merge([service, AppLanguage.instance]),
+      builder: (context, _) {
+        final q = _query.trim().toLowerCase();
+        final chats = service.chats
+            .where((c) => q.isEmpty || tr(c.title).toLowerCase().contains(q) || c.title.toLowerCase().contains(q))
+            .toList();
+        final unread = service.totalUnread;
+        return Scaffold(
+          backgroundColor: Pal.page,
+          appBar: palAppBar(
+            'Chats',
+            subtitle: unread == 0 ? 'Your committee groups and messages' : '$unread unread',
+          ),
+          floatingActionButton: FloatingActionButton.extended(
+            heroTag: 'new-chat',
+            onPressed: _newChat,
+            backgroundColor: Pal.red,
+            foregroundColor: Colors.white,
+            elevation: 4,
+            icon: const Icon(Icons.add_comment_rounded),
+            label: const Text('New chat', style: TextStyle(fontWeight: FontWeight.w600)),
+          ),
+          body: RefreshIndicator(
+            color: Pal.red,
             onRefresh: service.refresh,
             child: ListView(
-              padding: const EdgeInsets.only(bottom: 130),
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.only(bottom: 110 + MediaQuery.paddingOf(context).bottom),
               children: [
-                OrgPageHeader(
-                  title: 'Chats',
-                  subtitle: unread == 0
-                      ? 'Your committee groups and messages'
-                      : '$unread unread',
-                  icon: Icons.forum_rounded,
-                  bottom: TextField(
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: TextField(
                     autocorrect: false,
                     enableSuggestions: false,
                     onChanged: (v) => setState(() => _query = v),
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
-                    cursorColor: Colors.white,
-                    decoration: InputDecoration(
-                      hintText: tr('Search chats'),
-                      hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.7)),
-                      prefixIcon: Icon(Icons.search_rounded, color: Colors.white.withValues(alpha: 0.85)),
-                      filled: true,
-                      fillColor: Colors.white.withValues(alpha: 0.14),
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
+                    decoration: orgInput('Search chats', icon: Icons.search_rounded),
                   ),
                 ),
                 if (!service.loaded && service.loading)
                   const Padding(
-                    padding: EdgeInsets.only(top: 80),
+                    padding: EdgeInsets.only(top: 40),
                     child: SkeletonList(),
                   )
                 else if (chats.isEmpty)
@@ -113,13 +101,13 @@ class _ChatListScreenState extends State<ChatListScreen> {
                     child: EmptyHint(
                       icon: Icons.forum_outlined,
                       message: q.isEmpty
-                          ? 'No chats yet. Tap + to message someone.'
+                          ? 'No chats yet. Tap New chat to message someone.'
                           : 'No chats match your search.',
                     ),
                   )
                 else
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                     child: Column(
                       children: [
                         for (final c in chats) _ChatRow(chat: c),
@@ -128,9 +116,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   ),
               ],
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -350,12 +338,8 @@ class _NewChatScreenState extends State<NewChatScreen> {
         .where((p) => q.isEmpty || p.member.name.toLowerCase().contains(q) || p.unit.name.toLowerCase().contains(q))
         .toList();
     return Scaffold(
-      backgroundColor: OrgColors.background,
-      appBar: AppBar(
-        backgroundColor: OrgColors.background,
-        surfaceTintColor: Colors.transparent,
-        title: const Text('New chat', style: TextStyle(fontWeight: FontWeight.w600)),
-      ),
+      backgroundColor: Pal.page,
+      appBar: palAppBar('New chat', subtitle: 'Someone in your committee or below'),
       body: Column(
         children: [
           Padding(

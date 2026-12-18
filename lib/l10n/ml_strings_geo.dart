@@ -26,6 +26,9 @@ final Map<String, String> geoExact = {
   'Committees & members': 'കമ്മിറ്റികളും അംഗങ്ങളും',
   'From the State to every branch': 'സംസ്ഥാനം മുതൽ ബ്രാഞ്ച് വരെ',
   // Meetings
+  'New task': 'പുതിയ ചുമതല',
+  'Someone in your committee or below': 'നിങ്ങളുടെ കമ്മിറ്റിയിലോ താഴെയോ ഉള്ളവർ',
+  'No chats yet. Tap New chat to message someone.': 'ഇതുവരെ ചാറ്റുകളില്ല. സന്ദേശം അയക്കാൻ പുതിയ ചാറ്റ് അമർത്തുക.',
   'Call a meeting': 'യോഗം വിളിക്കുക',
   'What kind of meeting?': 'ഏത് തരം യോഗം?',
   'When?': 'എപ്പോൾ?',
@@ -1258,6 +1261,7 @@ final Map<String, String> geoPatterns = {
   '{#0} points on the agenda': 'അജണ്ടയിൽ {#0} കാര്യങ്ങൾ',
   '{#0} meetings': '{#0} യോഗങ്ങൾ',
   '{#0} tasks due': '{#0} ചുമതലകളുടെ അവസാന തീയതി',
+  '{#0} closed': '{#0} അവസാനിച്ചു',
   'Minutes saved. {#0} tasks were given.': 'മിനിറ്റ്സ് സൂക്ഷിച്ചു. {#0} ചുമതലകൾ നൽകി.',
   '{#0} of {#1} tasks done': '{#1}-ൽ {#0} ചുമതലകൾ പൂർത്തിയായി',
   'All {#0} tasks done': 'എല്ലാ {#0} ചുമതലകളും പൂർത്തിയായി',

@@ -12,6 +12,7 @@ import '../widgets/circular_card.dart';
 import '../widgets/luxe.dart';
 import 'circular_compose_screen.dart';
 import '../../l10n/l10n.dart';
+import '../../home/page_bar.dart';
 import '../../home/party_style.dart' show Pal;
 
 enum _Filter { all, open, urgent, closed }
@@ -65,7 +66,7 @@ class _CircularsScreenState extends State<CircularsScreen> {
     final repo = OrgRepository.instance;
     final session = OrgSession.instance;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: SystemUiOverlayStyle.dark,
       child: ListenableBuilder(
         listenable: Listenable.merge([repo, session]),
         builder: (context, _) {
@@ -95,23 +96,6 @@ class _CircularsScreenState extends State<CircularsScreen> {
           }
           final months = {...monthCounts.keys, if (_month != null) _month!}.toList()
             ..sort((a, b) => b.compareTo(a));
-
-          // Header numbers.
-          final List<(String, String, IconData)> stats;
-          if (office) {
-            final thisYear = all.where((c) => c.issuedAt.year == DateTime.now().year).length;
-            stats = [
-              ('$thisYear', 'Sent in ${DateTime.now().year}', Icons.outbox_rounded),
-              ('${all.where(circularIsOpen).length}', 'Current', Icons.schedule_rounded),
-              ('${all.where((c) => c.isUrgent).length}', 'Urgent', Icons.bolt_rounded),
-            ];
-          } else {
-            stats = [
-              ('${all.length}', 'Circulars', Icons.mail_rounded),
-              ('${all.where(circularIsOpen).length}', 'Current', Icons.schedule_rounded),
-              ('${all.where((c) => c.isUrgent).length}', 'Urgent', Icons.bolt_rounded),
-            ];
-          }
 
           // Newest first: this year under month headings, earlier years
           // under one heading each (the archive).
@@ -146,18 +130,14 @@ class _CircularsScreenState extends State<CircularsScreen> {
           }
 
           return Scaffold(
-            backgroundColor: OrgColors.background,
+            backgroundColor: Pal.page,
+            appBar: palAppBar('Circulars', subtitle: 'From the State Committee'),
             body: ListView(
               padding: EdgeInsets.only(bottom: 130 + MediaQuery.paddingOf(context).bottom),
               children: [
-                _Header(
-                  office: office,
-                  subtitle: 'From the State Committee',
-                  stats: stats,
-                ),
                 if (office) ...[
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                     child: _WriteCard(onTap: () => openCircularCompose(context)),
                   ),
                   ValueListenableBuilder(
@@ -172,7 +152,7 @@ class _CircularsScreenState extends State<CircularsScreen> {
                 ],
                 if (all.length > 3)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                    padding: EdgeInsets.fromLTRB(16, office ? 14 : 4, 16, 0),
                     child: TextField(
                       controller: _search,
                       onChanged: (v) => setState(() => _query = v),
@@ -394,138 +374,6 @@ class _MonthButton extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.office, required this.subtitle, required this.stats});
-
-  final bool office;
-  final String subtitle;
-  final List<(String, String, IconData)> stats;
-
-  @override
-  Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top;
-    final canPop = Navigator.of(context).canPop();
-    return Container(
-      width: double.infinity,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        gradient: OrgColors.header,
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
-        boxShadow: [
-          BoxShadow(color: OrgColors.deepRed.withValues(alpha: 0.22), blurRadius: 22, offset: const Offset(0, 10)),
-        ],
-      ),
-      child: Stack(
-        children: [
-          // The rally sketch, faint, bottom right (as on the other Party pages).
-          Positioned(
-            right: -10,
-            bottom: 52,
-            width: 220,
-            child: Opacity(
-              opacity: 0.5,
-              child: Image.asset(
-                'assets/images/home/rally_sketch.webp',
-                color: const Color(0xFF7E0A10),
-                colorBlendMode: BlendMode.multiply,
-              ),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(16, top + 8, 16, 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    if (canPop) ...[
-                      IconButton(
-                        tooltip: tr('Back'),
-                        onPressed: () => Navigator.of(context).maybePop(),
-                        style: IconButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.14)),
-                        icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-                      ),
-                      const SizedBox(width: 10),
-                    ],
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Circulars', style: Lux.serif(size: 28, color: Colors.white, height: 1.15)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                Padding(
-                  padding: EdgeInsets.only(left: canPop ? 58 : 0, top: 2),
-                  child: Text(
-                    subtitle,
-                    maxLines: 2,
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.82), fontSize: 13, height: 1.35),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
-                  ),
-                  child: IntrinsicHeight(
-                    child: Row(
-                      children: [
-                        for (final (i, (value, label, icon)) in stats.indexed) ...[
-                          if (i > 0) VerticalDivider(width: 1, color: Colors.white.withValues(alpha: 0.22)),
-                          Expanded(child: _HeaderStat(value: value, label: label, icon: icon)),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// One number in the header's summary strip.
-class _HeaderStat extends StatelessWidget {
-  const _HeaderStat({required this.value, required this.label, required this.icon});
-
-  final String value;
-  final String label;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 15, color: const Color(0xFFE9BE72)),
-            const SizedBox(width: 5),
-            Text(value, style: Pal.number(size: 22, color: Colors.white, height: 1.1)),
-          ],
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11.5, fontWeight: FontWeight.w600),
-        ),
-      ],
     );
   }
 }

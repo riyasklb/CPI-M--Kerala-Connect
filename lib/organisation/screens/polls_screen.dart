@@ -10,8 +10,8 @@ import '../data/org_session.dart';
 import '../org_ui.dart';
 import '../utils/org_format.dart';
 import '../widgets/luxe.dart';
-import '../widgets/page_header.dart';
 import '../widgets/top_toast.dart';
+import '../../home/page_bar.dart';
 import '../../home/party_style.dart' show Pal;
 
 // Quick polls (tables polls, poll_votes; rpc my_polls, vote_poll). A
@@ -204,25 +204,27 @@ class _PollsScreenState extends State<PollsScreen> {
   @override
   void initState() {
     super.initState();
-    _polls.load();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _polls.load());
   }
 
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: OrgColors.background,
+        backgroundColor: Pal.page,
+        appBar: palAppBar('Quick polls', subtitle: 'From your committees'),
         floatingActionButton: _polls.canStart
             ? FloatingActionButton.extended(
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(builder: (_) => const NewPollForm(committee: true)),
                 ),
-                backgroundColor: OrgColors.brandRed,
+                backgroundColor: Pal.red,
                 foregroundColor: Colors.white,
+                elevation: 4,
                 icon: const Icon(Icons.add_rounded),
-                label: const Text('New poll'),
+                label: const Text('New poll', style: TextStyle(fontWeight: FontWeight.w600)),
               )
             : null,
         body: ListenableBuilder(
@@ -239,13 +241,7 @@ class _PollsScreenState extends State<PollsScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.only(bottom: 100 + bottom),
                 children: [
-                  OrgPageHeader(
-                    title: 'Quick polls',
-                    subtitle: 'From your committees',
-                    icon: Icons.how_to_vote_rounded,
-                    bottom: _Summary(open: open.length, waiting: _polls.waiting),
-                  ),
-                  const SizedBox(height: 18),
+                  _Summary(open: open.length, closed: closed.length),
                   if (!_polls.loaded && _polls.loading)
                     const Padding(
                       padding: EdgeInsets.only(top: 60),
@@ -1454,44 +1450,25 @@ class _AudienceChoice extends StatelessWidget {
 
 /// Under the header: how many polls are open and how many wait for you.
 class _Summary extends StatelessWidget {
-  const _Summary({required this.open, required this.waiting});
+  const _Summary({required this.open, required this.closed});
 
   final int open;
-  final int waiting;
+  final int closed;
 
   @override
-  Widget build(BuildContext context) {
-    Widget chip(IconData icon, String text, {bool strong = false}) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: strong ? Colors.white : Colors.white.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 16, color: strong ? OrgColors.brandRed : Colors.white),
-              const SizedBox(width: 6),
-              m.Text(text,
-                  style: TextStyle(
-                    color: strong ? OrgColors.brandRed : Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  )),
-            ],
-          ),
-        );
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        chip(Icons.how_to_vote_rounded, tr('$open open')),
-        if (waiting > 0) chip(Icons.touch_app_rounded, tr('$waiting waiting for your vote'), strong: true)
-        else chip(Icons.lock_rounded, tr('Votes are secret unless marked open')),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 18),
+        child: Row(
+          children: [
+            const Icon(Icons.lock_outline_rounded, size: 15, color: Pal.muted),
+            const SizedBox(width: 6),
+            Expanded(
+              child: m.Text(tr('Votes are secret unless marked open'),
+                  style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
+            ),
+          ],
+        ),
+      );
 }
 
 /// On a closed poll: what was decided.
