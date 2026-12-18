@@ -61,10 +61,7 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
 
   Future<void> _schedule({DateTime? on}) async {
     final meeting = await showScheduleMeetingSheet(context, OrgSession.instance.unit, date: on);
-    if (meeting != null && mounted) {
-      showOrgSnack(context, 'Meeting scheduled for ${formatDate(meeting.startsAt)}.');
-      openMeeting(context, meeting.id);
-    }
+    if (meeting != null && mounted) openMeeting(context, meeting.id);
   }
 
   @override
@@ -177,8 +174,10 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
           _Tab.held => '${tr(_months[m.startsAt.month - 1])} ${m.startsAt.year}',
         };
 
+    // The next meeting gets a card of its own at the top.
+    final hero = _tab == _Tab.coming && list.isNotEmpty ? list.first : null;
     final groups = <(String?, List<Meeting>)>[];
-    for (final m in list.take(_shown)) {
+    for (final m in list.skip(hero == null ? 0 : 1).take(_shown)) {
       final g = group(m);
       if (groups.isEmpty || groups.last.$1 != g) groups.add((g, []));
       groups.last.$2.add(m);
@@ -193,26 +192,25 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
           _shown = _page;
         }),
       ),
-      if (hasBelow) ...[
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            for (final ours in const [false, true]) ...[
-              if (ours) const SizedBox(width: 8),
-              Expanded(
-                child: _Choice(
-                  label: ours ? 'Our committee only' : 'All committees',
-                  selected: _ours == ours,
-                  onTap: () => setState(() {
-                    _ours = ours;
-                    _shown = _page;
-                  }),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ],
+      const SizedBox(height: 14),
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              tr(list.length == 1 ? '1 meeting' : '${list.length} meetings'),
+              style: const TextStyle(color: Pal.muted, fontSize: 13),
+            ),
+          ),
+          if (hasBelow)
+            _OnlyOurs(
+              on: _ours,
+              onTap: () => setState(() {
+                _ours = !_ours;
+                _shown = _page;
+              }),
+            ),
+        ],
+      ),
       if (list.isEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 40),
@@ -225,6 +223,10 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
             },
           ),
         ),
+      if (hero != null) ...[
+        const SizedBox(height: 18),
+        _NextHero(meeting: hero, reply: _replies[hero.id]),
+      ],
       for (final (title, meetings) in groups) ...[
         const SizedBox(height: 22),
         if (title != null) ...[OrgSectionTitle(title), const SizedBox(height: 12)],
@@ -276,7 +278,23 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
               decoration: BoxDecoration(color: Pal.red, borderRadius: BorderRadius.circular(2)),
             ),
             const SizedBox(width: 12),
-            Expanded(child: Text(_longDate(day), style: Pal.serif(size: 19))),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(_longDate(day), style: Pal.serif(size: 19)),
+                  Text(
+                    meetings.isEmpty && tasks.isEmpty
+                        ? tr('Nothing on this day')
+                        : [
+                            if (meetings.isNotEmpty) tr(meetings.length == 1 ? '1 meeting' : '${meetings.length} meetings'),
+                            if (tasks.isNotEmpty) tr(tasks.length == 1 ? '1 task due' : '${tasks.length} tasks due'),
+                          ].join(' · '),
+                    style: const TextStyle(color: Pal.muted, fontSize: 12.5),
+                  ),
+                ],
+              ),
+            ),
             if (_sameDay(day, today))
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -324,7 +342,8 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
 
 // --------------------------------------------------------------- list
 
-/// Coming up | Needs minutes | Held, each with its number.
+/// Coming up | Needs minutes | Held: words with a small count, and a red
+/// line under the one chosen.
 class _Tabs extends StatelessWidget {
   const _Tabs({required this.tab, required this.counts, required this.onTab});
 
@@ -337,40 +356,61 @@ class _Tabs extends StatelessWidget {
     Widget seg(_Tab t, String label) {
       final on = tab == t;
       final n = counts[t] ?? 0;
+      final alert = t == _Tab.minutes && n > 0;
       return Expanded(
-        // Room by the length of the word.
-        flex: tr(label).length.clamp(7, 13),
+        flex: tr(label).length.clamp(8, 14),
         child: Semantics(
           button: true,
           selected: on,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          child: InkWell(
             onTap: () {
               HapticFeedback.selectionClick();
               onTab(t);
             },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              height: 52,
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              decoration: BoxDecoration(
-                color: on ? Pal.red : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
+            child: SizedBox(
+              height: 46,
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Text('$n',
-                      style: Pal.number(
-                        size: 16,
-                        height: 1.15,
-                        color: on ? Colors.white : (t == _Tab.minutes && n > 0 ? Pal.red : Pal.ink),
-                      )),
                   FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(label,
-                        style: TextStyle(
-                            color: on ? Colors.white : Pal.inkSoft, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(label,
+                            style: TextStyle(
+                              color: on ? Pal.ink : Pal.muted,
+                              fontSize: 14,
+                              fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+                            )),
+                        const SizedBox(width: 6),
+                        Container(
+                          constraints: const BoxConstraints(minWidth: 22),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            color: alert ? Pal.red : (on ? Pal.redSoft : OrgColors.fill),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text('$n',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: alert ? Colors.white : (on ? Pal.red : Pal.muted),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              )),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    height: 2.5,
+                    margin: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: on ? Pal.red : Colors.transparent,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ],
               ),
@@ -380,9 +420,8 @@ class _Tabs extends StatelessWidget {
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: OrgColors.fill, borderRadius: BorderRadius.circular(16)),
+    return DecoratedBox(
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Pal.line, width: 1))),
       child: Row(
         children: [
           seg(_Tab.coming, 'Coming up'),
@@ -394,41 +433,215 @@ class _Tabs extends StatelessWidget {
   }
 }
 
-class _Choice extends StatelessWidget {
-  const _Choice({required this.label, required this.selected, required this.onTap});
+/// A small switch: only the signed-in committee's own meetings.
+class _OnlyOurs extends StatelessWidget {
+  const _OnlyOurs({required this.on, required this.onTap});
 
-  final String label;
-  final bool selected;
+  final bool on;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(
         button: true,
-        selected: selected,
+        selected: on,
         child: InkWell(
           onTap: () {
             HapticFeedback.selectionClick();
             onTap();
           },
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            height: 40,
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
+          borderRadius: BorderRadius.circular(20),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
             decoration: BoxDecoration(
-              color: selected ? const Color(0xFFFDF1EF) : Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: selected ? Pal.red : OrgColors.line),
+              color: on ? Pal.red : Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: on ? Pal.red : Pal.line),
             ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(label,
-                  style: TextStyle(
-                      color: selected ? Pal.red : OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(on ? Icons.check_rounded : Icons.filter_list_rounded, size: 16, color: on ? Colors.white : Pal.inkSoft),
+                const SizedBox(width: 5),
+                Text('Our committee only',
+                    style: TextStyle(color: on ? Colors.white : Pal.inkSoft, fontSize: 12.5, fontWeight: FontWeight.w600)),
+              ],
             ),
           ),
         ),
       );
+}
+
+/// The next meeting, like the card on Home: white, a faint drawing and a
+/// red sweep in the corner, with how long until it starts.
+class _NextHero extends StatelessWidget {
+  const _NextHero({required this.meeting, this.reply});
+
+  final Meeting meeting;
+  final MeetingReply? reply;
+
+  String _until(DateTime d) {
+    final days = daysFromToday(d);
+    if (days > 0) return relativeDay(d);
+    final left = d.difference(DateTime.now());
+    if (left.isNegative) return tr('Now');
+    if (left.inHours >= 1) return tr('In ${left.inHours} h');
+    return tr('In ${left.inMinutes} min');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = meeting;
+    final unit = OrgRepository.instance.unit(m.unitId);
+    final d = m.startsAt;
+    final usual = {'${unit.level.title} meeting', tr('${unit.level.title} meeting')};
+    final ml = AppLanguage.instance.isMalayalam;
+    Widget line(IconData icon, String text) => Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(padding: const EdgeInsets.only(top: 1), child: Icon(icon, size: 15, color: Pal.inkSoft)),
+              const SizedBox(width: 8),
+              Expanded(child: Text(text, style: const TextStyle(color: Pal.inkSoft, fontSize: 13, height: 1.35))),
+            ],
+          ),
+        );
+    return PaperCard(
+      onTap: () => openMeeting(context, m.id),
+      padding: EdgeInsets.zero,
+      child: Stack(
+        children: [
+          Positioned(
+            right: 6,
+            bottom: 0,
+            width: 104,
+            child: Opacity(opacity: 0.30, child: Image.asset('assets/images/home/study_sketch.webp')),
+          ),
+          const Positioned(right: 0, bottom: 0, width: 90, height: 16, child: CustomPaint(painter: _CornerSweep())),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 14, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(ml ? tr('Next meeting') : 'NEXT MEETING',
+                          maxLines: 1,
+                          style: ml
+                              ? const TextStyle(color: Pal.inkSoft, fontSize: 12.5, fontWeight: FontWeight.w600)
+                              : Pal.eyebrow(color: Pal.inkSoft, size: 10.5)),
+                    const SizedBox(width: 8),
+                    Container(width: 4, height: 4, decoration: const BoxDecoration(shape: BoxShape.circle, color: Pal.red)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(_until(d),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Pal.red, fontSize: 14, fontWeight: FontWeight.w600)),
+                    ),
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: const BoxDecoration(shape: BoxShape.circle, color: Pal.redSoft),
+                      child: const Icon(Icons.arrow_forward_rounded, size: 18, color: Pal.red),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                IntrinsicHeight(
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 52,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(monthShort(d).toUpperCase(), style: Pal.eyebrow(color: Pal.red, size: 11)),
+                            Text('${d.day}', style: Pal.serif(size: 30, weight: FontWeight.w600, height: 1.1)),
+                            Text(weekdayShort(d), style: const TextStyle(color: Pal.inkSoft, fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                      Container(width: 0.8, margin: const EdgeInsets.symmetric(horizontal: 16), color: Pal.line),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(tr(unit.name), style: Pal.serif(size: 18, weight: FontWeight.w600, height: 1.25)),
+                            if (m.isGeneralBody)
+                              const Text('General body',
+                                  style: TextStyle(color: _gbColor, fontSize: 12.5, fontWeight: FontWeight.w600))
+                            else if (!usual.contains(m.title))
+                              Text(m.title, style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
+                            line(Icons.schedule_rounded, formatTime(d)),
+                            if (m.venue.isNotEmpty) line(Icons.location_on_outlined, tr(m.venue)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Icon(
+                      reply == null
+                          ? Icons.list_alt_rounded
+                          : reply!.coming
+                              ? Icons.check_circle_rounded
+                              : Icons.event_busy_rounded,
+                      size: 16,
+                      color: reply == null ? Pal.muted : (reply!.coming ? OrgColors.success : OrgColors.warning),
+                    ),
+                    const SizedBox(width: 7),
+                    Flexible(
+                      child: Text(
+                        reply == null
+                            ? tr('${m.agenda.length} points on the agenda')
+                            : reply!.coming
+                                ? tr('You are coming')
+                                : tr('You can’t attend'),
+                        style: TextStyle(
+                          color: reply == null ? Pal.muted : (reply!.coming ? OrgColors.success : OrgColors.warning),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A short red sweep along the bottom-right corner of a card.
+class _CornerSweep extends CustomPainter {
+  const _CornerSweep();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final path = Path()
+      ..moveTo(0, h)
+      ..cubicTo(w * 0.45, h * 0.9, w * 0.75, h * 0.55, w, 0)
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(
+      path,
+      Paint()..shader = const LinearGradient(colors: [Color(0x00B3121B), Pal.red]).createShader(Offset.zero & size),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CornerSweep oldDelegate) => false;
 }
 
 /// Meetings in one white card, a thin line between them.

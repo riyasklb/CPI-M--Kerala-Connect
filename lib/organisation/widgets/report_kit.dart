@@ -146,13 +146,15 @@ class ReportSection extends StatelessWidget {
           children: [
             Icon(icon, size: 16, color: highlight ? OrgColors.brandRed : OrgColors.muted),
             const SizedBox(width: 6),
-            Text(title,
-                style: TextStyle(
-                  color: highlight ? OrgColors.brandRed : OrgColors.muted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.2,
-                )),
+            Flexible(
+              child: Text(title,
+                  style: TextStyle(
+                    color: highlight ? OrgColors.brandRed : OrgColors.muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.2,
+                  )),
+            ),
           ],
         ),
         const SizedBox(height: 5),

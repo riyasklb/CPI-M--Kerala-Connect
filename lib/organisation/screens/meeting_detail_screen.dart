@@ -107,13 +107,16 @@ class _MeetingDetailScreenState extends State<MeetingDetailScreen> {
                 const SizedBox(height: 16),
                 // "Will you come?", and a general body's attendance by branch.
                 MeetingAttendancePanel(key: ValueKey('att-${meeting.id}'), meeting: meeting),
-                if (begun || meeting.isHeld) ...[
-                  const SizedBox(height: 8),
-                  const OrgSectionTitle('After the meeting'),
-                  const SizedBox(height: 12),
-                  _AfterCard(meeting: meeting, unit: unit, isSecretary: isSecretary, onMinutes: _writeMinutes),
-                  const SizedBox(height: 26),
-                ],
+                const SizedBox(height: 8),
+                _MeetingFlow(
+                  meeting: meeting,
+                  unit: unit,
+                  begun: begun,
+                  tasks: tasks,
+                  isSecretary: isSecretary,
+                  onMinutes: _writeMinutes,
+                ),
+                const SizedBox(height: 26),
                 if (meeting.isHeld) MeetingReportCard(key: ValueKey('rep-${meeting.id}'), meeting: meeting),
                 if (meeting.agenda.isNotEmpty) ...[
                   OrgSectionTitle(meeting.isHeld ? 'What was discussed' : 'Agenda'),
@@ -271,57 +274,104 @@ class _WhenCard extends StatelessWidget {
   }
 }
 
-/// Attendance, minutes and (below the State) the report to the committees
-/// above: what is done, and one clear button for what comes next.
-class _AfterCard extends StatelessWidget {
-  const _AfterCard({
+enum _Step { done, now, later }
+
+/// The whole life of a meeting as one line of steps: called, the day,
+/// attendance, minutes, the report for the committee above, and the tasks.
+/// Done steps are ticked green; the next one glows red and has the only
+/// solid button; the rest wait in grey, so everyone sees what comes next.
+class _MeetingFlow extends StatelessWidget {
+  const _MeetingFlow({
     required this.meeting,
     required this.unit,
+    required this.begun,
+    required this.tasks,
     required this.isSecretary,
     required this.onMinutes,
   });
 
   final Meeting meeting;
   final OrgUnit unit;
+  final bool begun;
+  final List<ActionItem> tasks;
   final bool isSecretary;
   final VoidCallback onMinutes;
 
   @override
   Widget build(BuildContext context) {
     final m = meeting;
+    final repo = OrgRepository.instance;
     final store = OverviewStore.instance;
     final report = store.of(m.id);
+    final days = daysFromToday(m.startsAt);
+    final invited = m.invitedCount > 0
+        ? m.invitedCount
+        : m.isGeneralBody
+            ? repo.membersHomedWithin(unit.id, activeOnly: true).length
+            : unit.seats.where((s) => repo.member(s.memberId).isActive).length;
     final canMark = !m.isGeneralBody && OrgSession.instance.manages(m.unitId) && meetingStarted(m);
-    final pct = m.attendancePct;
-    final steps = [
-      // A general body is marked branch by branch, in its own card.
-      if (!m.isGeneralBody)
-        (
-          title: 'Attendance',
-          detail: m.attendanceMarked
-              ? '${m.presentCount} ${tr('of')} ${m.invitedCount} ${tr('present')}${pct == null ? '' : ' · $pct%'}'
-              : tr('Not marked yet'),
-          done: m.attendanceMarked,
-          action: !canMark ? null : (m.attendanceMarked ? 'Change' : 'Mark attendance'),
-          onTap: () => openAttendance(context, m.id),
-        ),
-      (
+    final tasksDone = tasks.where((a) => a.isDone).length;
+
+    final steps = <_StepData>[
+      _StepData(
+        icon: Icons.campaign_rounded,
+        title: 'Meeting called',
+        detail: '${m.isGeneralBody ? tr('$invited members of every branch') : tr('$invited committee members')} · '
+            '${tr('reminders at 6 pm and 7 am')}',
+        done: true,
+        open: true,
+      ),
+      _StepData(
+        icon: Icons.event_rounded,
+        title: 'Meeting day',
+        detail: begun
+            ? '${formatDayMonth(m.startsAt)} · ${formatTime(m.startsAt)}'
+            : '${relativeDay(m.startsAt)} · ${weekdayShort(m.startsAt)} ${formatDayMonth(m.startsAt)}, ${formatTime(m.startsAt)}',
+        done: begun,
+        open: true,
+      ),
+      _StepData(
+        icon: Icons.how_to_reg_rounded,
+        title: 'Attendance',
+        detail: m.attendanceMarked
+            ? '${m.presentCount} ${tr('of')} ${m.invitedCount} ${tr('present')}'
+            : m.isGeneralBody
+                ? tr('Each branch secretary marks their branch')
+                : begun
+                    ? tr('Not marked yet')
+                    : tr('Marked at the meeting'),
+        done: m.attendanceMarked,
+        open: begun,
+        bar: m.attendanceMarked && m.invitedCount > 0 ? m.presentCount / m.invitedCount : null,
+        trailing: m.attendancePct == null ? null : '${m.attendancePct}%',
+        action: !canMark ? null : (m.attendanceMarked ? 'Change' : 'Mark attendance'),
+        onTap: () => openAttendance(context, m.id),
+      ),
+      _StepData(
+        icon: Icons.edit_note_rounded,
         title: 'Minutes',
-        detail: m.isHeld ? tr('Written') : tr('Not written yet'),
+        detail: m.isHeld
+            ? tr('Written')
+            : days < 0
+                ? tr('Not written yet')
+                : tr('Written after the meeting'),
         done: m.isHeld,
+        open: begun,
         action: isSecretary && !m.isHeld ? 'Write minutes' : null,
         onTap: onMinutes,
       ),
       // Nobody is above the State Committee to report to.
       if (unit.parentId != null || report != null)
-        (
+        _StepData(
+          icon: Icons.summarize_rounded,
           title: "Secretary's report",
           detail: report != null
               ? '${tr('Written')} · ${tr(report.health.label)}'
               : m.isHeld
                   ? tr(isSecretary ? 'For the committee above' : 'Not written yet')
-                  : tr('After the minutes'),
+                  : tr('For the committee above'),
           done: report != null,
+          open: m.isHeld,
           action: !isSecretary || !m.isHeld || !store.has(m.id)
               ? null
               : report != null
@@ -329,60 +379,305 @@ class _AfterCard extends StatelessWidget {
                   : 'Write report',
           onTap: () => writeMeetingReport(context, m.id),
         ),
+      // Tasks are optional: a step only when there are some.
+      if (tasks.isNotEmpty)
+        _StepData(
+          icon: Icons.assignment_turned_in_rounded,
+          title: 'Tasks',
+          detail: tr('$tasksDone of ${tasks.length} done'),
+          done: tasksDone == tasks.length,
+          open: true,
+          bar: tasksDone / tasks.length,
+          optional: true,
+        ),
     ];
-    final next = steps.indexWhere((s) => !s.done && s.action != null);
-    return OrgCard(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
+    // The next thing to do: the first step not done that can be done now.
+    final next = steps.indexWhere((s) => !s.done && s.open && !s.optional);
+    final done = steps.where((s) => s.done).length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OrgSectionTitle(
+          'Meeting flow',
+          trailing: Text(tr('$done of ${steps.length} done'),
+              style: const TextStyle(color: OrgColors.muted, fontSize: 13, fontWeight: FontWeight.w600)),
+        ),
+        const SizedBox(height: 12),
+        OrgCard(
+          padding: const EdgeInsets.fromLTRB(14, 16, 16, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, s) in steps.indexed)
+                _StepRow(
+                  step: s,
+                  state: s.done
+                      ? _Step.done
+                      : i == next || (s.optional && s.open)
+                          ? _Step.now
+                          : _Step.later,
+                  isNext: i == next,
+                  last: i == steps.length - 1,
+                  lineDone: s.done && i + 1 < steps.length && (steps[i + 1].done || i + 1 == next),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _StepData {
+  const _StepData({
+    required this.icon,
+    required this.title,
+    required this.detail,
+    required this.done,
+    required this.open,
+    this.bar,
+    this.trailing,
+    this.action,
+    this.onTap,
+    this.optional = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String detail;
+  final bool done;
+
+  /// Whether it can be done now (the meeting has begun, the minutes exist).
+  final bool open;
+  final double? bar;
+  final String? trailing;
+  final String? action;
+  final VoidCallback? onTap;
+  final bool optional;
+}
+
+class _StepRow extends StatelessWidget {
+  const _StepRow({
+    required this.step,
+    required this.state,
+    required this.isNext,
+    required this.last,
+    required this.lineDone,
+  });
+
+  final _StepData step;
+  final _Step state;
+  final bool isNext;
+  final bool last;
+  final bool lineDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = step;
+    final later = state == _Step.later;
+    final barColor = (s.bar ?? 0) >= 0.75
+        ? OrgColors.success
+        : (s.bar ?? 0) >= 0.5
+            ? OrgColors.warning
+            : OrgColors.brandRed;
+    return IntrinsicHeight(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (i, s) in steps.indexed) ...[
-            if (i > 0) const Divider(height: 1, thickness: 0.6, color: OrgColors.line),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
+          SizedBox(
+            width: 34,
+            child: Column(
+              children: [
+                _Dot(icon: s.icon, state: state, pulse: isNext, optional: s.optional),
+                if (!last)
+                  Expanded(
+                    child: Container(
+                      width: 2.5,
+                      margin: const EdgeInsets.symmetric(vertical: 3),
+                      decoration: BoxDecoration(
+                        color: lineDone ? OrgColors.success : OrgColors.line,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(top: 3, bottom: last ? 10 : 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
                     children: [
-                      Icon(
-                        s.done ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                        color: s.done ? OrgColors.success : OrgColors.muted.withValues(alpha: 0.55),
-                        size: 24,
-                      ),
-                      const SizedBox(width: 12),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(s.title,
-                                style: const TextStyle(
-                                    color: OrgColors.text, fontSize: 14.5, fontWeight: FontWeight.w600, height: 1.3)),
-                            Text(s.detail, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, height: 1.4)),
-                          ],
-                        ),
+                        child: Text(s.title,
+                            style: TextStyle(
+                              color: later ? OrgColors.muted : OrgColors.text,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              height: 1.3,
+                            )),
                       ),
-                      if (s.action != null && i != next)
-                        TextButton(
-                          onPressed: s.onTap,
-                          style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
-                          child: Text(s.action!, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      if (s.trailing != null)
+                        Text(s.trailing!, style: Pal.number(size: 16).copyWith(color: barColor)),
+                      if (s.action != null && !isNext)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: InkWell(
+                            onTap: s.onTap,
+                            borderRadius: BorderRadius.circular(8),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                              child: Text(s.action!,
+                                  style: const TextStyle(
+                                      color: OrgColors.brandRed, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                            ),
+                          ),
                         ),
                     ],
                   ),
-                  // The next thing to do is the only solid button.
-                  if (i == next) ...[
+                  const SizedBox(height: 2),
+                  Text(s.detail,
+                      style: TextStyle(
+                        color: later ? OrgColors.muted.withValues(alpha: 0.8) : OrgColors.muted,
+                        fontSize: 12.5,
+                        height: 1.4,
+                      )),
+                  if (s.bar != null) ...[
+                    const SizedBox(height: 8),
+                    _GrowBar(value: s.bar!, color: barColor),
+                  ],
+                  if (isNext && s.action != null) ...[
                     const SizedBox(height: 12),
-                    FilledButton(onPressed: s.onTap, style: orgFilledButton, child: Text(s.action!)),
+                    FilledButton.icon(
+                      onPressed: s.onTap,
+                      style: orgFilledButton,
+                      icon: Icon(s.icon, size: 20),
+                      label: Text(s.action!),
+                    ),
                   ],
                 ],
               ),
             ),
-          ],
+          ),
         ],
       ),
     );
   }
+}
+
+/// A step's circle: a green tick when done, red with a soft glow for the
+/// next one, grey for those still to come.
+class _Dot extends StatefulWidget {
+  const _Dot({required this.icon, required this.state, required this.pulse, this.optional = false});
+
+  /// Tasks under way: amber, not the red of the next thing to do.
+  final bool optional;
+
+  final IconData icon;
+  final _Step state;
+  final bool pulse;
+
+  @override
+  State<_Dot> createState() => _DotState();
+}
+
+class _DotState extends State<_Dot> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(_Dot old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  void _sync() {
+    final go = widget.pulse && !MediaQuery.disableAnimationsOf(context);
+    if (go && !_c.isAnimating) _c.repeat();
+    if (!go && _c.isAnimating) _c.stop();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (Color bg, Color fg, Color? edge) = switch (widget.state) {
+      _Step.done => (OrgColors.success, Colors.white, null),
+      _Step.now => (widget.optional ? OrgColors.warning : OrgColors.brandRed, Colors.white, null),
+      _Step.later => (Colors.white, OrgColors.muted.withValues(alpha: 0.6), OrgColors.line),
+    };
+    final dot = Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: bg,
+        shape: BoxShape.circle,
+        border: edge == null ? null : Border.all(color: edge, width: 1.6),
+      ),
+      child: Icon(widget.state == _Step.done ? Icons.check_rounded : widget.icon, size: 17, color: fg),
+    );
+    if (!widget.pulse) return dot;
+    return SizedBox(
+      width: 32,
+      height: 32,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          AnimatedBuilder(
+            animation: _c,
+            builder: (_, __) => Container(
+              width: 32 + 14 * _c.value,
+              height: 32 + 14 * _c.value,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: OrgColors.brandRed.withValues(alpha: 0.22 * (1 - _c.value)),
+              ),
+            ),
+          ),
+          dot,
+        ],
+      ),
+    );
+  }
+}
+
+/// A thin bar that fills from the left when it first shows.
+class _GrowBar extends StatelessWidget {
+  const _GrowBar({required this.value, required this.color});
+
+  final double value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? value : 0, end: value),
+        duration: const Duration(milliseconds: 700),
+        curve: Curves.easeOutCubic,
+        builder: (_, v, __) => ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: v.clamp(0, 1).toDouble(),
+            minHeight: 6,
+            color: color,
+            backgroundColor: OrgColors.fill,
+          ),
+        ),
+      );
 }
 
 class _AgendaPoint extends StatelessWidget {

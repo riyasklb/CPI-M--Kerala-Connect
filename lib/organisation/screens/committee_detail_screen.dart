@@ -867,9 +867,7 @@ class _MeetingsTab extends StatelessWidget {
 
   Future<void> _schedule(BuildContext context) async {
     final meeting = await showScheduleMeetingSheet(context, unit);
-    if (meeting != null && context.mounted) {
-      showOrgSnack(context, 'Meeting scheduled for ${formatDate(meeting.startsAt)}.');
-    }
+    if (meeting != null && context.mounted) openMeeting(context, meeting.id);
   }
 
   @override
