@@ -36,6 +36,9 @@ import '../../chat/chat_service.dart';
 import '../../home/party_style.dart';
 import 'complaints_screen.dart';
 import 'reports_screen.dart';
+import '../../mass_org/mass_org_store.dart';
+import '../../mass_org/mass_org_screens.dart' show openMassOrgSpace;
+import '../../mass_org/mass_org_party.dart' show openMassOrgsForParty;
 
 /// Personal dashboard for whoever is signed in (see [OrgSession]): their
 /// committee at a glance, the circulars and quick ways in.
@@ -82,7 +85,8 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
       value: SystemUiOverlayStyle.dark,
       child: ListenableBuilder(
         listenable: Listenable.merge(
-            [repo, session, GeoRepository.instance, Polls.instance, ChatService.instance, Birthdays.instance]),
+            [repo, session, GeoRepository.instance, Polls.instance, ChatService.instance, Birthdays.instance,
+             MassOrgStore.instance]),
         builder: (context, _) {
           final polls = Polls.instance..forgetIfOtherUser();
           if (!polls.loaded && !polls.loading && !polls.failed) {
@@ -230,6 +234,30 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
               onTap: () => openPolls(context),
             ),
             if (birthdays.isNotEmpty) birthdaysTile(context),
+            // A party member who also holds a DYFI / SFI position.
+            if (MassOrgStore.instance.hasMyRoles)
+              ModuleTile(
+                icon: Icons.groups_rounded,
+                title: [for (final o in {for (final u in MassOrgStore.instance.myUnits) u.orgId})
+                  MassOrgStore.instance.orgShort(o)].join(' · '),
+                subtitle: MassOrgStore.instance.myUnits.first.label,
+                onTap: () => openMassOrgSpace(context),
+              ),
+            // Area secretary, in-charge, Area Committee and above: DYFI / SFI
+            // committees that report to the area.
+            if (MassOrgStore.instance.hasPartyView)
+              ModuleTile(
+                icon: Icons.diversity_3_rounded,
+                title: 'Mass organisations',
+                subtitle: [
+                  {for (final a in MassOrgStore.instance.partyAccess) MassOrgStore.instance.orgShort(a.orgId)}.join(' · '),
+                  if (MassOrgStore.instance.partyAreas.length == 1)
+                    tr(MassOrgStore.instance.partyAreas.first.areaName)
+                  else
+                    '${MassOrgStore.instance.partyAreas.length} ${tr('Area Committees')}',
+                ].join(' · '),
+                onTap: () => openMassOrgsForParty(context),
+              ),
             if (AccessService.canGive.value)
               ModuleTile(
                 icon: Icons.key_rounded,

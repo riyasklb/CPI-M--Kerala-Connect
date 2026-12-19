@@ -10,6 +10,7 @@ import '../app_features.dart';
 import '../chat/chat_service.dart';
 import '../geography/geo_repository.dart';
 import '../home/public_content.dart';
+import '../mass_org/mass_org_store.dart';
 import '../media/media_store.dart' show MediaStore;
 import '../organisation/data/org_models.dart';
 import '../organisation/data/org_repository.dart';
@@ -68,6 +69,7 @@ class Backend {
         OrgRepository.instance.clearPrivateData();
         GeoRepository.instance.clear();
         MediaStore.instance.clear();
+        MassOrgStore.instance.clear();
         OrgSession.instance.signOut();
       }
     });
@@ -133,7 +135,17 @@ class Backend {
         .select('id, home_branch_id')
         .eq('user_id', uid)
         .maybeSingle();
-    if (me == null) return SignInResult.notRegistered;
+    if (me == null) {
+      // Not a party member: maybe in DYFI or SFI. They get their own space.
+      final store = MassOrgStore.instance;
+      if (await store.load()) {
+        OrgSession.instance.signIn(SessionRole.massOrg, 'state', store.me!.id);
+        // Programme notices and reminders reach this phone.
+        unawaited(PushService.instance.register());
+        return SignInResult.ok;
+      }
+      return SignInResult.notRegistered;
+    }
     await _loadEverything();
     var result = _startSession(me['id'] as String, me['home_branch_id'] as String?);
     // No committee position, but looks after booths and wards (geo_admins).
@@ -141,6 +153,9 @@ class Backend {
       OrgSession.instance.signIn(SessionRole.dataAdmin, OrgRepository.instance.root.id, me['id'] as String);
       result = SignInResult.ok;
     }
+    // A party member who also holds a DYFI / SFI role, or sees DYFI / SFI as
+    // area secretary or in-charge: loads in the background.
+    if (result == SignInResult.ok) unawaited(MassOrgStore.instance.load());
     // Booths and wards load in the background for anyone with a role there.
     if (result == SignInResult.ok) unawaited(_loadGeography());
     // Chats load in the background; the app opens without waiting for them.
@@ -207,6 +222,7 @@ class Backend {
     OrgRepository.instance.clearPrivateData();
     GeoRepository.instance.clear();
     MediaStore.instance.clear();
+    MassOrgStore.instance.clear();
     OrgSession.instance.signOut();
     unawaited(PublicContent.instance.load());
   }
@@ -232,8 +248,11 @@ class Backend {
     unawaited(PublicContent.instance.load());
     if (OrgSession.instance.isGuest) {
       await loadPublic();
+    } else if (OrgSession.instance.isMassOrg) {
+      await MassOrgStore.instance.load();
     } else {
       await _loadEverything();
+      unawaited(MassOrgStore.instance.load());
     }
   }
 

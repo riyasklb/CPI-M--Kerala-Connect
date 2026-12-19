@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 
 import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
+import '../../mass_org/mass_org_party.dart' show orgColor;
+import '../../mass_org/mass_org_programmes.dart' show ProgrammeRow;
+import '../../mass_org/mass_org_store.dart';
 import '../data/org_api.dart';
 import '../data/org_models.dart';
 import '../data/org_repository.dart';
@@ -21,6 +24,17 @@ const _months = [
 
 const Color _gbColor = Color(0xFFC0892F);
 const Color _taskColor = Color(0xFF2F5F7E);
+const Color _massOrgColor = Color(0xFF2E8B57);
+
+/// DYFI / SFI programmes reporting to a party Area Committee this person
+/// may see from the committee they are signed in as.
+List<MoProgramme> _massOrgProgrammes() {
+  final session = OrgSession.instance;
+  return [
+    for (final p in MassOrgStore.instance.partyProgrammes)
+      if (!p.isCancelled && p.areaId != null && session.canSee(p.areaId!)) p,
+  ];
+}
 
 bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 
@@ -71,7 +85,7 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: ListenableBuilder(
-        listenable: Listenable.merge([repo, session]),
+        listenable: Listenable.merge([repo, session, MassOrgStore.instance]),
         builder: (context, _) {
           final unit = session.unit;
           final now = DateTime.now();
@@ -149,12 +163,13 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
   }
 
   /// One dot for each kind on a day: meeting, general body, my task.
-  List<Color> _marksOn(DateTime d, List<Meeting> all, List<ActionItem> tasks) {
+  List<Color> _marksOn(DateTime d, List<Meeting> all, List<ActionItem> tasks, List<MoProgramme> programmes) {
     final onDay = all.where((m) => _sameDay(m.startsAt, d));
     return [
       if (onDay.any((m) => m.kind != MeetingKind.generalBody)) Pal.red,
       if (onDay.any((m) => m.kind == MeetingKind.generalBody)) _gbColor,
       if (tasks.any((a) => _sameDay(a.due, d))) _taskColor,
+      if (programmes.any((p) => _sameDay(p.startsAt, d))) _massOrgColor,
     ];
   }
 
@@ -249,6 +264,9 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
     final day = _calDay;
     final meetings = all.where((m) => _sameDay(m.startsAt, day)).toList();
     final tasks = myTasks.where((a) => _sameDay(a.due, day)).toList();
+    final allProgrammes = _massOrgProgrammes();
+    final programmes = allProgrammes.where((p) => _sameDay(p.startsAt, day)).toList()
+      ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -256,7 +274,7 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
           month: _month,
           selected: day,
           today: today,
-          marks: (d) => _marksOn(d, all, myTasks),
+          marks: (d) => _marksOn(d, all, myTasks, allProgrammes),
           onMonth: (m) => setState(() => _month = m),
           onSelect: (d) => setState(() {
             _calDay = d;
@@ -268,7 +286,7 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
           }),
         ),
         const SizedBox(height: 10),
-        const _Legend(),
+        _Legend(massOrgs: allProgrammes.isNotEmpty),
         const SizedBox(height: 20),
         Row(
           children: [
@@ -284,11 +302,12 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
                 children: [
                   Text(_longDate(day), style: Pal.serif(size: 19)),
                   Text(
-                    meetings.isEmpty && tasks.isEmpty
+                    meetings.isEmpty && tasks.isEmpty && programmes.isEmpty
                         ? tr('Nothing on this day')
                         : [
                             if (meetings.isNotEmpty) tr(meetings.length == 1 ? '1 meeting' : '${meetings.length} meetings'),
                             if (tasks.isNotEmpty) tr(tasks.length == 1 ? '1 task due' : '${tasks.length} tasks due'),
+                            if (programmes.isNotEmpty) '${programmes.length} ${tr('DYFI / SFI')}',
                           ].join(' · '),
                     style: const TextStyle(color: Pal.muted, fontSize: 12.5),
                   ),
@@ -313,7 +332,22 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
             padding: const EdgeInsets.only(bottom: 10),
             child: ActionTile(action: a, showCommittee: true),
           ),
-        if (meetings.isEmpty && tasks.isEmpty)
+        for (final p in programmes)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: 46,
+                  decoration: BoxDecoration(color: orgColor(p.orgId), borderRadius: BorderRadius.circular(2)),
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: ProgrammeRow(programme: p, unitId: '')),
+              ],
+            ),
+          ),
+        if (meetings.isEmpty && tasks.isEmpty && programmes.isEmpty)
           PaperCard(
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
             child: Column(
@@ -756,6 +790,40 @@ class _MeetingRow extends StatelessWidget {
 
 // ------------------------------------------------------------ calendar
 
+/// The month calendar of the Meetings screen, for other screens (the DYFI /
+/// SFI programmes).
+class MonthCalendarView extends StatelessWidget {
+  const MonthCalendarView({
+    super.key,
+    required this.month,
+    required this.selected,
+    required this.today,
+    required this.marks,
+    required this.onMonth,
+    required this.onSelect,
+    required this.onToday,
+  });
+
+  final DateTime month;
+  final DateTime selected;
+  final DateTime today;
+  final List<Color> Function(DateTime) marks;
+  final ValueChanged<DateTime> onMonth;
+  final ValueChanged<DateTime> onSelect;
+  final VoidCallback onToday;
+
+  @override
+  Widget build(BuildContext context) => _MonthCalendar(
+        month: month,
+        selected: selected,
+        today: today,
+        marks: marks,
+        onMonth: onMonth,
+        onSelect: onSelect,
+        onToday: onToday,
+      );
+}
+
 class _MonthCalendar extends StatelessWidget {
   const _MonthCalendar({
     required this.month,
@@ -961,7 +1029,10 @@ class _DayCell extends StatelessWidget {
 }
 
 class _Legend extends StatelessWidget {
-  const _Legend();
+  const _Legend({this.massOrgs = false});
+
+  /// DYFI / SFI programmes appear in this calendar.
+  final bool massOrgs;
 
   @override
   Widget build(BuildContext context) {
@@ -981,6 +1052,7 @@ class _Legend extends StatelessWidget {
         item(Pal.red, 'Meeting'),
         item(_gbColor, 'General body'),
         item(_taskColor, 'My task'),
+        if (massOrgs) item(_massOrgColor, 'DYFI / SFI'),
       ],
     );
   }

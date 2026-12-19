@@ -28,6 +28,10 @@ class AccessJob {
   static const media = 'media_admin';
   static const study = 'study_admin';
 
+  /// Party member who follows up DYFI / SFI for a party Area Committee.
+  static const dyfi = 'dyfi_incharge';
+  static const sfi = 'sfi_incharge';
+
   final String code;
   final String name;
   final String description;
@@ -41,6 +45,8 @@ class AccessJob {
       AccessJob.electoral => (color: const Color(0xFF2563A8), icon: Icons.account_balance_rounded),
       AccessJob.media => (color: const Color(0xFF993C1D), icon: Icons.campaign_rounded),
       AccessJob.study => (color: const Color(0xFF854F0B), icon: Icons.menu_book_rounded),
+      AccessJob.dyfi => (color: const Color(0xFFB3121B), icon: Icons.groups_rounded),
+      AccessJob.sfi => (color: const Color(0xFFD32F2F), icon: Icons.school_rounded),
       _ => (color: OrgColors.muted, icon: Icons.key_rounded),
     };
 

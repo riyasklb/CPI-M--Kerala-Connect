@@ -4,6 +4,8 @@
 //   { "type": "chat", "message_id": "..." }      a chat message was sent
 //   { "type": "circular", "circular_id": "..." } a circular was addressed
 //   { "type": "direct", "member_ids": [...], "title": "...", "body": "...", "data": {...} }
+//       ("user_ids": [...] instead of or beside member_ids reaches DYFI / SFI
+//       people, who log in without a party record)
 //       a message the database already worded (meeting reminders, complaints,
 //       tasks due). Only the database can send it: the call needs the secret.
 // The trigger proves it is the database by sending the Vault secret in the
@@ -90,6 +92,7 @@ async function fcmAccessToken(sa: ServiceAccount): Promise<string> {
 
 type Push = {
   memberIds: string[];
+  userIds?: string[];
   title: string;
   body: string;
   data: Record<string, string>;
@@ -173,28 +176,35 @@ async function circularPush(circularId: string): Promise<Push | null> {
 
 function directPush(body: Record<string, unknown>): Push | null {
   const ids = Array.isArray(body.member_ids) ? body.member_ids.filter((x) => typeof x === "string") as string[] : [];
+  const users = Array.isArray(body.user_ids) ? body.user_ids.filter((x) => typeof x === "string") as string[] : [];
   const title = typeof body.title === "string" ? body.title : "";
-  if (ids.length === 0 || !title) return null;
+  if ((ids.length === 0 && users.length === 0) || !title) return null;
   const data: Record<string, string> = {};
   if (body.data && typeof body.data === "object") {
     for (const [k, v] of Object.entries(body.data as Record<string, unknown>)) data[k] = String(v);
   }
   return {
     memberIds: [...new Set(ids)],
+    userIds: [...new Set(users)],
     title,
     body: typeof body.body === "string" ? body.body : "",
     data,
-    tag: data.meeting_id ?? data.complaint_id ?? data.task_id,
+    tag: data.meeting_id ?? data.complaint_id ?? data.task_id ?? data.programme_id,
   };
 }
 
 // ------------------------------------------------------------------ sending
 
 async function deliver(push: Push, sa: ServiceAccount) {
-  if (push.memberIds.length === 0) return { sent: 0, failed: 0, removed: 0, phones: 0 };
+  if (push.memberIds.length === 0 && !push.userIds?.length) return { sent: 0, failed: 0, removed: 0, phones: 0 };
 
-  const { data: members } = await db.from("members").select("user_id").in("id", push.memberIds);
-  const userIds = (members ?? []).map((m) => m.user_id).filter(Boolean) as string[];
+  const { data: members } = push.memberIds.length
+    ? await db.from("members").select("user_id").in("id", push.memberIds)
+    : { data: [] as { user_id: string | null }[] };
+  const userIds = [...new Set([
+    ...((members ?? []).map((m) => m.user_id).filter(Boolean) as string[]),
+    ...(push.userIds ?? []),
+  ])];
   if (userIds.length === 0) return { sent: 0, failed: 0, removed: 0, phones: 0 };
 
   const { data: rows } = await db.from("device_tokens").select("token").in("user_id", userIds);

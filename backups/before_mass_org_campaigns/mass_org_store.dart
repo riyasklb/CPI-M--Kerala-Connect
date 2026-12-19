@@ -1,0 +1,873 @@
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
+
+import '../backend/backend.dart';
+import '../l10n/l10n.dart';
+
+// DYFI and SFI: their own committee trees, people and roles (see the
+// mass_org_* tables). Kept apart from the party data in OrgRepository. The
+// database decides what each person may read: office-bearers see their
+// committee and everything below it, members see themselves and the
+// office-bearers above them, the party side sees office-bearers only.
+
+enum MoRoleKind {
+  member('member', 'Member'),
+  reporter('reporter', 'Reporter'),
+  secretary('secretary', 'Secretary'),
+  president('president', 'President');
+
+  const MoRoleKind(this.code, this.label);
+  final String code;
+  final String label;
+
+  static MoRoleKind parse(String? s) => values.firstWhere((v) => v.code == s, orElse: () => member);
+
+  bool get isOffice => this != member;
+}
+
+class MoOrg {
+  MoOrg.fromRow(Map<String, dynamic> r)
+      : id = r['id'] as String,
+        short = r['short_name'] as String,
+        name = r['name'] as String,
+        nameMl = r['name_ml'] as String? ?? '';
+  final String id;
+  final String short;
+  final String name;
+  final String nameMl;
+}
+
+class MoLevel {
+  MoLevel.fromRow(Map<String, dynamic> r)
+      : orgId = r['org_id'] as String,
+        key = r['key'] as String,
+        rank = (r['rank'] as num).toInt(),
+        name = r['name'] as String,
+        nameMl = r['name_ml'] as String? ?? '',
+        reportsToParty = r['reports_to_party'] as bool? ?? false;
+  final String orgId;
+  final String key;
+  final int rank;
+  final String name;
+  final String nameMl;
+  final bool reportsToParty;
+
+  /// "Units", "Mekhala Committees"… for list headings.
+  String get plural => key == 'unit' ? 'Units' : '${name}s';
+}
+
+class MoUnit {
+  MoUnit.fromRow(Map<String, dynamic> r)
+      : id = r['id'] as String,
+        orgId = r['org_id'] as String,
+        parentId = r['parent_id'] as String?,
+        levelKey = r['level_key'] as String,
+        name = r['name'] as String,
+        nameMl = r['name_ml'] as String? ?? '',
+        place = r['place'] as String? ?? '',
+        kind = r['kind'] as String? ?? 'place',
+        partyUnitId = r['party_unit_id'] as String?,
+        ancestors = [for (final a in r['ancestors'] as List? ?? const []) a as String];
+  final String id;
+  final String orgId;
+  final String? parentId;
+  final String levelKey;
+  final String name;
+  final String nameMl;
+  final String place;
+  final String kind;
+  final String? partyUnitId;
+
+  /// This committee and every committee above it, top first.
+  final List<String> ancestors;
+
+  bool get isUnit => levelKey == 'unit';
+  bool get isCampus => kind == 'campus';
+
+  /// The name in the app's language (the Malayalam name is stored).
+  String get label => AppLanguage.instance.isMalayalam && nameMl.isNotEmpty ? nameMl : name;
+}
+
+class MoPerson {
+  MoPerson.fromRow(Map<String, dynamic> r)
+      : id = r['id'] as String,
+        name = r['full_name'] as String? ?? '',
+        phone = r['phone'] as String? ?? '',
+        memberId = r['member_id'] as String?;
+  final String id;
+  final String name;
+
+  /// 91XXXXXXXXXX, as stored.
+  final String phone;
+
+  /// Also a party member, with one login for both.
+  final String? memberId;
+
+  String get tenDigits => phone.length == 12 ? phone.substring(2) : phone;
+}
+
+class MoRole {
+  MoRole.fromRow(Map<String, dynamic> r, this.person)
+      : id = r['id'] as String,
+        unitId = r['unit_id'] as String,
+        orgId = r['org_id'] as String,
+        kind = MoRoleKind.parse(r['role'] as String?),
+        startedOn = DateTime.tryParse(r['started_on'] as String? ?? '');
+  final String id;
+  final String unitId;
+  final String orgId;
+  final MoRoleKind kind;
+  final DateTime? startedOn;
+  final MoPerson person;
+}
+
+/// A type of programme (protest, blood donation…), with the extra number
+/// asked for afterwards when the type has one.
+class MoKind {
+  MoKind.fromRow(Map<String, dynamic> r)
+      : orgId = r['org_id'] as String,
+        key = r['key'] as String,
+        name = r['name'] as String,
+        nameMl = r['name_ml'] as String? ?? '',
+        countLabel = r['count_label'] as String?,
+        countLabelMl = r['count_label_ml'] as String?,
+        sort = (r['sort'] as num?)?.toInt() ?? 0;
+  final String orgId;
+  final String key;
+  final String name;
+  final String nameMl;
+  final String? countLabel;
+  final String? countLabelMl;
+  final int sort;
+
+  String get label => AppLanguage.instance.isMalayalam && nameMl.isNotEmpty ? nameMl : name;
+  String? get countText =>
+      countLabel == null ? null : (AppLanguage.instance.isMalayalam && (countLabelMl ?? '').isNotEmpty ? countLabelMl : countLabel);
+}
+
+class MoProgramme {
+  MoProgramme.fromRow(Map<String, dynamic> r)
+      : id = r['id'] as String,
+        orgId = r['org_id'] as String,
+        unitId = r['unit_id'] as String,
+        kind = r['kind'] as String,
+        title = r['title'] as String,
+        startsAt = DateTime.parse(r['starts_at'] as String).toLocal(),
+        venue = r['venue'] as String? ?? '',
+        campaign = r['campaign'] as String? ?? '',
+        notes = r['notes'] as String? ?? '',
+        status = r['status'] as String? ?? 'planned',
+        going = (r['going'] as num?)?.toInt() ?? 0,
+        notGoing = (r['not_going'] as num?)?.toInt() ?? 0,
+        attended = (r['attended'] as num?)?.toInt(),
+        kindCount = (r['kind_count'] as num?)?.toInt(),
+        outcome = r['outcome'] as String? ?? '',
+        photos = [for (final p in r['photos'] as List? ?? const []) p as String],
+        loggedAt = DateTime.tryParse(r['logged_at'] as String? ?? '')?.toLocal(),
+        cancelReason = r['cancel_reason'] as String? ?? '',
+        areaId = r['area_id'] as String?,
+        fullView = r['full_access'] as bool? ?? true;
+  final String id;
+  final String orgId;
+  final String unitId;
+  final String kind;
+  final String title;
+  final DateTime startsAt;
+  final String venue;
+  final String campaign;
+  final String notes;
+  final String status;
+  final int going;
+  final int notGoing;
+  final int? attended;
+  final int? kindCount;
+  final String outcome;
+  final List<String> photos;
+  final DateTime? loggedAt;
+  final String cancelReason;
+
+  /// The party Area Committee it reports to (programmes read from the
+  /// party side only).
+  final String? areaId;
+
+  /// False when the party side sees only names, dates and counts.
+  final bool fullView;
+
+  bool get isPlanned => status == 'planned';
+  bool get isHeld => status == 'held';
+  bool get isCancelled => status == 'cancelled';
+
+  /// Still to come (or started less than 3 hours ago): answers are open.
+  bool get isOpen => isPlanned && startsAt.isAfter(DateTime.now().subtract(const Duration(hours: 3)));
+
+  /// Over, but what happened has not been added.
+  bool get needsOutcome => isPlanned && startsAt.isBefore(DateTime.now().subtract(const Duration(hours: 2)));
+
+  /// What happened can be added or corrected (from the start, for 7 days).
+  bool get canAddOutcome =>
+      !isCancelled &&
+      startsAt.isBefore(DateTime.now().add(const Duration(hours: 2))) &&
+      (loggedAt == null || loggedAt!.isAfter(DateTime.now().subtract(const Duration(days: 7))));
+}
+
+/// A block's (DYFI) or area's (SFI) report for one month.
+class MoReport {
+  MoReport.fromRow(Map<String, dynamic> r)
+      : id = r['id'] as String,
+        orgId = r['org_id'] as String,
+        unitId = r['unit_id'] as String,
+        areaId = r['area_id'] as String?,
+        month = DateTime.parse(r['month'] as String),
+        status = r['status'] as String? ?? 'draft',
+        mood = r['mood'] as String?,
+        membersTotal = (r['members_total'] as num?)?.toInt(),
+        membersNew = (r['members_new'] as num?)?.toInt(),
+        highlights = r['highlights'] as String?,
+        issues = r['issues'] as String?,
+        helpNeeded = r['help_needed'] as String?,
+        figures = MoFigures(Map<String, dynamic>.from(r['figures'] as Map? ?? const {})),
+        sentAt = DateTime.tryParse(r['sent_at'] as String? ?? '')?.toLocal(),
+        sentBy = r['sent_by_name'] as String?,
+        correctedAt = DateTime.tryParse(r['corrected_at'] as String? ?? '')?.toLocal(),
+        seenAt = DateTime.tryParse(r['party_seen_at'] as String? ?? '')?.toLocal(),
+        seenBy = r['party_seen_by_name'] as String?,
+        partyNote = r['party_note'] as String?,
+        full = r['full_access'] as bool? ?? false,
+        canEdit = r['can_edit'] as bool? ?? false;
+  final String id;
+  final String orgId;
+  final String unitId;
+  final String? areaId;
+  final DateTime month;
+  final String status;
+  final String? mood;
+  final int? membersTotal;
+  final int? membersNew;
+  final String? highlights;
+  final String? issues;
+  final String? helpNeeded;
+  final MoFigures figures;
+  final DateTime? sentAt;
+  final String? sentBy;
+  final DateTime? correctedAt;
+  final DateTime? seenAt;
+  final String? seenBy;
+  final String? partyNote;
+
+  /// Reads the text, membership and notes (not only the summary).
+  final bool full;
+
+  /// May still change it (draft, or sent less than 7 days ago).
+  final bool canEdit;
+
+  bool get isSent => status == 'sent';
+}
+
+/// The figures a report fills in by itself from the month's programmes.
+class MoFigures {
+  MoFigures(this._m);
+  final Map<String, dynamic> _m;
+
+  int _i(String k) => (_m[k] as num?)?.toInt() ?? 0;
+  int get held => _i('held');
+  int get notLogged => _i('not_logged');
+  int get tookPart => _i('took_part');
+  int get unitsTotal => _i('units_total');
+  int get unitsActive => _i('units_active');
+  int get membersInApp => _i('members_in_app');
+  int get membersNewInApp => _i('members_new_in_app');
+
+  /// (kind, how many, took part, the type's own count)
+  List<(String, int, int, int?)> get byKind => [
+        for (final k in _m['by_kind'] as List? ?? const [])
+          (
+            (k as Map)['kind'] as String,
+            (k['count'] as num?)?.toInt() ?? 0,
+            (k['took_part'] as num?)?.toInt() ?? 0,
+            (k['kind_count'] as num?)?.toInt(),
+          ),
+      ];
+
+  List<(String, int)> get campaigns => [
+        for (final c in _m['campaigns'] as List? ?? const [])
+          ((c as Map)['campaign'] as String, (c['count'] as num?)?.toInt() ?? 0),
+      ];
+}
+
+/// One party Area Committee and one organisation linked to it, as the
+/// signed-in party member may see them.
+class MoPartyAccess {
+  MoPartyAccess.fromRow(Map<String, dynamic> r)
+      : areaId = r['area_id'] as String,
+        areaName = r['area_name'] as String? ?? '',
+        orgId = r['org_id'] as String,
+        full = r['full_access'] as bool? ?? false;
+  final String areaId;
+  final String areaName;
+  final String orgId;
+
+  /// Area secretary, secretaries above, the State office and the in-charge.
+  final bool full;
+}
+
+/// One person's answer to a programme, for office-bearers' lists.
+class MoAnswer {
+  const MoAnswer({required this.personId, required this.name, required this.yes});
+  final String personId;
+  final String name;
+  final bool yes;
+}
+
+/// Everything the signed-in person may see of DYFI and SFI.
+class MassOrgStore extends ChangeNotifier {
+  MassOrgStore._();
+  static final MassOrgStore instance = MassOrgStore._();
+
+  bool loaded = false;
+  bool loading = false;
+  bool failed = false;
+
+  /// The signed-in person's DYFI / SFI record, if they have one.
+  MoPerson? me;
+
+  final Map<String, MoOrg> _orgs = {};
+  final Map<String, MoLevel> _levels = {};
+  final Map<String, MoUnit> _units = {};
+  final Map<String, List<String>> _children = {};
+  List<MoRole> _roles = const [];
+  final Map<String, List<MoKind>> _kinds = {};
+  List<MoProgramme> _programmes = const [];
+  final Map<String, List<MoAnswer>> _answers = {};
+  List<MoPartyAccess> _party = const [];
+  List<MoProgramme> _partyProgrammes = const [];
+  List<MoReport> _reports = const [];
+
+  SupabaseClient get _db => Backend.db;
+
+  static const photoBucket = 'mass-org-photos';
+
+  /// Loads again from the server. True when this person holds a DYFI / SFI role.
+  Future<bool> load() async {
+    loading = true;
+    failed = false;
+    notifyListeners();
+    try {
+      final uid = _db.auth.currentUser?.id;
+      final results = await Future.wait([
+        _db.from('mass_orgs').select('id, short_name, name, name_ml, sort').order('sort'),
+        _db.from('mass_org_levels').select('org_id, key, rank, name, name_ml, reports_to_party'),
+        _db
+            .from('mass_org_units')
+            .select('id, org_id, parent_id, level_key, name, name_ml, place, kind, party_unit_id, ancestors')
+            .order('id')
+            .limit(5000),
+        _db
+            .from('mass_org_roles')
+            .select('id, unit_id, org_id, role, started_on, person:mass_org_people!person_id(id, full_name, phone, member_id)')
+            .isFilter('ended_on', null)
+            .limit(10000),
+        if (uid != null)
+          _db.from('mass_org_people').select('id, full_name, phone, member_id').eq('user_id', uid).limit(1)
+        else
+          Future.value(const <Map<String, dynamic>>[]),
+        _db.from('mass_org_programme_kinds').select('org_id, key, name, name_ml, count_label, count_label_ml, sort').order('sort'),
+        _db
+            .from('mass_org_programmes')
+            .select('id, org_id, unit_id, kind, title, starts_at, venue, campaign, notes, status, going, not_going, '
+                'attended, kind_count, outcome, photos, logged_at, cancel_reason')
+            .gte('starts_at', DateTime.now().subtract(const Duration(days: 120)).toUtc().toIso8601String())
+            .order('starts_at')
+            .limit(3000),
+        _db
+            .from('mass_org_programme_responses')
+            .select('programme_id, answer, person:mass_org_people!person_id(id, full_name)')
+            .limit(20000),
+        _db.rpc('mo_party_areas').then((v) => [for (final r in v as List) Map<String, dynamic>.from(r as Map)]),
+        _db.rpc('mo_party_programmes').then((v) => [for (final r in v as List) Map<String, dynamic>.from(r as Map)]),
+        _db.rpc('mo_reports').then((v) => [for (final r in v as List) Map<String, dynamic>.from(r as Map)]),
+      ]);
+      _orgs
+        ..clear()
+        ..addEntries([for (final r in results[0]) MapEntry(r['id'] as String, MoOrg.fromRow(r))]);
+      _levels
+        ..clear()
+        ..addEntries([
+          for (final r in results[1]) MapEntry('${r['org_id']}/${r['key']}', MoLevel.fromRow(r)),
+        ]);
+      _units.clear();
+      _children.clear();
+      for (final r in results[2]) {
+        final u = MoUnit.fromRow(r);
+        _units[u.id] = u;
+        if (u.parentId != null) (_children[u.parentId!] ??= []).add(u.id);
+      }
+      for (final list in _children.values) {
+        list.sort((a, b) => _units[a]!.name.compareTo(_units[b]!.name));
+      }
+      final people = <String, MoPerson>{};
+      _roles = [
+        for (final r in results[3])
+          if (r['person'] is Map)
+            MoRole.fromRow(
+              r,
+              people.putIfAbsent((r['person'] as Map)['id'] as String,
+                  () => MoPerson.fromRow((r['person'] as Map).cast<String, dynamic>())),
+            ),
+      ];
+      final mine = results[4];
+      me = mine.isEmpty ? null : MoPerson.fromRow(mine.first);
+      _kinds.clear();
+      for (final r in results[5]) {
+        final k = MoKind.fromRow(r);
+        (_kinds[k.orgId] ??= []).add(k);
+      }
+      _programmes = [for (final r in results[6]) MoProgramme.fromRow(r)];
+      _party = [for (final r in results[8]) MoPartyAccess.fromRow(r)];
+      _partyProgrammes = [for (final r in results[9]) MoProgramme.fromRow(r)];
+      _reports = [for (final r in results[10]) MoReport.fromRow(r)];
+      _answers.clear();
+      for (final r in results[7]) {
+        final p = r['person'];
+        if (p is! Map) continue;
+        (_answers[r['programme_id'] as String] ??= []).add(MoAnswer(
+          personId: p['id'] as String,
+          name: p['full_name'] as String? ?? '',
+          yes: r['answer'] == 'yes',
+        ));
+      }
+      loaded = true;
+      return myRoles.isNotEmpty;
+    } catch (e) {
+      debugPrint('Could not load DYFI / SFI: $e');
+      failed = true;
+      return false;
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
+  void clear() {
+    loaded = false;
+    failed = false;
+    me = null;
+    _orgs.clear();
+    _levels.clear();
+    _units.clear();
+    _children.clear();
+    _roles = const [];
+    _kinds.clear();
+    _programmes = const [];
+    _answers.clear();
+    _party = const [];
+    _partyProgrammes = const [];
+    _reports = const [];
+    _photoUrls.clear();
+    notifyListeners();
+  }
+
+  // ----------------------------------------------------------------- reading
+
+  MoOrg? org(String id) => _orgs[id];
+  String orgShort(String id) => _orgs[id]?.short ?? id.toUpperCase();
+  bool hasUnit(String id) => _units.containsKey(id);
+  MoUnit unit(String id) => _units[id]!;
+  MoLevel? levelOf(MoUnit u) => _levels['${u.orgId}/${u.levelKey}'];
+  String levelName(MoUnit u) => levelOf(u)?.name ?? '';
+  List<MoUnit> childrenOf(String id) => [for (final c in _children[id] ?? const <String>[]) _units[c]!];
+
+  /// Every committee and unit under [id] (not [id] itself).
+  List<MoUnit> below(String id) => [for (final u in _units.values) if (u.id != id && u.ancestors.contains(id)) u];
+
+  /// "Malappuram › Edappal Block › Tavanur Mekhala", without the State.
+  String pathOf(MoUnit u) => [
+        for (final a in u.ancestors.skip(1))
+          if (a != u.id && _units[a] != null) _units[a]!.label,
+      ].join(' › ');
+
+  List<MoRole> rolesAt(String unitId) => [for (final r in _roles) if (r.unitId == unitId) r];
+
+  MoRole? holder(String unitId, MoRoleKind kind) =>
+      _roles.where((r) => r.unitId == unitId && r.kind == kind).firstOrNull;
+
+  /// Office-bearers first (secretary, president, reporter).
+  List<MoRole> officeAt(String unitId) => [
+        for (final k in const [MoRoleKind.secretary, MoRoleKind.president, MoRoleKind.reporter])
+          if (holder(unitId, k) case final r?) r,
+      ];
+
+  List<MoRole> membersAt(String unitId) =>
+      [for (final r in _roles) if (r.unitId == unitId && r.kind == MoRoleKind.member) r]
+        ..sort((a, b) => a.person.name.compareTo(b.person.name));
+
+  /// Members in [unitId] and every unit below it that this person can see.
+  int membersUnder(String unitId) {
+    final ids = {unitId, for (final u in below(unitId)) u.id};
+    return _roles.where((r) => r.kind == MoRoleKind.member && ids.contains(r.unitId)).length;
+  }
+
+  /// The signed-in person's own roles, highest committee first.
+  List<MoRole> get myRoles {
+    final id = me?.id;
+    if (id == null) return const [];
+    return [for (final r in _roles) if (r.person.id == id && _units.containsKey(r.unitId)) r]
+      ..sort((a, b) {
+        final d = _units[a.unitId]!.ancestors.length.compareTo(_units[b.unitId]!.ancestors.length);
+        return d != 0 ? d : b.kind.index.compareTo(a.kind.index);
+      });
+  }
+
+  bool get hasMyRoles => myRoles.isNotEmpty;
+
+  /// The committees this person belongs to, once each, highest first.
+  List<MoUnit> get myUnits {
+    final seen = <String>{};
+    return [for (final r in myRoles) if (seen.add(r.unitId)) _units[r.unitId]!];
+  }
+
+  List<MoRoleKind> myKindsAt(String unitId) =>
+      [for (final r in myRoles) if (r.unitId == unitId) r.kind];
+
+  /// "DYFI · Vattamkulam Unit" for the first committee, for short labels.
+  String get myHeadline {
+    final u = myUnits.firstOrNull;
+    return u == null ? '' : '${orgShort(u.orgId)} · ${u.label}';
+  }
+
+  /// Secretary of [unitId] or of a committee above it: adds members and names
+  /// the reporter (the server checks the same).
+  bool canManage(String unitId) {
+    final u = _units[unitId];
+    if (u == null) return false;
+    return myRoles.any((r) => r.kind == MoRoleKind.secretary && u.ancestors.contains(r.unitId));
+  }
+
+  /// Secretary of a committee above [unitId]: records a new secretary or
+  /// president after a conference.
+  bool canSetOffice(String unitId) {
+    final u = _units[unitId];
+    if (u == null) return false;
+    return myRoles.any((r) => r.kind == MoRoleKind.secretary && r.unitId != unitId && u.ancestors.contains(r.unitId));
+  }
+
+  /// Holds an office (not only member) in [unitId] or above: sees what is below.
+  bool seesBelow(String unitId) {
+    final u = _units[unitId];
+    if (u == null) return false;
+    return myRoles.any((r) => r.kind.isOffice && u.ancestors.contains(r.unitId));
+  }
+
+  /// People already in [unitId] or below it: who can be named reporter.
+  List<MoPerson> peopleUnder(String unitId) {
+    final ids = {unitId, for (final u in below(unitId)) u.id};
+    final out = <String, MoPerson>{};
+    for (final r in _roles) {
+      if (ids.contains(r.unitId)) out[r.person.id] = r.person;
+    }
+    return out.values.toList()..sort((a, b) => a.name.compareTo(b.name));
+  }
+
+  // -------------------------------------------------------------- programmes
+
+  List<MoKind> kindsFor(String orgId) => _kinds[orgId] ?? const [];
+  MoKind? kind(String orgId, String key) => kindsFor(orgId).where((k) => k.key == key).firstOrNull;
+  String kindLabel(MoProgramme p) => kind(p.orgId, p.kind)?.label ?? p.kind;
+
+  bool hasProgramme(String id) => programme(id) != null;
+  MoProgramme? programme(String id) =>
+      _programmes.where((p) => p.id == id).firstOrNull ?? _partyProgrammes.where((p) => p.id == id).firstOrNull;
+
+  /// Programmes of this committee, the committees above it and everything
+  /// below it that this person can see: what matters to someone here.
+  List<MoProgramme> _around(String unitId) {
+    final u = _units[unitId];
+    if (u == null) return const [];
+    return [
+      for (final p in _programmes)
+        if (u.ancestors.contains(p.unitId) || (_units[p.unitId]?.ancestors.contains(unitId) ?? false)) p,
+    ];
+  }
+
+  /// Still to come, soonest first.
+  List<MoProgramme> upcomingFor(String unitId) =>
+      [for (final p in _around(unitId)) if (p.isOpen) p]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+
+  /// Held or over, newest first (last 60 days).
+  List<MoProgramme> pastFor(String unitId) {
+    final from = DateTime.now().subtract(const Duration(days: 60));
+    return [
+      for (final p in _around(unitId))
+        if (!p.isOpen && !p.isCancelled && p.startsAt.isAfter(from)) p,
+    ]..sort((a, b) => b.startsAt.compareTo(a.startsAt));
+  }
+
+  /// Over and waiting for what happened, where this person can add it.
+  List<MoProgramme> needingOutcome(String unitId) =>
+      [for (final p in _around(unitId)) if (p.needsOutcome && canLog(p.unitId)) p];
+
+  /// Secretary, president or reporter of [unitId] or above: plans programmes
+  /// and adds what happened (the server checks the same).
+  bool canLog(String unitId) {
+    final u = _units[unitId];
+    if (u == null) return false;
+    return myRoles.any((r) => r.kind.isOffice && u.ancestors.contains(r.unitId));
+  }
+
+  /// In this programme's committee or a unit below it: may answer.
+  bool isInvited(MoProgramme p) =>
+      myRoles.any((r) => _units[r.unitId]?.ancestors.contains(p.unitId) ?? false);
+
+  /// 'yes', 'no' or null.
+  String? myAnswer(MoProgramme p) {
+    final id = me?.id;
+    if (id == null) return null;
+    final a = (_answers[p.id] ?? const <MoAnswer>[]).where((a) => a.personId == id).firstOrNull;
+    return a == null ? null : (a.yes ? 'yes' : 'no');
+  }
+
+  /// Who answered, for office-bearers (the server shows them only below them).
+  List<MoAnswer> answersFor(String programmeId) =>
+      [...?_answers[programmeId]]..sort((a, b) => a.name.compareTo(b.name));
+
+  /// A programme of the same type on the same day in this committee already.
+  MoProgramme? sameDay(String unitId, String kindKey, DateTime day, {String? except}) => _programmes
+      .where((p) =>
+          p.id != except &&
+          p.unitId == unitId &&
+          p.kind == kindKey &&
+          !p.isCancelled &&
+          p.startsAt.year == day.year &&
+          p.startsAt.month == day.month &&
+          p.startsAt.day == day.day)
+      .firstOrNull;
+
+  final Map<String, String> _photoUrls = {};
+
+  /// A short-lived link to a programme photo.
+  Future<String?> photoUrl(String path) async {
+    final cached = _photoUrls[path];
+    if (cached != null) return cached;
+    try {
+      final url = await _db.storage.from(photoBucket).createSignedUrl(path, 60 * 60);
+      _photoUrls[path] = url;
+      return url;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // -------------------------------------------------------------- party side
+
+  /// Party Area Committees whose DYFI / SFI this person follows, by name.
+  List<MoPartyAccess> get partyAccess => _party;
+  bool get hasPartyView => _party.isNotEmpty;
+
+  /// One entry per area, in name order.
+  List<MoPartyAccess> get partyAreas {
+    final seen = <String>{};
+    return [for (final a in _party) if (seen.add(a.areaId)) a];
+  }
+
+  List<MoPartyAccess> partyOrgsIn(String areaId) => [for (final a in _party) if (a.areaId == areaId) a];
+
+  /// Reads [orgId] in [areaId] in full (office-bearers, outcomes, photos).
+  bool partyFull(String areaId, String orgId) =>
+      _party.any((a) => a.areaId == areaId && a.orgId == orgId && a.full);
+
+  /// The block / area committees that report to [areaId].
+  List<MoUnit> partyTopUnits(String areaId, String orgId) {
+    final keys = {for (final l in _levels.values) if (l.orgId == orgId && l.reportsToParty) l.key};
+    return [
+      for (final u in _units.values)
+        if (u.orgId == orgId && u.partyUnitId == areaId && keys.contains(u.levelKey)) u,
+    ]..sort((a, b) => a.name.compareTo(b.name));
+  }
+
+  /// Programmes of [unitId] and everything below it, as the party side reads
+  /// them (newest list from the server).
+  List<MoProgramme> partyProgrammesUnder(String unitId) => [
+        for (final p in _partyProgrammes)
+          if (p.unitId == unitId || (_units[p.unitId]?.ancestors.contains(unitId) ?? false)) p,
+      ];
+
+  /// Every programme the party side may see, for the area calendar.
+  List<MoProgramme> get partyProgrammes => _partyProgrammes;
+
+  // ----------------------------------------------------------------- reports
+
+  /// The committee sends a monthly report to a party Area Committee.
+  bool isReportingUnit(String unitId) {
+    final u = _units[unitId];
+    return u != null && (levelOf(u)?.reportsToParty ?? false);
+  }
+
+  /// Secretary, president or reporter of a reporting committee (the server
+  /// checks the same).
+  bool canReport(String unitId) =>
+      isReportingUnit(unitId) && myRoles.any((r) => r.unitId == unitId && r.kind.isOffice);
+
+  MoReport? report(String id) => _reports.where((r) => r.id == id).firstOrNull;
+
+  MoReport? reportFor(String unitId, DateTime month) => _reports
+      .where((r) => r.unitId == unitId && r.month.year == month.year && r.month.month == month.month)
+      .firstOrNull;
+
+  List<MoReport> reportsFor(String unitId) =>
+      [for (final r in _reports) if (r.unitId == unitId) r]..sort((a, b) => b.month.compareTo(a.month));
+
+  /// The month whose report is due now: last month.
+  static DateTime get dueMonth {
+    final n = DateTime.now();
+    return DateTime(n.year, n.month - 1);
+  }
+
+  /// The 5th of the month after [month].
+  static DateTime dueDate(DateTime month) => DateTime(month.year, month.month + 1, 5);
+
+  Future<MoFigures> reportFigures(String unitId, DateTime month) async {
+    try {
+      final v = await _db.rpc('mo_report_figures', params: {'p_unit': unitId, 'p_month': _date(month)});
+      return MoFigures(Map<String, dynamic>.from(v as Map));
+    } on PostgrestException catch (e) {
+      throw MemberActionError(e.code == 'P0001' ? e.message : 'Could not load the figures. Please try again.');
+    } catch (_) {
+      throw const MemberActionError('Could not load the figures. Check your connection and try again.');
+    }
+  }
+
+  static String _date(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-01';
+
+  Future<String?> saveReport({
+    required String unitId,
+    required DateTime month,
+    required String? mood,
+    int? membersTotal,
+    int? membersNew,
+    String highlights = '',
+    String issues = '',
+    String help = '',
+    required bool send,
+  }) async {
+    String? id;
+    try {
+      id = await _db.rpc('mo_save_report', params: {
+        'p_unit': unitId,
+        'p_month': _date(month),
+        'p_mood': mood,
+        'p_members_total': membersTotal,
+        'p_members_new': membersNew,
+        'p_highlights': highlights,
+        'p_issues': issues,
+        'p_help': help,
+        'p_send': send,
+      }) as String?;
+    } on PostgrestException catch (e) {
+      throw MemberActionError(e.code == 'P0001' ? e.message : 'Could not save. Please try again.');
+    } catch (_) {
+      throw const MemberActionError('Could not save. Check your connection and try again.');
+    }
+    await load();
+    return id;
+  }
+
+  Future<void> markReportSeen(MoReport r, String note) =>
+      _run('mo_report_seen', {'p_report': r.id, 'p_note': note});
+
+  // ----------------------------------------------------------------- writing
+
+  Future<void> _run(String function, Map<String, dynamic> params) async {
+    try {
+      await _db.rpc(function, params: params);
+    } on PostgrestException catch (e) {
+      throw MemberActionError(e.code == 'P0001' ? e.message : 'Could not save. Please try again.');
+    } catch (_) {
+      throw const MemberActionError('Could not save. Check your connection and try again.');
+    }
+    await load();
+  }
+
+  Future<void> addMember(String unitId, {required String name, required String phone, required bool adult}) =>
+      _run('mo_add_member', {'p_unit': unitId, 'p_name': name, 'p_phone': phone, 'p_adult': adult});
+
+  Future<void> removeMember(MoRole role) => _run('mo_remove_member', {'p_role': role.id});
+
+  Future<void> setReporter(String unitId, String? personId) =>
+      _run('mo_set_reporter', {'p_unit': unitId, 'p_person': personId});
+
+  Future<String?> planProgramme({
+    required String unitId,
+    required String kind,
+    required String title,
+    required DateTime startsAt,
+    String venue = '',
+    String campaign = '',
+    String notes = '',
+    bool notify = true,
+    String? id,
+  }) async {
+    String? out;
+    try {
+      out = await _db.rpc('mo_plan_programme', params: {
+        'p_unit': unitId,
+        'p_kind': kind,
+        'p_title': title,
+        'p_starts_at': startsAt.toUtc().toIso8601String(),
+        'p_venue': venue,
+        'p_campaign': campaign,
+        'p_notes': notes,
+        'p_notify': notify,
+        'p_id': id,
+      }) as String?;
+    } on PostgrestException catch (e) {
+      throw MemberActionError(e.code == 'P0001' ? e.message : 'Could not save. Please try again.');
+    } catch (_) {
+      throw const MemberActionError('Could not save. Check your connection and try again.');
+    }
+    await load();
+    return out;
+  }
+
+  Future<void> respond(MoProgramme p, String? answer) =>
+      _run('mo_respond', {'p_programme': p.id, 'p_answer': answer});
+
+  Future<void> cancelProgramme(MoProgramme p, String reason) =>
+      _run('mo_cancel_programme', {'p_id': p.id, 'p_reason': reason});
+
+  /// Uploads one photo for [programmeId]; returns its path.
+  Future<String> uploadPhoto(String programmeId, Uint8List bytes) async {
+    final path = '$programmeId/${const Uuid().v4()}.jpg';
+    try {
+      await _db.storage.from(photoBucket).uploadBinary(
+            path,
+            bytes,
+            fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false),
+          );
+    } catch (_) {
+      throw const MemberActionError('Could not upload the photo. Check your connection and try again.');
+    }
+    return path;
+  }
+
+  Future<void> logProgramme(MoProgramme p,
+          {required int attended, int? kindCount, String outcome = '', List<String> photos = const []}) =>
+      _run('mo_log_programme', {
+        'p_id': p.id,
+        'p_attended': attended,
+        'p_kind_count': kindCount,
+        'p_outcome': outcome,
+        'p_photos': photos,
+      });
+
+  Future<void> setOffice(String unitId, MoRoleKind kind,
+          {required String name, required String phone, required bool adult}) =>
+      _run('mo_set_office', {
+        'p_unit': unitId,
+        'p_role': kind.code,
+        'p_name': name,
+        'p_phone': phone,
+        'p_adult': adult,
+      });
+}

@@ -48,6 +48,7 @@ import 'app_features.dart';
 import 'organisation/widgets/account_actions.dart';
 import 'organisation/widgets/circular_extras.dart';
 import 'organisation/widgets/top_toast.dart';
+import 'mass_org/mass_org_screens.dart' show MassOrgShell;
 
 
 Future<void> main() async {
@@ -192,6 +193,8 @@ class _AppGateState extends State<AppGate> {
                 if (OrgSession.instance.isGuest && !_skipped) {
                   return LoginScreen(onSkip: () => setState(() => _skipped = true));
                 }
+                // DYFI / SFI people who are not party members: their own space.
+                if (OrgSession.instance.isMassOrg) return const MassOrgShell();
                 return const CpimHomeScreen();
               },
             ),

@@ -1,0 +1,1598 @@
+import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart';
+
+import '../../access/access_hub_screen.dart' show AccessService;
+import '../../app_features.dart';
+import '../../backend/backend.dart';
+import '../data/org_models.dart';
+import '../data/org_repository.dart';
+import '../data/org_session.dart';
+import '../data/party_strength.dart';
+import '../org_routes.dart';
+import '../org_tiles.dart';
+import '../org_ui.dart';
+import '../utils/org_format.dart';
+import '../widgets/account_actions.dart';
+import '../widgets/circular_card.dart';
+import '../widgets/circular_extras.dart';
+import '../widgets/luxe.dart';
+import '../widgets/org_visuals.dart';
+import 'circular_compose_screen.dart';
+import 'circulars_screen.dart';
+import 'committee_detail_screen.dart';
+import 'level_list_screen.dart';
+import 'member_home_screen.dart';
+import 'org_search_screen.dart';
+import 'task_list_screen.dart';
+import '../../l10n/l10n.dart';
+import '../../geography/geo_repository.dart';
+import '../../home/visitor/explore_org_screen.dart' show ExploreOrganisationScreen;
+import 'polls_screen.dart';
+import 'birthdays_screen.dart';
+import 'meetings_screen.dart';
+import 'tasks_screen.dart';
+import '../../chat/chat_list_screen.dart';
+import '../../chat/chat_service.dart';
+import '../../home/party_style.dart';
+import 'complaints_screen.dart';
+import 'reports_screen.dart';
+import '../../mass_org/mass_org_store.dart';
+import '../../mass_org/mass_org_screens.dart' show openMassOrgSpace;
+
+/// Personal dashboard for whoever is signed in (see [OrgSession]): their
+/// committee at a glance, the circulars and quick ways in.
+class OrganisationHubScreen extends StatefulWidget {
+  const OrganisationHubScreen({super.key});
+
+  @override
+  State<OrganisationHubScreen> createState() => _OrganisationHubScreenState();
+}
+
+class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
+  /// Units listed on the tab before "See all".
+  static const _shownChildren = 6;
+
+  @override
+  void initState() {
+    super.initState();
+    // The State office sees its unsent drafts on the circulars card.
+    if (OrgRepository.instance.isStateOffice(OrgSession.instance.memberId)) {
+      Backend.loadCircularDrafts();
+    }
+    AccessService.canGive.addListener(_onAccess);
+    AccessService.review.addListener(_onAccess);
+    AccessService.refresh();
+    Birthdays.instance.load();
+  }
+
+  void _onAccess() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    AccessService.canGive.removeListener(_onAccess);
+    AccessService.review.removeListener(_onAccess);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = OrgRepository.instance;
+    final session = OrgSession.instance;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: ListenableBuilder(
+        listenable: Listenable.merge(
+            [repo, session, GeoRepository.instance, Polls.instance, ChatService.instance, Birthdays.instance,
+             MassOrgStore.instance]),
+        builder: (context, _) {
+          final polls = Polls.instance..forgetIfOtherUser();
+          if (!polls.loaded && !polls.loading && !polls.failed) {
+            WidgetsBinding.instance.addPostFrameCallback((_) => polls.load());
+          }
+          // Branch members get their own, simpler Party tab. Secretaries
+          // and committee members get the dashboard; committee members
+          // without the buttons that change things.
+          // Booths & wards admins without a committee position.
+          // Their voter work is all on the Voters tab; here they explore
+          // the organisation like everyone else.
+          if (session.isDataAdmin) return const ExploreOrganisationScreen();
+          if (session.isBranchMember) return const MemberHomeScreen();
+          final runsIt = session.isSecretary;
+          final office = repo.isStateOffice(session.memberId);
+          final unit = session.unit;
+          final subtree = repo.subtreeOf(unit.id);
+          final inScope = {for (final u in subtree) u.id};
+          final children = repo.childrenOf(unit.id);
+          final myTasks = runsIt
+              ? const <ActionItem>[]
+              : (repo.actionsAssignedTo(session.me.id).where((a) => !a.isDone).toList()
+                ..sort((a, b) => a.due.compareTo(b.due)));
+          final openTasks = repo.actionsOf(unit.id).where((a) => !a.isDone).length;
+          List<ActionItem> overdueInScope() =>
+              repo.overdueActions().where((a) => inScope.contains(a.unitId)).toList();
+          final upcoming = repo
+              .upcomingMeetings()
+              .where((m) => inScope.contains(m.unitId) && daysFromToday(m.startsAt) >= 0)
+              .toList();
+          final next = upcoming.where((m) => m.unitId == unit.id).firstOrNull;
+
+          var step = 0;
+          Widget reveal(Widget child) => FadeSlideIn(index: step++, child: child);
+
+          final upcomingMine = upcoming.length;
+          final lateBelow = overdueInScope().length;
+          final current = !session.receivesCirculars
+              ? 0
+              : (office ? repo.stateCirculars() : repo.circularsFor(session.memberId))
+                  .where((c) => daysFromToday(c.dueBy) >= 0)
+                  .length;
+          final chats = ChatService.instance.totalUnread;
+          // Every page of the Party tab, the most used first. The first four are
+          // tiles with a picture; the rest are one quiet list.
+          final birthdays = Birthdays.instance.thisWeek;
+          final pages = <ModuleTile>[
+            if (AppFeatures.meetings)
+              ModuleTile(
+                icon: Icons.calendar_month_rounded,
+                sketch: 'assets/images/home/tile_meetings.webp',
+                title: 'Meetings',
+                subtitle: upcomingMine == 0 ? 'Calendar and minutes' : '$upcomingMine ${tr('coming up')}',
+                onTap: () => openAsPage(context, const OrgMeetingsScreen()),
+              ),
+            if (AppFeatures.tasks)
+              ModuleTile(
+                icon: Icons.assignment_turned_in_rounded,
+                sketch: 'assets/images/home/tile_tasks.webp',
+                title: 'Tasks',
+                subtitle: lateBelow > 0
+                    ? '$lateBelow ${tr('overdue')}'
+                    : '$openTasks ${tr('open')}',
+                alert: lateBelow > 0,
+                onTap: () => openAsPage(context, const OrgTasksScreen()),
+              ),
+            if (session.receivesCirculars)
+              ModuleTile(
+                icon: Icons.mail_rounded,
+                sketch: 'assets/images/home/tile_circulars.webp',
+                title: 'Circulars',
+                subtitle: office
+                    ? '$current ${tr('current')}'
+                    : current == 0
+                        ? 'From the State'
+                        : '$current ${tr('to act on')}',
+                count: office ? 0 : current,
+                onTap: () => Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => const CircularsScreen())),
+              ),
+            // Reports, attendance, work and members of everything below, on
+            // one page.
+            if (runsIt)
+              ModuleTile(
+                icon: Icons.summarize_rounded,
+                sketch: 'assets/images/home/tile_reports.webp',
+                title: 'Reports',
+                subtitle: 'Work and attendance',
+                onTap: () => openReports(context, unit.id),
+              ),
+            // One page for committees and members. The State starts at the
+            // districts; below it the committees are listed on this page
+            // already, so it starts at the members.
+            if (unit.level == OrgLevel.state)
+              ModuleTile(
+                icon: Icons.account_tree_rounded,
+                sketch: 'assets/images/home/tile_committees.webp',
+                title: 'Committees',
+                subtitle: 'And their members',
+                onTap: () => openCommittee(context, unit.id),
+              )
+            else
+              ModuleTile(
+                icon: Icons.contacts_rounded,
+                sketch: 'assets/images/home/tile_committees.webp',
+                title: 'Members',
+                subtitle: unit.level == OrgLevel.branch
+                    ? '${unit.seats.length} ${tr('in this branch')}'
+                    : '${unit.seats.length} ${tr('on the committee')}',
+                onTap: () => openCommittee(context, unit.id, tab: CommitteeTab.members),
+              ),
+            if (AppFeatures.chat)
+              ModuleTile(
+                icon: Icons.forum_rounded,
+                sketch: 'assets/images/home/tile_chats.webp',
+                title: 'Chats',
+                subtitle: chats == 0 ? 'Your groups' : '$chats ${tr('unread')}',
+                count: chats,
+                onTap: () => openAsPage(context, const ChatListScreen()),
+              ),
+            if (session.isSecretary && unit.level == OrgLevel.district)
+              ModuleTile(
+                icon: Icons.mark_email_unread_rounded,
+                sketch: 'assets/images/home/tile_complaints.webp',
+                title: 'Complaints',
+                subtitle: 'From members of the district',
+                onTap: () => openComplaints(context),
+              )
+            else if (canSendComplaint())
+              ModuleTile(
+                icon: Icons.outgoing_mail,
+                sketch: 'assets/images/home/tile_complaints.webp',
+                title: 'Complaint',
+                subtitle: 'Straight to the district secretary',
+                onTap: () => openComplaints(context),
+              ),
+            ModuleTile(
+              icon: Icons.how_to_vote_rounded,
+              sketch: 'assets/images/home/tile_polls.webp',
+              title: 'Quick polls',
+              subtitle: polls.waiting > 0
+                  ? '${polls.waiting} ${tr('waiting for your vote')}'
+                  : session.isSecretary ? 'Ask your members' : 'Vote on questions',
+              count: polls.waiting,
+              onTap: () => openPolls(context),
+            ),
+            if (birthdays.isNotEmpty) birthdaysTile(context),
+            // A party member who also holds a DYFI / SFI position.
+            if (MassOrgStore.instance.hasMyRoles)
+              ModuleTile(
+                icon: Icons.groups_rounded,
+                title: [for (final o in {for (final u in MassOrgStore.instance.myUnits) u.orgId})
+                  MassOrgStore.instance.orgShort(o)].join(' · '),
+                subtitle: MassOrgStore.instance.myUnits.first.label,
+                onTap: () => openMassOrgSpace(context),
+              ),
+            if (AccessService.canGive.value)
+              ModuleTile(
+                icon: Icons.key_rounded,
+                sketch: 'assets/images/home/tile_access.webp',
+                title: 'Access',
+                subtitle: 'Who can do what',
+                count: AccessService.review.value,
+                onTap: () => AccessService.open(context),
+              ),
+          ];
+          return RedWavePage(
+            child: PullToRefreshList(
+              key: ValueKey(unit.id),
+              padding: const EdgeInsets.only(bottom: 130),
+              children: [
+                LightHeader(
+                  title: tr('Party'),
+                  subtitle: runsIt ? tr('Your committee and everything below it') : unit.name,
+                  trailing: HairlineButton(
+                    icon: Icons.search_rounded,
+                    tooltip: tr('Search'),
+                    onTap: () => Navigator.of(context)
+                        .push(MaterialPageRoute<void>(builder: (_) => const OrgSearchScreen())),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      reveal(_CommitteeSummary(unit: unit, subtree: subtree)),
+                      if (AppFeatures.meetings && next != null) ...[
+                        const SizedBox(height: 14),
+                        reveal(_NextMeetingCard(meeting: next)),
+                      ],
+                      if (office) ...[
+                        const SizedBox(height: 14),
+                        reveal(const _OfficeCircularCard()),
+                      ],
+                      const SizedBox(height: 28),
+                      reveal(const StarTitle('Meetings & work')),
+                      const SizedBox(height: 14),
+                      reveal(TileGrid(children: pages.take(4).toList())),
+                      if (pages.length > 4) ...[
+                        const SizedBox(height: 28),
+                        reveal(const StarTitle('More')),
+                        const SizedBox(height: 14),
+                        reveal(ModuleList(items: pages.skip(4).toList())),
+                      ],
+                      if (!runsIt) ...[
+                        const SizedBox(height: 14),
+                        reveal(_FollowNote(unitName: unit.name)),
+                      ],
+                      if (!runsIt && AppFeatures.tasks && myTasks.isNotEmpty) ...[
+                        const SizedBox(height: 28),
+                        reveal(const StarTitle('My tasks')),
+                        const SizedBox(height: 10),
+                        for (final a in myTasks.take(4))
+                          reveal(Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: ActionTile(action: a, showCommittee: true),
+                          )),
+                      ],
+                      if (children.isNotEmpty && unit.level != OrgLevel.state) ...[
+                        const SizedBox(height: 28),
+                        reveal(StarTitle(
+                          '${unit.level.below!.plural} (${children.length})',
+                          action: tr('Open committee'),
+                          onAction: () => openCommittee(context, unit.id),
+                        )),
+                        const SizedBox(height: 10),
+                        for (final c in children.take(_shownChildren))
+                          reveal(Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: ChildUnitCard(unit: c),
+                          )),
+                        if (children.length > _shownChildren)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton(
+                              onPressed: () => openCommittee(context, unit.id),
+                              child: Text('See all ${children.length} ${unit.level.below!.plural.toLowerCase()}',
+                                  style: const TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w600)),
+                            ),
+                          ),
+                        if (unit.level.index + 2 < OrgLevel.values.length) ...[
+                          const SizedBox(height: 14),
+                          reveal(const StarTitle('Further down')),
+                          const SizedBox(height: 10),
+                          reveal(_StructureLadder(unit: unit, subtree: subtree)),
+                        ],
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Your committee at a glance (light): level, name, members, in committee,
+/// units below. Tap to open the committee page.
+class _CommitteeSummary extends StatelessWidget {
+  const _CommitteeSummary({required this.unit, required this.subtree});
+
+  final OrgUnit unit;
+  final List<OrgUnit> subtree;
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = OrgRepository.instance;
+    final below = unit.level.below;
+    final kids = repo.childrenOf(unit.id).length;
+    final stats = <(String, String)>[
+      (compactCount(repo.membershipOf(unit.id)), 'Members'),
+      ('${unit.seats.length}', unit.level == OrgLevel.branch ? 'On the rolls' : 'In committee'),
+      if (below != null)
+        (
+          '$kids',
+          switch (below) {
+            OrgLevel.district => kids == 1 ? 'District' : 'Districts',
+            OrgLevel.area => kids == 1 ? 'Area' : 'Areas',
+            OrgLevel.local => kids == 1 ? 'Local' : 'Locals',
+            _ => kids == 1 ? 'Branch' : 'Branches',
+          },
+        ),
+    ];
+    final radius = BorderRadius.circular(24);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(color: Pal.redDeep.withValues(alpha: 0.32), blurRadius: 28, offset: const Offset(0, 12)),
+        ],
+      ),
+      child: Material(
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          decoration: const BoxDecoration(gradient: Pal.hero),
+          child: InkWell(
+            onTap: () => openCommittee(context, unit.id),
+            child: Stack(
+              children: [
+                // A soft sheen across the card, like light on a flag.
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Colors.white.withValues(alpha: 0.0),
+                          Colors.white.withValues(alpha: 0.10),
+                          Colors.white.withValues(alpha: 0.0),
+                          Colors.white.withValues(alpha: 0.07),
+                          Colors.white.withValues(alpha: 0.0),
+                        ],
+                        stops: const [0.30, 0.45, 0.58, 0.72, 0.86],
+                      ),
+                    ),
+                  ),
+                ),
+                // The name in the heading font, as on the red cards of Home and Voters.
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Icon(unit.level.icon, size: 23, color: Colors.white),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Text(
+                              unit.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, 
+                                color: Colors.white,
+                                fontSize: 19,
+                                fontWeight: FontWeight.w600,
+                                height: 1.25,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(Icons.chevron_right_rounded, size: 26, color: Colors.white),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      Container(height: 1, color: Colors.white.withValues(alpha: 0.18)),
+                      const SizedBox(height: 16),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final (i, (number, label)) in stats.indexed) ...[
+                            if (i > 0) const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    number,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.w700,
+                                      height: 1.15,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    label,
+                                    maxLines: 2,
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(alpha: 0.88),
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                      height: 1.25,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------- header
+
+class _DashboardHeader extends StatelessWidget {
+  const _DashboardHeader({required this.unit, required this.subtree});
+
+  final OrgUnit unit;
+  final List<OrgUnit> subtree;
+
+  static const double _cardHeight = 196;
+  static const double _overlap = 96;
+
+  static String _greeting() {
+    final h = DateTime.now().hour;
+    return h < 12
+        ? 'Good morning'
+        : h < 17
+            ? 'Good afternoon'
+            : 'Good evening';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final me = OrgSession.instance.me;
+    final top = MediaQuery.paddingOf(context).top;
+    final place = unit.level == OrgLevel.state ? 'Kerala' : unit.place;
+    final searchHint = unit.level == OrgLevel.state ? 'Search committees and members' : 'Search within $place';
+    final role = (OrgSession.instance.isSecretary ? CommitteeRole.secretary : CommitteeRole.member).labelAt(unit.level);
+    return Stack(
+      children: [
+        Column(
+          children: [
+            LuxHeroBackdrop(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(20, top + 14, 16, _overlap + 22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        GestureDetector(
+                          onTap: () => openProfile(context),
+                          child: Container(
+                            padding: const EdgeInsets.all(2.2),
+                            decoration: const BoxDecoration(shape: BoxShape.circle, gradient: Lux.foil),
+                            child: Container(
+                              padding: const EdgeInsets.all(2),
+                              decoration: const BoxDecoration(shape: BoxShape.circle, color: Lux.wine),
+                              child: InitialsAvatar(member: me, size: 50, onDark: true),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${_greeting()},',
+                                style: TextStyle(
+                                  color: Lux.goldLight.withValues(alpha: 0.95),
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 0.4,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                me.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Lux.serif(size: 22, color: Colors.white),
+                              ),
+                            ],
+                          ),
+                        ),
+                        _SwitchButton(onTap: () => openProfile(context)),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        LevelBadge(level: unit.level, onDark: true, long: true),
+                        const SizedBox(width: 8),
+                        Container(width: 4, height: 4, decoration: const BoxDecoration(shape: BoxShape.circle, color: Lux.gold)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '$role · $place',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.88),
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.2,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Material(
+                      color: Colors.white.withValues(alpha: 0.10),
+                      shape: StadiumBorder(side: BorderSide(color: Lux.gold.withValues(alpha: 0.45))),
+                      child: InkWell(
+                        customBorder: const StadiumBorder(),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(builder: (_) => const OrgSearchScreen()),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.search_rounded, color: Lux.goldLight, size: 21),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  searchHint,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 14),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: _cardHeight - _overlap),
+          ],
+        ),
+        Positioned(
+          left: 16,
+          right: 16,
+          bottom: 0,
+          height: _cardHeight,
+          child: _StrengthCard(unit: unit, subtree: subtree),
+        ),
+      ],
+    );
+  }
+}
+
+/// The committee at a glance, as a dark "membership card" with gold foil:
+/// members, and how many committees sit below it at each level. For the
+/// State, the party's own count.
+class _StrengthCard extends StatelessWidget {
+  const _StrengthCard({required this.unit, required this.subtree});
+
+  final OrgUnit unit;
+  final List<OrgUnit> subtree;
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = OrgRepository.instance;
+    final isState = unit.level == OrgLevel.state;
+    final levels = OrgLevel.values.where((l) => l.index > unit.level.index).toList();
+    int countAt(OrgLevel l) =>
+        isState ? PartyStrength.committeesAt(l) : subtree.where((u) => u.level == l).length;
+    final members = repo.membershipOf(unit.id);
+    Widget stat(String value, String label, IconData icon, VoidCallback onTap) => Expanded(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onTap,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 16, color: Lux.gold),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    value,
+                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700, height: 1.1),
+                  ),
+                ),
+                Text(label, maxLines: 1, style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 11)),
+              ],
+            ),
+          ),
+        );
+    Widget divider() => Container(
+          width: 1,
+          margin: const EdgeInsets.symmetric(vertical: 10),
+          color: Colors.white.withValues(alpha: 0.12),
+        );
+    return GestureDetector(
+      onTap: isState ? null : () => openCommittee(context, unit.id),
+      child: Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: Lux.night,
+        border: Border.all(color: Lux.gold.withValues(alpha: 0.55)),
+        boxShadow: [
+          BoxShadow(color: Lux.wine.withValues(alpha: 0.38), blurRadius: 28, offset: const Offset(0, 14)),
+        ],
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -34,
+            bottom: -46,
+            child: Opacity(
+              opacity: 0.07,
+              child: Image.asset('assets/images/cpim_emblem.png', width: 190, height: 190),
+            ),
+          ),
+          Positioned(
+            left: -70,
+            top: -90,
+            child: Container(
+              width: 240,
+              height: 240,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [const Color(0xFFE0A84A).withValues(alpha: 0.16), const Color(0x00E0A84A)],
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 15, 18, 11),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  isState ? 'KERALA AT A GLANCE' : unit.name.toUpperCase(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Lux.goldLight,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 1.6,
+                                  ),
+                                ),
+                              ),
+                              if (!isState)
+                                const Icon(Icons.chevron_right_rounded, size: 16, color: Lux.goldLight),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              ShaderMask(
+                                blendMode: BlendMode.srcIn,
+                                shaderCallback: (r) => Lux.foil.createShader(r),
+                                child: AnimatedCount(
+                                  value: members,
+                                  format: compactCount,
+                                  style: Lux.serif(size: 34, color: Colors.white, height: 1.05),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 3),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'members',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        height: 1.1,
+                                      ),
+                                    ),
+                                    Text(
+                                      formatIndian(members),
+                                      style: TextStyle(
+                                        color: Lux.goldLight.withValues(alpha: 0.8),
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      width: 50,
+                      height: 50,
+                      padding: const EdgeInsets.all(1.8),
+                      decoration: const BoxDecoration(shape: BoxShape.circle, gradient: Lux.foil),
+                      child: Container(
+                        padding: const EdgeInsets.all(9),
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(colors: [Color(0xFFD01414), Color(0xFF7E0606)]),
+                        ),
+                        child: Image.asset('assets/images/cpim_emblem.png', fit: BoxFit.contain),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const GoldRule(),
+                const SizedBox(height: 4),
+                if (levels.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Your branch is the party’s primary unit.',
+                      style: TextStyle(color: Colors.white70, fontSize: 12.5),
+                    ),
+                  )
+                else
+                  Expanded(
+                    child: Row(
+                      children: [
+                        if (!isState) ...[
+                          stat('${unit.seats.length}', 'In committee', Icons.groups_rounded,
+                              () => openCommittee(context, unit.id, tab: CommitteeTab.members)),
+                          divider(),
+                        ],
+                        for (final (i, l) in levels.indexed) ...[
+                          if (i > 0) divider(),
+                          stat(
+                            compactCount(countAt(l)),
+                            switch (l) {
+                              OrgLevel.district => 'Districts',
+                              OrgLevel.area => 'Areas',
+                              OrgLevel.local => 'Locals',
+                              OrgLevel.branch => 'Branches',
+                              OrgLevel.state => 'State',
+                            },
+                            l.icon,
+                            () {
+                              if (l == unit.level.below && !isState) {
+                                openCommittee(context, unit.id);
+                              } else {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(builder: (_) => LevelListScreen(level: l)),
+                                );
+                              }
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                if (isState)
+                  Row(
+                    children: [
+                      const Icon(Icons.verified_rounded, size: 12, color: Lux.gold),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          'Party figures · ${PartyStrength.source}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 10.5),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- circulars
+
+class _SectionHead extends StatelessWidget {
+  const _SectionHead({required this.title, this.eyebrow, this.subtitle, this.action, this.onAction});
+
+  final String title;
+  final String? eyebrow;
+  final String? subtitle;
+  final String? action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) => LuxSectionHead(
+        title: title,
+        eyebrow: eyebrow,
+        subtitle: subtitle,
+        action: action,
+        onAction: onAction,
+      );
+}
+
+/// State office: the latest circular and how many committees it went to.
+class _OfficeCircularCard extends StatelessWidget {
+  const _OfficeCircularCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = OrgRepository.instance;
+    final state = [for (final c in repo.allCirculars()) if (c.fromUnitId == repo.root.id) c];
+    if (state.isEmpty) {
+      return _CardShell(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('No circulars yet', style: Lux.serif(size: 17)),
+            const SizedBox(height: 4),
+            const Text(
+              'Write the first one. Everyone you send it to gets it in the app.',
+              style: TextStyle(color: Lux.mutedInk, fontSize: 13, height: 1.4),
+            ),
+            const SizedBox(height: 14),
+            _CardButton(label: 'Write a circular', icon: Icons.edit_note_rounded, filled: true, onTap: () => openCircularCompose(context)),
+          ],
+        ),
+      );
+    }
+    final c = state.first;
+    return _CardShell(
+      onTap: () => openCircular(context, c.id),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text('Latest circular',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: Pal.red, fontSize: 12.5, fontWeight: FontWeight.w600)),
+              ),
+              const SizedBox(width: 10),
+              FilledButton.icon(
+                onPressed: () => openCircularCompose(context),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Pal.red,
+                  foregroundColor: Colors.white,
+                  visualDensity: VisualDensity.compact,
+                  shape: const StadiumBorder(),
+                  textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+                icon: const Icon(Icons.edit_rounded, size: 16),
+                label: const Text('Write new'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(c.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 17, height: 1.3)),
+          const SizedBox(height: 6),
+          Text(
+            [tr('Sent to ${formatIndian(c.targetIds.length)} committees'), circularDueText(c)].join(' · '),
+            style: const TextStyle(color: Pal.muted, fontSize: 12.5, height: 1.35),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A secretary or committee member: the circulars for their committee.
+class _MyCircularsCard extends StatelessWidget {
+  const _MyCircularsCard({required this.unit});
+
+  final OrgUnit unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = OrgRepository.instance;
+    final mine = [
+      for (final c in repo.allCirculars())
+        if (c.fromUnitId == repo.root.id && c.targetIds.contains(unit.id)) c,
+    ];
+    if (mine.isEmpty) {
+      return const _CardShell(
+        child: Row(
+          children: [
+            Icon(Icons.inbox_rounded, color: OrgColors.muted),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'No circulars for your committee yet. New ones from the State Committee appear here.',
+                style: TextStyle(color: OrgColors.muted, fontSize: 13, height: 1.4),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return _CardShell(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: OrgColors.brandRed.withValues(alpha: 0.1),
+                ),
+                child: const Icon(Icons.mail_rounded, color: OrgColors.brandRed, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      mine.length == 1 ? '1 circular' : '${mine.length} circulars',
+                      style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      'From the State Committee · ${mine.where(circularIsOpen).length} still current',
+                      style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          for (final c in mine.take(3))
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => openCircular(context, c.id),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    Icon(circularCategoryIcon(c.category), size: 18, color: circularCategoryColor(c.category)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            c.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: OrgColors.text,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            '${c.refNo} · ${circularDueText(c)}',
+                            style: const TextStyle(color: OrgColors.muted, fontSize: 11.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right_rounded, color: OrgColors.muted, size: 20),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CardShell extends StatelessWidget {
+  const _CardShell({required this.child, this.onTap});
+
+  final Widget child;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => LuxCard(onTap: onTap, child: child);
+}
+
+class _CardButton extends StatelessWidget {
+  const _CardButton({required this.label, required this.icon, required this.onTap, this.filled = false});
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(14);
+    final fg = filled ? Colors.white : Pal.red;
+    return Material(
+      color: filled ? Pal.red : Pal.paper,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: filled ? Pal.red : Pal.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: Container(
+          height: 46,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 18, color: fg),
+                const SizedBox(width: 7),
+                Text(label, style: TextStyle(color: fg, fontSize: 14, fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------ quick actions
+
+class _Action {
+  const _Action({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.primary = false,
+    this.highlight = false,
+    this.badge = 0,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  /// Solid red: the main thing to do here.
+  final bool primary;
+
+  /// Subtitle in red: something waits.
+  final bool highlight;
+  final int badge;
+}
+
+/// Way into Booths & wards for committee people who also look after them
+/// (and the State office).
+class _ActionGrid extends StatelessWidget {
+  const _ActionGrid({required this.actions});
+
+  final List<_Action> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      padding: EdgeInsets.zero,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      childAspectRatio: 1.62,
+      children: [for (final a in actions) _ActionTile(action: a)],
+    );
+  }
+}
+
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({required this.action});
+
+  final _Action action;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = action;
+    final dark = a.primary;
+    return LuxCard(
+      dark: dark,
+      radius: 22,
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      onTap: () {
+        HapticFeedback.selectionClick();
+        a.onTap();
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              LuxMedallion(icon: a.icon, size: 38, onDark: dark),
+              const Spacer(),
+              if (a.badge > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(color: Lux.ruby, borderRadius: BorderRadius.circular(10)),
+                  child: Text(
+                    '${a.badge}',
+                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
+                )
+              else
+                Icon(Icons.arrow_outward_rounded, size: 16, color: dark ? Lux.goldLight : Lux.goldDeep),
+            ],
+          ),
+          const Spacer(),
+          Text(
+            a.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: dark ? Colors.white : Lux.ink,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          Text(
+            a.subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: dark
+                  ? Lux.goldLight.withValues(alpha: 0.85)
+                  : a.highlight
+                      ? Lux.ruby
+                      : Lux.mutedInk,
+              fontSize: 12,
+              fontWeight: a.highlight ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------ reading board
+
+/// Tells a committee member what they can and cannot do here.
+class _FollowNote extends StatelessWidget {
+  const _FollowNote({required this.unitName});
+
+  final String unitName;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: OrgColors.info.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: OrgColors.info.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.visibility_rounded, color: OrgColors.info, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              AppFeatures.meetings
+                  ? 'You can follow everything in $unitName. The secretary schedules '
+                      'meetings, records minutes and reads the State circulars.'
+                  : 'You can follow everything in $unitName. The secretary receives '
+                      'the State circulars and keeps the member records.',
+              style: const TextStyle(color: OrgColors.text, fontSize: 12.5, height: 1.4),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SwitchButton extends StatelessWidget {
+  const _SwitchButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = StadiumBorder(side: BorderSide(color: Lux.gold.withValues(alpha: 0.6)));
+    return Material(
+      color: Colors.white.withValues(alpha: 0.08),
+      shape: shape,
+      child: InkWell(
+        customBorder: shape,
+        onTap: onTap,
+        child: const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.person_outline_rounded, color: Lux.goldLight, size: 18),
+              SizedBox(width: 4),
+              Text(
+                'Profile',
+                style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AttentionTile extends StatelessWidget {
+  const _AttentionTile({
+    required this.icon,
+    required this.value,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final int value;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return OrgCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: color.withValues(alpha: 0.12),
+            ),
+            child: Icon(icon, color: color, size: 18),
+          ),
+          const Spacer(),
+          AnimatedCount(
+            value: value,
+            style: TextStyle(
+              color: value > 0 ? color : OrgColors.text,
+              fontSize: 25,
+              fontWeight: FontWeight.w700,
+              height: 1,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: OrgColors.muted, fontSize: 11.5, height: 1.2),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Dark red card for the signed-in committee's next meeting.
+class _NextMeetingCard extends StatelessWidget {
+  const _NextMeetingCard({required this.meeting});
+
+  final Meeting meeting;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = meeting.startsAt;
+    return PaperCard(
+      onTap: () => openMeeting(context, meeting.id),
+      padding: EdgeInsets.zero,
+      child: Stack(
+        children: [
+          // A faint drawing of a party building, and a red sweep in the corner.
+          Positioned(
+            right: 6,
+            bottom: 0,
+            width: 104,
+            child: Opacity(opacity: 0.30, child: Image.asset('assets/images/home/study_sketch.webp')),
+          ),
+          const Positioned(right: 0, bottom: 0, width: 90, height: 16, child: CustomPaint(painter: _CornerSweep())),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 14, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text('NEXT MEETING', style: Pal.eyebrow(color: Pal.inkSoft, size: 10.5)),
+                    const SizedBox(width: 8),
+                    Container(width: 4, height: 4, decoration: const BoxDecoration(shape: BoxShape.circle, color: Pal.red)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(relativeDay(d),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Pal.red, fontSize: 14, fontWeight: FontWeight.w600)),
+                    ),
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: const BoxDecoration(shape: BoxShape.circle, color: Pal.redSoft),
+                      child: const Icon(Icons.arrow_forward_rounded, size: 18, color: Pal.red),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                IntrinsicHeight(
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 52,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(monthShort(d).toUpperCase(), style: Pal.eyebrow(color: Pal.red, size: 11)),
+                            Text('${d.day}', style: Pal.serif(size: 30, weight: FontWeight.w600, height: 1.1)),
+                            Text(weekdayShort(d), style: const TextStyle(color: Pal.inkSoft, fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                      Container(width: 0.8, margin: const EdgeInsets.symmetric(horizontal: 16), color: Pal.line),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(meeting.title,
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 18, weight: FontWeight.w600)),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                const Icon(Icons.schedule_rounded, size: 15, color: Pal.inkSoft),
+                                const SizedBox(width: 8),
+                                Text(formatTime(d), style: const TextStyle(color: Pal.inkSoft, fontSize: 13)),
+                              ],
+                            ),
+                            if (meeting.venue.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  const Icon(Icons.location_on_outlined, size: 15, color: Pal.inkSoft),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(meeting.venue,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: Pal.inkSoft, fontSize: 13)),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A short red sweep along the bottom-right corner of a card.
+class _CornerSweep extends CustomPainter {
+  const _CornerSweep();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final path = Path()
+      ..moveTo(0, h)
+      ..cubicTo(w * 0.45, h * 0.9, w * 0.75, h * 0.55, w, 0)
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(
+      path,
+      Paint()..shader = const LinearGradient(colors: [Color(0x00B3121B), Pal.red]).createShader(Offset.zero & size),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CornerSweep oldDelegate) => false;
+}
+
+/// The signed-in level and every level below it, with unit counts.
+class _StructureLadder extends StatelessWidget {
+  const _StructureLadder({required this.unit, required this.subtree});
+
+  final OrgUnit unit;
+  final List<OrgUnit> subtree;
+
+  static String _subtitle(OrgLevel level) => switch (level) {
+        OrgLevel.state => 'Highest body in the state',
+        OrgLevel.district => 'One for each district',
+        OrgLevel.area => 'Guide the local committees',
+        OrgLevel.local => 'Guide the branches',
+        OrgLevel.branch => 'Primary units of the party',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final levels = OrgLevel.values.where((l) => l.index > unit.level.index + 1).toList();
+    return OrgCard(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Column(
+        children: [
+          for (var i = 0; i < levels.length; i++) ...[
+            if (i > 0)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  margin: const EdgeInsets.only(left: 18),
+                  width: 2,
+                  height: 10,
+                  color: OrgColors.line,
+                ),
+              ),
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => LevelListScreen(level: levels[i]),
+              )),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: levels[i].color.withValues(alpha: 0.12),
+                        border: Border.all(color: levels[i].color.withValues(alpha: 0.3)),
+                      ),
+                      child: Icon(levels[i].icon, color: levels[i].color, size: 19),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            levels[i].plural,
+                            style: const TextStyle(
+                              color: OrgColors.text,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            _subtitle(levels[i]),
+                            style: const TextStyle(color: OrgColors.muted, fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      '${subtree.where((u) => u.level == levels[i]).length}',
+                      style: TextStyle(
+                        color: levels[i].color,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+

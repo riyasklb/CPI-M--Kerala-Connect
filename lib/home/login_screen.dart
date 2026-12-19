@@ -157,14 +157,15 @@ class _LoginScreenState extends State<LoginScreen> {
         title: 'Number not registered',
         children: [
           const Text(
-            'Only party members registered with a branch can log in. Ask your branch secretary to add your number.',
+            'Only party members, and DYFI and SFI members added by their unit, can log in. Ask your secretary to add your number.',
             style: TextStyle(color: OrgColors.text, fontSize: 14.5, height: 1.45),
           ),
           if (kDebugMode) ...[
             const SizedBox(height: 12),
             const m.Text(
               'Test build: 9000000001 to 9000000005 (secretaries, State down to branch), 9000000006 (branch '
-              'member), 9000000007 (Kochi Area Committee member).',
+              'member), 9000000007 (Kochi Area Committee member). DYFI / SFI: 9000000101 to 9000000150 '
+              '(add them as test numbers in Supabase first).',
               style: TextStyle(color: OrgColors.muted, fontSize: 12.5, height: 1.4),
             ),
           ],

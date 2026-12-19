@@ -186,6 +186,7 @@ final Map<String, String> geoExact = {
   'Explore without login': 'ലോഗിൻ ഇല്ലാതെ കാണുക',
   'OTP sent. Test numbers use 123456.': 'OTP അയച്ചു. ടെസ്റ്റ് നമ്പറുകൾക്ക് 123456.',
   'Only party members registered with a branch can log in. Ask your branch secretary to add your number.': 'ബ്രാഞ്ചിൽ രജിസ്റ്റർ ചെയ്ത പാർട്ടി അംഗങ്ങൾക്ക് മാത്രമേ ലോഗിൻ ചെയ്യാനാകൂ. നിങ്ങളുടെ നമ്പർ ചേർക്കാൻ ബ്രാഞ്ച് സെക്രട്ടറിയോട് പറയുക.',
+  'Only party members, and DYFI and SFI members added by their unit, can log in. Ask your secretary to add your number.': 'പാർട്ടി അംഗങ്ങൾക്കും യൂണിറ്റ് ചേർത്ത ഡിവൈഎഫ്ഐ, എസ്എഫ്ഐ അംഗങ്ങൾക്കും മാത്രമേ ലോഗിൻ ചെയ്യാനാകൂ. നിങ്ങളുടെ നമ്പർ ചേർക്കാൻ സെക്രട്ടറിയോട് പറയുക.',
   'That OTP is not right. Try again.': 'ഈ OTP ശരിയല്ല. വീണ്ടും ശ്രമിക്കുക.',
   'Could not send an OTP to this number. Check the number and try again.': 'ഈ നമ്പറിലേക്ക് OTP അയയ്ക്കാനായില്ല. നമ്പർ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
   'Demo data. These are not real voters.': 'ഡെമോ വിവരങ്ങൾ. ഇവർ യഥാർത്ഥ വോട്ടർമാരല്ല.',

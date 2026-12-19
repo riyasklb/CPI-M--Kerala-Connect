@@ -23,6 +23,10 @@ enum SessionRole {
   /// GeoRepository) and holds no committee position: sees only the
   /// Booths & wards screens, no committees.
   dataAdmin,
+
+  /// In DYFI or SFI but not a party member: sees only their own DYFI / SFI
+  /// space (see MassOrgStore), never the party.
+  massOrg,
 }
 
 /// Who is using the app: a visitor who has not logged in, or a party member
@@ -60,13 +64,16 @@ class OrgSession extends ChangeNotifier {
   /// Everyone with a place in the party has the Circulars option: circulars
   /// go to secretaries, or to secretaries and members. Each person sees the
   /// ones sent to them (the server checks the same).
-  bool get receivesCirculars => AppFeatures.circulars && !isGuest && !isDataAdmin;
+  bool get receivesCirculars => AppFeatures.circulars && !isGuest && !isDataAdmin && !isMassOrg;
 
   /// Ordinary member of a branch.
   bool get isBranchMember => _role == SessionRole.branchMember;
 
   /// Booths & wards only, without a committee position.
   bool get isDataAdmin => _role == SessionRole.dataAdmin;
+
+  /// DYFI / SFI only (no party record): the app opens on their own space.
+  bool get isMassOrg => _role == SessionRole.massOrg;
 
   /// Not logged in: only the public parts of the app.
   bool get isGuest => _role == SessionRole.guest;
@@ -90,6 +97,7 @@ class OrgSession extends ChangeNotifier {
   bool canSee(String unitId) => switch (_role) {
         SessionRole.guest => false,
         SessionRole.dataAdmin => false,
+        SessionRole.massOrg => false,
         SessionRole.branchMember => unitId == _unitId,
         _ => OrgRepository.instance.isWithin(unitId, _unitId),
       };
