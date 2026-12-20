@@ -97,9 +97,13 @@ class MoPerson {
       : id = r['id'] as String,
         name = r['full_name'] as String? ?? '',
         phone = r['phone'] as String? ?? '',
-        memberId = r['member_id'] as String?;
+        memberId = r['member_id'] as String?,
+        photoPath = r['photo_path'] as String?;
   final String id;
   final String name;
+
+  /// Their own photo, in the "mass-org-people" bucket.
+  final String? photoPath;
 
   /// 91XXXXXXXXXX, as stored.
   final String phone;
@@ -108,6 +112,34 @@ class MoPerson {
   final String? memberId;
 
   String get tenDigits => phone.length == 12 ? phone.substring(2) : phone;
+}
+
+/// A person's own details, filled in by themselves (all optional). Seen by
+/// them and the office-bearers of their unit and the committee just above.
+class MoDetails {
+  MoDetails.fromRow(Map<String, dynamic> r)
+      : birthDate = DateTime.tryParse(r['birth_date'] as String? ?? ''),
+        gender = r['gender'] as String? ?? '',
+        bloodGroup = r['blood_group'] as String? ?? '',
+        occupation = r['occupation'] as String? ?? '',
+        education = r['education'] as String? ?? '',
+        email = r['email'] as String? ?? '',
+        address = r['address'] as String? ?? '';
+  const MoDetails.empty()
+      : birthDate = null,
+        gender = '',
+        bloodGroup = '',
+        occupation = '',
+        education = '',
+        email = '',
+        address = '';
+  final DateTime? birthDate;
+  final String gender;
+  final String bloodGroup;
+  final String occupation;
+  final String education;
+  final String email;
+  final String address;
 }
 
 class MoRole {
@@ -171,7 +203,9 @@ class MoProgramme {
         loggedAt = DateTime.tryParse(r['logged_at'] as String? ?? '')?.toLocal(),
         cancelReason = r['cancel_reason'] as String? ?? '',
         areaId = r['area_id'] as String?,
-        fullView = r['full_access'] as bool? ?? true;
+        fullView = r['full_access'] as bool? ?? true,
+        expected = (r['expected'] as num?)?.toInt(),
+        attendanceAt = DateTime.tryParse(r['attendance_at'] as String? ?? '')?.toLocal();
   final String id;
   final String orgId;
   final String unitId;
@@ -198,6 +232,27 @@ class MoProgramme {
 
   /// False when the party side sees only names, dates and counts.
   final bool fullView;
+
+  /// A meeting: how many were expected (attended = how many came).
+  final int? expected;
+
+  /// When attendance was first marked.
+  final DateTime? attendanceAt;
+
+  bool get isMeeting => kind == 'meeting';
+
+  /// Attendance marked (the party side sees only "expected").
+  bool get hasAttendance => expected != null && expected! > 0;
+
+  /// Came out of expected, 0 to 100.
+  int? get attendancePct => hasAttendance ? ((attended ?? 0) * 100 / expected!).round() : null;
+
+  /// Attendance can be marked or corrected (from the start, for 7 days).
+  bool get canMarkNow =>
+      isMeeting &&
+      !isCancelled &&
+      startsAt.isBefore(DateTime.now().add(const Duration(hours: 2))) &&
+      (attendanceAt == null || attendanceAt!.isAfter(DateTime.now().subtract(const Duration(days: 7))));
 
   bool get isPlanned => status == 'planned';
   bool get isHeld => status == 'held';
@@ -279,88 +334,88 @@ class MoCampaignResults {
   final List<({String unitId, String name, int unitsTotal, int unitsTookPart, int held, int tookPart})> committees;
 }
 
-/// A block's (DYFI) or area's (SFI) report for one month.
-class MoReport {
-  MoReport.fromRow(Map<String, dynamic> r)
+/// The short note a committee's secretary writes after a meeting, as the
+/// party secretary's report: how things are going, issues, help needed.
+class MoNote {
+  MoNote.fromRow(Map<String, dynamic> r)
       : id = r['id'] as String,
+        programmeId = r['programme_id'] as String,
         orgId = r['org_id'] as String,
         unitId = r['unit_id'] as String,
-        areaId = r['area_id'] as String?,
-        month = DateTime.parse(r['month'] as String),
-        status = r['status'] as String? ?? 'draft',
-        mood = r['mood'] as String?,
-        membersTotal = (r['members_total'] as num?)?.toInt(),
-        membersNew = (r['members_new'] as num?)?.toInt(),
-        highlights = r['highlights'] as String?,
-        issues = r['issues'] as String?,
-        helpNeeded = r['help_needed'] as String?,
-        figures = MoFigures(Map<String, dynamic>.from(r['figures'] as Map? ?? const {})),
-        sentAt = DateTime.tryParse(r['sent_at'] as String? ?? '')?.toLocal(),
-        sentBy = r['sent_by_name'] as String?,
-        correctedAt = DateTime.tryParse(r['corrected_at'] as String? ?? '')?.toLocal(),
-        seenAt = DateTime.tryParse(r['party_seen_at'] as String? ?? '')?.toLocal(),
-        seenBy = r['party_seen_by_name'] as String?,
-        partyNote = r['party_note'] as String?,
-        full = r['full_access'] as bool? ?? false,
-        canEdit = r['can_edit'] as bool? ?? false;
+        mood = r['mood'] as String? ?? 'good',
+        workDone = r['work_done'] as String? ?? '',
+        issues = r['issues'] as String? ?? '',
+        helpNeeded = r['help_needed'] as String? ?? '',
+        writtenBy = r['written_by'] as String? ?? '',
+        createdAt = DateTime.parse(r['created_at'] as String).toLocal(),
+        updatedAt = DateTime.parse(r['updated_at'] as String).toLocal(),
+        full = r['full_access'] as bool? ?? false;
   final String id;
+  final String programmeId;
   final String orgId;
   final String unitId;
-  final String? areaId;
-  final DateTime month;
-  final String status;
-  final String? mood;
-  final int? membersTotal;
-  final int? membersNew;
-  final String? highlights;
-  final String? issues;
-  final String? helpNeeded;
-  final MoFigures figures;
-  final DateTime? sentAt;
-  final String? sentBy;
-  final DateTime? correctedAt;
-  final DateTime? seenAt;
-  final String? seenBy;
-  final String? partyNote;
 
-  /// Reads the text, membership and notes (not only the summary).
+  /// good / attention / serious
+  final String mood;
+  final String workDone;
+  final String issues;
+  final String helpNeeded;
+  final String writtenBy;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  /// Reads the words, not only how things are going.
   final bool full;
 
-  /// May still change it (draft, or sent less than 7 days ago).
-  final bool canEdit;
+  bool get asksHelp => helpNeeded.isNotEmpty;
+  bool get isSerious => mood == 'serious';
 
-  bool get isSent => status == 'sent';
+  /// Can still be changed (7 days).
+  bool get canChange => createdAt.isAfter(DateTime.now().subtract(const Duration(days: 7)));
 }
 
-/// The figures a report fills in by itself from the month's programmes.
-class MoFigures {
-  MoFigures(this._m);
-  final Map<String, dynamic> _m;
+/// One person expected at a meeting.
+class MoAttendee {
+  MoAttendee.fromRow(Map<String, dynamic> r)
+      : personId = r['person_id'] as String,
+        name = r['name'] as String? ?? '',
+        role = r['role'] as String? ?? 'member',
+        unitId = r['unit_id'] as String? ?? '',
+        status = r['status'] as String? ?? 'present';
+  final String personId;
+  final String name;
+  final String role;
+  final String unitId;
 
-  int _i(String k) => (_m[k] as num?)?.toInt() ?? 0;
-  int get held => _i('held');
-  int get notLogged => _i('not_logged');
-  int get tookPart => _i('took_part');
-  int get unitsTotal => _i('units_total');
-  int get unitsActive => _i('units_active');
-  int get membersInApp => _i('members_in_app');
-  int get membersNewInApp => _i('members_new_in_app');
+  /// present / absent / leave
+  final String status;
+}
 
-  /// (kind, how many, took part, the type's own count)
-  List<(String, int, int, int?)> get byKind => [
-        for (final k in _m['by_kind'] as List? ?? const [])
-          (
-            (k as Map)['kind'] as String,
-            (k['count'] as num?)?.toInt() ?? 0,
-            (k['took_part'] as num?)?.toInt() ?? 0,
-            (k['kind_count'] as num?)?.toInt(),
-          ),
-      ];
+/// Figures for a committee and everything below it, worked out from what
+/// was logged (as the party's Reports page).
+class MoStats {
+  MoStats({
+    required this.meetings,
+    required this.meetingsWithAttendance,
+    required this.came,
+    required this.expected,
+    required this.programmes,
+    required this.tookPart,
+    required this.comingUp,
+    required this.unitsTotal,
+    required this.unitsActive,
+  });
+  final int meetings;
+  final int meetingsWithAttendance;
+  final int came;
+  final int expected;
+  final int programmes;
+  final int tookPart;
+  final int comingUp;
+  final int unitsTotal;
+  final int unitsActive;
 
-  List<(String, int)> get campaigns => [
-        for (final c in _m['campaigns'] as List? ?? const [])
-          ((c as Map)['campaign'] as String, (c['count'] as num?)?.toInt() ?? 0),
-      ];
+  int? get attendancePct => expected == 0 ? null : (came * 100 / expected).round();
 }
 
 /// One party Area Committee and one organisation linked to it, as the
@@ -399,6 +454,9 @@ class MassOrgStore extends ChangeNotifier {
   /// The signed-in person's DYFI / SFI record, if they have one.
   MoPerson? me;
 
+  /// Their own details (empty until filled in).
+  MoDetails myDetails = const MoDetails.empty();
+
   final Map<String, MoOrg> _orgs = {};
   final Map<String, MoLevel> _levels = {};
   final Map<String, MoUnit> _units = {};
@@ -409,7 +467,7 @@ class MassOrgStore extends ChangeNotifier {
   final Map<String, List<MoAnswer>> _answers = {};
   List<MoPartyAccess> _party = const [];
   List<MoProgramme> _partyProgrammes = const [];
-  List<MoReport> _reports = const [];
+  List<MoNote> _notes = const [];
   List<MoCampaign> _campaigns = const [];
   Map<String, int> _memberCounts = const {};
 
@@ -435,18 +493,18 @@ class MassOrgStore extends ChangeNotifier {
             .limit(5000),
         _db
             .from('mass_org_roles')
-            .select('id, unit_id, org_id, role, started_on, person:mass_org_people!person_id(id, full_name, phone, member_id)')
+            .select('id, unit_id, org_id, role, started_on, person:mass_org_people!person_id(id, full_name, phone, member_id, photo_path)')
             .isFilter('ended_on', null)
             .limit(10000),
         if (uid != null)
-          _db.from('mass_org_people').select('id, full_name, phone, member_id').eq('user_id', uid).limit(1)
+          _db.from('mass_org_people').select('id, full_name, phone, member_id, photo_path').eq('user_id', uid).limit(1)
         else
           Future.value(const <Map<String, dynamic>>[]),
         _db.from('mass_org_programme_kinds').select('org_id, key, name, name_ml, count_label, count_label_ml, sort').order('sort'),
         _db
             .from('mass_org_programmes')
             .select('id, org_id, unit_id, kind, title, starts_at, venue, campaign, campaign_id, notes, status, going, not_going, '
-                'attended, kind_count, outcome, photos, logged_at, cancel_reason')
+                'attended, kind_count, outcome, photos, logged_at, cancel_reason, expected, attendance_at')
             .gte('starts_at', DateTime.now().subtract(const Duration(days: 120)).toUtc().toIso8601String())
             .order('starts_at')
             .limit(3000),
@@ -456,7 +514,7 @@ class MassOrgStore extends ChangeNotifier {
             .limit(20000),
         _db.rpc('mo_party_areas').then((v) => [for (final r in v as List) Map<String, dynamic>.from(r as Map)]),
         _db.rpc('mo_party_programmes').then((v) => [for (final r in v as List) Map<String, dynamic>.from(r as Map)]),
-        _db.rpc('mo_reports').then((v) => [for (final r in v as List) Map<String, dynamic>.from(r as Map)]),
+        _db.rpc('mo_notes').then((v) => [for (final r in v as List) Map<String, dynamic>.from(r as Map)]),
         _db
             .from('mass_org_campaigns')
             .select('id, org_id, unit_id, title, description, kind, starts_on, ends_on')
@@ -494,6 +552,11 @@ class MassOrgStore extends ChangeNotifier {
       ];
       final mine = results[4];
       me = mine.isEmpty ? null : MoPerson.fromRow(mine.first);
+      myDetails = const MoDetails.empty();
+      if (me != null) {
+        final d = await _db.from('mass_org_person_details').select().eq('person_id', me!.id).maybeSingle();
+        if (d != null) myDetails = MoDetails.fromRow(d);
+      }
       _kinds.clear();
       for (final r in results[5]) {
         final k = MoKind.fromRow(r);
@@ -502,7 +565,7 @@ class MassOrgStore extends ChangeNotifier {
       _programmes = [for (final r in results[6]) MoProgramme.fromRow(r)];
       _party = [for (final r in results[8]) MoPartyAccess.fromRow(r)];
       _partyProgrammes = [for (final r in results[9]) MoProgramme.fromRow(r)];
-      _reports = [for (final r in results[10]) MoReport.fromRow(r)];
+      _notes = [for (final r in results[10]) MoNote.fromRow(r)];
       _campaigns = [for (final r in results[11]) MoCampaign.fromRow(r)];
       _memberCounts = {
         for (final r in results[12]) r['unit_id'] as String: (r['members'] as num?)?.toInt() ?? 0,
@@ -543,7 +606,7 @@ class MassOrgStore extends ChangeNotifier {
     _answers.clear();
     _party = const [];
     _partyProgrammes = const [];
-    _reports = const [];
+    _notes = const [];
     _campaigns = const [];
     _memberCounts = const {};
     _photoUrls.clear();
@@ -687,7 +750,7 @@ class MassOrgStore extends ChangeNotifier {
 
   /// Over and waiting for what happened, where this person can add it.
   List<MoProgramme> needingOutcome(String unitId) =>
-      [for (final p in _around(unitId)) if (p.needsOutcome && canLog(p.unitId)) p];
+      [for (final p in _around(unitId)) if (p.needsOutcome && !p.isMeeting && canLog(p.unitId)) p];
 
   /// Secretary, president or reporter of [unitId] or above: plans programmes
   /// and adds what happened (the server checks the same).
@@ -955,85 +1018,151 @@ class MassOrgStore extends ChangeNotifier {
 
   Future<void> endCampaign(MoCampaign c) => _run('mo_end_campaign', {'p_id': c.id});
 
-  // ----------------------------------------------------------------- reports
+  // ------------------------------------------------- meetings and reports
 
-  /// The committee sends a monthly report to a party Area Committee.
+  /// A block (DYFI) or area (SFI): the committees linked to a party Area
+  /// Committee.
   bool isReportingUnit(String unitId) {
     final u = _units[unitId];
     return u != null && (levelOf(u)?.reportsToParty ?? false);
   }
 
-  /// Secretary, president or reporter of a reporting committee (the server
-  /// checks the same).
-  bool canReport(String unitId) =>
-      isReportingUnit(unitId) && myRoles.any((r) => r.unitId == unitId && r.kind.isOffice);
+  /// The secretary or president of [unitId]: writes the note after its
+  /// meetings (the server checks the same).
+  bool canWriteNote(String unitId) => myRoles.any((r) =>
+      r.unitId == unitId && (r.kind == MoRoleKind.secretary || r.kind == MoRoleKind.president));
 
-  MoReport? report(String id) => _reports.where((r) => r.id == id).firstOrNull;
+  /// Office-bearers of [unitId] or of the committee just above it: mark
+  /// attendance and see who came (the server checks the same).
+  bool canMark(String unitId) => canSeeMembers(unitId);
 
-  MoReport? reportFor(String unitId, DateTime month) => _reports
-      .where((r) => r.unitId == unitId && r.month.year == month.year && r.month.month == month.month)
-      .firstOrNull;
+  MoNote? noteFor(String programmeId) => _notes.where((n) => n.programmeId == programmeId).firstOrNull;
 
-  List<MoReport> reportsFor(String unitId) =>
-      [for (final r in _reports) if (r.unitId == unitId) r]..sort((a, b) => b.month.compareTo(a.month));
-
-  /// The month whose report is due now: last month.
-  static DateTime get dueMonth {
-    final n = DateTime.now();
-    return DateTime(n.year, n.month - 1);
+  /// Notes of [unitId] and every committee below it, newest first.
+  List<MoNote> notesUnder(String unitId, {int days = 200}) {
+    final from = DateTime.now().subtract(Duration(days: days));
+    return [
+      for (final n in _notes)
+        if ((n.unitId == unitId || (_units[n.unitId]?.ancestors.contains(unitId) ?? false)) && n.createdAt.isAfter(from)) n,
+    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
-  /// The 5th of the month after [month].
-  static DateTime dueDate(DateTime month) => DateTime(month.year, month.month + 1, 5);
+  /// The latest note of [unitId] itself.
+  MoNote? latestNote(String unitId) =>
+      ([for (final n in _notes) if (n.unitId == unitId) n]..sort((a, b) => b.createdAt.compareTo(a.createdAt))).firstOrNull;
 
-  Future<MoFigures> reportFigures(String unitId, DateTime month) async {
+  /// Help asked by the committees directly below [unitId] (the party's rule:
+  /// a request for help goes to the committee directly above), last 30 days.
+  List<MoNote> helpFromBelow(String unitId) {
+    final from = DateTime.now().subtract(const Duration(days: 30));
+    return [
+      for (final n in _notes)
+        if (n.asksHelp && n.createdAt.isAfter(from) && _units[n.unitId]?.parentId == unitId) n,
+    ];
+  }
+
+  /// Serious notes anywhere below [unitId], last 30 days.
+  List<MoNote> seriousBelow(String unitId) {
+    final from = DateTime.now().subtract(const Duration(days: 30));
+    return [
+      for (final n in _notes)
+        if (n.isSerious && n.createdAt.isAfter(from) && n.unitId != unitId && (_units[n.unitId]?.ancestors.contains(unitId) ?? false)) n,
+    ];
+  }
+
+  /// The last meeting held by [unitId] itself.
+  MoProgramme? lastMeeting(String unitId) {
+    final list = [for (final p in programmesUnder(unitId)) if (p.unitId == unitId && p.isMeeting && p.isHeld) p]
+      ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
+    return list.firstOrNull;
+  }
+
+  /// This committee's meetings that are over and still need attendance or
+  /// the note, where this person can do it.
+  List<MoProgramme> meetingsNeedingWork(String unitId) => [
+        for (final p in programmesUnder(unitId))
+          if (p.unitId == unitId &&
+              p.isMeeting &&
+              !p.isCancelled &&
+              p.startsAt.isBefore(DateTime.now().subtract(const Duration(hours: 1))) &&
+              p.startsAt.isAfter(DateTime.now().subtract(const Duration(days: 7))) &&
+              ((!p.hasAttendance && canMark(p.unitId)) || (noteFor(p.id) == null && canWriteNote(p.unitId))))
+            p,
+      ]..sort((a, b) => b.startsAt.compareTo(a.startsAt));
+
+  /// Figures for [unitId] and below over the last [days] days.
+  MoStats statsFor(String unitId, {int days = 30}) {
+    final now = DateTime.now();
+    final from = now.subtract(Duration(days: days));
+    final all = [for (final p in programmesUnder(unitId)) if (!p.isCancelled) p];
+    final held = [for (final p in all) if (p.isHeld && p.startsAt.isAfter(from) && p.startsAt.isBefore(now)) p];
+    final meetings = [for (final p in held) if (p.isMeeting) p];
+    final marked = [for (final p in meetings) if (p.hasAttendance) p];
+    final units = [for (final u in below(unitId)) if (u.isUnit) u, if (_units[unitId]?.isUnit ?? false) _units[unitId]!];
+    final active = {for (final p in held) p.unitId};
+    return MoStats(
+      meetings: meetings.length,
+      meetingsWithAttendance: marked.length,
+      came: marked.fold(0, (s, p) => s + (p.attended ?? 0)),
+      expected: marked.fold(0, (s, p) => s + (p.expected ?? 0)),
+      programmes: held.length - meetings.length,
+      tookPart: held.where((p) => !p.isMeeting).fold(0, (s, p) => s + (p.attended ?? 0)),
+      comingUp: all.where((p) => p.isOpen).length,
+      unitsTotal: units.length,
+      unitsActive: units.where((u) => active.contains(u.id)).length,
+    );
+  }
+
+  /// Committees and units below [unitId] (any depth) with no meeting held in
+  /// the last [days] days.
+  List<MoUnit> noMeetingBelow(String unitId, {int days = 60}) {
+    final from = DateTime.now().subtract(Duration(days: days));
+    final met = {
+      for (final p in programmesUnder(unitId))
+        if (p.isMeeting && p.isHeld && p.startsAt.isAfter(from)) p.unitId,
+    };
+    // Only committees that are set up (have office-bearers); the others are
+    // listed as "without a secretary".
+    return [for (final u in below(unitId)) if (!met.contains(u.id) && officeAt(u.id).isNotEmpty) u];
+  }
+
+  /// Meetings below [unitId] that are over but were never marked held.
+  List<MoProgramme> meetingsNotMarked(String unitId) => [
+        for (final p in programmesUnder(unitId))
+          if (p.isMeeting && p.isPlanned && p.startsAt.isBefore(DateTime.now().subtract(const Duration(days: 1)))) p,
+      ];
+
+  /// Committees below [unitId] with no secretary.
+  List<MoUnit> noSecretaryBelow(String unitId) =>
+      [for (final u in below(unitId)) if (holder(u.id, MoRoleKind.secretary) == null) u];
+
+  /// Units below [unitId] with nothing held in 30 days.
+  List<MoUnit> quietUnitsBelow(String unitId) {
+    final from = DateTime.now().subtract(const Duration(days: 30));
+    final active = {
+      for (final p in programmesUnder(unitId))
+        if (p.isHeld && p.startsAt.isAfter(from)) p.unitId,
+    };
+    return [for (final u in below(unitId)) if (u.isUnit && !active.contains(u.id)) u];
+  }
+
+  Future<List<MoAttendee>> attendance(String programmeId) async {
     try {
-      final v = await _db.rpc('mo_report_figures', params: {'p_unit': unitId, 'p_month': _date(month)});
-      return MoFigures(Map<String, dynamic>.from(v as Map));
+      final v = await _db.rpc('mo_meeting_attendance', params: {'p_id': programmeId});
+      return [for (final r in v as List) MoAttendee.fromRow(Map<String, dynamic>.from(r as Map))];
     } on PostgrestException catch (e) {
-      throw MemberActionError(e.code == 'P0001' ? e.message : 'Could not load the figures. Please try again.');
+      throw MemberActionError(e.code == 'P0001' ? e.message : 'Could not load attendance. Please try again.');
     } catch (_) {
-      throw const MemberActionError('Could not load the figures. Check your connection and try again.');
+      throw const MemberActionError('Could not load attendance. Check your connection and try again.');
     }
   }
 
-  static String _date(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-01';
+  Future<void> markAttendance(String programmeId, {required List<String> absent, required List<String> leave}) =>
+      _run('mo_mark_attendance', {'p_id': programmeId, 'p_absent': absent, 'p_leave': leave});
 
-  Future<String?> saveReport({
-    required String unitId,
-    required DateTime month,
-    required String? mood,
-    int? membersTotal,
-    int? membersNew,
-    String highlights = '',
-    String issues = '',
-    String help = '',
-    required bool send,
-  }) async {
-    String? id;
-    try {
-      id = await _db.rpc('mo_save_report', params: {
-        'p_unit': unitId,
-        'p_month': _date(month),
-        'p_mood': mood,
-        'p_members_total': membersTotal,
-        'p_members_new': membersNew,
-        'p_highlights': highlights,
-        'p_issues': issues,
-        'p_help': help,
-        'p_send': send,
-      }) as String?;
-    } on PostgrestException catch (e) {
-      throw MemberActionError(e.code == 'P0001' ? e.message : 'Could not save. Please try again.');
-    } catch (_) {
-      throw const MemberActionError('Could not save. Check your connection and try again.');
-    }
-    await load();
-    return id;
-  }
-
-  Future<void> markReportSeen(MoReport r, String note) =>
-      _run('mo_report_seen', {'p_report': r.id, 'p_note': note});
+  Future<void> saveNote(String programmeId,
+          {required String mood, String work = '', String issues = '', String help = ''}) =>
+      _run('mo_save_note', {'p_id': programmeId, 'p_mood': mood, 'p_work': work, 'p_issues': issues, 'p_help': help});
 
   // ----------------------------------------------------------------- writing
 
@@ -1046,6 +1175,78 @@ class MassOrgStore extends ChangeNotifier {
       throw const MemberActionError('Could not save. Check your connection and try again.');
     }
     await load();
+  }
+
+  // ---------------------------------------------------------- my profile
+
+  static const peopleBucket = 'mass-org-people';
+
+  /// Details of someone in a unit this person leads (or their own).
+  Future<MoDetails?> detailsOf(String personId) async {
+    try {
+      final d = await _db.from('mass_org_person_details').select().eq('person_id', personId).maybeSingle();
+      return d == null ? null : MoDetails.fromRow(d);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  final Map<String, String> _personPhotos = {};
+
+  /// A short-lived link to a person's photo.
+  Future<String?> personPhotoUrl(String path) async {
+    final cached = _personPhotos[path];
+    if (cached != null) return cached;
+    try {
+      final url = await _db.storage.from(peopleBucket).createSignedUrl(path, 60 * 60);
+      _personPhotos[path] = url;
+      return url;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> updateMyProfile(MoDetails d) => _run('mo_update_my_profile', {
+        'p_birth': d.birthDate == null ? null : _day(d.birthDate!),
+        'p_gender': d.gender,
+        'p_blood': d.bloodGroup,
+        'p_occupation': d.occupation,
+        'p_education': d.education,
+        'p_email': d.email,
+        'p_address': d.address,
+      });
+
+  /// Uploads a new photo into the person's own folder and uses it.
+  Future<void> setMyPhoto(Uint8List bytes) async {
+    final id = me?.id;
+    if (id == null) throw const MemberActionError('Sign in again and try.');
+    final old = me?.photoPath;
+    final path = '$id/${DateTime.now().millisecondsSinceEpoch}.jpg';
+    try {
+      await _db.storage.from(peopleBucket).uploadBinary(
+            path,
+            bytes,
+            fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+          );
+    } catch (_) {
+      throw const MemberActionError('Could not upload the photo. Check your connection and try again.');
+    }
+    await _run('mo_set_my_photo', {'p_path': path});
+    if (old != null) {
+      try {
+        await _db.storage.from(peopleBucket).remove([old]);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> removeMyPhoto() async {
+    final old = me?.photoPath;
+    await _run('mo_set_my_photo', {'p_path': null});
+    if (old != null) {
+      try {
+        await _db.storage.from(peopleBucket).remove([old]);
+      } catch (_) {}
+    }
   }
 
   Future<void> addMember(String unitId, {required String name, required String phone, required bool adult}) =>

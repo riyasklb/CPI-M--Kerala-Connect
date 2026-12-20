@@ -150,48 +150,43 @@ class _MassOrgTabsState extends State<MassOrgTabs> {
   }
 }
 
+const Color _amberNeed = Color(0xFFB7791F);
+
 /// What waits for an office-bearer, most pressing first.
 List<_Need> _needs(MassOrgStore store, String unitId) {
   final out = <_Need>[];
-  final due = MassOrgStore.dueMonth;
-  if (store.canReport(unitId)) {
-    final r = store.reportFor(unitId, due);
-    if (r == null || !r.isSent) {
-      final (status, color) = reportStatus(r, due);
+  final lead = store.isLeadership(unitId);
+  // Own meetings that are over: attendance and the note.
+  for (final p in store.meetingsNeedingWork(unitId).take(2)) {
+    final noAttendance = !p.hasAttendance && store.canMark(p.unitId);
+    out.add(_Need(
+      icon: noAttendance ? Icons.how_to_reg_rounded : Icons.edit_note_rounded,
+      color: Pal.red,
+      text: '${tr(noAttendance ? 'Mark attendance' : 'Write the note')}: ${p.title} · ${formatDayMonth(p.startsAt)}',
+      open: (c) => openProgramme(c, p.id),
+    ));
+  }
+  // Help asked by the committees directly below; Serious anywhere below.
+  if (store.seesBelow(unitId)) {
+    final help = store.helpFromBelow(unitId);
+    final serious = [for (final n in store.seriousBelow(unitId)) if (!help.contains(n)) n];
+    for (final n in [...help, ...serious].take(3)) {
       out.add(_Need(
-        icon: Icons.assignment_late_rounded,
-        color: color,
-        text: '${monthName(due)} ${tr('report')} · $status',
-        open: (c) => openReport(c, unitId, due),
+        icon: help.contains(n) ? Icons.support_rounded : Icons.warning_amber_rounded,
+        color: Pal.red,
+        text: '${tr(help.contains(n) ? 'Help needed' : 'Serious')}: ${store.hasUnit(n.unitId) ? store.unit(n.unitId).label : ''}',
+        open: (c) => openProgramme(c, n.programmeId),
       ));
     }
-  }
-  final notSent = [
-    for (final b in store.reportingBelow(unitId))
-      if (!(store.reportFor(b.id, due)?.isSent ?? false)) b,
-  ];
-  if (notSent.isNotEmpty && store.seesBelow(unitId)) {
-    out.add(_Need(
-      icon: Icons.hourglass_empty_rounded,
-      color: Pal.red,
-      text: '${notSent.length} ${tr(notSent.length == 1 ? 'committee has not sent the' : 'committees have not sent the')} '
-          '${monthName(due)} ${tr('report')}',
-      open: (c) => _push(c, 'At a glance', OverviewSection(unitId: unitId)),
-    ));
-  }
-  final lead = store.isLeadership(unitId);
-  final worried = [
-    for (final b in store.reportingBelow(unitId))
-      if ((store.reportFor(b.id, due)?.isSent ?? false) && store.reportFor(b.id, due)!.mood == 'serious') b,
-  ];
-  if (worried.isNotEmpty && lead) {
-    out.add(_Need(
-      icon: Icons.warning_amber_rounded,
-      color: Pal.red,
-      text: '${worried.length} ${tr(worried.length == 1 ? 'report says Serious' : 'reports say Serious')}: '
-          '${worried.map((w) => w.label).join(', ')}',
-      open: (c) => _push(c, 'At a glance', OverviewSection(unitId: unitId)),
-    ));
+    final quiet = [for (final c in store.noMeetingBelow(unitId)) if (!c.isUnit && c.parentId == unitId) c];
+    if (quiet.isNotEmpty) {
+      out.add(_Need(
+        icon: Icons.event_busy_rounded,
+        color: _amberNeed,
+        text: '${quiet.length} ${tr(quiet.length == 1 ? 'committee has had no meeting in 2 months' : 'committees have had no meeting in 2 months')}',
+        open: (c) => openMoReports(c, unitId),
+      ));
+    }
   }
   for (final p in store.needingOutcome(unitId).where((p) => !lead || p.unitId == unitId).take(3)) {
     out.add(_Need(
@@ -391,61 +386,9 @@ class _HomeTab extends StatelessWidget {
           onRefresh: () => MassOrgStore.instance.load(),
           padding: EdgeInsets.fromLTRB(18, top + 8, 18, 120),
           children: [
-            // The app bar of the party Home: brand, language, profile.
-            Row(
-              children: [
-                if (asPage) ...[
-                  HairlineButton(
-                    icon: Icons.arrow_back_rounded,
-                    size: 42,
-                    tooltip: tr('Back'),
-                    onTap: () => Navigator.of(context).maybePop(),
-                  ),
-                  const SizedBox(width: 10),
-                ],
-                _OrgBadge(orgId: unit.orgId, accent: accent),
-                const Spacer(),
-                HairlineButton(
-                  icon: Icons.translate_rounded,
-                  size: 42,
-                  tooltip: tr('Language'),
-                  onTap: () => showLanguagePicker(context),
-                ),
-                const SizedBox(width: 10),
-                GestureDetector(
-                  onTap: () => openMoProfile(context, asPage: asPage),
-                  child: CircleAvatar(
-                    radius: 21,
-                    backgroundColor: accent.withValues(alpha: 0.12),
-                    child: Text(_initials(me?.name ?? ''),
-                        style: TextStyle(color: accent, fontWeight: FontWeight.w700, fontSize: 14)),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 22),
-            Text(tr(_greeting()), style: Pal.serif(size: 20, color: Pal.inkSoft, weight: FontWeight.w400)),
-            Text(me?.name ?? '', style: Pal.serif(size: 30)),
-            const SizedBox(height: 6),
-            Container(width: 34, height: 3, color: accent),
-            const SizedBox(height: 8),
-            GestureDetector(
-              onTap: onSwitch,
-              child: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      '${[for (final k in mine) tr(k.label)].join(', ')} · ${unit.label}',
-                      style: const TextStyle(color: Pal.muted, fontStyle: FontStyle.italic, fontSize: 14),
-                    ),
-                  ),
-                  if (onSwitch != null) ...[
-                    const SizedBox(width: 6),
-                    Icon(Icons.swap_horiz_rounded, size: 18, color: accent),
-                  ],
-                ],
-              ),
-            ),
+            // Like the DYFI / SFI websites: a dark banner with the logo, the
+            // greeting and the organisation's slogan.
+            _Hero(unit: unit, me: me, mine: mine, asPage: asPage, onSwitch: onSwitch),
             const SizedBox(height: 20),
             if (office && needs.isNotEmpty) ...[
               reveal(const StarTitle('Needs you')),
@@ -536,21 +479,18 @@ class _HomeTab extends StatelessWidget {
                 count: toShare.length,
                 onTap: () => onTab(_Tab.media),
               ),
-              if (office && store.isReportingUnit(unit.id))
+              if (office)
                 ModuleTile(
-                  icon: Icons.assignment_rounded,
-                  title: 'Monthly report',
-                  subtitle: reportLine(unit.id),
-                  alert: !(store.reportFor(unit.id, MassOrgStore.dueMonth)?.isSent ?? false),
-                  onTap: () => pushMoPage(context, 'Monthly report', ReportSection(unitId: unit.id)),
-                ),
-              if (office && store.hasReportingBelow(unit.id))
-                ModuleTile(
-                  icon: Icons.dashboard_rounded,
-                  title: 'At a glance',
-                  subtitle: '${store.reportingBelow(unit.id).length} '
-                      '${tr(store.levelOf(store.reportingBelow(unit.id).first)?.plural ?? 'below')}',
-                  onTap: () => pushMoPage(context, 'At a glance', OverviewSection(unitId: unit.id)),
+                  icon: Icons.insights_rounded,
+                  title: 'Reports',
+                  subtitle: () {
+                    final attention = store.helpFromBelow(unit.id).length + store.seriousBelow(unit.id).length;
+                    if (attention > 0) return '$attention ${tr('need your attention')}';
+                    final pct = store.statsFor(unit.id).attendancePct;
+                    return pct == null ? tr('Meetings and attendance') : '${tr('Attendance')} $pct%';
+                  }(),
+                  alert: store.helpFromBelow(unit.id).isNotEmpty || store.seriousBelow(unit.id).isNotEmpty,
+                  onTap: () => openMoReports(context, unit.id),
                 ),
               if (store.campaignsFor(unit.id).isNotEmpty || store.canStartCampaign(unit.id))
                 ModuleTile(
@@ -583,34 +523,177 @@ String _initials(String name) {
 }
 
 /// "DYFI · KERALA CONNECT", where the party Home has its logo.
-class _OrgBadge extends StatelessWidget {
-  const _OrgBadge({required this.orgId, required this.accent});
+/// The top of Home, like the DYFI and SFI websites: a dark banner with the
+/// organisation's logo, language and profile, the greeting, what the person
+/// holds, and the slogan (DYFI) or the three words of the flag (SFI).
+class _Hero extends StatelessWidget {
+  const _Hero({required this.unit, required this.me, required this.mine, required this.asPage, this.onSwitch});
 
-  final String orgId;
-  final Color accent;
+  final MoUnit unit;
+  final MoPerson? me;
+  final List<MoRoleKind> mine;
+  final bool asPage;
+  final VoidCallback? onSwitch;
 
   @override
-  Widget build(BuildContext context) => Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(11)),
-            child: Icon(orgId == 'sfi' ? Icons.star_rounded : Icons.groups_rounded, color: Colors.white, size: 22),
+  Widget build(BuildContext context) {
+    final sfi = unit.orgId == 'sfi';
+    const bright = Color(0xFFFF3B30);
+    Widget round(IconData icon, String tip, VoidCallback onTap) => Tooltip(
+          message: tr(tip),
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.1),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+              ),
+              child: Icon(icon, color: Colors.white, size: 20),
+            ),
           ),
-          const SizedBox(width: 9),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(MassOrgStore.instance.orgShort(orgId),
-                  style: TextStyle(color: accent, fontWeight: FontWeight.w800, fontSize: 17, height: 1.0)),
-              const SizedBox(height: 2),
-              const Text('KERALA CONNECT',
-                  style: TextStyle(color: Pal.muted, fontSize: 8.5, letterSpacing: 2.2, fontWeight: FontWeight.w600)),
-            ],
+        );
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: Pal.soft,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: sfi
+              ? const [Color(0xFF101010), Color(0xFF1E1A1A), Color(0xFF3A1414)]
+              : const [Color(0xFF2E0404), Color(0xFF5A0909), Color(0xFF8E1212)],
+        ),
+      ),
+      child: Stack(
+        children: [
+          // A soft red glow, as on the websites.
+          Positioned(
+            right: -60,
+            top: -40,
+            child: Container(
+              width: 240,
+              height: 240,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(colors: [bright.withValues(alpha: sfi ? 0.22 : 0.28), Colors.transparent]),
+              ),
+            ),
+          ),
+          if (sfi)
+            Positioned(
+              right: 14,
+              bottom: 40,
+              child: Icon(Icons.star_rounded, size: 130, color: bright.withValues(alpha: 0.13)),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 16, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    if (asPage) ...[
+                      round(Icons.arrow_back_rounded, 'Back', () => Navigator.of(context).maybePop()),
+                      const SizedBox(width: 10),
+                    ],
+                    if (sfi) ...[
+                      const MoLogo(orgId: 'sfi', height: 38),
+                      const SizedBox(width: 10),
+                      Container(width: 1, height: 28, color: Colors.white.withValues(alpha: 0.35)),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text(
+                          "STUDENTS'\nFEDERATION OF INDIA",
+                          maxLines: 2,
+                          style: TextStyle(color: Colors.white, fontSize: 9.5, letterSpacing: 2.2, fontWeight: FontWeight.w700, height: 1.5),
+                        ),
+                      ),
+                    ] else
+                      const Expanded(
+                        child: Align(alignment: Alignment.centerLeft, child: MoLogo(orgId: 'dyfi', height: 26, onDark: true)),
+                      ),
+                    round(Icons.translate_rounded, 'Language', () => showLanguagePicker(context)),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: () => openMoProfile(context, asPage: asPage),
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withValues(alpha: 0.5))),
+                        child: me == null
+                            ? const CircleAvatar(radius: 18, backgroundColor: Colors.white24)
+                            : MoAvatar(person: me!, size: 36, color: sfiRed, background: Colors.white),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 26),
+                Text(tr(_HomeTab._greeting()), style: Pal.serif(size: 18, color: Colors.white.withValues(alpha: 0.75), weight: FontWeight.w400)),
+                Text(me?.name ?? '', style: Pal.serif(size: 30, color: Colors.white)),
+                const SizedBox(height: 6),
+                Container(width: 34, height: 3, color: bright),
+                const SizedBox(height: 8),
+                GestureDetector(
+                  onTap: onSwitch,
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          '${[for (final k in mine) tr(k.label)].join(', ')} · ${unit.label}',
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontStyle: FontStyle.italic, fontSize: 13.5),
+                        ),
+                      ),
+                      if (onSwitch != null) ...[
+                        const SizedBox(width: 6),
+                        const Icon(Icons.swap_horiz_rounded, size: 18, color: Colors.white),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 22),
+                if (sfi)
+                  Row(
+                    children: [
+                      for (final (i, w) in const ['INDEPENDENCE', 'DEMOCRACY', 'SOCIALISM'].indexed)
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('0${i + 1} —',
+                                  style: const TextStyle(color: bright, fontSize: 10, letterSpacing: 2, fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 2),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(w,
+                                    style: TextStyle(
+                                      color: i == 0 ? Colors.white : Colors.white.withValues(alpha: 0.7),
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.5,
+                                    )),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  )
+                else
+                  Text(
+                    'സോഷ്യലിസമാണ് ഭാവി\nസമരമാണ് മാർഗ്ഗം',
+                    style: Pal.serif(size: 17, color: Colors.white.withValues(alpha: 0.92), height: 1.35),
+                  ),
+              ],
+            ),
           ),
         ],
-      );
+      ),
+    );
+  }
 }
 
 /// The big card of "Your work": the person's committee, like the Party card
@@ -655,7 +738,7 @@ class _CommitteeHero extends StatelessWidget {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(color: look.tint, borderRadius: BorderRadius.circular(13)),
-                  child: Icon(look.light ? Icons.star_rounded : Icons.account_tree_rounded, color: look.strong),
+                  child: look.light ? Center(child: MoLogo.sfi(height: 28)) : Icon(Icons.account_tree_rounded, color: look.strong),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -716,9 +799,10 @@ class _Pulse extends StatelessWidget {
     final units = [for (final u in store.below(unit.id)) if (u.isUnit) u];
     final active = {for (final p in progs) if (p.startsAt.isAfter(from30) && p.startsAt.isBefore(now)) p.unitId};
     final activeUnits = units.where((u) => active.contains(u.id)).length;
-    final due = MassOrgStore.dueMonth;
     final below = store.reportingBelow(unit.id);
-    final sent = below.where((b) => store.reportFor(b.id, due)?.isSent ?? false).length;
+    final from60 = DateTime.now().subtract(const Duration(days: 60));
+    final met = below.where((b) => store.lastMeeting(b.id)?.startsAt.isAfter(from60) ?? false).length;
+    final pct = store.statsFor(unit.id).attendancePct;
     Widget stat(String n, String label) => Expanded(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
@@ -734,7 +818,7 @@ class _Pulse extends StatelessWidget {
           ),
         );
     return GestureDetector(
-      onTap: () => _push(context, 'At a glance', OverviewSection(unitId: unit.id)),
+      onTap: () => openMoReports(context, unit.id),
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
         decoration: look.hero(radius: 22),
@@ -755,8 +839,8 @@ class _Pulse extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '$sent ${tr('of')} ${below.length} ${tr(store.levelOf(below.first)?.plural ?? 'below')} '
-                    '${tr('sent the')} ${monthName(due)} ${tr('report')}',
+                    '$met ${tr('of')} ${below.length} ${tr(below.isEmpty ? 'below' : store.levelOf(below.first)?.plural ?? 'below')} '
+                    '${tr('met in the last 2 months')}${pct == null ? '' : ' · ${tr('Attendance')} $pct%'}',
                     style: TextStyle(color: look.ink, fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -767,7 +851,7 @@ class _Pulse extends StatelessWidget {
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(
-                value: below.isEmpty ? 0 : sent / below.length,
+                value: below.isEmpty ? 0 : met / below.length,
                 minHeight: 6,
                 backgroundColor: look.tint,
                 valueColor: AlwaysStoppedAnimation(look.strong),
@@ -1471,16 +1555,40 @@ class _PostVisual extends StatelessWidget {
       height: 170,
       padding: const EdgeInsets.all(18),
       decoration: look.band(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.end,
+      clipBehavior: Clip.hardEdge,
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          Icon(look.light ? Icons.star_rounded : (c != null ? Icons.campaign_rounded : (post.invite ? Icons.event_rounded : Icons.groups_rounded)),
-              color: look.light ? sfiRed : look.soft, size: 28),
-          const Spacer(),
-          Text(small, style: TextStyle(color: look.soft, fontSize: 13, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 4),
-          Text(big, maxLines: 2, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 24, color: look.ink, height: 1.15)),
+          // A large, faint flag behind the words (SFI).
+          if (look.light)
+            Positioned(
+              right: -18,
+              bottom: -26,
+              child: Opacity(opacity: 0.1, child: MoLogo.sfi(height: 150)),
+            ),
+          Positioned.fill(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (look.light)
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(color: look.tint, shape: BoxShape.circle),
+                    child: Icon(c != null ? Icons.campaign_rounded : (post.invite ? Icons.event_rounded : Icons.groups_rounded),
+                        color: sfiRed, size: 20),
+                  )
+                else
+                  Icon(c != null ? Icons.campaign_rounded : (post.invite ? Icons.event_rounded : Icons.groups_rounded),
+                      color: look.soft, size: 28),
+                const Spacer(),
+                Text(small, style: TextStyle(color: look.soft, fontSize: 13, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                Text(big, maxLines: 2, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 24, color: look.ink, height: 1.15)),
+              ],
+            ),
+          ),
         ],
       ),
     );

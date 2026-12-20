@@ -1,0 +1,213 @@
+
++ Add
++ Plan
+Absent
+Across
+Add a member
+Add what happened
+All
+Already added?
+Also a party member
+Answers
+At school programmes, keep children\'s faces out of the photos.
+Attendance
+Attendance not marked
+Attendance saved.
+Back
+Call
+Camera
+Campaign
+Campaigns
+Campus
+Cancel
+Cancel it
+Cancel the programme
+Cancel the programme?
+Cancelled
+Change
+Change date, time or place
+Choose
+Coming up
+Committee
+Committee tree
+Committees
+Committees above and below
+Committees above can read this. Only "Serious" or help needed sends them a notification.
+Could not open the photos.
+Could not share. Please try again.
+DYFI and SFI, by Area Committee
+DYFI · SFI
+Done
+Done lately
+Every one has a secretary
+Everyone in this committee and below. Reminders go anyway.
+Everyone who was told gets a notice.
+Full name
+Further down
+Gallery
+Go back
+Going well
+Held
+Held by the committees below in the last 30 days.
+Help needed
+Help needed from above (optional)
+How things are going
+Issues in the area
+It is another one
+Join us
+KERALA CONNECT
+Keep it
+Language
+Last
+Last 3 months
+Last 30 days
+Last 60 days
+Latest note of this committee
+Mark attendance
+Mass organisations
+Media
+Meetings
+Meetings & work
+Meetings and attendance
+Meetings of this committee
+Meetings, attendance and the committees below
+Members
+Met
+Mobile number
+More
+Name and mobile number
+Name of the programme
+Name one reporter who logs programmes with photos on the day.
+Name or phone number
+Needs attention
+Needs you
+Needs your attention
+New
+Next
+No DYFI or SFI committee is linked to this Area Committee yet.
+No note yet
+No office-bearers named yet.
+No programme added yet
+No programme added yet.
+No programme in 30 days
+No reporter
+No secretary yet
+None running
+Not named yet
+Notes for members (optional)
+Nothing planned yet.
+Office-bearers
+On
+On leave
+One line on how it went
+Only the name and mobile number are kept. No address, caste or religion.
+Open
+Over
+Part of a campaign?
+Photos
+Place
+Plan
+Plan a programme
+Posts to share
+Present
+Programme
+Programme cancelled.
+Programme changed.
+Programme planned.
+Programme planned. Members have been told.
+Programmes
+Programmes held
+Reason (optional)
+Reminder at 6 pm the day before and 7 am on the day
+Remove
+Remove from unit
+Reporter
+Reporter removed.
+Reports
+Said they would come
+Save
+Save attendance
+Saved.
+Search
+Secretary
+See all
+Serious
+Share
+Shared
+Sign out
+Sign out?
+Tap a name: present → absent → on leave
+The committee has not met in 2 months
+The one-line report and photos are seen by the area secretary and the DYFI / SFI in-charge.
+The words are read by the area secretary and the DYFI / SFI in-charge.
+They leave this unit and can no longer open it. Their record is kept with today\'s date.
+This committee already has
+This month
+This month in
+This person is 18 or over
+This programme is no longer here.
+Time
+To follow up
+Took part
+Type
+Units
+Units active
+What happened
+Who leads you
+Will you come?
+Work done
+Written by
+You are
+You are coming
+You can sign in again with your mobile number.
+You can\'t come
+Your committee
+Your committees
+Your work
+] = 
+])),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: PickerField(
+                icon: Icons.calendar_today_rounded,
+                label: 
+added.
+attendance
+came
+can\'t come
+coming
+coming up
+committees or units without a secretary
+committees with no meeting in 2 months
+days ago
+held this month
+is now
+is now the reporter.
+logs programmes with photos on the day
+meetings
+meetings not marked as held
+meetings without attendance
+members
+met in the last 2 months
+need your attention
+new to share
+of
+office-bearers
+on that day.
+present
+removed from the unit.
+running
+said they would come.
+shared
+steps down. Their record is kept.
+today
+took part
+units active
+units held a programme in the last 30 days
+units held something
+units with nothing in 30 days
+without a secretary
+yesterday

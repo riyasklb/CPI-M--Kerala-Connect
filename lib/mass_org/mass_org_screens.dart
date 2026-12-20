@@ -234,22 +234,19 @@ class _UnitBody extends StatelessWidget {
                   '${memberTotal != null && memberTotal > 0 ? ' · $memberTotal ${tr('members')}' : ''}',
           onTap: () => openMoPeople(context, unitId),
         ),
-      if (seesBelow && store.isReportingUnit(unitId))
+      if (seesBelow)
         ModuleTile(
-          icon: Icons.summarize_rounded,
-          sketch: 'assets/images/home/tile_reports.webp',
-          title: 'Monthly report',
-          subtitle: reportLine(unitId),
-          alert: !(store.reportFor(unitId, MassOrgStore.dueMonth)?.isSent ?? false),
-          onTap: () => pushMoPage(context, 'Monthly report', ReportSection(unitId: unitId)),
-        )
-      else if (seesBelow && store.hasReportingBelow(unitId))
-        ModuleTile(
-          icon: Icons.summarize_rounded,
+          icon: Icons.insights_rounded,
           sketch: 'assets/images/home/tile_reports.webp',
           title: 'Reports',
-          subtitle: 'At a glance',
-          onTap: () => pushMoPage(context, 'At a glance', OverviewSection(unitId: unitId)),
+          subtitle: () {
+            final attention = store.helpFromBelow(unitId).length + store.seriousBelow(unitId).length;
+            if (attention > 0) return '$attention ${tr('need your attention')}';
+            final pct = store.statsFor(unitId).attendancePct;
+            return pct == null ? tr('Meetings and attendance') : '${tr('Attendance')} $pct%';
+          }(),
+          alert: store.helpFromBelow(unitId).isNotEmpty || store.seriousBelow(unitId).isNotEmpty,
+          onTap: () => openMoReports(context, unitId),
         ),
       if (children.isNotEmpty && seesBelow)
         ModuleTile(

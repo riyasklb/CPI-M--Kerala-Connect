@@ -14,6 +14,8 @@ import '../organisation/widgets/form_widgets.dart';
 import '../organisation/widgets/member_manage.dart' show runMemberAction;
 import '../organisation/widgets/top_toast.dart';
 import 'mass_org_campaigns.dart' show openCampaign;
+import 'mass_org_party.dart' show orgColor;
+import 'mass_org_reports.dart' show MeetingWork, moodLook;
 import 'mass_org_store.dart';
 
 // DYFI / SFI programmes: plan, answer ("I'll come" / "Can't come"), add what
@@ -154,7 +156,13 @@ class ProgrammeRow extends StatelessWidget {
     final p = programme;
     final other = p.unitId != unitId && store.hasUnit(p.unitId) ? store.unit(p.unitId).label : null;
     final answer = store.myAnswer(p);
-    final (String status, Color color) = p.needsOutcome
+    final note = p.isMeeting ? store.noteFor(p.id) : null;
+    final (String status, Color color) = p.isMeeting && !p.isCancelled && p.startsAt.isBefore(DateTime.now())
+        ? (p.hasAttendance
+            ? ('${p.attended} ${tr('of')} ${p.expected} ${tr('came')}${note != null ? ' · ${tr(moodLook(note.mood).$1)}' : ''}',
+                note != null ? moodLook(note.mood).$2 : OrgColors.success)
+            : (store.canMark(p.unitId) ? tr('Mark attendance') : tr('Attendance not marked'), Pal.red))
+        : p.needsOutcome
         ? (store.canLog(p.unitId) ? tr('Add what happened') : tr('Over'), Pal.red)
         : p.isHeld
             ? ('${p.attended ?? 0} ${tr('took part')}', OrgColors.success)
@@ -297,7 +305,10 @@ class ProgrammeScreen extends StatelessWidget {
                         : '${p.going} ${tr('coming')}',
                   ),
                 ],
-                if (p.isHeld) ...[
+                if (p.isMeeting) ...[
+                  MeetingWork(programme: p),
+                  const SizedBox(height: 12),
+                ] else if (p.isHeld) ...[
                   _OutcomeCard(programme: p, countLabel: kind?.countText),
                   if (!p.fullView)
                     const FormNote(
@@ -306,7 +317,7 @@ class ProgrammeScreen extends StatelessWidget {
                     ),
                   const SizedBox(height: 12),
                 ],
-                if (canLog && p.canAddOutcome) ...[
+                if (canLog && p.canAddOutcome && !p.isMeeting) ...[
                   const SizedBox(height: 8),
                   FilledButton.icon(
                     style: orgFilledButton,
@@ -611,8 +622,9 @@ class _PlanSheetState extends State<_PlanSheet> {
     final picked = await showDatePicker(
       context: context,
       initialDate: _day ?? now,
-      firstDate: DateTime(now.year, now.month, now.day),
+      firstDate: DateTime(now.year, now.month, now.day).subtract(const Duration(days: 30)),
       lastDate: now.add(const Duration(days: 365)),
+      helpText: tr('Choose the date'),
     );
     if (picked != null) setState(() {
       _day = picked;
@@ -621,7 +633,11 @@ class _PlanSheetState extends State<_PlanSheet> {
   }
 
   Future<void> _pickTime() async {
-    final picked = await showTimePicker(context: context, initialTime: _time ?? const TimeOfDay(hour: 10, minute: 0));
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _time ?? const TimeOfDay(hour: 17, minute: 0),
+      helpText: tr('Choose the time'),
+    );
     if (picked != null) setState(() {
       _time = picked;
       _errors.remove('when');
@@ -637,10 +653,6 @@ class _PlanSheetState extends State<_PlanSheet> {
     });
     if (_errors.isNotEmpty) return;
     final at = DateTime(_day!.year, _day!.month, _day!.day, _time!.hour, _time!.minute);
-    if (at.isBefore(DateTime.now())) {
-      setState(() => _errors['when'] = 'Choose a date and time still to come.');
-      return;
-    }
     if (_campaignId != null && !(_store.campaign(_campaignId!)?.covers(at) ?? false)) {
       setState(() => _errors['when'] = 'The programme date is outside the campaign.');
       return;
@@ -760,26 +772,20 @@ class _PlanSheetState extends State<_PlanSheet> {
               .copyWith(errorText: trn(_errors['title'])),
         ),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: PickerField(
-                icon: Icons.calendar_today_rounded,
-                label: 'Date',
-                value: _day == null ? tr('Choose') : '${weekdayShort(_day!)}, ${formatDayMonth(_day!)}',
-                onTap: _pickDay,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: PickerField(
-                icon: Icons.schedule_rounded,
-                label: 'Time',
-                value: _time == null ? tr('Choose') : _time!.format(context),
-                onTap: _pickTime,
-              ),
-            ),
-          ],
+        _WhenPicker(
+          day: _day,
+          time: _time,
+          accent: orgColor(_unit.orgId),
+          onDay: (d) => setState(() {
+            _day = d;
+            _errors.remove('when');
+          }),
+          onTime: (t) => setState(() {
+            _time = t;
+            _errors.remove('when');
+          }),
+          onOtherDay: _pickDay,
+          onOtherTime: _pickTime,
         ),
         if (_errors['when'] != null) ...[
           const SizedBox(height: 6),
@@ -819,13 +825,171 @@ class _PlanSheetState extends State<_PlanSheet> {
               style: const TextStyle(fontSize: 12.5)),
         ),
         if (when != null)
-          FormNote(icon: Icons.event_available_rounded, text: '${tr('On')} $when'),
+          FormNote(
+            icon: Icons.event_available_rounded,
+            text: DateTime(_day!.year, _day!.month, _day!.day, _time!.hour, _time!.minute).isBefore(DateTime.now())
+                ? '${tr('On')} $when · ${tr('Already over: it is saved to record what happened. Members are not told.')}'
+                : '${tr('On')} $when',
+          ),
         const SizedBox(height: 14),
         SendButton(
           label: widget.editing == null ? 'Plan programme' : 'Save',
           icon: Icons.check_rounded,
           ready: _kind != null && _day != null && _time != null && _title.text.trim().length > 1,
           onPressed: _save,
+        ),
+      ],
+    );
+  }
+}
+
+/// When: a row of days (today, tomorrow and the next two weeks, or any other
+/// date) and the usual times (or any other time), each one tap.
+class _WhenPicker extends StatelessWidget {
+  const _WhenPicker({
+    required this.day,
+    required this.time,
+    required this.accent,
+    required this.onDay,
+    required this.onTime,
+    required this.onOtherDay,
+    required this.onOtherTime,
+  });
+
+  final DateTime? day;
+  final TimeOfDay? time;
+  final Color accent;
+  final ValueChanged<DateTime> onDay;
+  final ValueChanged<TimeOfDay> onTime;
+  final VoidCallback onOtherDay;
+  final VoidCallback onOtherTime;
+
+  static const _times = [
+    TimeOfDay(hour: 7, minute: 0),
+    TimeOfDay(hour: 9, minute: 0),
+    TimeOfDay(hour: 10, minute: 0),
+    TimeOfDay(hour: 11, minute: 0),
+    TimeOfDay(hour: 14, minute: 0),
+    TimeOfDay(hour: 16, minute: 0),
+    TimeOfDay(hour: 17, minute: 0),
+    TimeOfDay(hour: 18, minute: 0),
+    TimeOfDay(hour: 19, minute: 0),
+  ];
+
+  static bool _same(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final days = [for (var i = 0; i < 14; i++) today.add(Duration(days: i))];
+    final chosen = day;
+    final outside = chosen != null && !days.any((d) => _same(d, chosen));
+    final t = time;
+    final otherTime = t != null && !_times.contains(t);
+
+    Widget dayCard(DateTime d, {String? top}) {
+      final on = chosen != null && _same(d, chosen);
+      final label = top ?? (_same(d, today) ? tr('Today') : _same(d, today.add(const Duration(days: 1))) ? tr('Tomorrow') : weekdayShort(d));
+      return Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: InkWell(
+          onTap: () => onDay(d),
+          borderRadius: BorderRadius.circular(14),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            width: 64,
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            decoration: BoxDecoration(
+              color: on ? accent : Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: on ? accent : Pal.line),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: on ? Colors.white : Pal.muted, fontSize: 11, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 2),
+                Text('${d.day}', style: Pal.number(size: 20, color: on ? Colors.white : Pal.ink)),
+                Text(monthShort(d), style: TextStyle(color: on ? Colors.white : Pal.muted, fontSize: 11)),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget timeChip(String label, bool on, VoidCallback onTap, {IconData? icon}) => InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: on ? accent : Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: on ? accent : Pal.line),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[Icon(icon, size: 15, color: on ? Colors.white : accent), const SizedBox(width: 4)],
+                Text(label, style: TextStyle(color: on ? Colors.white : Pal.ink, fontWeight: FontWeight.w600, fontSize: 13)),
+              ],
+            ),
+          ),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(tr('Date'), style: const TextStyle(color: Pal.muted, fontWeight: FontWeight.w600, fontSize: 13)),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 82,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              if (outside) dayCard(chosen, top: weekdayShort(chosen)),
+              for (final d in days) dayCard(d),
+              InkWell(
+                onTap: onOtherDay,
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  width: 72,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Pal.line),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.calendar_month_rounded, color: accent, size: 22),
+                      const SizedBox(height: 4),
+                      Text(tr('Other date'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Text(tr('Time'), style: const TextStyle(color: Pal.muted, fontWeight: FontWeight.w600, fontSize: 13)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final x in _times) timeChip(x.format(context), t == x, () => onTime(x)),
+            timeChip(otherTime ? t.format(context) : tr('Other time'), otherTime, onOtherTime, icon: Icons.schedule_rounded),
+          ],
         ),
       ],
     );
@@ -901,7 +1065,7 @@ class _OutcomeSheetState extends State<_OutcomeSheet> {
           photos: paths,
         );
       },
-      done: tr('Saved. It goes into the monthly report.'),
+      done: tr('Saved.'),
     );
     if (ok && mounted) navigator.pop();
   }

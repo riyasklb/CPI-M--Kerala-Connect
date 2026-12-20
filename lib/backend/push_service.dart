@@ -15,7 +15,6 @@ import '../media/media_area_screen.dart' show openMediaArea;
 import '../media/media_feed_screen.dart' show openMediaFeed;
 import '../mass_org/mass_org_campaigns.dart' show openCampaign;
 import '../mass_org/mass_org_programmes.dart' show openProgramme;
-import '../mass_org/mass_org_reports.dart' show openReport, openReportById;
 import '../mass_org/mass_org_store.dart' show MassOrgStore;
 import '../media/media_store.dart' show MediaStore;
 import '../organisation/widgets/member_sheet.dart';
@@ -184,7 +183,7 @@ class PushService {
       unawaited(Backend.refresh().catchError((_) {}));
     }
     if (type == 'poll') unawaited(Polls.instance.load());
-    if (type == 'mo_programme' || type == 'mo_report' || type == 'mo_campaign' || type == 'mass_org') unawaited(MassOrgStore.instance.load());
+    if (type == 'mo_programme' || type == 'mo_note' || type == 'mo_campaign' || type == 'mass_org') unawaited(MassOrgStore.instance.load());
     if (type == 'media' || type == 'media_admin' || type == 'media_removed') unawaited(MediaStore.instance.load());
     // A secretary chose me for some branches: the Voters tab appears at once.
     if (type == 'voter_admin') unawaited(GeoRepository.instance.load().catchError((_) {}));
@@ -230,18 +229,11 @@ class PushService {
           final ctx = appNavigatorKey.currentContext;
           if (id != null && ctx != null && ctx.mounted) openCampaign(ctx, id);
         }));
-      case 'mo_report':
-        final id = data['report_id'] as String?;
-        final unitId = data['unit_id'] as String?;
-        final month = DateTime.tryParse(data['month'] as String? ?? '');
+      case 'mo_note':
+        final id = data['programme_id'] as String?;
         unawaited(MassOrgStore.instance.load().then((_) {
           final ctx = appNavigatorKey.currentContext;
-          if (ctx == null || !ctx.mounted) return;
-          if (id != null) {
-            openReportById(ctx, id);
-          } else if (unitId != null && month != null) {
-            openReport(ctx, unitId, month);
-          }
+          if (id != null && ctx != null && ctx.mounted) openProgramme(ctx, id);
         }));
       case 'mass_org':
         unawaited(MassOrgStore.instance.load());

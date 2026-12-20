@@ -6,7 +6,7 @@ import '../home/party_style.dart';
 import '../l10n/l10n.dart';
 import '../organisation/org_ui.dart';
 import '../organisation/widgets/form_widgets.dart';
-import 'mass_org_programmes.dart';
+import '../organisation/widgets/report_overview.dart' show AlertCount, NobodyAsking;
 import 'mass_org_reports.dart';
 import 'mass_org_look.dart';
 import 'mass_org_store.dart';
@@ -144,13 +144,10 @@ class _AreaRow extends StatelessWidget {
                 for (final o in orgs)
                   for (final top in store.partyTopUnits(area.areaId, o.orgId))
                     Text(
-                      '${store.orgShort(o.orgId)} · ${reportLine(top.id)}',
+                      '${store.orgShort(o.orgId)} · ${noteLine(top.id).$1}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: store.reportFor(top.id, MassOrgStore.dueMonth)?.isSent ?? false ? Pal.inkSoft : Pal.red,
-                        fontSize: 12,
-                      ),
+                      style: TextStyle(color: noteLine(top.id).$2, fontSize: 12),
                     ),
               ],
             ),
@@ -182,12 +179,11 @@ class PartyAreaScreen extends StatelessWidget {
               for (final o in orgs)
                 for (final u in store.partyTopUnits(areaId, o.orgId)) u,
             ];
-            final all = [
+            final attention = <MoNote>[
               for (final u in tops)
-                for (final p in store.partyProgrammesUnder(u.id)) p,
-            ];
-            final coming = [for (final p in all) if (p.isOpen) p]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
-            final done = [for (final p in all) if (p.isHeld) p]..sort((a, b) => b.startsAt.compareTo(a.startsAt));
+                for (final n in store.notesUnder(u.id, days: 30))
+                  if (n.isSerious || n.asksHelp) n,
+            ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
             final anyFull = orgs.any((o) => o.full);
             return RefreshIndicator(
               color: Pal.red,
@@ -222,26 +218,20 @@ class PartyAreaScreen extends StatelessWidget {
                             child: _OrgCard(unit: u, areaId: areaId),
                           ),
                         const SizedBox(height: 14),
-                        StarTitle('${tr('Coming up')} (${coming.length})'),
-                        const SizedBox(height: 10),
-                        if (coming.isEmpty)
-                          const _Empty(text: 'Nothing planned yet.')
+                        OrgSectionTitle('Needs your attention',
+                            trailing: attention.isEmpty ? null : AlertCount(attention.length)),
+                        const SizedBox(height: 12),
+                        if (attention.isEmpty)
+                          const NobodyAsking()
                         else
-                          for (final p in coming.take(6))
-                            Padding(padding: const EdgeInsets.only(bottom: 10), child: ProgrammeRow(programme: p, unitId: '')),
-                        const SizedBox(height: 16),
-                        const StarTitle('Done lately'),
-                        const SizedBox(height: 10),
-                        if (done.isEmpty)
-                          const _Empty(text: 'No programme added yet.')
-                        else
-                          for (final p in done.take(5))
-                            Padding(padding: const EdgeInsets.only(bottom: 10), child: ProgrammeRow(programme: p, unitId: '')),
+                          for (final n in attention.take(5))
+                            Padding(padding: const EdgeInsets.only(bottom: 10), child: NoteCard(note: n, showCommittee: true)),
+                        const SizedBox(height: 14),
                         FormNote(
                           icon: Icons.info_outline_rounded,
                           text: anyFull
-                              ? 'You see office-bearers, reports and photos. The rest of the Area Committee sees names, dates and counts. DYFI and SFI members are not shown here.'
-                              : 'You see names, dates and counts. Office-bearers, reports and photos are seen by the area secretary and the DYFI / SFI in-charge.',
+                              ? 'You read their meeting notes and see their office-bearers. The rest of the Area Committee sees how things are going and the figures. DYFI and SFI members are not shown here. Their programmes are on your calendar.'
+                              : 'You see how things are going and the figures. The words of the notes and the office-bearers are seen by the area secretary and the DYFI / SFI in-charge. Their programmes are on your calendar.',
                         ),
                       ],
                     ),
@@ -254,19 +244,6 @@ class PartyAreaScreen extends StatelessWidget {
       );
 }
 
-class _Empty extends StatelessWidget {
-  const _Empty({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => PaperCard(
-        radius: 18,
-        child: Text(text, style: const TextStyle(color: Pal.muted)),
-      );
-}
-
-/// The red (DYFI) or blue (SFI) card for a block / area committee.
 class _OrgCard extends StatelessWidget {
   const _OrgCard({required this.unit, required this.areaId});
 
@@ -276,11 +253,11 @@ class _OrgCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = MassOrgStore.instance;
-    final s = _Stats(unit.id);
+    final s = store.statsFor(unit.id);
     final full = store.partyFull(areaId, unit.orgId);
     final sec = full ? store.holder(unit.id, MoRoleKind.secretary) : null;
-    final color = orgColor(unit.orgId);
     final look = MoLook.of(unit.orgId);
+    final pct = s.attendancePct;
     Widget stat(String n, String label) => Expanded(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
@@ -298,9 +275,7 @@ class _OrgCard extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(22),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => PartyCommitteeScreen(unitId: unit.id, areaId: areaId),
-        )),
+        onTap: () => openMoReports(context, unit.id),
         child: Ink(
           padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
           decoration: look.hero(radius: 22),
@@ -316,40 +291,52 @@ class _OrgCard extends StatelessWidget {
                       style: TextStyle(color: look.soft, fontSize: 12.5, fontWeight: FontWeight.w600),
                     ),
                   ),
+                  Text(tr('Report'), style: TextStyle(color: look.ink, fontSize: 12.5, fontWeight: FontWeight.w600)),
                   Icon(Icons.chevron_right_rounded, color: look.ink),
                 ],
               ),
               Text(unit.label, style: Pal.serif(size: 21, color: look.ink, height: 1.2)),
-              if (sec != null) ...[
-                const SizedBox(height: 3),
-                Text('${tr('Secretary')}: ${sec.person.name}',
-                    style: TextStyle(color: look.soft, fontSize: 12.5)),
-              ],
+              if (sec != null)
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('${tr('Secretary')}: ${sec.person.name}',
+                          style: TextStyle(color: look.soft, fontSize: 12.5)),
+                    ),
+                    if (sec.person.tenDigits.isNotEmpty)
+                      IconButton(
+                        tooltip: tr('Call'),
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(Icons.call_rounded, color: look.ink, size: 19),
+                        onPressed: () => launchUrl(Uri(scheme: 'tel', path: '+91${sec.person.tenDigits}')),
+                      ),
+                  ],
+                ),
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(color: look.tint, borderRadius: BorderRadius.circular(20)),
-                child: Text(reportLine(unit.id),
+                child: Text(noteLine(unit.id).$1,
                     style: TextStyle(color: look.ink, fontSize: 12, fontWeight: FontWeight.w600)),
               ),
               const SizedBox(height: 12),
-              Text(tr('This month'), style: TextStyle(color: look.soft, fontSize: 11.5)),
+              Text(tr('Last 30 days'), style: TextStyle(color: look.soft, fontSize: 11.5)),
               const SizedBox(height: 6),
               Row(
                 children: [
-                  stat('${s.held}', tr('Held')),
+                  stat('${s.meetings}', tr('Meetings')),
                   const SizedBox(width: 8),
-                  stat('${s.tookPart}', tr('Took part')),
+                  stat(pct == null ? '–' : '$pct%', tr('Attendance')),
                   const SizedBox(width: 8),
-                  stat('${s.coming}', tr('Coming up')),
+                  stat('${s.programmes}', tr('Programmes')),
                 ],
               ),
-              if (s.units > 0) ...[
+              if (s.unitsTotal > 0) ...[
                 const SizedBox(height: 12),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
                   child: LinearProgressIndicator(
-                    value: s.active / s.units,
+                    value: s.unitsActive / s.unitsTotal,
                     minHeight: 6,
                     backgroundColor: look.tint,
                     valueColor: AlwaysStoppedAnimation(look.strong),
@@ -357,7 +344,7 @@ class _OrgCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${s.active} ${tr('of')} ${s.units} ${tr('units held a programme in the last 30 days')}',
+                  '${s.unitsActive} ${tr('of')} ${s.unitsTotal} ${tr('units held something')}',
                   style: TextStyle(color: look.soft, fontSize: 12.5),
                 ),
               ],
@@ -369,233 +356,3 @@ class _OrgCard extends StatelessWidget {
   }
 }
 
-// ------------------------------------------------------- one committee
-
-class PartyCommitteeScreen extends StatelessWidget {
-  const PartyCommitteeScreen({super.key, required this.unitId, required this.areaId});
-
-  final String unitId;
-  final String areaId;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([MassOrgStore.instance, AppLanguage.instance]),
-        builder: (context, _) {
-          final store = MassOrgStore.instance;
-          if (!store.hasUnit(unitId)) {
-            return Scaffold(backgroundColor: Pal.page, appBar: palAppBar(tr('Mass organisations')));
-          }
-          final u = store.unit(unitId);
-          final full = store.partyFull(areaId, u.orgId);
-          final s = _Stats(unitId);
-          final children = store.childrenOf(unitId);
-          final list = store.partyProgrammesUnder(unitId);
-          final coming = [for (final p in list) if (p.isOpen) p]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
-          final done = [for (final p in list) if (p.isHeld) p]..sort((a, b) => b.startsAt.compareTo(a.startsAt));
-          final office = full ? store.officeAt(unitId) : const <MoRole>[];
-          final path = store.pathOf(u);
-          return Scaffold(
-            backgroundColor: Pal.page,
-            appBar: palAppBar(u.label, subtitle: '${store.orgShort(u.orgId)} · ${tr(store.levelName(u))}'),
-            body: RefreshIndicator(
-              color: Pal.red,
-              onRefresh: store.load,
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(18, 8, 18, 30 + MediaQuery.paddingOf(context).bottom),
-                children: [
-                  if (path.isNotEmpty) ...[
-                    Text(path, style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
-                    const SizedBox(height: 12),
-                  ],
-                  _StatStrip(stats: s, color: orgColor(u.orgId)),
-                  if (store.isReportingUnit(unitId)) ...[
-                    const SizedBox(height: 22),
-                    const StarTitle('Monthly reports'),
-                    const SizedBox(height: 10),
-                    PartyReportList(unitId: unitId),
-                  ],
-                  if (full) ...[
-                    const SizedBox(height: 22),
-                    const StarTitle('Office-bearers'),
-                    const SizedBox(height: 10),
-                    PaperCard(
-                      padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
-                      radius: 18,
-                      child: office.isEmpty
-                          ? const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 10),
-                              child: Text('No office-bearers named yet.', style: TextStyle(color: Pal.muted)),
-                            )
-                          : Column(
-                              children: [
-                                for (final r in office)
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(r.kind.label, style: const TextStyle(color: Pal.muted, fontSize: 12)),
-                                            Text(r.person.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
-                                          ],
-                                        ),
-                                      ),
-                                      if (r.person.tenDigits.isNotEmpty)
-                                        IconButton(
-                                          tooltip: tr('Call'),
-                                          icon: const Icon(Icons.call_rounded, color: Pal.red, size: 20),
-                                          onPressed: () => launchUrl(Uri(scheme: 'tel', path: '+91${r.person.tenDigits}')),
-                                        ),
-                                    ],
-                                  ),
-                              ],
-                            ),
-                    ),
-                  ],
-                  const SizedBox(height: 22),
-                  StarTitle('${tr('Coming up')} (${coming.length})'),
-                  const SizedBox(height: 10),
-                  if (coming.isEmpty)
-                    const _Empty(text: 'Nothing planned yet.')
-                  else
-                    for (final p in coming.take(8))
-                      Padding(padding: const EdgeInsets.only(bottom: 10), child: ProgrammeRow(programme: p, unitId: unitId)),
-                  const SizedBox(height: 16),
-                  const StarTitle('Done lately'),
-                  const SizedBox(height: 10),
-                  if (done.isEmpty)
-                    const _Empty(text: 'No programme added yet.')
-                  else
-                    for (final p in done.take(8))
-                      Padding(padding: const EdgeInsets.only(bottom: 10), child: ProgrammeRow(programme: p, unitId: unitId)),
-                  if (children.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    StarTitle(tr(store.levelOf(children.first)?.plural ?? 'Below')),
-                    const SizedBox(height: 10),
-                    PaperCard(
-                      padding: EdgeInsets.zero,
-                      radius: 18,
-                      child: Column(
-                        children: [
-                          for (final (i, c) in children.indexed) ...[
-                            if (i > 0) const Divider(height: 1, thickness: 0.6, indent: 16, color: Pal.line),
-                            _ChildRow(unit: c, areaId: areaId, full: full),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                  if (s.quiet.isNotEmpty && s.units > 1) ...[
-                    const SizedBox(height: 16),
-                    StarTitle('${tr('No programme in 30 days')} (${s.quiet.length})'),
-                    const SizedBox(height: 10),
-                    PaperCard(
-                      radius: 18,
-                      child: Text(
-                        s.quiet.map((q) => q.label).join(', '),
-                        style: const TextStyle(color: Pal.inkSoft, height: 1.5),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          );
-        },
-      );
-}
-
-class _StatStrip extends StatelessWidget {
-  const _StatStrip({required this.stats, required this.color});
-
-  final _Stats stats;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget stat(String n, String label) => Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(n, style: Pal.number(size: 22, color: color)),
-              Text(label, style: const TextStyle(color: Pal.muted, fontSize: 12)),
-            ],
-          ),
-        );
-    return PaperCard(
-      radius: 18,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(tr('This month'), style: const TextStyle(color: Pal.muted, fontSize: 12, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              stat('${stats.held}', tr('Programmes held')),
-              stat('${stats.tookPart}', tr('Took part')),
-              stat('${stats.coming}', tr('Coming up')),
-              if (stats.units > 1) stat('${stats.active}/${stats.units}', tr('Units active')),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ChildRow extends StatelessWidget {
-  const _ChildRow({required this.unit, required this.areaId, required this.full});
-
-  final MoUnit unit;
-  final String areaId;
-  final bool full;
-
-  @override
-  Widget build(BuildContext context) {
-    final store = MassOrgStore.instance;
-    final s = _Stats(unit.id);
-    final sec = full ? store.holder(unit.id, MoRoleKind.secretary)?.person.name : null;
-    final quiet = unit.isUnit ? s.quiet.isNotEmpty : s.active == 0 && s.units > 0;
-    final last = [for (final p in store.partyProgrammesUnder(unit.id)) if (p.isHeld) p]
-      ..sort((a, b) => b.startsAt.compareTo(a.startsAt));
-    final line = [
-      if (full) sec == null ? tr('No secretary yet') : '${tr('Secretary')}: $sec',
-      if (!unit.isUnit && s.units > 0) '${s.active}/${s.units} ${tr('units active')}',
-      if (unit.isUnit)
-        last.isEmpty ? tr('No programme added yet') : '${tr('Last')}: ${last.first.title}',
-    ].join(' · ');
-    return InkWell(
-      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => PartyCommitteeScreen(unitId: unit.id, areaId: areaId),
-      )),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-        child: Row(
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: quiet ? Pal.line : OrgColors.success,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(unit.label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
-                  if (line.isNotEmpty)
-                    Text(line, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: full && sec == null ? Pal.red : Pal.muted, fontSize: 12.5)),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right_rounded, color: Pal.muted),
-          ],
-        ),
-      ),
-    );
-  }
-}
