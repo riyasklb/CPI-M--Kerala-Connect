@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+/// Set while a DYFI / SFI library is on screen (null: the party's). Labels
+/// that name the party read differently there.
+String? studyScopeOrg;
+
 /// The sections of the Study Centre (concept note, page 3). "Research &
 /// Articles" was merged into Books & Documents on 14 Dec 2026; old rows with
 /// section 'research' read as books.
@@ -13,21 +17,32 @@ enum StudySection {
   history('history', 'History & Archives', 'History', Icons.inventory_2_outlined, Color(0xFF8A6526),
       'Timeline, biographies, archive photos and documents');
 
-  const StudySection(this.db, this.label, this.short, this.icon, this.color, this.blurb);
+  const StudySection(this.db, this._label, this.short, this.icon, this.color, this._blurb);
 
   final String db;
-  final String label;
+  final String _label;
   final String short;
   final IconData icon;
   final Color color;
-  final String blurb;
+  final String _blurb;
+
+  String get label => studyScopeOrg != null && this == StudySection.learning ? 'Learning Documents' : _label;
+
+  String get blurb => studyScopeOrg == null
+      ? _blurb
+      : switch (this) {
+          StudySection.books => 'Books, documents, committee reports, studies and articles',
+          StudySection.news => 'From our magazine, website and channel',
+          StudySection.learning => 'Class notes, study aids and training material',
+          StudySection.history => 'Timeline, lives, archive photos and documents',
+        };
 
   static StudySection fromDb(String? v) => values.where((s) => s.db == v).firstOrNull ?? books; // 'research' → books
 
   /// The kinds of material within a section, for adding and filtering.
   List<(String, String)> get subtypes => switch (this) {
-        StudySection.books => const [
-            ('party_publication', 'Party publication'),
+        StudySection.books => [
+            if (studyScopeOrg == null) ('party_publication', 'Party publication') else ('publication', 'Our publication'),
             ('official_document', 'Official document'),
             ('report', 'Committee report'),
             ('study', 'Study'),

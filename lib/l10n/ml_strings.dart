@@ -808,6 +808,33 @@ final Map<String, String> _exact = {
   'A committee can have at most 3 media admins.': 'ഒരു കമ്മിറ്റിക്ക് പരമാവധി 3 മീഡിയ അഡ്മിൻമാർ.',
   'Only the secretary or president can remove a media admin.': 'സെക്രട്ടറിക്കോ പ്രസിഡന്റിനോ മാത്രമേ മീഡിയ അഡ്മിനെ നീക്കാനാകൂ.',
 
+  // DYFI / SFI study library
+  'Study · Struggle': 'പഠിക്കുക · പോരാടുക',
+  'Plan, list and calendar': 'പ്ലാൻ, ലിസ്റ്റ്, കലണ്ടർ',
+  'Learning Documents': 'പഠന രേഖകൾ',
+  'Books, documents, committee reports, studies and articles': 'പുസ്തകങ്ങൾ, രേഖകൾ, കമ്മിറ്റി റിപ്പോർട്ടുകൾ, പഠനങ്ങൾ, ലേഖനങ്ങൾ',
+  'From our magazine, website and channel': 'നമ്മുടെ മാസിക, വെബ്സൈറ്റ്, ചാനൽ എന്നിവയിൽ നിന്ന്',
+  'Timeline, lives, archive photos and documents': 'കാലരേഖ, ജീവചരിത്രങ്ങൾ, ആർക്കൈവ് ഫോട്ടോകളും രേഖകളും',
+  'Our publication': 'നമ്മുടെ പ്രസിദ്ധീകരണം',
+  'For which committee?': 'ഏത് കമ്മിറ്റിക്ക്?',
+  'Name a study admin': 'സ്റ്റഡി അഡ്മിനെ നിയമിക്കുക',
+  'Study admin named': 'സ്റ്റഡി അഡ്മിനെ നിയമിച്ചു',
+  'No study admins yet.': 'ഇതുവരെ സ്റ്റഡി അഡ്മിൻമാരില്ല.',
+  'Books, class notes and history will appear here once they are added and approved.':
+      'പുസ്തകങ്ങളും ക്ലാസ് നോട്ടുകളും ചരിത്രവും ചേർത്ത് അംഗീകരിച്ചാൽ ഇവിടെ കാണാം.',
+  'Secretaries and presidents of committees above unit level add material; the State secretary and president look after the whole library. Study admins can add and approve material for their committee and everything below it.':
+      'യൂണിറ്റിന് മുകളിലുള്ള കമ്മിറ്റികളുടെ സെക്രട്ടറിമാരും പ്രസിഡന്റുമാരും പഠനസാമഗ്രികൾ ചേർക്കുന്നു; സംസ്ഥാന സെക്രട്ടറിയും പ്രസിഡന്റും മുഴുവൻ ലൈബ്രറിയും നോക്കുന്നു. സ്റ്റഡി അഡ്മിൻമാർക്ക് അവരുടെ കമ്മിറ്റിക്കും താഴെയുള്ളവയ്ക്കും സാമഗ്രികൾ ചേർക്കാനും അംഗീകരിക്കാനും കഴിയും.',
+  'The committee of an item cannot be changed.': 'ഒരു ഇനത്തിന്റെ കമ്മിറ്റി മാറ്റാനാവില്ല.',
+  'Only a reviewer can approve or return an item.': 'പരിശോധകർക്കു മാത്രമേ അംഗീകരിക്കാനോ തിരിച്ചയയ്ക്കാനോ കഴിയൂ.',
+  'This is already approved. Ask a study admin to change it.': 'ഇത് ഇതിനകം അംഗീകരിച്ചതാണ്. മാറ്റാൻ സ്റ്റഡി അഡ്മിനോട് ആവശ്യപ്പെടുക.',
+  'You cannot review this item.': 'നിങ്ങൾക്ക് ഇത് പരിശോധിക്കാനാവില്ല.',
+  'Only a study admin can choose today\'s reading.': 'സ്റ്റഡി അഡ്മിനു മാത്രമേ ഇന്നത്തെ വായന തിരഞ്ഞെടുക്കാനാകൂ.',
+  'Only a secretary, president or study admin of this committee or a committee above can name a study admin here.':
+      'ഈ കമ്മിറ്റിയുടെയോ മുകളിലെ കമ്മിറ്റിയുടെയോ സെക്രട്ടറി, പ്രസിഡന്റ് അല്ലെങ്കിൽ സ്റ്റഡി അഡ്മിനു മാത്രമേ ഇവിടെ സ്റ്റഡി അഡ്മിനെ നിയമിക്കാനാകൂ.',
+  'A study admin must be in this committee or below it.': 'സ്റ്റഡി അഡ്മിൻ ഈ കമ്മിറ്റിയിലോ താഴെയോ ഉള്ളയാളാകണം.',
+  'Only a secretary, president or study admin above can remove a study admin.':
+      'മുകളിലുള്ള സെക്രട്ടറി, പ്രസിഡന്റ് അല്ലെങ്കിൽ സ്റ്റഡി അഡ്മിനു മാത്രമേ സ്റ്റഡി അഡ്മിനെ നീക്കാനാകൂ.',
+
   // DYFI / SFI committee tab
   'Committee tree': 'കമ്മിറ്റി ഘടന',
   'No one matches.': 'ആരെയും കണ്ടെത്തിയില്ല.',

@@ -189,7 +189,10 @@ class PushService {
     if (type == 'media' || type == 'media_admin' || type == 'media_removed') unawaited(MediaStore.instance.load());
     // A secretary chose me for some branches: the Voters tab appears at once.
     if (type == 'voter_admin') unawaited(GeoRepository.instance.load().catchError((_) {}));
-    if (type == 'study' || type == 'study_review' || type == 'study_admin') unawaited(StudyStore.instance.load());
+    if (type == 'study' || type == 'study_review' || type == 'study_admin') unawaited(StudyStore.party.load());
+    if ((type == 'mo_study' || type == 'mo_study_review') && data['org_id'] is String) {
+      unawaited(StudyStore.forOrg(data['org_id'] as String).load());
+    }
     final n = message.notification;
     if (n == null) return;
     await _local.show(
@@ -276,19 +279,27 @@ class PushService {
         openPolls(context);
       case 'study':
       case 'study_review':
+      case 'mo_study':
+      case 'mo_study_review':
         final id = data['item_id'] as String?;
-        unawaited(StudyStore.instance.load().then((_) {
+        final org = data['org_id'] as String?;
+        final mo = (data['type'] as String).startsWith('mo_');
+        if (mo && org == null) return;
+        final store = mo ? StudyStore.forOrg(org!) : StudyStore.party;
+        StudyStore.use(store);
+        unawaited(store.load().then((_) {
           final ctx = appNavigatorKey.currentContext;
           if (ctx == null || !ctx.mounted) return;
-          if (data['type'] == 'study_review') {
+          if (data['type'] == 'study_review' || data['type'] == 'mo_study_review') {
             openStudyReview(ctx);
           } else if (id != null) {
             openStudyItem(ctx, id);
           }
         }));
       case 'study_admin':
-        unawaited(StudyStore.instance.load());
+        unawaited(StudyStore.party.load());
       case 'study_request':
+        StudyStore.use(StudyStore.party);
         openStudyRequests(context);
       case 'media':
         // A State post or a digest: straight to Today's posts, ready to share.

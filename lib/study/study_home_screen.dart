@@ -7,11 +7,12 @@ import '../l10n/l10n.dart';
 import '../organisation/data/org_session.dart';
 import '../organisation/widgets/skeleton.dart';
 import '../access/access_hub_screen.dart' show AccessJob, AccessService;
+import '../mass_org/mass_org_look.dart' show MoLogo, sfiRed;
+import '../mass_org/mass_org_study.dart' show openMoStudyAdmins;
 import 'study_assistant_screen.dart';
 import 'study_form_screen.dart';
 import 'study_item_screen.dart';
 import 'study_models.dart';
-import 'study_news_screen.dart';
 import 'study_reader_screen.dart';
 import 'study_review_screen.dart';
 import 'study_search_screen.dart';
@@ -29,18 +30,22 @@ const double _g = 18;
 /// study assistant, then the member's own shelves (continue reading, saved).
 /// Each thing has one way in, so nothing on the screen repeats another.
 class StudyHomeScreen extends StatefulWidget {
-  const StudyHomeScreen({super.key});
+  const StudyHomeScreen({super.key, this.orgId});
+
+  /// 'dyfi' or 'sfi': that organisation's own library (null: the party's).
+  final String? orgId;
 
   @override
   State<StudyHomeScreen> createState() => _StudyHomeScreenState();
 }
 
 class _StudyHomeScreenState extends State<StudyHomeScreen> {
-  final _store = StudyStore.instance;
+  late final StudyStore _store = widget.orgId == null ? StudyStore.party : StudyStore.forOrg(widget.orgId!);
 
   @override
   void initState() {
     super.initState();
+    StudyStore.use(_store);
     _store.load();
   }
 
@@ -64,7 +69,7 @@ class _StudyHomeScreenState extends State<StudyHomeScreen> {
                     if (mk.isSave && _store.byId(mk.itemId) != null) _store.byId(mk.itemId)!,
                 ];
                 final r = _store.rights;
-                final staff = r.canAdd || r.reviewCount > 0 || r.isAdmin || OrgSession.instance.isSecretary;
+                final staff = r.canAdd || r.reviewCount > 0 || r.isAdmin || (!_store.isMassOrg && OrgSession.instance.isSecretary);
                 return RefreshIndicator(
                   color: Pal.red,
                   edgeOffset: MediaQuery.paddingOf(context).top,
@@ -73,7 +78,7 @@ class _StudyHomeScreenState extends State<StudyHomeScreen> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.only(bottom: 120),
                     children: [
-                      _StudyHero(onSearch: () => openStudySearch(context)),
+                      _StudyHero(orgId: _store.orgId, onSearch: () => openStudySearch(context)),
                       const SizedBox(height: 18),
                       if (!_store.loaded && _store.loading)
                         const Padding(
@@ -91,7 +96,7 @@ class _StudyHomeScreenState extends State<StudyHomeScreen> {
                         child: _Categories(store: _store),
                       ),
                       const SizedBox(height: 12),
-                      const Padding(padding: EdgeInsets.symmetric(horizontal: _g), child: _AiBanner()),
+                      if (!_store.isMassOrg) const Padding(padding: EdgeInsets.symmetric(horizontal: _g), child: _AiBanner()),
                       if (_store.loaded) ...[
                         if (going.isNotEmpty) ...[
                           const Padding(padding: EdgeInsets.fromLTRB(_g, 24, _g, 12), child: StarTitle('Continue reading')),
@@ -130,7 +135,9 @@ class _StudyHomeScreenState extends State<StudyHomeScreen> {
                             title: 'The library is being set up',
                             message: r.canAdd
                                 ? 'Add the first books, class notes or history. Another secretary or a study admin approves each item before members see it.'
-                                : 'Books, class notes and party history will appear here once they are added and approved.',
+                                : _store.isMassOrg
+                                    ? 'Books, class notes and history will appear here once they are added and approved.'
+                                    : 'Books, class notes and party history will appear here once they are added and approved.',
                           ),
                       ],
                     ],
@@ -199,9 +206,12 @@ class _IconBox extends StatelessWidget {
 /// and a line in italics, over the study centre illustration; the search
 /// field across the bottom.
 class _StudyHero extends StatelessWidget {
-  const _StudyHero({required this.onSearch});
+  const _StudyHero({required this.onSearch, this.orgId});
 
   final VoidCallback onSearch;
+
+  /// DYFI / SFI: their logo and motto, and no party flag.
+  final String? orgId;
 
   @override
   Widget build(BuildContext context) {
@@ -215,6 +225,17 @@ class _StudyHero extends StatelessWidget {
         children: [
           // The flag over the study centre; its left and lower edges are
           // already faded into the page colour.
+          if (orgId != null)
+            Positioned(
+              right: _g,
+              top: top + 30,
+              child: IgnorePointer(
+                child: orgId == 'sfi'
+                    ? Opacity(opacity: 0.16, child: Icon(Icons.star_rounded, size: 150, color: sfiRed))
+                    : Opacity(opacity: 0.13, child: Icon(Icons.menu_book_rounded, size: 140, color: Pal.red)),
+              ),
+            )
+          else
           Positioned(
             right: -width * 0.04,
             top: top + 4,
@@ -239,17 +260,21 @@ class _StudyHero extends StatelessWidget {
                       HairlineButton(icon: Icons.arrow_back_rounded, size: 34, onTap: () => Navigator.of(context).maybePop()),
                       const SizedBox(width: 10),
                     ],
-                    const PartyEmblem(size: 28),
-                    const SizedBox(width: 10),
-                    Container(width: 1.2, height: 24, color: Pal.red.withValues(alpha: 0.8)),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text('CPI(M) KERALA', maxLines: 1, style: Pal.eyebrow(color: Pal.inkSoft, size: 10)),
+                    if (orgId != null)
+                      MoLogo(orgId: orgId!, height: orgId == 'sfi' ? 30 : 20)
+                    else ...[
+                      const PartyEmblem(size: 28),
+                      const SizedBox(width: 10),
+                      Container(width: 1.2, height: 24, color: Pal.red.withValues(alpha: 0.8)),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text('CPI(M) KERALA', maxLines: 1, style: Pal.eyebrow(color: Pal.inkSoft, size: 10)),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 22),
@@ -261,7 +286,7 @@ class _StudyHero extends StatelessWidget {
                 const SizedBox(height: 10),
                 Container(width: 30, height: 2, color: Pal.red),
                 const SizedBox(height: 10),
-                Text('Learn · Understand · Organise',
+                Text(orgId == 'sfi' ? 'Study · Struggle' : 'Learn · Understand · Organise',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: Pal.serif(size: 12.5, color: Pal.inkSoft, weight: FontWeight.w400)
@@ -341,7 +366,7 @@ class _Categories extends StatelessWidget {
           sketch: 'assets/images/study/study_tile_news.webp',
           title: 'News & Media',
           subtitle: 'News and videos',
-          onTap: () => openStudyNews(context),
+          onTap: () => openStudySection(context, StudySection.news),
         ),
         _CategoryTile(
           icon: Icons.description_rounded,
@@ -626,12 +651,33 @@ class _TodayCard extends StatelessWidget {
           children: [
             SizedBox(
               width: 100,
-              child: Image.asset(
-                'assets/images/study/study_featured.webp',
-                fit: BoxFit.cover,
-                alignment: const Alignment(0.45, -0.2),
-                cacheWidth: 400,
-              ),
+              // The party picture carries the party flag: DYFI / SFI get
+              // their own colour and a book instead.
+              child: StudyStore.instance.isMassOrg
+                  ? DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: StudyStore.instance.orgId == 'sfi'
+                              ? const [Color(0xFF1A1A1A), Color(0xFF3A1414)]
+                              : const [Color(0xFF5A0909), Color(0xFF8E1212)],
+                        ),
+                      ),
+                      child: Center(
+                        child: Stack(alignment: Alignment.center, children: [
+                          Icon(Icons.auto_stories_rounded, size: 44, color: Colors.white.withValues(alpha: 0.92)),
+                          if (StudyStore.instance.orgId == 'sfi')
+                            const Positioned(top: 0, right: 0, child: Icon(Icons.star_rounded, size: 18, color: sfiRed)),
+                        ]),
+                      ),
+                    )
+                  : Image.asset(
+                      'assets/images/study/study_featured.webp',
+                      fit: BoxFit.cover,
+                      alignment: const Alignment(0.45, -0.2),
+                      cacheWidth: 400,
+                    ),
             ),
             Expanded(
               child: Padding(
@@ -735,11 +781,12 @@ class _Work extends StatelessWidget {
         line(Icons.inventory_2_outlined, 'What I added',
             mineOpen == 0 ? 'Approved and returned items' : '$mineOpen not approved yet',
             () => openStudyReview(context, mine: true)),
-      if (r.isAdmin || OrgSession.instance.isSecretary)
+      if (!store.isMassOrg && (r.isAdmin || OrgSession.instance.isSecretary))
         line(Icons.mark_email_unread_outlined, 'Material requests', 'Topics members asked the library for',
             () => openStudyRequests(context)),
-      if (r.isAdmin || r.canAdd || OrgSession.instance.isSecretary)
-        line(Icons.admin_panel_settings_outlined, 'Study admins', 'Who adds and approves material', () => AccessService.open(context, job: AccessJob.study)),
+      if (store.isMassOrg ? (r.isAdmin || r.canAdd) : (r.isAdmin || r.canAdd || OrgSession.instance.isSecretary))
+        line(Icons.admin_panel_settings_outlined, 'Study admins', 'Who adds and approves material',
+            () => store.isMassOrg ? openMoStudyAdmins(context, store.orgId!) : AccessService.open(context, job: AccessJob.study)),
     ];
     if (lines.isEmpty) return const SizedBox.shrink();
     return Column(

@@ -223,6 +223,16 @@ class _UnitBody extends StatelessWidget {
         subtitle: meeting == null ? 'Call a meeting' : '${tr('Next')}: ${formatDayMonth(meeting.startsAt)}',
         onTap: () => openMoMeetings(context, unitId),
       ),
+      ModuleTile(
+        icon: Icons.event_available_rounded,
+        sketch: 'assets/images/home/tile_tasks.webp',
+        title: 'Programmes',
+        subtitle: () {
+          final n = store.upcomingFor(unitId).where((p) => p.unitId == unitId || u.isUnit).length;
+          return n == 0 ? tr('Plan, list and calendar') : '$n ${tr('coming up')}';
+        }(),
+        onTap: () => openMoProgrammes(context, u),
+      ),
       if (seesBelow)
         ModuleTile(
           icon: Icons.contacts_rounded,
@@ -264,12 +274,6 @@ class _UnitBody extends StatelessWidget {
           subtitle: '${store.campaignsFor(unitId).where((c) => c.isRunning).length} ${tr('running')}',
           onTap: () => pushMoPage(context, 'Campaigns', CampaignSection(unitId: unitId)),
         ),
-      ModuleTile(
-        icon: Icons.event_available_rounded,
-        title: 'Programmes',
-        subtitle: '${store.upcomingFor(unitId).where((p) => p.unitId == unitId).length} ${tr('coming up')}',
-        onTap: () => pushMoPage(context, 'Programmes', ProgrammesSection(unitId: unitId)),
-      ),
       if (manage && u.isUnit)
         ModuleTile(
           icon: Icons.person_add_alt_1_rounded,

@@ -708,6 +708,16 @@ class MassOrgStore extends ChangeNotifier {
     return myRoles.any((r) => r.kind.isOffice && u.ancestors.contains(r.unitId));
   }
 
+  /// A person's name, if this person may see them (themselves, or someone
+  /// whose role is loaded).
+  String? personName(String id) {
+    if (me?.id == id) return me!.name;
+    for (final r in _roles) {
+      if (r.person.id == id) return r.person.name;
+    }
+    return null;
+  }
+
   /// People already in [unitId] or below it: who can be named reporter.
   List<MoPerson> peopleUnder(String unitId) {
     final ids = {unitId, for (final u in below(unitId)) u.id};

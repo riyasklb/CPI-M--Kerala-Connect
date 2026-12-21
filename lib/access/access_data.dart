@@ -279,7 +279,7 @@ List<Member> accessCandidates() {
           for (final s in repo.seatsOf(me))
             if (s.role == CommitteeRole.secretary) s.unit.id,
           for (final u in MediaStore.instance.postUnits) u.id,
-          ...StudyStore.instance.rights.adminUnitIds,
+          ...StudyStore.party.rights.adminUnitIds,
         };
   final by = <String, Member>{};
   for (final scope in scopes.where(repo.hasUnit)) {

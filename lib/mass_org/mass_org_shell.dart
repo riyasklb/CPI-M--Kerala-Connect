@@ -24,6 +24,8 @@ import 'mass_org_media.dart';
 import 'mass_org_profile.dart';
 import 'mass_org_screens.dart' show MassOrgCommitteeView, MoLeadersCard;
 import 'mass_org_store.dart';
+import '../study/study_home_screen.dart' show StudyHomeScreen;
+import '../study/study_store.dart' show StudyStore;
 
 // The DYFI / SFI space as tabs, laid out like the rest of the app:
 //   office-bearers and the reporter: Home · Programmes · Committee · Share
@@ -31,7 +33,7 @@ import 'mass_org_store.dart';
 // Home puts first what needs doing today; the other tabs hold the full
 // lists. Red for DYFI, blue for SFI.
 
-enum _Tab { home, committee, programmes, media }
+enum _Tab { home, committee, study, media }
 
 /// The DYFI / SFI space. Full screen for DYFI / SFI people; a page with a
 /// back button for party members who also hold a DYFI / SFI position.
@@ -60,6 +62,9 @@ class _MassOrgTabsState extends State<MassOrgTabs> {
   @override
   void dispose() {
     if (!widget.asPage) PushService.instance.homeReady(false);
+    // Back to the party's own Study library (for party members who opened
+    // their DYFI / SFI space).
+    StudyStore.use(StudyStore.party);
     super.dispose();
   }
 
@@ -117,7 +122,7 @@ class _MassOrgTabsState extends State<MassOrgTabs> {
               onSwitch: units.length > 1 ? () => _chooseUnit(units) : null,
             ),
           _Tab.committee => MassOrgCommitteeView(unitId: unit.id),
-          _Tab.programmes => _ProgrammesTab(unit: unit),
+          _Tab.study => StudyHomeScreen(key: ValueKey('study-${unit.orgId}'), orgId: unit.orgId),
           _Tab.media => _MediaTab(unit: unit),
         };
         return Stack(
@@ -224,7 +229,11 @@ class _Frame extends StatelessWidget {
     this.asPage = false,
     this.onSubtitleTap,
     this.action,
+    this.back = false,
   });
+
+  /// A page of its own: a back button at the top left.
+  final bool back;
 
   final String title;
   final String subtitle;
@@ -247,7 +256,7 @@ class _Frame extends StatelessWidget {
           children: [
             Row(
               children: [
-                if (asPage && home) ...[
+                if ((asPage && home) || back) ...[
                   HairlineButton(
                     icon: Icons.arrow_back_rounded,
                     size: 42,
@@ -434,7 +443,7 @@ class _HomeTab extends StatelessWidget {
               reveal(StarTitle(
                 lead ? 'Our committee\'s programmes' : 'Next programme',
                 action: upcoming.length > 1 ? '${tr('All')} (${upcoming.length})' : null,
-                onAction: () => onTab(_Tab.programmes),
+                onAction: () => openMoProgrammes(context, unit),
               )),
               const SizedBox(height: 10),
               reveal(next == null ? _NoNext(unit: unit, canLog: canLog) : _NextCard(programme: next, accent: accent)),
@@ -471,7 +480,7 @@ class _HomeTab extends StatelessWidget {
                 icon: Icons.event_available_rounded,
                 title: 'Programmes',
                 subtitle: '${upcoming.length} ${tr('coming up')}',
-                onTap: () => onTab(_Tab.programmes),
+                onTap: () => openMoProgrammes(context, unit),
               ),
               ModuleTile(
                 icon: Icons.play_circle_filled_rounded,
@@ -1064,10 +1073,23 @@ class _CampaignBanner extends StatelessWidget {
 
 // ------------------------------------------------------------- Programmes
 
+/// Programmes of a committee (list and calendar), opened from the
+/// Committee tab or Home, as in the party where meetings sit inside Party.
+void openMoProgrammes(BuildContext context, MoUnit unit) => Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        backgroundColor: Pal.page,
+        body: ListenableBuilder(
+          listenable: Listenable.merge([MassOrgStore.instance, AppLanguage.instance]),
+          builder: (context, _) => _ProgrammesTab(unit: unit, asPage: true),
+        ),
+      ),
+    ));
+
 class _ProgrammesTab extends StatefulWidget {
-  const _ProgrammesTab({required this.unit});
+  const _ProgrammesTab({required this.unit, this.asPage = false});
 
   final MoUnit unit;
+  final bool asPage;
 
   @override
   State<_ProgrammesTab> createState() => _ProgrammesTabState();
@@ -1116,6 +1138,7 @@ class _ProgrammesTabState extends State<_ProgrammesTab> {
     return _Frame(
       title: tr('Programmes'),
       subtitle: unit.label,
+      back: widget.asPage,
       accent: accent,
       action: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1620,7 +1643,7 @@ class _BottomNav extends StatelessWidget {
   static (IconData, String) _look(_Tab t) => switch (t) {
         _Tab.home => (Icons.home_rounded, 'Home'),
         _Tab.committee => (Icons.account_tree_rounded, 'Committee'),
-        _Tab.programmes => (Icons.event_rounded, 'Programmes'),
+        _Tab.study => (Icons.auto_stories_rounded, 'Study'),
         _Tab.media => (Icons.play_circle_filled_rounded, 'Media'),
       };
 

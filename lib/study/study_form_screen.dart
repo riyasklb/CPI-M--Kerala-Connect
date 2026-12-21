@@ -9,7 +9,6 @@ import 'package:image_picker/image_picker.dart';
 import '../backend/backend.dart';
 import '../home/party_style.dart';
 import '../l10n/l10n.dart';
-import '../organisation/data/org_repository.dart';
 import '../organisation/org_ui.dart' show orgInput, orgFilledButton;
 import '../organisation/widgets/top_toast.dart';
 import 'study_models.dart';
@@ -250,7 +249,6 @@ class _StudyFormScreenState extends State<StudyFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final repo = OrgRepository.instance;
     final units = _store.rights.postUnitIds;
     return Scaffold(
       backgroundColor: Pal.page,
@@ -262,8 +260,8 @@ class _StudyFormScreenState extends State<StudyFormScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(_old == null ? 'Add to the library' : 'Edit', style: Pal.serif(size: 19, weight: FontWeight.w700)),
-            if (repo.hasUnit(_old?.unitId ?? _unitId))
-              m.Text(repo.unit(_old?.unitId ?? _unitId).name, style: const TextStyle(color: Pal.muted, fontSize: 12)),
+            if (_store.unitName(_old?.unitId ?? _unitId).isNotEmpty)
+              m.Text(_store.unitName(_old?.unitId ?? _unitId), style: const TextStyle(color: Pal.muted, fontSize: 12)),
           ],
         ),
       ),
@@ -294,8 +292,8 @@ class _StudyFormScreenState extends State<StudyFormScreen> {
               runSpacing: 8,
               children: [
                 for (final u in units)
-                  if (repo.hasUnit(u))
-                    _choice(repo.unit(u).name, _unitId == u, () => setState(() => _unitId = u), raw: true),
+                  if (_store.unitName(u).isNotEmpty)
+                    _choice(_store.unitName(u), _unitId == u, () => setState(() => _unitId = u), raw: true),
               ],
             ),
             const SizedBox(height: 16),
@@ -528,7 +526,7 @@ class _StudyFormScreenState extends State<StudyFormScreen> {
         controller: _milestones,
         minLines: 2,
         maxLines: 8,
-        decoration: orgInput('Life, one year per line', hint: '1957 Chief Minister\n1964 CPI(M) formed')
+        decoration: orgInput('Life, one year per line', hint: _store.isMassOrg ? '2004 Unit secretary\n2012 District president' : '1957 Chief Minister\n1964 CPI(M) formed')
             .copyWith(alignLabelWithHint: true),
       ),
       const SizedBox(height: 12),

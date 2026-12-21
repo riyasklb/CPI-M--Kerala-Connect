@@ -75,10 +75,10 @@ class _StudyReaderScreenState extends State<StudyReaderScreen> {
     final existing = _store.marks.where((mk) => mk.itemId == widget.item.id && mk.page == _page && mk.note.isEmpty && mk.quote.isEmpty).firstOrNull;
     try {
       if (existing != null) {
-        await Backend.db.from('study_marks').delete().eq('id', existing.id);
+        await Backend.db.from(_store.marksTable).delete().eq('id', existing.id);
         showTopToast('Bookmark removed.', kind: ToastKind.success);
       } else {
-        await Backend.db.from('study_marks').insert({'member_id': _store.me, 'item_id': widget.item.id, 'page': _page});
+        await Backend.db.from(_store.marksTable).insert({_store.whoColumn: _store.me, 'item_id': widget.item.id, 'page': _page});
         showTopToast('Page $_page bookmarked.', kind: ToastKind.success);
       }
       await _store.load();
@@ -105,7 +105,7 @@ class _StudyReaderScreenState extends State<StudyReaderScreen> {
     final i = widget.item;
     final who = i.author.isEmpty ? '' : ' — ${i.author}';
     SharePlus.instance.share(ShareParams(
-      text: '${i.title}$who\n${tr('Page')} $_page · ${tr('Study Centre')}, CPI(M) Kerala Connect',
+      text: '${i.title}$who\n${tr('Page')} $_page · ${_store.signature}',
     ));
   }
 
@@ -244,8 +244,9 @@ class _NoteSheetState extends State<_NoteSheet> {
     if (_note.text.trim().isEmpty && _quote.text.trim().isEmpty) return;
     setState(() => _saving = true);
     try {
-      await Backend.db.from('study_marks').insert({
-        'member_id': StudyStore.instance.me,
+      final store = StudyStore.instance;
+      await Backend.db.from(store.marksTable).insert({
+        store.whoColumn: store.me,
         'item_id': widget.item.id,
         'page': widget.page,
         'quote': _quote.text.trim(),

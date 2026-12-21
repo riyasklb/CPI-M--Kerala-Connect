@@ -3,7 +3,6 @@ import 'package:flutter/material.dart' as m show Text;
 
 import '../home/party_style.dart';
 import '../l10n/l10n.dart';
-import '../organisation/data/org_repository.dart';
 import '../organisation/utils/org_format.dart';
 import 'study_models.dart';
 import 'study_store.dart';
@@ -377,9 +376,9 @@ class StudyRows extends StatelessWidget {
 
 /// Where an item came from: the committee and when.
 String studyFrom(StudyItem i) {
-  final repo = OrgRepository.instance;
-  final unit = repo.hasUnit(i.unitId) ? repo.unit(i.unitId).name : '';
-  final who = i.submittedBy != null && repo.hasMember(i.submittedBy!) ? repo.member(i.submittedBy!).name : '';
+  final store = StudyStore.instance;
+  final unit = store.unitName(i.unitId);
+  final who = i.submittedBy == null ? '' : store.personName(i.submittedBy!);
   return StudyTone.meta([who, unit, relativeDay(i.createdAt)]);
 }
 

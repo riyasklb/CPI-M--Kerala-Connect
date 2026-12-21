@@ -14,7 +14,7 @@ import 'study_widgets.dart';
 
 void openStudySection(BuildContext context, StudySection s, {String? subtype}) => s == StudySection.history
     ? openStudyHistory(context)
-    : s == StudySection.news
+    : s == StudySection.news && !StudyStore.instance.isMassOrg
         ? openStudyNews(context)
     : Navigator.of(context).push(MaterialPageRoute<void>(
         settings: RouteSettings(name: 'study/${s.db}'),
