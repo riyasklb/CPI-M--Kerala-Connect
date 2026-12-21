@@ -867,6 +867,10 @@ final Map<String, String> _exact = {
   'Meetings, tasks, circulars and posts to share show here for 30 days.':
       'യോഗങ്ങൾ, ജോലികൾ, സർക്കുലറുകൾ, ഷെയർ ചെയ്യാനുള്ള പോസ്റ്റുകൾ എന്നിവ 30 ദിവസം ഇവിടെ കാണാം.',
 
+  // Member Party tab
+  'Under': 'മേൽഘടകം:',
+  'CPI(M) MEMBER': 'സി.പി.ഐ(എം) അംഗം',
+
   // DYFI / SFI committee tab
   'Committee tree': 'കമ്മിറ്റി ഘടന',
   'No one matches.': 'ആരെയും കണ്ടെത്തിയില്ല.',

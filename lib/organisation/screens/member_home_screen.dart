@@ -1,38 +1,36 @@
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/material.dart' as m show Text;
 import 'package:flutter/services.dart';
 
+import '../../app_features.dart';
+import '../../chat/chat_list_screen.dart';
+import '../../chat/chat_service.dart';
+import '../../home/party_style.dart';
+import '../../l10n/l10n.dart';
 import '../data/org_models.dart';
 import '../data/org_repository.dart';
 import '../data/org_session.dart';
-import '../org_tiles.dart';
+import '../org_routes.dart';
 import '../org_ui.dart';
-import '../../home/party_style.dart';
 import '../utils/org_format.dart' show daysFromToday, relativeDay;
-import '../../chat/chat_list_screen.dart';
-import '../../chat/chat_service.dart';
-import 'circulars_screen.dart';
-import 'meetings_screen.dart';
-import 'tasks_screen.dart';
-import 'complaints_screen.dart';
+import '../widgets/account_actions.dart' show openProfile;
 import '../widgets/member_sheet.dart';
 import '../widgets/org_visuals.dart';
-import '../widgets/account_actions.dart';
-import 'polls_screen.dart';
 import 'birthdays_screen.dart';
-import '../../l10n/l10n.dart';
-import '../../app_features.dart';
+import 'circulars_screen.dart';
+import 'committee_detail_screen.dart' show CommitteeTab;
+import 'complaints_screen.dart';
+import 'meetings_screen.dart';
+import 'org_search_screen.dart';
+import 'polls_screen.dart';
+import 'tasks_screen.dart';
 
-/// Party tab for an ordinary branch member: their membership card, branch,
-/// meetings, own tasks, circulars sent to them and fellow members. Read-only
-/// except for updating their own tasks.
+/// Party tab for an ordinary branch member, in the same shape as the
+/// secretary's: the membership card, the branch and its secretary, four
+/// tiles, then one quiet list. Each thing is shown once; the meetings and
+/// tasks themselves are behind their tiles (and on Home's Today card).
 class MemberHomeScreen extends StatelessWidget {
   const MemberHomeScreen({super.key});
-
-  /// Stable, made-up membership number for the demo member.
-  static String membershipNumber(Member m) {
-    final n = m.id.codeUnits.fold<int>(7, (sum, c) => (sum * 31 + c) % 9000);
-    return 'EKM-FK-${(n + 1000).toString()}';
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,236 +39,135 @@ class MemberHomeScreen extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: ListenableBuilder(
-        listenable: Listenable.merge([repo, session, ChatService.instance]),
+        listenable: Listenable.merge([repo, session, ChatService.instance, Polls.instance, Birthdays.instance]),
         builder: (context, _) {
           final me = session.me;
           final branch = session.unit;
           final path = repo.pathTo(branch.id);
+          final local = path.length >= 2 ? path[path.length - 2] : null;
           final secretary = repo.secretaryOf(branch.id);
           final next = repo.nextMeetingFor(branch.id);
-          final lastHeld = repo.heldMeetings(branch.id).firstOrNull;
-          final myTasks = repo.actionsAssignedTo(me.id);
-          final circulars = repo.circularsFor(me.id).where((c) => daysFromToday(c.dueBy) >= 0).length;
-          final others = [
-            for (final s in branch.seats)
-              if (s.memberId != me.id) (member: repo.member(s.memberId), role: s.role),
-          ];
+          final open = repo.actionsAssignedTo(me.id).where((a) => !a.isDone).toList();
+          final late = open.where((a) => a.isOverdue).length;
+          final circulars = session.receivesCirculars
+              ? repo.circularsFor(me.id).where((c) => daysFromToday(c.dueBy) >= 0).length
+              : 0;
+          final chats = ChatService.instance.totalUnread;
+          final polls = Polls.instance;
+          final pollOpen = polls.items.any((p) => p.isOpen);
+
           var step = 0;
           Widget reveal(Widget child) => FadeSlideIn(index: step++, child: child);
 
-          return ListView(
-            key: ValueKey(me.id),
-            padding: const EdgeInsets.only(bottom: 130),
-            children: [
-              LightHeader(title: tr('Party'), subtitle: branch.name),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    reveal(_MembershipCard(
-                      member: me,
-                      number: membershipNumber(me),
-                      branch: branch,
-                      local: path.length >= 2 ? path[path.length - 2] : null,
-                    )),
-                    const SizedBox(height: 28),
-                    reveal(const StarTitle('Meetings & work')),
-                    const SizedBox(height: 10),
-                    reveal(TileGrid(children: [
-                      if (AppFeatures.meetings)
-                        ModuleTile(
-                          icon: Icons.event_note_rounded,
-                          sketch: 'assets/images/home/tile_meetings.webp',
-                          title: 'Meetings',
-                          subtitle: next == null
-                              ? 'No date yet'
-                              : '${tr('Next')}: ${relativeDay(next.startsAt)}',
-                          onTap: () => openAsPage(context, const OrgMeetingsScreen()),
-                        ),
-                      if (AppFeatures.tasks)
-                        ModuleTile(
-                          icon: Icons.assignment_turned_in_rounded,
-                          sketch: 'assets/images/home/tile_tasks.webp',
-                          title: 'My tasks',
-                          subtitle: myTasks.where((a) => !a.isDone).isEmpty
-                              ? 'Nothing given to you'
-                              : '${myTasks.where((a) => !a.isDone).length} ${tr('open')}',
-                          alert: myTasks.any((a) => a.isOverdue),
-                          onTap: () => openAsPage(context, const OrgTasksScreen()),
-                        ),
-                      if (session.receivesCirculars)
-                        ModuleTile(
-                          icon: Icons.mail_rounded,
-                          sketch: 'assets/images/home/tile_circulars.webp',
-                          title: 'Circulars',
-                          subtitle: circulars == 0 ? 'From the State' : '$circulars ${tr('to act on')}',
-                          count: circulars,
-                          onTap: () => openAsPage(context, const CircularsScreen()),
-                        ),
-                      if (AppFeatures.chat)
-                        ModuleTile(
-                          icon: Icons.forum_rounded,
-                          sketch: 'assets/images/home/tile_chats.webp',
-                          title: 'Chats',
-                          subtitle: 'Your branch group',
-                          count: ChatService.instance.totalUnread,
-                          onTap: () => openAsPage(context, const ChatListScreen()),
-                        ),
-                    ])),
-                    const SizedBox(height: 28),
-                    reveal(const OrgSectionTitle('Your branch')),
-                    const SizedBox(height: 10),
-                    reveal(OrgCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(branch.level.icon, color: branch.level.color),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      branch.name,
-                                      style: const TextStyle(
-                                        color: OrgColors.text,
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    Text(
-                                      unitPathLabel(branch) ?? branch.place,
-                                      style: const TextStyle(
-                                        color: OrgColors.muted,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (secretary != null) ...[
-                            const Divider(height: 22, color: OrgColors.line),
-                            _PersonRow(
-                              member: secretary,
-                              role: CommitteeRole.secretary.labelAt(branch.level),
-                            ),
-                          ],
-                        ],
-                      ),
-                    )),
-                    const SizedBox(height: 28),
-                    reveal(const StarTitle('More')),
-                    const SizedBox(height: 14),
-                    reveal(ModuleList(items: [
-                      ModuleTile(
-                        icon: Icons.how_to_vote_rounded,
-                        title: 'Quick polls',
-                        subtitle: 'Vote on questions',
-                        onTap: () => openPolls(context),
-                      ),
-                      if (canSendComplaint())
-                        ModuleTile(
-                          icon: Icons.outgoing_mail,
-                          title: 'Complaint',
-                          subtitle: 'Straight to the district secretary',
-                          onTap: () => openComplaints(context),
-                        ),
-                      if (Birthdays.instance.thisWeek.isNotEmpty) birthdaysTile(context),
-                    ])),
-                    if (AppFeatures.meetings) ...[
-                    const SizedBox(height: 28),
-                    reveal(const OrgSectionTitle('Meetings')),
-                    const SizedBox(height: 10),
-                    if (next == null && lastHeld == null)
-                      const EmptyHint(
-                        icon: Icons.event_busy_rounded,
-                        message: 'No branch meetings yet.',
-                      ),
-                    if (next != null)
-                      reveal(Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: MeetingTile(meeting: next),
-                      )),
-                    if (lastHeld != null) ...[
-                      const Padding(
-                        padding: EdgeInsets.only(bottom: 6),
-                        child: Text(
-                          'LATEST MINUTES',
-                          style: TextStyle(
-                            color: OrgColors.muted,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.8,
-                          ),
-                        ),
-                      ),
-                      reveal(MeetingTile(meeting: lastHeld)),
-                    ],
-                    ],
-                    if (AppFeatures.tasks) ...[
-                    const SizedBox(height: 28),
-                    reveal(OrgSectionTitle(
-                      'My tasks',
-                      trailing: Text(
-                        '${myTasks.length} open',
-                        style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
-                      ),
-                    )),
-                    const SizedBox(height: 10),
-                    if (myTasks.isEmpty)
-                      const EmptyHint(
-                        icon: Icons.task_alt_rounded,
-                        message: 'Nothing assigned to you right now.',
-                      )
-                    else
-                      for (final a in myTasks)
-                        reveal(Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: ActionTile(action: a),
-                        )),
-                    ],
-                    const SizedBox(height: 12),
-                    reveal(OrgSectionTitle(
-                      'Branch members',
-                      trailing: Text(
-                        '${branch.seats.length}',
-                        style: const TextStyle(color: OrgColors.muted, fontSize: 12.5),
-                      ),
-                    )),
-                    const SizedBox(height: 10),
-                    reveal(OrgCard(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                      child: Column(
-                        children: [
-                          for (var i = 0; i < others.length; i++) ...[
-                            if (i > 0) const Divider(height: 1, color: OrgColors.line),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: _PersonRow(
-                                member: others[i].member,
-                                role: others[i].role.labelAt(branch.level),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    )),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Members see their own branch only. The branch secretary '
-                      'receives the State circulars.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: OrgColors.muted, fontSize: 11.5),
-                    ),
-                  ],
-                ),
+          final tiles = <ModuleTile>[
+            if (AppFeatures.meetings)
+              ModuleTile(
+                icon: Icons.calendar_month_rounded,
+                sketch: 'assets/images/home/tile_meetings.webp',
+                title: 'Meetings',
+                subtitle: next == null ? 'No date yet' : '${tr('Next')}: ${relativeDay(next.startsAt)}',
+                onTap: () => openAsPage(context, const OrgMeetingsScreen()),
               ),
-            ],
+            if (AppFeatures.tasks)
+              ModuleTile(
+                icon: Icons.assignment_turned_in_rounded,
+                sketch: 'assets/images/home/tile_tasks.webp',
+                title: 'My tasks',
+                subtitle: late > 0
+                    ? '$late ${tr('overdue')}'
+                    : open.isEmpty
+                        ? 'Nothing given to you'
+                        : '${open.length} ${tr('open')}',
+                alert: late > 0,
+                onTap: () => openAsPage(context, const OrgTasksScreen()),
+              ),
+            if (session.receivesCirculars)
+              ModuleTile(
+                icon: Icons.mail_rounded,
+                sketch: 'assets/images/home/tile_circulars.webp',
+                title: 'Circulars',
+                subtitle: circulars == 0 ? 'From the State' : '$circulars ${tr('to act on')}',
+                count: circulars,
+                onTap: () => Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => const CircularsScreen())),
+              ),
+            if (AppFeatures.chat)
+              ModuleTile(
+                icon: Icons.forum_rounded,
+                sketch: 'assets/images/home/tile_chats.webp',
+                title: 'Chats',
+                subtitle: chats == 0 ? 'Your branch group' : '$chats ${tr('unread')}',
+                count: chats,
+                onTap: () => openAsPage(context, const ChatListScreen()),
+              ),
+          ];
+
+          final more = <ModuleTile>[
+            ModuleTile(
+              icon: Icons.contacts_rounded,
+              sketch: 'assets/images/home/tile_committees.webp',
+              title: 'Branch members',
+              subtitle: '${branch.seats.length} ${tr('in this branch')}',
+              onTap: () => openCommittee(context, branch.id, tab: CommitteeTab.members),
+            ),
+            if (pollOpen)
+              ModuleTile(
+                icon: Icons.how_to_vote_rounded,
+                sketch: 'assets/images/home/tile_polls.webp',
+                title: 'Quick polls',
+                subtitle: polls.waiting > 0 ? '${polls.waiting} ${tr('waiting for your vote')}' : 'Vote on questions',
+                count: polls.waiting,
+                onTap: () => openPolls(context),
+              ),
+            if (canSendComplaint())
+              ModuleTile(
+                icon: Icons.outgoing_mail,
+                sketch: 'assets/images/home/tile_complaints.webp',
+                title: 'Complaint',
+                subtitle: 'Straight to the district secretary',
+                onTap: () => openComplaints(context),
+              ),
+            if (Birthdays.instance.thisWeek.isNotEmpty) birthdaysTile(context),
+          ];
+
+          return RedWavePage(
+            child: PullToRefreshList(
+              key: ValueKey(me.id),
+              padding: const EdgeInsets.only(bottom: 130),
+              children: [
+                LightHeader(
+                  title: tr('Party'),
+                  subtitle: branch.name,
+                  trailing: HairlineButton(
+                    icon: Icons.search_rounded,
+                    tooltip: tr('Search'),
+                    onTap: () => Navigator.of(context)
+                        .push(MaterialPageRoute<void>(builder: (_) => const OrgSearchScreen())),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      reveal(_MembershipCard(member: me)),
+                      const SizedBox(height: 14),
+                      reveal(_BranchCard(branch: branch, local: local, secretary: secretary)),
+                      if (tiles.isNotEmpty) ...[
+                        const SizedBox(height: 28),
+                        reveal(const StarTitle('Meetings & work')),
+                        const SizedBox(height: 14),
+                        reveal(TileGrid(children: tiles)),
+                      ],
+                      const SizedBox(height: 28),
+                      reveal(const StarTitle('More')),
+                      const SizedBox(height: 14),
+                      reveal(ModuleList(items: more)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           );
         },
       ),
@@ -278,284 +175,263 @@ class MemberHomeScreen extends StatelessWidget {
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.member, required this.branch});
+/// The membership card: name, the real membership number and the year
+/// the member joined. Red, like the committee card on a secretary's tab.
+class _MembershipCard extends StatelessWidget {
+  const _MembershipCard({required this.member});
 
   final Member member;
-  final OrgUnit branch;
 
   @override
   Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top;
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: OrgColors.header,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+    final number = member.membershipNumber.trim();
+    final radius = BorderRadius.circular(24);
+    TextStyle label() => TextStyle(
+          color: Colors.white.withValues(alpha: 0.72),
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.8,
+        );
+    const value = TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 0.3);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(color: Pal.redDeep.withValues(alpha: 0.32), blurRadius: 28, offset: const Offset(0, 12)),
+        ],
       ),
-      padding: EdgeInsets.fromLTRB(20, top + 12, 16, 22),
-      child: Row(
-        children: [
-          InitialsAvatar(member: member, size: 50, onDark: true),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: Material(
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          decoration: const BoxDecoration(gradient: Pal.hero),
+          child: InkWell(
+            onTap: () => openProfile(context),
+            child: Stack(
               children: [
-                Text(
-                  'Hello,',
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 13),
-                ),
-                Text(
-                  member.name,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w700,
+                // A soft sheen across the card, like light on a flag.
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Colors.white.withValues(alpha: 0.0),
+                          Colors.white.withValues(alpha: 0.10),
+                          Colors.white.withValues(alpha: 0.0),
+                          Colors.white.withValues(alpha: 0.07),
+                          Colors.white.withValues(alpha: 0.0),
+                        ],
+                        stops: const [0.30, 0.45, 0.58, 0.72, 0.86],
+                      ),
+                    ),
                   ),
                 ),
-                Text(
-                  'Branch Member · ${branch.name}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12.5),
+                // The emblem, faint, in the corner.
+                const Positioned(
+                  right: -14,
+                  bottom: -18,
+                  child: Opacity(opacity: 0.10, child: PartyEmblem(size: 130, color: Colors.white)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          const PartyEmblem(size: 26, color: Colors.white),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text('CPI(M) MEMBER', style: label().copyWith(fontSize: 11.5, letterSpacing: 1.2)),
+                          ),
+                          const Icon(Icons.chevron_right_rounded, size: 24, color: Colors.white),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      m.Text(
+                        member.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: Pal.serifFont,
+                          fontFamilyFallback: Pal.serifFallback,
+                          letterSpacing: -0.3,
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w600,
+                          height: 1.2,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Container(height: 1, color: Colors.white.withValues(alpha: 0.18)),
+                      const SizedBox(height: 14),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (number.isNotEmpty)
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(tr('Membership no.').toUpperCase(), style: label()),
+                                  const SizedBox(height: 3),
+                                  m.Text(number, maxLines: 1, overflow: TextOverflow.ellipsis, style: value),
+                                ],
+                              ),
+                            ),
+                          if (member.memberSince > 0)
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(tr('Member since').toUpperCase(), style: label()),
+                                  const SizedBox(height: 3),
+                                  m.Text('${member.memberSince}', style: value),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-          Material(
-            color: Colors.white.withValues(alpha: 0.14),
-            shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.4))),
-            child: InkWell(
-              customBorder: const StadiumBorder(),
-              onTap: () => openProfile(context),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+        ),
+      ),
+    );
+  }
+}
+
+/// The member's branch, the committee above it, and the branch secretary
+/// with Call and WhatsApp.
+class _BranchCard extends StatelessWidget {
+  const _BranchCard({required this.branch, required this.local, required this.secretary});
+
+  final OrgUnit branch;
+  final OrgUnit? local;
+  final Member? secretary;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = secretary;
+    return PaperCard(
+      padding: const EdgeInsets.fromLTRB(16, 16, 10, 14),
+      onTap: () => openCommittee(context, branch.id),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(color: Pal.redSoft, borderRadius: BorderRadius.circular(13)),
+                child: Icon(branch.level.icon, size: 21, color: Pal.red),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.person_outline_rounded, color: Colors.white, size: 17),
-                    SizedBox(width: 4),
-                    Text(
-                      'Profile',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    const Text('Your branch',
+                        style: TextStyle(color: Pal.red, fontSize: 12, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 1),
+                    Text(branch.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Pal.serif(size: 17, weight: FontWeight.w600)),
+                    if (local != null)
+                      Text('${tr('Under')} ${tr(local!.name)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
                   ],
                 ),
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Digital membership card.
-class _MembershipCard extends StatelessWidget {
-  const _MembershipCard({
-    required this.member,
-    required this.number,
-    required this.branch,
-    required this.local,
-  });
-
-  final Member member;
-  final String number;
-  final OrgUnit branch;
-  final OrgUnit? local;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFD01414), Color(0xFF8E0606), Color(0xFF5D0000)],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: OrgColors.deepRed.withValues(alpha: 0.3),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              SizedBox(
-                width: 30,
-                height: 28,
-                child: Image.asset(
-                  'assets/images/cpim_emblem.png',
-                  errorBuilder: (_, __, ___) =>
-                      const Icon(Icons.star_rounded, color: Colors.white),
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'CPI(M) MEMBERSHIP',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Text(
-                  'Active member',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
+              const Icon(Icons.chevron_right_rounded, color: Pal.muted),
             ],
           ),
-          const SizedBox(height: 16),
-          Text(
-            member.name,
-            style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, 
-              color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
+          if (s != null) ...[
+            const Padding(
+              padding: EdgeInsets.only(top: 14, bottom: 10, right: 6),
+              child: Divider(height: 1, color: Pal.line),
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'No. $number',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.85),
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: _CardField(
-                  label: 'Branch',
-                  value: branch.name.replaceAll(' Branch', ''),
-                ),
-              ),
-              if (local != null)
-                Expanded(
-                  child: _CardField(
-                    label: 'Local committee',
-                    value: local!.place,
-                  ),
-                ),
-              Expanded(
-                child: _CardField(label: 'Member since', value: '${member.memberSince}'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CardField extends StatelessWidget {
-  const _CardField({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          tr(label).toUpperCase(),
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.65),
-            fontSize: 9.5,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.6,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Name, role and call / WhatsApp buttons.
-class _PersonRow extends StatelessWidget {
-  const _PersonRow({required this.member, required this.role});
-
-  final Member member;
-  final String role;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => showMemberSheet(context, member.id),
-      child: Row(
-        children: [
-          InitialsAvatar(member: member, size: 38),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            Row(
               children: [
-                Text(
-                  member.name,
-                  style: const TextStyle(
-                    color: OrgColors.text,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
+                InkWell(
+                  onTap: () => showMemberSheet(context, s.id),
+                  borderRadius: BorderRadius.circular(24),
+                  child: InitialsAvatar(member: s, size: 40),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      m.Text(s.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Pal.ink, fontSize: 14.5, fontWeight: FontWeight.w700)),
+                      Text(CommitteeRole.secretary.labelAt(branch.level),
+                          style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
+                    ],
                   ),
                 ),
-                Text(role, style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
+                _RoundAction(
+                  icon: Icons.call_rounded,
+                  color: const Color(0xFF1E8E4E),
+                  soft: const Color(0xFFE6F4EC),
+                  tooltip: tr('Call'),
+                  onTap: () => contactMember(context, s, ContactMethod.call),
+                ),
+                const SizedBox(width: 8),
+                _RoundAction(
+                  icon: Icons.chat_rounded,
+                  color: const Color(0xFF1FA855),
+                  soft: const Color(0xFFE6F4EC),
+                  tooltip: 'WhatsApp',
+                  onTap: () => contactMember(context, s, ContactMethod.whatsapp),
+                ),
               ],
             ),
-          ),
-          IconButton(
-            tooltip: tr('Call ${member.name}'),
-            visualDensity: VisualDensity.compact,
-            onPressed: () => contactMember(context, member, ContactMethod.call),
-            icon: const Icon(Icons.call_rounded, color: OrgColors.success, size: 21),
-          ),
-          IconButton(
-            tooltip: tr('WhatsApp ${member.name}'),
-            visualDensity: VisualDensity.compact,
-            onPressed: () => contactMember(context, member, ContactMethod.whatsapp),
-            icon: const Icon(Icons.chat_rounded, color: Color(0xFF1FA855), size: 21),
-          ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+class _RoundAction extends StatelessWidget {
+  const _RoundAction({
+    required this.icon,
+    required this.color,
+    required this.soft,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color color;
+  final Color soft;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: soft,
+        shape: const CircleBorder(),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 20, color: color)),
+        ),
       ),
     );
   }
