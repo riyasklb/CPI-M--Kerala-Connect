@@ -12,6 +12,7 @@ import '../geography/geo_repository.dart';
 import '../home/public_content.dart';
 import '../mass_org/mass_org_store.dart';
 import '../media/media_store.dart' show MediaStore;
+import '../notifications/notifications_store.dart' show Notifications;
 import '../organisation/data/org_models.dart';
 import '../organisation/data/org_repository.dart';
 import '../organisation/data/org_session.dart';
@@ -69,6 +70,7 @@ class Backend {
         OrgRepository.instance.clearPrivateData();
         GeoRepository.instance.clear();
         MediaStore.instance.clear();
+        Notifications.instance.clear();
         MassOrgStore.instance.clear();
         OrgSession.instance.signOut();
       }
@@ -162,6 +164,10 @@ class Backend {
     if (result == SignInResult.ok && AppFeatures.chat) unawaited(ChatService.instance.start());
     // A secretary also sees their committee's hidden news and programmes.
     if (result == SignInResult.ok) unawaited(PublicContent.instance.load());
+    // Today's posts, so Home can say how many are waiting to be shared.
+    if (result == SignInResult.ok) unawaited(MediaStore.instance.load(seen: false));
+    // The bell on Home: what the app told this person in the last 30 days.
+    if (result == SignInResult.ok) unawaited(Notifications.instance.load());
     if (result == SignInResult.ok) _watchCirculars();
     // Save this phone's push address for this member (asks permission once).
     if (result == SignInResult.ok) unawaited(PushService.instance.register());
@@ -222,6 +228,7 @@ class Backend {
     OrgRepository.instance.clearPrivateData();
     GeoRepository.instance.clear();
     MediaStore.instance.clear();
+    Notifications.instance.clear();
     MassOrgStore.instance.clear();
     OrgSession.instance.signOut();
     unawaited(PublicContent.instance.load());
@@ -253,6 +260,8 @@ class Backend {
     } else {
       await _loadEverything();
       unawaited(MassOrgStore.instance.load());
+      unawaited(MediaStore.instance.load(seen: false));
+      unawaited(Notifications.instance.load());
     }
   }
 

@@ -849,10 +849,27 @@ final Map<String, String> _exact = {
   'Nothing on this day. Tap to call a meeting.': 'ഈ ദിവസം ഒന്നുമില്ല. യോഗം വിളിക്കാൻ ടാപ്പ് ചെയ്യുക.',
   'Call a meeting or plan a programme': 'യോഗം വിളിക്കുക അല്ലെങ്കിൽ പരിപാടി പ്ലാൻ ചെയ്യുക',
 
+  // Member Home: act from the Today card
+  'Update': 'അറിയിക്കുക',
+  'post to share': 'പോസ്റ്റ് ഷെയർ ചെയ്യാൻ',
+  'posts to share': 'പോസ്റ്റുകൾ ഷെയർ ചെയ്യാൻ',
+  'On WhatsApp, Facebook and Instagram': 'വാട്സ്ആപ്പ്, ഫേസ്ബുക്ക്, ഇൻസ്റ്റഗ്രാം',
+  'Open to see who is coming': 'ആരൊക്കെ വരുമെന്ന് കാണാൻ തുറക്കുക',
+
+  // Notifications page
+  'Mark all read': 'എല്ലാം വായിച്ചതായി',
+  'Unread': 'വായിക്കാത്തവ',
+  'Could not load notifications.': 'അറിയിപ്പുകൾ ലഭിച്ചില്ല.',
+  'Pull down to try again.': 'വീണ്ടും ശ്രമിക്കാൻ താഴേക്ക് വലിക്കുക.',
+  'Nothing unread.': 'വായിക്കാത്തതൊന്നുമില്ല.',
+  'You have seen everything.': 'എല്ലാം കണ്ടുകഴിഞ്ഞു.',
+  'No notifications yet.': 'ഇതുവരെ അറിയിപ്പുകളില്ല.',
+  'Meetings, tasks, circulars and posts to share show here for 30 days.':
+      'യോഗങ്ങൾ, ജോലികൾ, സർക്കുലറുകൾ, ഷെയർ ചെയ്യാനുള്ള പോസ്റ്റുകൾ എന്നിവ 30 ദിവസം ഇവിടെ കാണാം.',
+
   // DYFI / SFI committee tab
   'Committee tree': 'കമ്മിറ്റി ഘടന',
   'No one matches.': 'ആരെയും കണ്ടെത്തിയില്ല.',
-  "You can't come": 'നിങ്ങൾക്ക് വരാൻ കഴിയില്ല',
   'Call a meeting': 'യോഗം വിളിക്കുക',
   'office-bearers': 'ഭാരവാഹികൾ',
   'without a secretary': 'എണ്ണത്തിന് സെക്രട്ടറിയില്ല',

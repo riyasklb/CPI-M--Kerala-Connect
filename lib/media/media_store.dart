@@ -361,7 +361,9 @@ class MediaStore extends ChangeNotifier {
     }
   }
 
-  Future<void> load() async {
+  /// [seen] marks the live posts as opened by this member; Home and push
+  /// pass false, as they only count the posts.
+  Future<void> load({bool seen = true}) async {
     if (loading || !Backend.hasSession) return;
     loading = true;
     notifyListeners();
@@ -388,8 +390,11 @@ class MediaStore extends ChangeNotifier {
     }
     loading = false;
     notifyListeners();
-    unawaited(_markOpened());
+    if (seen) unawaited(_markOpened());
   }
+
+  /// The member is looking at the feed now.
+  Future<void> markSeen() => _markOpened();
 
   /// The member has seen these posts in the feed.
   Future<void> _markOpened() async {

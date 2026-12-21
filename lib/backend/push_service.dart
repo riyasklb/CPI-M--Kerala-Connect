@@ -18,6 +18,7 @@ import '../mass_org/mass_org_media.dart' show MoMedia, openMoAreaPosts, openMoMe
 import '../mass_org/mass_org_programmes.dart' show openProgramme;
 import '../mass_org/mass_org_store.dart' show MassOrgStore;
 import '../media/media_store.dart' show MediaStore;
+import '../notifications/notifications_store.dart' show Notifications;
 import '../organisation/widgets/member_sheet.dart';
 import '../organisation/data/org_session.dart';
 import '../organisation/data/org_repository.dart';
@@ -175,6 +176,8 @@ class PushService {
   Future<void> _onForeground(RemoteMessage message) async {
     final data = message.data;
     final type = data['type'];
+    // The bell's count and the Notifications page (chats are not kept there).
+    if (type != 'chat') unawaited(Notifications.instance.load());
     // Circulars already get the in-app "new circular" toast.
     if (type == 'circular') return;
     if (type == 'chat' && data['thread_id'] == openChatThreadId) return;
@@ -186,7 +189,7 @@ class PushService {
     if (type == 'poll') unawaited(Polls.instance.load());
     if (type == 'mo_programme' || type == 'mo_note' || type == 'mo_campaign' || type == 'mass_org') unawaited(MassOrgStore.instance.load());
     if (type == 'mo_post' || type == 'mo_post_removed') unawaited(MoMedia.instance.load());
-    if (type == 'media' || type == 'media_admin' || type == 'media_removed') unawaited(MediaStore.instance.load());
+    if (type == 'media' || type == 'media_admin' || type == 'media_removed') unawaited(MediaStore.instance.load(seen: false));
     // A secretary chose me for some branches: the Voters tab appears at once.
     if (type == 'voter_admin') unawaited(GeoRepository.instance.load().catchError((_) {}));
     if (type == 'study' || type == 'study_review' || type == 'study_admin') unawaited(StudyStore.party.load());
@@ -215,12 +218,16 @@ class PushService {
     );
   }
 
+  /// Opens what a notification is about, from the Notifications page.
+  void open(Map<String, dynamic> data) => _open(data);
+
   void _open(Map<String, dynamic> data) {
     final context = appNavigatorKey.currentContext;
     if (!_homeReady || context == null || OrgSession.instance.isGuest) {
       _pendingOpen = data; // opened when the home screen appears
       return;
     }
+    if (data['type'] != 'chat') unawaited(Notifications.instance.markReadFor(data));
     switch (data['type']) {
       case 'mo_programme':
         final id = data['programme_id'] as String?;

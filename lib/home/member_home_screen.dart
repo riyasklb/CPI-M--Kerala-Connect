@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
@@ -15,7 +17,15 @@ import '../organisation/screens/polls_screen.dart' show OpenPollBanner;
 import '../organisation/screens/task_list_screen.dart';
 import '../organisation/utils/org_format.dart';
 import '../organisation/widgets/account_actions.dart';
-import '../organisation/widgets/meeting_attendance.dart' show isCalledTo;
+import '../media/media_feed_screen.dart' show openMediaFeed;
+import '../media/media_store.dart' show MediaStore;
+import '../notifications/notifications_screen.dart' show openNotifications;
+import '../notifications/notifications_store.dart' show Notifications;
+import '../organisation/data/org_api.dart' show MeetingReply, OrgApi, OrgApiError;
+import '../organisation/org_ui.dart' show showOrgSheet, showOrgSnack;
+import '../organisation/widgets/meeting_attendance.dart' show CantAttendSheet, isCalledTo;
+import '../organisation/widgets/task_sheet.dart' show showTaskSheet;
+import '../organisation/widgets/top_toast.dart' show ToastKind;
 import '../organisation/widgets/member_photo.dart' show MemberPhotoImage;
 import '../organisation/widgets/refresh_list.dart';
 import 'home_pages.dart' show openNewsPost;
@@ -73,7 +83,7 @@ class HomeDashboard extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: ListenableBuilder(
-        listenable: Listenable.merge([repo, session, content, ChatService.instance, GeoRepository.instance, AppLanguage.instance]),
+        listenable: Listenable.merge([repo, session, content, ChatService.instance, GeoRepository.instance, AppLanguage.instance, Notifications.instance]),
         builder: (context, _) {
           final me = session.me;
           final hasVoters = GeoRepository.instance.hasAccess;
@@ -269,6 +279,13 @@ class _Hero extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 _TopButton(
+                  tooltip: tr('Notifications'),
+                  badge: Notifications.instance.unread,
+                  onTap: () => openNotifications(context),
+                  child: const Icon(Icons.notifications_rounded, size: 19, color: _C.ink),
+                ),
+                const SizedBox(width: 8),
+                _TopButton(
                   tooltip: tr('Profile'),
                   color: _C.beige,
                   onTap: () => openProfile(context),
@@ -360,36 +377,92 @@ class _TopButton extends StatelessWidget {
 
 // ----------------------------------------------------------------- today
 
-class _TodayItem {
-  const _TodayItem({required this.icon, required this.title, required this.lines, required this.onTap, this.alert = false});
-
-  final IconData icon;
-  final String title;
-  final List<(IconData, String)> lines;
-  final VoidCallback onTap;
-  final bool alert;
-}
-
-/// What waits for the member: the next meeting they are called to, their
-/// tasks this week, circulars still current. The first is shown large.
-class _TodayCard extends StatelessWidget {
+/// What waits for the member today, each with the thing to do right there:
+/// answer the next meeting, update a task, share today's posts, read a
+/// circular. Nothing here needs another page to get done.
+class _TodayCard extends StatefulWidget {
   const _TodayCard();
 
   @override
+  State<_TodayCard> createState() => _TodayCardState();
+}
+
+class _TodayCardState extends State<_TodayCard> {
+  /// The member's answers to meetings, by meeting id.
+  Map<String, MeetingReply> _replies = const {};
+
+  /// The meeting the answers were last loaded for.
+  String? _repliesFor;
+  bool _sending = false;
+
+  Future<void> _loadReplies(String meetingId) async {
+    _repliesFor = meetingId;
+    try {
+      final r = await OrgApi.myReplies();
+      if (mounted) setState(() => _replies = r);
+    } on OrgApiError {
+      // The buttons still work; the earlier answer just isn't shown.
+    }
+  }
+
+  Future<void> _answer(Meeting m, bool coming) async {
+    if (_sending) return;
+    final MeetingReply? picked = coming
+        ? const MeetingReply(coming: true)
+        : await showOrgSheet<MeetingReply>(context, CantAttendSheet(meeting: m));
+    if (picked == null || !mounted) return;
+    setState(() => _sending = true);
+    try {
+      await OrgApi.reply(m.id, picked);
+      if (!mounted) return;
+      setState(() => _replies = {..._replies, m.id: picked});
+      showOrgSnack(
+        context,
+        coming ? 'Thank you. See you at the meeting.' : 'Your secretary will see you as on leave.',
+        kind: ToastKind.success,
+      );
+    } on OrgApiError catch (e) {
+      if (mounted) showOrgSnack(context, e.message, kind: ToastKind.error, title: 'Not sent');
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: MediaStore.instance,
+      builder: (context, _) => _build(context),
+    );
+  }
+
+  Widget _build(BuildContext context) {
     final repo = OrgRepository.instance;
     final session = OrgSession.instance;
     final meId = session.memberId;
+    final now = DateTime.now();
     final next = repo
         .upcomingMeetings()
         .where((m) => daysFromToday(m.startsAt) >= 0 && (isCalledTo(m) || session.runs(m.unitId)))
         .firstOrNull;
-    final mine = meId == null ? <ActionItem>[] : repo.actionsAssignedTo(meId).where((a) => !a.isDone).toList();
-    final late = mine.where((a) => a.isOverdue).length;
-    final week = mine.where((a) => !a.isOverdue && daysFromToday(a.due) <= 7).length;
+    final runsNext = next != null && session.runs(next.unitId);
+    final canAnswer = next != null &&
+        !runsNext &&
+        isCalledTo(next) &&
+        !next.isHeld &&
+        !next.attendanceMarked &&
+        next.startsAt.isAfter(now.subtract(const Duration(hours: 3)));
+    if (canAnswer && _repliesFor != next.id) unawaited(_loadReplies(next.id));
+
+    final open = meId == null
+        ? <ActionItem>[]
+        : (repo.actionsAssignedTo(meId).where((a) => !a.isDone).toList()..sort((a, b) => a.due.compareTo(b.due)));
+    final soon = open.where((a) => a.isOverdue || daysFromToday(a.due) <= 7).toList();
+    final toShare = MediaStore.instance.toShare;
     final circulars = session.receivesCirculars
         ? repo.circularsFor(session.memberId).where((c) => daysFromToday(c.dueBy) >= 0).length
         : 0;
+
     void openTasks() => Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => TaskListScreen(
             title: tr('My tasks'),
@@ -398,152 +471,334 @@ class _TodayCard extends StatelessWidget {
               ..sort((a, b) => a.due.compareTo(b.due)),
           ),
         ));
-    final items = <_TodayItem>[
-      if (next != null)
-        _TodayItem(
-          icon: Icons.calendar_month_rounded,
-          title: next.title,
-          lines: [
-            (Icons.schedule_rounded, '${relativeDay(next.startsAt)}, ${formatTime(next.startsAt)}'),
-            if (next.venue.isNotEmpty) (Icons.location_on_outlined, next.venue),
-          ],
-          onTap: () => openMeeting(context, next.id),
-        ),
-      if (late > 0 || week > 0)
-        _TodayItem(
+    void openCirculars() =>
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CircularsScreen()));
+
+    final rows = <Widget>[
+      if (soon.isNotEmpty)
+        _TodayRow(
           icon: Icons.assignment_turned_in_rounded,
-          alert: late > 0,
-          title: late > 0
-              ? '$late ${tr(late == 1 ? 'task past its date' : 'tasks past their date')}'
-              : '$week ${tr(week == 1 ? 'task due this week' : 'tasks due this week')}',
-          lines: [
-            (Icons.edit_note_rounded,
-                late > 0 && week > 0 ? '$week ${tr('more due this week')}' : tr('Tap to update how it is going')),
-          ],
-          onTap: openTasks,
+          title: soon.first.title,
+          subtitle: [
+            _dueLine(soon.first),
+            if (soon.length > 1) '+${soon.length - 1} ${tr('more')}',
+          ].join(' · '),
+          alert: soon.first.isOverdue,
+          action: 'Update',
+          onAction: () => showTaskSheet(context, soon.first.id),
+          onTap: soon.length > 1 ? openTasks : () => showTaskSheet(context, soon.first.id),
+        ),
+      if (toShare > 0)
+        _TodayRow(
+          icon: Icons.campaign_rounded,
+          title: '$toShare ${tr(toShare == 1 ? 'post to share' : 'posts to share')}',
+          subtitle: tr('On WhatsApp, Facebook and Instagram'),
+          action: 'Share',
+          onAction: () => openMediaFeed(context),
         ),
       if (circulars > 0)
-        _TodayItem(
+        _TodayRow(
           icon: Icons.mark_email_unread_rounded,
           title: '$circulars ${tr(circulars == 1 ? 'circular to act on' : 'circulars to act on')}',
-          lines: [(Icons.account_balance_outlined, tr('From the State Committee'))],
-          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CircularsScreen())),
+          subtitle: tr('From the State Committee'),
+          action: 'Read',
+          onAction: openCirculars,
         ),
     ];
 
-    return _WhiteCard(
-      onTap: items.isEmpty ? null : items.first.onTap,
-      padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
-      child: items.isEmpty
-          ? Row(
-              children: [
-                const _IconBox(icon: Icons.check_circle_outline_rounded),
-                const SizedBox(width: 14),
-                Container(width: 1.2, height: 46, color: _C.red.withValues(alpha: 0.7)),
-                const SizedBox(width: 14),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Today', style: TextStyle(color: _C.red, fontWeight: FontWeight.w700, fontSize: 12.5)),
-                      SizedBox(height: 2),
-                      Text('Nothing waiting for you today.',
-                          style: TextStyle(color: _C.ink, fontWeight: FontWeight.w600, fontSize: 14.5)),
-                    ],
-                  ),
-                ),
-              ],
-            )
-          : Column(
-              children: [
-                _TodayMain(item: items.first),
-                for (final extra in items.skip(1)) ...[
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Divider(height: 1, thickness: 0.6, color: Color(0xFFEADDD3)),
-                  ),
-                  _TodayExtra(item: extra),
+    if (next == null && rows.isEmpty) {
+      return _WhiteCard(
+        padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+        child: Row(
+          children: [
+            const _IconBox(icon: Icons.check_circle_outline_rounded),
+            const SizedBox(width: 14),
+            Container(width: 1.2, height: 46, color: _C.red.withValues(alpha: 0.7)),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Today', style: TextStyle(color: _C.red, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                  SizedBox(height: 2),
+                  Text('Nothing waiting for you today.',
+                      style: TextStyle(color: _C.ink, fontWeight: FontWeight.w600, fontSize: 14.5)),
                 ],
-              ],
+              ),
             ),
-    );
-  }
-}
+          ],
+        ),
+      );
+    }
 
-class _TodayMain extends StatelessWidget {
-  const _TodayMain({required this.item});
-
-  final _TodayItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    return IntrinsicHeight(
-      child: Row(
+    return _WhiteCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _IconBox(icon: item.icon),
-          const SizedBox(width: 14),
-          Container(width: 1.2, color: _C.red.withValues(alpha: 0.7)),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
+          Padding(
+            padding: const EdgeInsets.only(left: 2, bottom: 10),
+            child: Row(
               children: [
                 const Text('Today', style: TextStyle(color: _C.red, fontWeight: FontWeight.w700, fontSize: 12.5)),
-                const SizedBox(height: 2),
-                Text(item.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: item.alert ? _C.red : _C.ink, fontWeight: FontWeight.w700, fontSize: 15.5, letterSpacing: -0.2)),
-                const SizedBox(height: 3),
-                for (final (icon, text) in item.lines)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Row(
-                      children: [
-                        Icon(icon, size: 14, color: _C.body),
-                        const SizedBox(width: 7),
-                        Expanded(
-                          child: Text(text,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: _C.body, fontSize: 12.5)),
-                        ),
-                      ],
-                    ),
-                  ),
+                const Spacer(),
+                Text(formatDayMonth(now), style: const TextStyle(color: _C.muted, fontSize: 12)),
               ],
             ),
           ),
-          const _ChevronDot(),
+          if (next != null)
+            _MeetingToday(
+              meeting: next,
+              reply: _replies[next.id],
+              canAnswer: canAnswer,
+              runs: runsNext,
+              sending: _sending,
+              onOpen: () => openMeeting(context, next.id),
+              onComing: () => _answer(next, true),
+              onCant: () => _answer(next, false),
+            ),
+          for (var i = 0; i < rows.length; i++) ...[
+            if (next != null || i > 0)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 10),
+                child: Divider(height: 1, thickness: 0.6, color: Color(0xFFEADDD3)),
+              ),
+            rows[i],
+          ],
         ],
       ),
     );
   }
 }
 
-class _TodayExtra extends StatelessWidget {
-  const _TodayExtra({required this.item});
+/// "Due tomorrow", or "Was due 18 Dec" for a late task.
+String _dueLine(ActionItem a) {
+  final ml = AppLanguage.instance.isMalayalam;
+  if (a.isOverdue) {
+    return ml ? '${formatDayMonth(a.due)}-ന് തീരേണ്ടതായിരുന്നു' : 'Was due ${formatDayMonth(a.due)}';
+  }
+  final day = relativeDay(a.due);
+  return ml ? '$day തീർക്കണം' : 'Due ${day.toLowerCase()}';
+}
 
-  final _TodayItem item;
+/// The next meeting, large, with "Will you come?" answered right here.
+class _MeetingToday extends StatelessWidget {
+  const _MeetingToday({
+    required this.meeting,
+    required this.reply,
+    required this.canAnswer,
+    required this.runs,
+    required this.sending,
+    required this.onOpen,
+    required this.onComing,
+    required this.onCant,
+  });
+
+  final Meeting meeting;
+  final MeetingReply? reply;
+  final bool canAnswer;
+
+  /// The member is the secretary who called it.
+  final bool runs;
+  final bool sending;
+  final VoidCallback onOpen;
+  final VoidCallback onComing;
+  final VoidCallback onCant;
+
+  static const _green = Color(0xFF1E8E4E);
+  static const _greenSoft = Color(0xFFE6F4EC);
+
+  @override
+  Widget build(BuildContext context) {
+    final m = meeting;
+    final r = reply;
+    Widget line(IconData icon, String text) => Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Row(
+            children: [
+              Icon(icon, size: 14, color: _C.body),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(text,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _C.body, fontSize: 12.5)),
+              ),
+            ],
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: onOpen,
+          borderRadius: BorderRadius.circular(12),
+          child: Row(
+            children: [
+              const _IconBox(icon: Icons.calendar_month_rounded),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(m.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: _C.ink, fontWeight: FontWeight.w700, fontSize: 15.5, letterSpacing: -0.2, height: 1.25)),
+                    const SizedBox(height: 3),
+                    line(Icons.schedule_rounded, '${relativeDay(m.startsAt)}, ${formatTime(m.startsAt)}'),
+                    if (m.venue.isNotEmpty) line(Icons.location_on_outlined, m.venue),
+                    if (runs && !m.isHeld) line(Icons.groups_rounded, tr('Open to see who is coming')),
+                  ],
+                ),
+              ),
+              const _ChevronDot(),
+            ],
+          ),
+        ),
+        if (canAnswer) ...[
+          const SizedBox(height: 12),
+          const Text('Will you come?', style: TextStyle(color: _C.muted, fontWeight: FontWeight.w600, fontSize: 12.5)),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _AnswerButton(
+                  label: 'Coming',
+                  icon: Icons.check_rounded,
+                  picked: r?.coming == true,
+                  color: _green,
+                  soft: _greenSoft,
+                  onTap: sending ? null : onComing,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _AnswerButton(
+                  label: 'Can’t attend',
+                  icon: Icons.close_rounded,
+                  picked: r != null && !r.coming,
+                  color: _C.red,
+                  soft: _C.redSoft,
+                  onTap: sending ? null : onCant,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _AnswerButton extends StatelessWidget {
+  const _AnswerButton({
+    required this.label,
+    required this.icon,
+    required this.picked,
+    required this.color,
+    required this.soft,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+
+  /// The member's answer: shown filled.
+  final bool picked;
+  final Color color;
+  final Color soft;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = picked ? Colors.white : color;
+    return Material(
+      color: picked ? color : soft,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: SizedBox(
+          height: 44,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(picked ? Icons.check_circle_rounded : icon, size: 18, color: fg),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 14)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A smaller line of the Today card with its one action on the right.
+class _TodayRow extends StatelessWidget {
+  const _TodayRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.action,
+    required this.onAction,
+    this.onTap,
+    this.alert = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String action;
+  final VoidCallback onAction;
+
+  /// Tapping the line itself; the action when not given.
+  final VoidCallback? onTap;
+  final bool alert;
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: item.onTap,
+      onTap: onTap ?? onAction,
       borderRadius: BorderRadius.circular(12),
       child: Row(
         children: [
-          SizedBox(width: 46, child: Icon(item.icon, size: 20, color: _C.red)),
-          const SizedBox(width: 15),
+          SizedBox(width: 46, child: Icon(icon, size: 21, color: _C.red)),
+          const SizedBox(width: 14),
           Expanded(
-            child: Text(item.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: item.alert ? _C.red : _C.ink, fontWeight: FontWeight.w600, fontSize: 13.5)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: alert ? _C.red : _C.ink, fontWeight: FontWeight.w600, fontSize: 14)),
+                const SizedBox(height: 2),
+                Text(subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: alert ? _C.red : _C.muted, fontSize: 12.5)),
+              ],
+            ),
           ),
-          const Icon(Icons.chevron_right_rounded, color: _C.red, size: 22),
+          const SizedBox(width: 10),
+          Material(
+            color: _C.redSoft,
+            shape: const StadiumBorder(),
+            child: InkWell(
+              onTap: onAction,
+              customBorder: const StadiumBorder(),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                child: Text(action, style: const TextStyle(color: _C.red, fontWeight: FontWeight.w700, fontSize: 13)),
+              ),
+            ),
+          ),
         ],
       ),
     );

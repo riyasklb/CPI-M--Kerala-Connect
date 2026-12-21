@@ -187,7 +187,11 @@ class _TodayPostsSectionState extends State<TodayPostsSection> {
   @override
   void initState() {
     super.initState();
-    if (!_store.loaded) unawaited(_store.load());
+    if (!_store.loaded) {
+      unawaited(_store.load());
+    } else {
+      unawaited(_store.markSeen());
+    }
   }
 
   @override
