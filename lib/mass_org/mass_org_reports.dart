@@ -13,6 +13,7 @@ import '../organisation/screens/reports_screen.dart' show pctColor;
 import '../organisation/widgets/member_manage.dart' show runMemberAction;
 import '../organisation/widgets/report_overview.dart' show AlertCount, HealthBar, NobodyAsking, ReportedCard;
 import 'mass_org_committee.dart' show MoUnitCard;
+import 'mass_org_media.dart' show MoMediaReport;
 import 'mass_org_programmes.dart' show openProgramme;
 import 'mass_org_store.dart';
 
@@ -519,7 +520,8 @@ enum _MoPage {
   reports('Reports'),
   attendance('Attendance'),
   programmes('Programmes'),
-  members('Members');
+  members('Members'),
+  media('Media');
 
   const _MoPage(this.label);
   final String label;
@@ -547,7 +549,7 @@ enum _MoMeasure {
   final _MoKind kind;
 
   static _MoMeasure firstOf(_MoPage p) => switch (p) {
-        _MoPage.reports || _MoPage.attendance => attendance,
+        _MoPage.reports || _MoPage.attendance || _MoPage.media => attendance,
         _MoPage.programmes => programmes,
         _MoPage.members => members,
       };
@@ -677,7 +679,7 @@ class _MoReportsScreenState extends State<MoReportsScreen> {
     final unit = store.hasUnit(_at) && store.unit(_at).isUnit;
     return [
       for (final p in _MoPage.values)
-        if ((p != _MoPage.reports || !unit) && (p != _MoPage.members || !_party)) p,
+        if ((p != _MoPage.reports || !unit) && ((p != _MoPage.members && p != _MoPage.media) || !_party)) p,
     ];
   }
 
@@ -771,8 +773,9 @@ class _MoReportsScreenState extends State<MoReportsScreen> {
                             _MoPage.attendance => _attendancePage(unit),
                             _MoPage.programmes => _programmesPage(unit),
                             _MoPage.members => _membersPage(unit),
+                            _MoPage.media => [MoMediaReport(unitId: unit.id, days: _days, onOpen: _goDown)],
                           },
-                          if (_page != _MoPage.reports) ..._compareList(unit),
+                          if (_page != _MoPage.reports && _page != _MoPage.media) ..._compareList(unit),
                           if (_page == _MoPage.attendance) ..._ownMeetings(unit),
                         ],
                       ),

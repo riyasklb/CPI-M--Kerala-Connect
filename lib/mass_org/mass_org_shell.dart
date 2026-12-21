@@ -20,6 +20,7 @@ import 'mass_org_programmes.dart';
 import 'mass_org_reports.dart';
 import '../organisation/screens/meetings_screen.dart' show MonthCalendarView;
 import 'mass_org_look.dart';
+import 'mass_org_media.dart';
 import 'mass_org_profile.dart';
 import 'mass_org_screens.dart' show MassOrgCommitteeView, MoLeadersCard;
 import 'mass_org_store.dart';
@@ -95,7 +96,7 @@ class _MassOrgTabsState extends State<MassOrgTabs> {
   @override
   Widget build(BuildContext context) {
     final page = ListenableBuilder(
-      listenable: Listenable.merge([MassOrgStore.instance, AppLanguage.instance]),
+      listenable: Listenable.merge([MassOrgStore.instance, MoMedia.instance, AppLanguage.instance]),
       builder: (context, _) {
         final store = MassOrgStore.instance;
         if (!store.loaded && store.loading) {
@@ -138,7 +139,7 @@ class _MassOrgTabsState extends State<MassOrgTabs> {
                 onTap: _go,
                 badges: {
                   _Tab.home: office ? _needs(store, unit.id).length : 0,
-                  _Tab.media: _toShare(store, unit).length,
+                  _Tab.media: _shareCount(store, unit),
                 },
               ),
             ),
@@ -373,7 +374,7 @@ class _HomeTab extends StatelessWidget {
     final next = upcoming.firstOrNull;
     final campaigns = [for (final c in store.campaignsFor(unit.id)) if (c.isRunning) c];
     final needs = office ? _needs(store, unit.id) : const <_Need>[];
-    final toShare = _toShare(store, unit);
+    final toShare = _shareCount(store, unit);
     final me = store.me;
     final top = MediaQuery.paddingOf(context).top;
     var step = 0;
@@ -475,8 +476,8 @@ class _HomeTab extends StatelessWidget {
               ModuleTile(
                 icon: Icons.play_circle_filled_rounded,
                 title: 'Media',
-                subtitle: toShare.isEmpty ? tr('Posts to share') : '${toShare.length} ${tr('new to share')}',
-                count: toShare.length,
+                subtitle: toShare == 0 ? tr('Posts to share') : '$toShare ${tr('new to share')}',
+                count: toShare,
                 onTap: () => onTab(_Tab.media),
               ),
               if (office)
@@ -660,7 +661,9 @@ class _Hero extends StatelessWidget {
                     children: [
                       for (final (i, w) in const ['INDEPENDENCE', 'DEMOCRACY', 'SOCIALISM'].indexed)
                         Expanded(
-                          child: Column(
+                          child: Padding(
+                            padding: EdgeInsets.only(right: i == 2 ? 0 : 10),
+                            child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text('0${i + 1} —',
@@ -678,6 +681,7 @@ class _Hero extends StatelessWidget {
                                     )),
                               ),
                             ],
+                          ),
                           ),
                         ),
                     ],
@@ -1255,6 +1259,9 @@ List<_Post> _posts(MassOrgStore store, MoUnit unit) {
 }
 
 /// Posts not yet shared from this phone.
+int _shareCount(MassOrgStore store, MoUnit unit) =>
+    _toShare(store, unit).length + MoMedia.instance.toShare(unit.orgId).length;
+
 List<_Post> _toShare(MassOrgStore store, MoUnit unit) =>
     [for (final p in _posts(store, unit)) if (!store.wasShared(p.key)) p];
 
@@ -1278,41 +1285,38 @@ class _MediaTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = MassOrgStore.instance;
+    final media = MoMedia.instance;
     final accent = orgColor(unit.orgId);
     final posts = _posts(store, unit);
     final fresh = [for (final p in posts) if (!store.wasShared(p.key)) p];
     final shared = [for (final p in posts) if (store.wasShared(p.key)) p];
+    final newCount = fresh.length + media.toShare(unit.orgId).length;
+    final sharedCount = shared.length + media.feed(unit.orgId).length - media.toShare(unit.orgId).length;
     return _Frame(
       title: tr('Media'),
-      subtitle: '${fresh.length} ${tr('new to share')} · ${shared.length} ${tr('shared')}',
+      subtitle: '$newCount ${tr('new to share')} · $sharedCount ${tr('shared')}',
       accent: accent,
       children: [
-        if (posts.isEmpty)
-          const PaperCard(
-            radius: 18,
-            child: Text(
-              'Nothing to share yet. When your committees add what happened with photos, or a campaign starts, the posts appear here.',
-              style: TextStyle(color: Pal.muted, height: 1.4),
-            ),
-          ),
-        for (final p in fresh)
-          Padding(padding: const EdgeInsets.only(bottom: 14), child: _PostCard(post: p, accent: accent)),
-        if (shared.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(2, 8, 0, 10),
-            child: Row(children: [
-              const Icon(Icons.check_circle_rounded, color: _whatsappGreen, size: 18),
-              const SizedBox(width: 6),
-              Text(tr('Shared'), style: Pal.serif(size: 17)),
-            ]),
-          ),
-          for (final p in shared)
-            Padding(padding: const EdgeInsets.only(bottom: 14), child: _PostCard(post: p, accent: accent)),
-        ],
+        MoPostsSection(
+          unit: unit,
+          after: [
+            if (posts.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(2, 4, 0, 10),
+                child: Row(children: [
+                  Icon(Icons.event_available_rounded, color: accent, size: 18),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(tr('From programmes and campaigns'), style: Pal.serif(size: 17))),
+                ]),
+              ),
+            for (final p in [...fresh, ...shared])
+              Padding(padding: const EdgeInsets.only(bottom: 14), child: _PostCard(post: p, accent: accent)),
+          ],
+        ),
         const Padding(
           padding: EdgeInsets.fromLTRB(6, 4, 6, 0),
           child: Text(
-            'Posts are made from your programmes and campaigns. Photos of children at school programmes should not be shared.',
+            'Posts come from your committees, and from your programmes and campaigns. Photos of children at school programmes should not be shared.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Pal.muted, fontSize: 12),
           ),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
@@ -7,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import '../backend/backend.dart';
 import '../l10n/l10n.dart';
+import 'mass_org_media.dart' show MoMedia;
 
 // DYFI and SFI: their own committee trees, people and roles (see the
 // mass_org_* tables). Kept apart from the party data in OrgRepository. The
@@ -581,6 +583,7 @@ class MassOrgStore extends ChangeNotifier {
         ));
       }
       loaded = true;
+      if (myRoles.isNotEmpty) unawaited(MoMedia.instance.load());
       return myRoles.isNotEmpty;
     } catch (e) {
       debugPrint('Could not load DYFI / SFI: $e');
@@ -593,6 +596,7 @@ class MassOrgStore extends ChangeNotifier {
   }
 
   void clear() {
+    MoMedia.instance.clear();
     loaded = false;
     failed = false;
     me = null;

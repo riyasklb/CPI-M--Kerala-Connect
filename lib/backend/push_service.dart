@@ -14,6 +14,7 @@ import '../geography/voters/life_events_screen.dart' show openLifeEvents;
 import '../media/media_area_screen.dart' show openMediaArea;
 import '../media/media_feed_screen.dart' show openMediaFeed;
 import '../mass_org/mass_org_campaigns.dart' show openCampaign;
+import '../mass_org/mass_org_media.dart' show MoMedia, openMoAreaPosts, openMoMediaFeed;
 import '../mass_org/mass_org_programmes.dart' show openProgramme;
 import '../mass_org/mass_org_store.dart' show MassOrgStore;
 import '../media/media_store.dart' show MediaStore;
@@ -184,6 +185,7 @@ class PushService {
     }
     if (type == 'poll') unawaited(Polls.instance.load());
     if (type == 'mo_programme' || type == 'mo_note' || type == 'mo_campaign' || type == 'mass_org') unawaited(MassOrgStore.instance.load());
+    if (type == 'mo_post' || type == 'mo_post_removed') unawaited(MoMedia.instance.load());
     if (type == 'media' || type == 'media_admin' || type == 'media_removed') unawaited(MediaStore.instance.load());
     // A secretary chose me for some branches: the Voters tab appears at once.
     if (type == 'voter_admin') unawaited(GeoRepository.instance.load().catchError((_) {}));
@@ -237,6 +239,16 @@ class PushService {
         }));
       case 'mass_org':
         unawaited(MassOrgStore.instance.load());
+      case 'mo_post':
+        final org = data['org_id'] as String?;
+        unawaited(MoMedia.instance.load().then((_) {
+          final ctx = appNavigatorKey.currentContext;
+          if (ctx != null && ctx.mounted) openMoMediaFeed(ctx, org);
+        }));
+      case 'mo_post_removed':
+        final org = data['org_id'] as String?;
+        final ctx = appNavigatorKey.currentContext;
+        if (org != null && ctx != null && ctx.mounted) openMoAreaPosts(ctx, org);
       case 'circular':
         final id = data['circular_id'] as String?;
         if (id != null) openCircular(context, id);

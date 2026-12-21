@@ -726,6 +726,88 @@ final Map<String, String> _exact = {
   'Choose the time': 'സമയം തിരഞ്ഞെടുക്കുക',
   'Already over: it is saved to record what happened. Members are not told.': 'കഴിഞ്ഞുപോയി: നടന്നത് രേഖപ്പെടുത്താൻ സേവ് ചെയ്യുന്നു. അംഗങ്ങളെ അറിയിക്കില്ല.',
   'Choose a date within the last 30 days or still to come.': 'കഴിഞ്ഞ 30 ദിവസത്തിനുള്ളിലോ വരാനിരിക്കുന്നതോ ആയ തീയതി തിരഞ്ഞെടുക്കുക.',
+  // DYFI / SFI media (posts, reach, media admins)
+  'Add a poster or a video link': 'പോസ്റ്ററോ വീഡിയോ ലിങ്കോ ചേർക്കുക',
+  'Add a poster or photo': 'പോസ്റ്ററോ ഫോട്ടോയോ ചേർക്കുക',
+  'Poster or photo from the gallery': 'ഗാലറിയിൽ നിന്ന് പോസ്റ്റർ / ഫോട്ടോ',
+  'Or a YouTube link. Nothing added: a notice.': 'അല്ലെങ്കിൽ യൂട്യൂബ് ലിങ്ക്. ഒന്നും ചേർത്തില്ലെങ്കിൽ: അറിയിപ്പ്.',
+  'Write a notice, or add a poster': 'അറിയിപ്പ് എഴുതുക, അല്ലെങ്കിൽ പോസ്റ്റർ ചേർക്കുക',
+  'Post for': 'ആർക്കുവേണ്ടി പോസ്റ്റ് ചെയ്യുന്നു',
+  'Everyone is told now': 'എല്ലാവരെയും ഇപ്പോൾ അറിയിക്കും',
+  'Do not post photos of children at school programmes, or anything about a named person that is not proven.':
+      'സ്കൂൾ പരിപാടികളിലെ കുട്ടികളുടെ ഫോട്ടോകളും, തെളിയിക്കപ്പെടാത്ത കാര്യങ്ങൾ ഒരാളുടെ പേരു പറഞ്ഞും പോസ്റ്റ് ചെയ്യരുത്.',
+  'It is on everyone\'s Media now. You can undo it for 5 minutes.':
+      'ഇപ്പോൾ എല്ലാവരുടെയും മീഡിയയിൽ ഉണ്ട്. 5 മിനിറ്റിനകം പിൻവലിക്കാം.',
+  'Just posted. You can undo it for 5 minutes.': 'ഇപ്പോൾ പോസ്റ്റ് ചെയ്തു. 5 മിനിറ്റിനകം പിൻവലിക്കാം.',
+  'Post taken back': 'പോസ്റ്റ് പിൻവലിച്ചു',
+  'Post removed': 'പോസ്റ്റ് നീക്കി',
+  'Remove this post': 'ഈ പോസ്റ്റ് നീക്കുക',
+  'It goes from everyone\'s Media': 'എല്ലാവരുടെയും മീഡിയയിൽ നിന്ന് പോകും',
+  'The person who posted it is told why': 'പോസ്റ്റ് ചെയ്തയാളെ കാരണം അറിയിക്കും',
+  'It goes from everyone\'s Media. Shares already made stay where they were shared.':
+      'എല്ലാവരുടെയും മീഡിയയിൽ നിന്ന് പോകും. ഇതിനകം ഷെയർ ചെയ്തവ അവിടെത്തന്നെ ഉണ്ടാകും.',
+  'It goes from everyone\'s Media, and the person who posted it is told why.':
+      'എല്ലാവരുടെയും മീഡിയയിൽ നിന്ന് പോകും; പോസ്റ്റ് ചെയ്തയാളെ കാരണം അറിയിക്കും.',
+  'Wrong date; a newer poster is coming': 'തീയതി തെറ്റാണ്; പുതിയ പോസ്റ്റർ വരുന്നു',
+  'Who opened and shared it, committee by committee': 'ആരൊക്കെ തുറന്നു, ഷെയർ ചെയ്തു — കമ്മിറ്റി തിരിച്ച്',
+  'Who opened and shared, committee by committee': 'ആരൊക്കെ തുറന്നു, ഷെയർ ചെയ്തു — കമ്മിറ്റി തിരിച്ച്',
+  'People who can post for {0}': '{0}-നുവേണ്ടി പോസ്റ്റ് ചെയ്യാവുന്നവർ',
+  'Committee by committee · shared': 'കമ്മിറ്റി തിരിച്ച് · ഷെയർ ചെയ്തത്',
+  'Red: well below the others. Tap one to look inside it.':
+      'ചുവപ്പ്: മറ്റുള്ളവയേക്കാൾ വളരെ താഴെ. ഉള്ളിൽ നോക്കാൻ ടാപ്പ് ചെയ്യുക.',
+  'Names show only for a unit, to its own office-bearers and the committee just above. Others see totals.':
+      'പേരുകൾ യൂണിറ്റിന് മാത്രം — അതിന്റെ ഭാരവാഹികൾക്കും തൊട്ടുമുകളിലെ കമ്മിറ്റിക്കും. മറ്റുള്ളവർക്ക് ആകെ എണ്ണം മാത്രം.',
+  'Not set up yet': 'ഇനിയും രൂപീകരിച്ചിട്ടില്ല',
+  '{#0} of {#1} shared': '{#1}-ൽ {#0} ഷെയർ ചെയ്തു',
+  '{#0} opened': '{#0} തുറന്നു',
+  '{#0} own posts': 'സ്വന്തം {#0} പോസ്റ്റുകൾ',
+  '{#0} shares': '{#0} ഷെയറുകൾ',
+  '{#0} use the app': '{#0} പേർ ആപ്പ് ഉപയോഗിക്കുന്നു',
+  'Opened a post': 'ഒരു പോസ്റ്റെങ്കിലും തുറന്നു',
+  'Shared a post': 'ഒരു പോസ്റ്റെങ്കിലും ഷെയർ ചെയ്തു',
+  'Posts': 'പോസ്റ്റുകൾ',
+  'No posts in the last 60 days.': 'കഴിഞ്ഞ 60 ദിവസം പോസ്റ്റുകളില്ല.',
+  'No posts in the last 30 days. Posters and notices from your committees appear here to share.':
+      'കഴിഞ്ഞ 30 ദിവസം പോസ്റ്റുകളില്ല. നിങ്ങളുടെ കമ്മിറ്റികളുടെ പോസ്റ്ററുകളും അറിയിപ്പുകളും ഷെയർ ചെയ്യാൻ ഇവിടെ വരും.',
+  'No posts in the last 30 days. Tap New post to send a poster, a YouTube link or a notice to your committee and everything below it.':
+      'കഴിഞ്ഞ 30 ദിവസം പോസ്റ്റുകളില്ല. നിങ്ങളുടെ കമ്മിറ്റിക്കും താഴെയുള്ള എല്ലാവർക്കും പോസ്റ്ററോ യൂട്യൂബ് ലിങ്കോ അറിയിപ്പോ അയയ്ക്കാൻ പുതിയ പോസ്റ്റ് ടാപ്പ് ചെയ്യുക.',
+  'Name a media admin': 'മീഡിയ അഡ്മിനെ നിയമിക്കുക',
+  'Media admin named': 'മീഡിയ അഡ്മിനെ നിയമിച്ചു',
+  'Someone in this committee or a unit below it. They can post for the committee.':
+      'ഈ കമ്മിറ്റിയിലോ താഴെയുള്ള യൂണിറ്റിലോ ഉള്ള ഒരാൾ. അവർക്ക് കമ്മിറ്റിക്കുവേണ്ടി പോസ്റ്റ് ചെയ്യാം.',
+  'The secretary and president always post for the committee. Media admins can post too, and see Posts in my area. At most 3.':
+      'സെക്രട്ടറിക്കും പ്രസിഡന്റിനും എപ്പോഴും കമ്മിറ്റിക്കുവേണ്ടി പോസ്റ്റ് ചെയ്യാം. മീഡിയ അഡ്മിൻമാർക്കും പോസ്റ്റ് ചെയ്യാനും എന്റെ ഏരിയയിലെ പോസ്റ്റുകൾ കാണാനും കഴിയും. പരമാവധി 3 പേർ.',
+  'by': 'നൽകിയത്',
+  'Posts that reached here': 'ഇവിടെ എത്തിയ പോസ്റ്റുകൾ',
+  'Posted here and below': 'ഇവിടെയും താഴെയും പോസ്റ്റ് ചെയ്തത്',
+  'Lowest first': 'കുറഞ്ഞത് ആദ്യം',
+  'Highest first': 'കൂടിയത് ആദ്യം',
+  'Shared: people who shared at least one post in the period. Red: well below the others.':
+      'ഷെയർ: ഈ കാലയളവിൽ ഒരു പോസ്റ്റെങ്കിലും ഷെയർ ചെയ്തവർ. ചുവപ്പ്: മറ്റുള്ളവയേക്കാൾ വളരെ താഴെ.',
+  'Each post: Posts in my area': 'ഓരോ പോസ്റ്റും: എന്റെ ഏരിയയിലെ പോസ്റ്റുകൾ',
+  'From programmes and campaigns': 'പരിപാടികളിൽ നിന്നും ക്യാമ്പെയ്നുകളിൽ നിന്നും',
+  'Posts come from your committees, and from your programmes and campaigns. Photos of children at school programmes should not be shared.':
+      'പോസ്റ്റുകൾ നിങ്ങളുടെ കമ്മിറ്റികളിൽ നിന്നും പരിപാടികളിൽ നിന്നും ക്യാമ്പെയ്നുകളിൽ നിന്നും വരുന്നു. സ്കൂൾ പരിപാടികളിലെ കുട്ടികളുടെ ഫോട്ടോകൾ ഷെയർ ചെയ്യരുത്.',
+  'Only the secretary, president or a media admin of this committee can post.':
+      'ഈ കമ്മിറ്റിയുടെ സെക്രട്ടറി, പ്രസിഡന്റ് അല്ലെങ്കിൽ മീഡിയ അഡ്മിന് മാത്രമേ പോസ്റ്റ് ചെയ്യാനാകൂ.',
+  'Add the photo again.': 'ഫോട്ടോ വീണ്ടും ചേർക്കുക.',
+  'Paste a full link that starts with https://': 'https:// എന്ന് തുടങ്ങുന്ന പൂർണ്ണ ലിങ്ക് പേസ്റ്റ് ചെയ്യുക',
+  'Write something to post.': 'പോസ്റ്റ് ചെയ്യാൻ എന്തെങ്കിലും എഴുതുക.',
+  'Only the person who posted can undo it.': 'പോസ്റ്റ് ചെയ്തയാൾക്കു മാത്രമേ പിൻവലിക്കാനാകൂ.',
+  'More than 5 minutes have passed. Remove the post instead.': '5 മിനിറ്റ് കഴിഞ്ഞു. പകരം പോസ്റ്റ് നീക്കുക.',
+  'This post was already removed.': 'ഈ പോസ്റ്റ് ഇതിനകം നീക്കിയിട്ടുണ്ട്.',
+  'Only the committee that posted it, or a committee above, can remove it.':
+      'പോസ്റ്റ് ചെയ്ത കമ്മിറ്റിക്കോ അതിനു മുകളിലുള്ള കമ്മിറ്റിക്കോ മാത്രമേ നീക്കാനാകൂ.',
+  'Say why it is removed; the person who posted it is told.': 'എന്തുകൊണ്ട് നീക്കുന്നു എന്ന് എഴുതുക; പോസ്റ്റ് ചെയ്തയാളെ അറിയിക്കും.',
+  'Reach is for office-bearers.': 'റീച്ച് ഭാരവാഹികൾക്കുള്ളതാണ്.',
+  'This post did not go to your committees.': 'ഈ പോസ്റ്റ് നിങ്ങളുടെ കമ്മിറ്റികളിലേക്ക് പോയിട്ടില്ല.',
+  'Only office-bearers of this committee or above can see this.': 'ഈ കമ്മിറ്റിയുടെയോ മുകളിലെയോ ഭാരവാഹികൾക്കു മാത്രമേ ഇത് കാണാനാകൂ.',
+  'Only the secretary or president of this committee, or of the committee above, can name a media admin.':
+      'ഈ കമ്മിറ്റിയുടെയോ തൊട്ടുമുകളിലെ കമ്മിറ്റിയുടെയോ സെക്രട്ടറിക്കോ പ്രസിഡന്റിനോ മാത്രമേ മീഡിയ അഡ്മിനെ നിയമിക്കാനാകൂ.',
+  'A media admin must be in this committee or a unit below it.': 'മീഡിയ അഡ്മിൻ ഈ കമ്മിറ്റിയിലോ താഴെയുള്ള യൂണിറ്റിലോ ഉള്ളയാളാകണം.',
+  'A committee can have at most 3 media admins.': 'ഒരു കമ്മിറ്റിക്ക് പരമാവധി 3 മീഡിയ അഡ്മിൻമാർ.',
+  'Only the secretary or president can remove a media admin.': 'സെക്രട്ടറിക്കോ പ്രസിഡന്റിനോ മാത്രമേ മീഡിയ അഡ്മിനെ നീക്കാനാകൂ.',
+
   // DYFI / SFI committee tab
   'Committee tree': 'കമ്മിറ്റി ഘടന',
   'No one matches.': 'ആരെയും കണ്ടെത്തിയില്ല.',
