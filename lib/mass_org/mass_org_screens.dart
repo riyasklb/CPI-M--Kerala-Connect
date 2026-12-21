@@ -219,17 +219,11 @@ class _UnitBody extends StatelessWidget {
       ModuleTile(
         icon: Icons.calendar_month_rounded,
         sketch: 'assets/images/home/tile_meetings.webp',
-        title: 'Meetings',
-        subtitle: meeting == null ? 'Call a meeting' : '${tr('Next')}: ${formatDayMonth(meeting.startsAt)}',
-        onTap: () => openMoMeetings(context, unitId),
-      ),
-      ModuleTile(
-        icon: Icons.event_available_rounded,
-        sketch: 'assets/images/home/tile_tasks.webp',
-        title: 'Programmes',
+        title: 'Meetings & programmes',
         subtitle: () {
-          final n = store.upcomingFor(unitId).where((p) => p.unitId == unitId || u.isUnit).length;
-          return n == 0 ? tr('Plan, list and calendar') : '$n ${tr('coming up')}';
+          final mine = [for (final p in store.upcomingFor(unitId)) if (p.unitId == unitId || u.isUnit) p];
+          if (mine.isEmpty) return tr('Call a meeting or plan a programme');
+          return '${tr('Next')}: ${formatDayMonth(mine.first.startsAt)}';
         }(),
         onTap: () => openMoProgrammes(context, u),
       ),
@@ -258,14 +252,6 @@ class _UnitBody extends StatelessWidget {
           alert: store.helpFromBelow(unitId).isNotEmpty || store.seriousBelow(unitId).isNotEmpty,
           onTap: () => openMoReports(context, unitId),
         ),
-      if (children.isNotEmpty && seesBelow)
-        ModuleTile(
-          icon: Icons.account_tree_rounded,
-          sketch: 'assets/images/home/tile_analysis.webp',
-          title: 'Committee tree',
-          subtitle: '${children.length} ${tr(childLevel?.plural ?? 'below')}',
-          onTap: () => openMoTree(context, unitId),
-        ),
       if (store.campaignsFor(unitId).isNotEmpty || store.canStartCampaign(unitId))
         ModuleTile(
           icon: Icons.campaign_rounded,
@@ -273,6 +259,14 @@ class _UnitBody extends StatelessWidget {
           title: 'Campaigns',
           subtitle: '${store.campaignsFor(unitId).where((c) => c.isRunning).length} ${tr('running')}',
           onTap: () => pushMoPage(context, 'Campaigns', CampaignSection(unitId: unitId)),
+        ),
+      if (children.isNotEmpty && seesBelow)
+        ModuleTile(
+          icon: Icons.account_tree_rounded,
+          sketch: 'assets/images/home/tile_analysis.webp',
+          title: 'Committee tree',
+          subtitle: '${children.length} ${tr(childLevel?.plural ?? 'below')}',
+          onTap: () => openMoTree(context, unitId),
         ),
       if (manage && u.isUnit)
         ModuleTile(

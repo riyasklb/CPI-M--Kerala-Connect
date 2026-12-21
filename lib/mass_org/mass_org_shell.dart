@@ -478,7 +478,7 @@ class _HomeTab extends StatelessWidget {
             reveal(TileGrid(children: [
               ModuleTile(
                 icon: Icons.event_available_rounded,
-                title: 'Programmes',
+                title: 'Meetings & programmes',
                 subtitle: '${upcoming.length} ${tr('coming up')}',
                 onTap: () => openMoProgrammes(context, unit),
               ),
@@ -1073,23 +1073,37 @@ class _CampaignBanner extends StatelessWidget {
 
 // ------------------------------------------------------------- Programmes
 
-/// Programmes of a committee (list and calendar), opened from the
-/// Committee tab or Home, as in the party where meetings sit inside Party.
-void openMoProgrammes(BuildContext context, MoUnit unit) => Navigator.of(context).push(MaterialPageRoute<void>(
+/// Which of the committee's dates to show.
+enum MoDates {
+  all('All'),
+  meetings('Meetings'),
+  programmes('Programmes');
+
+  const MoDates(this.label);
+  final String label;
+}
+
+/// Meetings and programmes of a committee in one list and calendar, opened
+/// from the Committee tab or Home. A meeting and a programme are planned
+/// with their own button and keep their own follow-up (attendance and the
+/// note for a meeting; who took part and photos for a programme).
+void openMoProgrammes(BuildContext context, MoUnit unit, {MoDates show = MoDates.all}) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => Scaffold(
         backgroundColor: Pal.page,
         body: ListenableBuilder(
           listenable: Listenable.merge([MassOrgStore.instance, AppLanguage.instance]),
-          builder: (context, _) => _ProgrammesTab(unit: unit, asPage: true),
+          builder: (context, _) => _ProgrammesTab(unit: unit, asPage: true, show: show),
         ),
       ),
     ));
 
 class _ProgrammesTab extends StatefulWidget {
-  const _ProgrammesTab({required this.unit, this.asPage = false});
+  const _ProgrammesTab({required this.unit, this.asPage = false, this.show = MoDates.all});
 
   final MoUnit unit;
   final bool asPage;
+  final MoDates show;
 
   @override
   State<_ProgrammesTab> createState() => _ProgrammesTabState();
@@ -1097,6 +1111,7 @@ class _ProgrammesTab extends StatefulWidget {
 
 class _ProgrammesTabState extends State<_ProgrammesTab> {
   bool _calendar = false;
+  late MoDates _show = widget.show;
   late DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   late DateTime _day = _today;
 
@@ -1114,20 +1129,89 @@ class _ProgrammesTabState extends State<_ProgrammesTab> {
     final accent = orgColor(unit.orgId);
     final canLog = store.canLog(unit.id);
     final lead = store.isLeadership(unit.id);
-    bool own(MoProgramme p) => !lead || p.unitId == unit.id;
-    final waiting = [for (final p in store.needingOutcome(unit.id)) if (own(p)) p];
+    bool keep(MoProgramme p) => switch (_show) {
+          MoDates.all => true,
+          MoDates.meetings => p.isMeeting,
+          MoDates.programmes => !p.isMeeting,
+        };
+    bool own(MoProgramme p) => (!lead || p.unitId == unit.id) && keep(p);
+    // To finish: programmes waiting for "what happened", and meetings
+    // waiting for attendance or the note.
+    final waiting = [
+      for (final p in [...store.needingOutcome(unit.id), ...store.meetingsNeedingWork(unit.id)]) if (own(p)) p,
+    ]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
     final upcoming = [for (final p in store.upcomingFor(unit.id)) if (own(p)) p];
     final past = [for (final p in store.pastFor(unit.id)) if (!waiting.contains(p) && own(p)) p];
     final from30 = DateTime.now().subtract(const Duration(days: 30));
     final across = lead
-        ? ([for (final p in store.programmesUnder(unit.id)) if (p.isHeld && p.unitId != unit.id && p.startsAt.isAfter(from30)) p]
-          ..sort((a, b) => b.startsAt.compareTo(a.startsAt)))
+        ? ([
+            for (final p in store.programmesUnder(unit.id))
+              if (p.isHeld && p.unitId != unit.id && p.startsAt.isAfter(from30) && keep(p)) p,
+          ]..sort((a, b) => b.startsAt.compareTo(a.startsAt)))
         : const <MoProgramme>[];
     // Everything this person sees, for the calendar.
     final all = {
       for (final p in [...store.upcomingFor(unit.id), ...store.pastFor(unit.id), ...waiting])
-        if (!p.isCancelled) p.id: p,
+        if (!p.isCancelled && keep(p)) p.id: p,
     }.values.toList();
+    final what = switch (_show) {
+      MoDates.meetings => tr('No meeting yet.'),
+      MoDates.programmes => tr('No programme added yet.'),
+      MoDates.all => tr('Nothing added yet.'),
+    };
+    // The two ways in: a meeting (members, attendance, note) or a
+    // programme (the public, who took part, photos).
+    final starters = canLog
+        ? Row(children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => showPlanProgramme(context, unit.id, kind: 'meeting'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: accent,
+                  side: BorderSide(color: accent.withValues(alpha: 0.55)),
+                  minimumSize: const Size.fromHeight(48),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: Text(tr('New meeting'), style: const TextStyle(fontWeight: FontWeight.w600)),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: () => showPlanProgramme(context, unit.id),
+                style: FilledButton.styleFrom(
+                  backgroundColor: accent,
+                  minimumSize: const Size.fromHeight(48),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: Text(tr('New programme'), style: const TextStyle(fontWeight: FontWeight.w600)),
+              ),
+            ),
+          ])
+        : null;
+    final chips = Wrap(
+      spacing: 8,
+      children: [
+        for (final d in MoDates.values)
+          ChoiceChip(
+            label: Text(tr(d.label)),
+            selected: _show == d,
+            showCheckmark: false,
+            selectedColor: accent,
+            backgroundColor: Pal.paper,
+            side: BorderSide(color: _show == d ? accent : Pal.line),
+            labelStyle: TextStyle(color: _show == d ? Colors.white : Pal.ink, fontWeight: FontWeight.w600),
+            onSelected: (_) {
+              HapticFeedback.selectionClick();
+              setState(() => _show = d);
+            },
+          ),
+      ],
+    );
     Widget list(List<MoProgramme> ps) => Column(
           children: [
             for (final p in ps)
@@ -1136,35 +1220,21 @@ class _ProgrammesTabState extends State<_ProgrammesTab> {
         );
     final onDay = [for (final p in all) if (_same(p.startsAt, _day)) p]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
     return _Frame(
-      title: tr('Programmes'),
+      title: tr('Meetings & programmes'),
       subtitle: unit.label,
       back: widget.asPage,
       accent: accent,
-      action: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextButton.icon(
-            onPressed: () => setState(() => _calendar = !_calendar),
-            style: TextButton.styleFrom(foregroundColor: accent),
-            icon: Icon(_calendar ? Icons.view_agenda_outlined : Icons.calendar_month_rounded, size: 20),
-            label: Text(tr(_calendar ? 'List' : 'Calendar'), style: const TextStyle(fontWeight: FontWeight.w600)),
-          ),
-          if (canLog) ...[
-            const SizedBox(width: 4),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: accent,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(21)),
-                minimumSize: const Size(0, 42),
-              ),
-              icon: const Icon(Icons.add_rounded, size: 20),
-              label: Text(tr('Plan')),
-              onPressed: () => showPlanProgramme(context, unit.id),
-            ),
-          ],
-        ],
+      action: TextButton.icon(
+        onPressed: () => setState(() => _calendar = !_calendar),
+        style: TextButton.styleFrom(foregroundColor: accent),
+        icon: Icon(_calendar ? Icons.view_agenda_outlined : Icons.calendar_month_rounded, size: 20),
+        label: Text(tr(_calendar ? 'List' : 'Calendar'), style: const TextStyle(fontWeight: FontWeight.w600)),
       ),
-      children: _calendar
+      children: [
+        if (starters != null) ...[starters, const SizedBox(height: 14)],
+        chips,
+        const SizedBox(height: 16),
+        ...(_calendar
           ? [
               MonthCalendarView(
                 month: _month,
@@ -1199,9 +1269,13 @@ class _ProgrammesTabState extends State<_ProgrammesTab> {
               if (onDay.isEmpty)
                 PaperCard(
                   radius: 18,
-                  onTap: canLog && !_day.isBefore(_today) ? () => showPlanProgramme(context, unit.id) : null,
+                  onTap: canLog && !_day.isBefore(_today)
+                      ? () => showPlanProgramme(context, unit.id, kind: _show == MoDates.meetings ? 'meeting' : null)
+                      : null,
                   child: Text(
-                    tr(canLog && !_day.isBefore(_today) ? 'Nothing on this day. Tap to plan a programme.' : 'Nothing on this day.'),
+                    tr(canLog && !_day.isBefore(_today)
+                        ? (_show == MoDates.meetings ? 'Nothing on this day. Tap to call a meeting.' : 'Nothing on this day. Tap to plan a programme.')
+                        : 'Nothing on this day.'),
                     style: const TextStyle(color: Pal.muted),
                   ),
                 )
@@ -1210,21 +1284,27 @@ class _ProgrammesTabState extends State<_ProgrammesTab> {
             ]
           : [
               if (waiting.isNotEmpty) ...[
-                StarTitle('${tr('Add what happened')} (${waiting.length})'),
+                StarTitle('${tr('To finish')} (${waiting.length})'),
+                const SizedBox(height: 4),
+                Text(tr('Attendance and the note for meetings; what happened for programmes.'),
+                    style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
                 const SizedBox(height: 10),
                 list(waiting),
                 const SizedBox(height: 16),
               ],
               StarTitle('${tr('Coming up')} (${upcoming.length})'),
               const SizedBox(height: 10),
-              if (upcoming.isEmpty) _NoNext(unit: unit, canLog: canLog) else list(upcoming),
+              if (upcoming.isEmpty)
+                PaperCard(radius: 18, child: Text(tr('Nothing planned yet.'), style: const TextStyle(color: Pal.muted)))
+              else
+                list(upcoming),
               const SizedBox(height: 16),
               StarTitle('${tr('Done')} (${past.length})'),
               const SizedBox(height: 4),
               Text(tr('Last 60 days'), style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
               const SizedBox(height: 10),
               if (past.isEmpty)
-                const PaperCard(radius: 18, child: Text('No programme added yet.', style: TextStyle(color: Pal.muted)))
+                PaperCard(radius: 18, child: Text(what, style: const TextStyle(color: Pal.muted)))
               else
                 list(past),
               if (lead) ...[
@@ -1235,11 +1315,12 @@ class _ProgrammesTabState extends State<_ProgrammesTab> {
                     style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
                 const SizedBox(height: 10),
                 if (across.isEmpty)
-                  const PaperCard(radius: 18, child: Text('No programme added yet.', style: TextStyle(color: Pal.muted)))
+                  PaperCard(radius: 18, child: Text(what, style: const TextStyle(color: Pal.muted)))
                 else
                   list(across.take(25).toList()),
               ],
-            ],
+            ]),
+      ],
     );
   }
 }

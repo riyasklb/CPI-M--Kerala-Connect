@@ -9,6 +9,7 @@ import '../organisation/utils/org_format.dart';
 import 'mass_org_party.dart' show orgColor;
 import 'mass_org_programmes.dart';
 import 'mass_org_screens.dart' show openMassOrgUnit;
+import 'mass_org_shell.dart' show MoDates, openMoProgrammes;
 import 'mass_org_store.dart';
 
 // The pages behind the Committee tab, as in the party's Party tab:
@@ -30,81 +31,10 @@ IconData levelIcon(String levelKey) => switch (levelKey) {
 
 // --------------------------------------------------------------- Meetings
 
-void openMoMeetings(BuildContext context, String unitId) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MoMeetingsScreen(unitId: unitId)));
-
-/// The committee's meetings and general bodies: coming, then held.
-class MoMeetingsScreen extends StatelessWidget {
-  const MoMeetingsScreen({super.key, required this.unitId});
-
-  final String unitId;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([MassOrgStore.instance, AppLanguage.instance]),
-        builder: (context, _) {
-          final store = MassOrgStore.instance;
-          final unit = store.unit(unitId);
-          final accent = orgColor(unit.orgId);
-          bool mine(MoProgramme p) => p.unitId == unitId && p.kind == 'meeting';
-          final coming = [for (final p in store.upcomingFor(unitId)) if (mine(p)) p];
-          final held = [for (final p in store.pastFor(unitId)) if (mine(p)) p];
-          final waiting = [for (final p in store.needingOutcome(unitId)) if (mine(p)) p];
-          final canLog = store.canLog(unitId);
-          return Scaffold(
-            backgroundColor: Pal.page,
-            appBar: palAppBar(tr('Meetings'), subtitle: unit.label),
-            floatingActionButton: canLog
-                ? FloatingActionButton.extended(
-                    heroTag: 'mo-meeting',
-                    backgroundColor: accent,
-                    foregroundColor: Colors.white,
-                    icon: const Icon(Icons.add_rounded),
-                    label: Text(tr('New meeting'), style: const TextStyle(fontWeight: FontWeight.w600)),
-                    onPressed: () => showPlanProgramme(context, unitId, kind: 'meeting'),
-                  )
-                : null,
-            body: RefreshIndicator(
-              color: accent,
-              onRefresh: store.load,
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(18, 8, 18, 110 + MediaQuery.paddingOf(context).bottom),
-                children: [
-                  if (waiting.isNotEmpty) ...[
-                    StarTitle('${tr('Add what happened')} (${waiting.length})'),
-                    const SizedBox(height: 10),
-                    for (final p in waiting)
-                      Padding(padding: const EdgeInsets.only(bottom: 10), child: ProgrammeRow(programme: p, unitId: unitId)),
-                    const SizedBox(height: 14),
-                  ],
-                  StarTitle('${tr('Coming up')} (${coming.length})'),
-                  const SizedBox(height: 10),
-                  if (coming.isEmpty)
-                    PaperCard(
-                      radius: 18,
-                      onTap: canLog ? () => showPlanProgramme(context, unitId, kind: 'meeting') : null,
-                      child: Text(
-                        tr(canLog
-                            ? 'No meeting called. Call the next one: everyone gets a notice and a reminder.'
-                            : 'No meeting called yet.'),
-                        style: const TextStyle(color: Pal.muted, height: 1.4),
-                      ),
-                    ),
-                  for (final p in coming)
-                    Padding(padding: const EdgeInsets.only(bottom: 10), child: ProgrammeRow(programme: p, unitId: unitId)),
-                  const SizedBox(height: 14),
-                  StarTitle('${tr('Held')} (${held.length})'),
-                  const SizedBox(height: 10),
-                  if (held.isEmpty)
-                    const PaperCard(radius: 18, child: Text('No meeting held in the last 60 days.', style: TextStyle(color: Pal.muted))),
-                  for (final p in held)
-                    Padding(padding: const EdgeInsets.only(bottom: 10), child: ProgrammeRow(programme: p, unitId: unitId)),
-                ],
-              ),
-            ),
-          );
-        },
-      );
+/// Meetings now sit with programmes on one page; this opens it on Meetings.
+void openMoMeetings(BuildContext context, String unitId) {
+  final store = MassOrgStore.instance;
+  if (store.hasUnit(unitId)) openMoProgrammes(context, store.unit(unitId), show: MoDates.meetings);
 }
 
 // ----------------------------------------------------------------- People

@@ -590,6 +590,10 @@ class _PlanSheetState extends State<_PlanSheet> {
   MassOrgStore get _store => MassOrgStore.instance;
   MoUnit get _unit => _store.unit(widget.unitId);
 
+  /// Called as a meeting ("New meeting"): no type or campaign to choose.
+  /// A programme never offers Meeting as its type.
+  bool get _meeting => widget.editing?.isMeeting ?? (widget.initialKind == 'meeting');
+
   @override
   void initState() {
     super.initState();
@@ -698,16 +702,19 @@ class _PlanSheetState extends State<_PlanSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final kinds = _store.kindsFor(_unit.orgId);
+    final kinds = [for (final k in _store.kindsFor(_unit.orgId)) if (k.key != 'meeting') k];
     final camps = _store.campaignsForPlanning(widget.unitId, _day ?? DateTime.now());
     final chosen = _campaignId == null ? null : _store.campaign(_campaignId!);
     final when = _day == null || _time == null
         ? null
         : _when(DateTime(_day!.year, _day!.month, _day!.day, _time!.hour, _time!.minute));
     return OrgSheet(
-      title: widget.editing == null ? 'Plan a programme' : 'Change the programme',
+      title: _meeting
+          ? (widget.editing == null ? 'Call a meeting' : 'Change the meeting')
+          : (widget.editing == null ? 'Plan a programme' : 'Change the programme'),
       subtitle: '${_store.orgShort(_unit.orgId)} · ${_unit.label}',
       children: [
+        if (!_meeting) ...[
         Text(tr('Type'), style: const TextStyle(color: Pal.muted, fontWeight: FontWeight.w600, fontSize: 13)),
         const SizedBox(height: 8),
         Wrap(
@@ -731,7 +738,8 @@ class _PlanSheetState extends State<_PlanSheet> {
           const SizedBox(height: 6),
           Text(tr(_errors['kind']!), style: const TextStyle(color: Pal.red, fontSize: 12.5)),
         ],
-        if (camps.isNotEmpty || chosen != null) ...[
+        ],
+        if (!_meeting && (camps.isNotEmpty || chosen != null)) ...[
           const SizedBox(height: 14),
           Text(tr('Part of a campaign?'), style: const TextStyle(color: Pal.muted, fontWeight: FontWeight.w600, fontSize: 13)),
           const SizedBox(height: 8),
@@ -768,7 +776,7 @@ class _PlanSheetState extends State<_PlanSheet> {
           controller: _title,
           textCapitalization: TextCapitalization.sentences,
           onChanged: (_) => _titleTyped = true,
-          decoration: orgInput('Name of the programme', icon: Icons.event_note_rounded)
+          decoration: orgInput(_meeting ? 'Name of the meeting' : 'Name of the programme', icon: Icons.event_note_rounded)
               .copyWith(errorText: trn(_errors['title'])),
         ),
         const SizedBox(height: 12),
@@ -798,7 +806,7 @@ class _PlanSheetState extends State<_PlanSheet> {
           decoration: orgInput('Place', icon: Icons.place_outlined),
         ),
         const SizedBox(height: 12),
-        if (_campaignId == null) ...[
+        if (_campaignId == null && !_meeting) ...[
           TextField(
             controller: _campaign,
             textCapitalization: TextCapitalization.sentences,
@@ -833,7 +841,7 @@ class _PlanSheetState extends State<_PlanSheet> {
           ),
         const SizedBox(height: 14),
         SendButton(
-          label: widget.editing == null ? 'Plan programme' : 'Save',
+          label: widget.editing == null ? (_meeting ? 'Call the meeting' : 'Plan programme') : 'Save',
           icon: Icons.check_rounded,
           ready: _kind != null && _day != null && _time != null && _title.text.trim().length > 1,
           onPressed: _save,

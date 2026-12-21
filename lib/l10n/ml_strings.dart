@@ -835,6 +835,20 @@ final Map<String, String> _exact = {
   'Only a secretary, president or study admin above can remove a study admin.':
       'മുകളിലുള്ള സെക്രട്ടറി, പ്രസിഡന്റ് അല്ലെങ്കിൽ സ്റ്റഡി അഡ്മിനു മാത്രമേ സ്റ്റഡി അഡ്മിനെ നീക്കാനാകൂ.',
 
+  // DYFI / SFI meetings and programmes together
+  'Meetings & programmes': 'യോഗങ്ങളും പരിപാടികളും',
+  'New programme': 'പുതിയ പരിപാടി',
+  'Change the meeting': 'യോഗം മാറ്റുക',
+  'Call the meeting': 'യോഗം വിളിക്കുക',
+  'Name of the meeting': 'യോഗത്തിന്റെ പേര്',
+  'To finish': 'പൂർത്തിയാക്കാനുള്ളവ',
+  'Attendance and the note for meetings; what happened for programmes.':
+      'യോഗങ്ങൾക്ക് ഹാജരും കുറിപ്പും; പരിപാടികൾക്ക് എന്തു നടന്നു എന്നത്.',
+  'No meeting yet.': 'ഇതുവരെ യോഗമില്ല.',
+  'Nothing added yet.': 'ഇതുവരെ ഒന്നും ചേർത്തിട്ടില്ല.',
+  'Nothing on this day. Tap to call a meeting.': 'ഈ ദിവസം ഒന്നുമില്ല. യോഗം വിളിക്കാൻ ടാപ്പ് ചെയ്യുക.',
+  'Call a meeting or plan a programme': 'യോഗം വിളിക്കുക അല്ലെങ്കിൽ പരിപാടി പ്ലാൻ ചെയ്യുക',
+
   // DYFI / SFI committee tab
   'Committee tree': 'കമ്മിറ്റി ഘടന',
   'No one matches.': 'ആരെയും കണ്ടെത്തിയില്ല.',
