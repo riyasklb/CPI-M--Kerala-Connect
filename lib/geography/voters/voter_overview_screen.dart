@@ -15,6 +15,7 @@ import '../screens/wards_screen.dart';
 import 'panchayat_voters_screen.dart' show PanchayatVotersScreen;
 import 'voter_demo_bar.dart';
 import 'roll_checks.dart';
+import 'voter_atlas.dart';
 import 'voter_data.dart';
 import 'voter_field_map.dart';
 import 'voter_groups.dart';
@@ -82,6 +83,7 @@ class _Area {
 
 class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
   List<BoothOverview>? _all;
+  List<AcStat> _stats = const [];
   List<WorkerBooth> _workers = const [];
   List<WardOverview> _wards = const [];
   bool _failed = false;
@@ -142,6 +144,7 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
       final wards = r[2] as List<WardOverview>;
       setState(() {
         _all = all;
+        _stats = AcStat.from(all);
         _workers = r[1] as List<WorkerBooth>;
         _wards = wards;
         _failed = false;
@@ -358,15 +361,19 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
     final level = _shown;
     final partIds = {for (final b in booths) b.partId};
     final workers = VoterWorker.forBooths(_workers, partIds);
-    return ListView(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 40 + MediaQuery.paddingOf(context).bottom),
-      children: [
-        _Trail(trail: _trail, onTap: _widen, onPick: () => _pickArea(all)),
-        const SizedBox(height: 12),
-        _Headline(t: t),
-        if (_scope.level == _Level.state) ...[
-          const SizedBox(height: 12),
-          _mapCard(all),
+    final scope = _scope.level;
+    final onMap = scope == _Level.state || scope == _Level.district || scope == _Level.ac;
+    final below = [
+        if (!onMap) ...[PlaceSummary(name: '', line: '', t: t), const SizedBox(height: 22)],
+        PlaceFacts(t: t),
+        if (scope == _Level.ac || scope == _Level.localBody) ...[
+          const SizedBox(height: 34),
+          BoothWall(
+            key: ValueKey('wall-${_scope.id}'),
+            booths: booths,
+            onOpen: (b) => _openBooth(b.partId, b.partNumber, sample: b.isSample),
+          ),
+          const SizedBox(height: 22),
         ],
         if (_scope.level == _Level.localBody && !(_scope.id ?? '').startsWith('lb-')) ...[
           const SizedBox(height: 10),
@@ -478,8 +485,36 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
         ],
         const SizedBox(height: 8),
         const GeoNote('Counts cover every booth whose roll is loaded in your area.', icon: Icons.lock_outline_rounded),
+    ];
+    return ListView(
+      padding: EdgeInsets.only(bottom: 40 + MediaQuery.paddingOf(context).bottom),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: _Trail(trail: _trail, onTap: _widen, onPick: () => _pickArea(all)),
+        ),
+        const SizedBox(height: 14),
+        // The same map all the way down: it moves in with each step.
+        if (onMap) ...[
+          KeralaAtlas(
+            key: const ValueKey('atlas'),
+            stats: _stats,
+            district: scope == _Level.district ? fieldMapKey(_scope.name) : null,
+            ac: scope == _Level.ac ? booths.firstOrNull?.acNumber : null,
+            height: scope == _Level.state ? 446 : scope == _Level.district ? 340 : 280,
+            onOpenAc: (a) => _narrow(_Scope(_Level.ac, a.id, '${a.number} ${a.name}')),
+            onOpenDistrict: _openDistrictKey,
+          ),
+          const SizedBox(height: 24),
+        ],
+        for (final w in below) Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: w),
       ],
     );
+  }
+
+  void _openDistrictKey(String key) {
+    final b = _source.where((b) => fieldMapKey(b.districtName) == key).firstOrNull;
+    if (b?.districtId != null) _narrow(_Scope(_Level.district, b!.districtId, b.districtName ?? ''));
   }
 
   List<Widget> _rows(_Level level, List<BoothOverview> booths) {
@@ -555,26 +590,6 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
       return;
     }
     _push(VoterListScreen(scope: VoterScope.booth(partId), title: 'Booth $number voters'));
-  }
-
-  Widget _mapCard(List<BoothOverview> all) {
-    final groups = <String, List<BoothOverview>>{};
-    final names = <String, String>{};
-    final ids = <String, String?>{};
-    for (final b in all) {
-      final key = fieldMapKey(b.districtName);
-      groups.putIfAbsent(key, () => []).add(b);
-      names[key] = b.districtName ?? key;
-      ids[key] = b.districtId;
-    }
-    return VoterFieldMap(
-      districts: {for (final e in groups.entries) e.key: OverviewTotals(e.value)},
-      names: names,
-      onOpen: (key) {
-        final id = ids[key];
-        if (id != null) _narrow(_Scope(_Level.district, id, names[key] ?? ''));
-      },
-    );
   }
 
   Future<void> _pickArea(List<BoothOverview> all) async {
@@ -855,189 +870,6 @@ class _AreaPickerState extends State<_AreaPicker> {
             onTap: () => Navigator.of(context).pop(i.$3),
           ),
       ],
-    );
-  }
-}
-
-/// The big numbers: voters, how much is done, who they are.
-class _Headline extends StatelessWidget {
-  const _Headline({required this.t});
-
-  final OverviewTotals t;
-
-  @override
-  Widget build(BuildContext context) {
-    final pct = voterPct(t.updated, t.total);
-    final left = t.total - t.updated;
-    final big = t.total >= 100000;
-    Widget pill(String text) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-          decoration: BoxDecoration(
-            color: OrgColors.fill,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: OrgColors.line),
-          ),
-          child: Text(text,
-              style: const TextStyle(color: OrgColors.text, fontSize: 11.5, fontWeight: FontWeight.w600)),
-        );
-    Widget tile(IconData icon, int value, String label, Color color) => Expanded(
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.07),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, size: 18, color: color),
-                const SizedBox(height: 6),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(voterCompact(value),
-                      style: TextStyle(color: color, fontSize: 17, fontWeight: FontWeight.w700, height: 1.1)),
-                ),
-                Text(label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: OrgColors.muted, fontSize: 11)),
-              ],
-            ),
-          ),
-        );
-    return OrgCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              _Ring(value: t.total == 0 ? 0 : t.updated / t.total, label: '$pct%', caption: 'visited'),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('VOTERS',
-                        style: TextStyle(
-                            color: OrgColors.muted, fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1.2)),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(voterCompact(t.total),
-                          style: const TextStyle(
-                              color: OrgColors.brandRed, fontSize: 32, fontWeight: FontWeight.w700, height: 1.1)),
-                    ),
-                    if (big)
-                      Text(_n(t.total), style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        pill(t.booths == 1 ? tr('1 booth') : '${_n(t.booths)} ${tr('booths')}'),
-                        if (t.constituencies > 1) pill('${t.constituencies} ${tr('constituencies')}'),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            decoration: BoxDecoration(
-              color: (left == 0 ? OrgColors.success : OrgColors.warning).withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                Icon(left == 0 ? Icons.check_circle_rounded : Icons.door_front_door_outlined,
-                    size: 18, color: left == 0 ? OrgColors.success : OrgColors.warning),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    left == 0 ? 'Everyone is visited' : '${voterCompact(left)} not visited yet',
-                    style: TextStyle(
-                      color: left == 0 ? OrgColors.success : OrgColors.warning,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                if (t.lastUpdate != null)
-                  Text('${tr(voterDay(t.lastUpdate!))} ${voterClock(t.lastUpdate!)}',
-                      style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              tile(Icons.man_rounded, t.men, 'Men', OrgColors.info),
-              const SizedBox(width: 8),
-              tile(Icons.woman_rounded, t.women, 'Women', const Color(0xFF9C2B6B)),
-              const SizedBox(width: 8),
-              tile(Icons.family_restroom_rounded, t.households, 'Families', OrgColors.deepRed),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              tile(Icons.how_to_vote_rounded, t.firstTime, 'First-time', OrgColors.success),
-              const SizedBox(width: 8),
-              tile(Icons.elderly_rounded, t.seniors, 'Aged 60+', OrgColors.warning),
-              const SizedBox(width: 8),
-              tile(Icons.phone_rounded, t.withPhone, 'Phones', OrgColors.text),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A progress ring with the percentage inside.
-class _Ring extends StatelessWidget {
-  const _Ring({required this.value, required this.label, required this.caption});
-
-  final double value;
-  final String label;
-  final String caption;
-
-  @override
-  Widget build(BuildContext context) {
-    final colour = value >= 0.5 ? OrgColors.success : value >= 0.2 ? OrgColors.warning : OrgColors.brandRed;
-    return SizedBox(
-      width: 84,
-      height: 84,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: value),
-            duration: const Duration(milliseconds: 900),
-            curve: Curves.easeOutCubic,
-            builder: (context, v, _) => CircularProgressIndicator(
-              value: v,
-              strokeWidth: 8,
-              strokeCap: StrokeCap.round,
-              backgroundColor: OrgColors.line,
-              color: colour,
-            ),
-          ),
-          Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(label, style: TextStyle(color: colour, fontSize: 19, fontWeight: FontWeight.w700, height: 1)),
-                Text(caption, style: const TextStyle(color: OrgColors.muted, fontSize: 10.5)),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

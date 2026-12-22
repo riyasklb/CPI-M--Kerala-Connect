@@ -250,12 +250,17 @@ class BoothBranchesScreen extends StatefulWidget {
     required this.partNumber,
     required this.stationName,
     required this.options,
+    this.showMain = true,
   });
 
   final String partId;
   final int partNumber;
   final String? stationName;
   final List<BranchOption> options;
+
+  /// False from the booth page: branches pick the booth themselves there, so
+  /// only house numbers are shown here.
+  final bool showMain;
 
   @override
   State<BoothBranchesScreen> createState() => _BoothBranchesScreenState();
@@ -319,7 +324,7 @@ class _BoothBranchesScreenState extends State<BoothBranchesScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Remove these house numbers?'),
-        content: const Text('These houses go back to the main branch of the booth.'),
+        content: const Text('These houses go back to the branch their street gives.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
           FilledButton(
@@ -374,6 +379,7 @@ class _BoothBranchesScreenState extends State<BoothBranchesScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (widget.showMain) ...[
         const OrgSectionTitle('Main branch'),
         const SizedBox(height: 8),
         OrgCard(
@@ -394,6 +400,7 @@ class _BoothBranchesScreenState extends State<BoothBranchesScreen> {
           ),
         ),
         const GeoNote('Every house in this booth goes here, except the ones you send to another branch below.'),
+        ],
         if (main != null || b.others.isNotEmpty) ...[
           const SizedBox(height: 14),
           const OrgSectionTitle('Houses in another branch'),

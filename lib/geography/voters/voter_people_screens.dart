@@ -15,6 +15,8 @@ import '../../organisation/org_ui.dart';
 import '../../organisation/utils/org_format.dart' show formatDate, formatIndian;
 import '../../organisation/widgets/top_toast.dart' show ToastKind;
 import '../geo_repository.dart';
+import 'voter_dashboard_screen.dart' show VoterDashboardScreen;
+import 'voter_data.dart' show VoterScope;
 
 // The few people who work on voters (voters plan, step 1):
 // * the branch secretary chooses ONE voter admin from the branch;
@@ -471,30 +473,43 @@ class _BoothSecretariesScreenState extends State<BoothSecretariesScreen> {
   }
 
   Future<void> _open(_BoothRow b) async {
-    final choice = b.memberId == null
-        ? 'choose'
-        : await showOrgSheet<String>(
-            context,
-            OrgSheet(
-              title: '${tr('Booth')} ${b.partNumber}',
-              subtitle: '${tr('Booth secretary')}: ${b.memberName}',
-              children: [
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.swap_horiz_rounded, color: Pal.red),
-                  title: const Text('Choose someone else', style: TextStyle(fontWeight: FontWeight.w600)),
-                  onTap: () => Navigator.of(context).pop('choose'),
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.person_remove_rounded, color: Pal.red),
-                  title: const Text('Remove', style: TextStyle(fontWeight: FontWeight.w600)),
-                  onTap: () => Navigator.of(context).pop('remove'),
-                ),
-              ],
+    final choice = await showOrgSheet<String>(
+      context,
+      OrgSheet(
+        title: '${tr('Booth')} ${b.partNumber}',
+        subtitle: b.memberId == null ? tr('No booth secretary yet') : '${tr('Booth secretary')}: ${b.memberName}',
+        children: [
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.space_dashboard_outlined, color: Pal.red),
+            title: const Text('Open booth page', style: TextStyle(fontWeight: FontWeight.w600)),
+            onTap: () => Navigator.of(context).pop('page'),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(b.memberId == null ? Icons.person_add_alt_1_rounded : Icons.swap_horiz_rounded, color: Pal.red),
+            title: Text(b.memberId == null ? 'Choose booth secretary' : 'Choose someone else',
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+            onTap: () => Navigator.of(context).pop('choose'),
+          ),
+          if (b.memberId != null)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.person_remove_rounded, color: Pal.red),
+              title: const Text('Remove', style: TextStyle(fontWeight: FontWeight.w600)),
+              onTap: () => Navigator.of(context).pop('remove'),
             ),
-          );
+        ],
+      ),
+    );
     if (!mounted || choice == null) return;
+    if (choice == 'page') {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => VoterDashboardScreen(scope: VoterScope.booth(b.partId), title: '${tr('Booth')} ${b.partNumber}'),
+      ));
+      if (mounted) _load();
+      return;
+    }
     if (choice == 'remove') {
       final ok = await _save(
         context,
@@ -545,7 +560,7 @@ class _BoothSecretariesScreenState extends State<BoothSecretariesScreen> {
               const PaperCard(
                 child: EmptyHint(
                   icon: Icons.how_to_vote_outlined,
-                  message: 'Your booths show here once houses in them are linked to your branches.',
+                  message: 'Your booths show here once your branches pick them.',
                 ),
               )
             else

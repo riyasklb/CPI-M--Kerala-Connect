@@ -28,9 +28,11 @@ class VoterAccess {
         level = null,
         canLink = false,
         canUpdate = false,
+        seesNames = false,
         boothLead = false,
         uploadAcs = const {},
         adminBranches = const [],
+        pickBranches = const [],
         booths = const [];
 
   VoterAccess.fromJson(Map<String, dynamic> r)
@@ -39,11 +41,16 @@ class VoterAccess {
         level = r['level'] as String?,
         canLink = r['can_link'] as bool? ?? false,
         canUpdate = r['can_update'] as bool? ?? false,
+        seesNames = r['sees_names'] as bool? ?? true,
         boothLead = r['booth_lead'] as bool? ?? false,
         uploadAcs = {for (final n in (r['upload_acs'] as List? ?? const [])) (n as num).toInt()},
         adminBranches = [
           for (final b in (r['admin_branches'] as List? ?? const []))
             AdminBranch((b as Map)['id'] as String, b['name'] as String? ?? '', b['given_by'] as String?),
+        ],
+        pickBranches = [
+          for (final b in (r['pick_branches'] as List? ?? const []))
+            AdminBranch((b as Map)['id'] as String, b['name'] as String? ?? '', null),
         ],
         booths = [
           for (final b in (r['booths'] as List? ?? const []))
@@ -54,6 +61,8 @@ class VoterAccess {
               b['station'] as String? ?? '',
               b['local_body_id'] as String?,
               b['given_by'] as String?,
+              shared: b['shared'] as bool? ?? false,
+              toSettle: (b['to_settle'] as num?)?.toInt() ?? 0,
             ),
         ];
 
@@ -65,12 +74,17 @@ class VoterAccess {
   /// 'branch', 'local', 'area' or 'district'.
   final String? level;
 
-  /// May link houses to branches (local secretaries and above).
+  /// A committee above the branch (kept for older screens; linking houses is
+  /// now the booth secretary's job, decided booth by booth in the database).
   final bool canLink;
 
   /// May note house visits: the branch secretary, the branch's voter admin
   /// and booth secretaries. The local secretary and those above only look.
   final bool canUpdate;
+
+  /// Sees voter names: branch and local committees, voter admins, booth
+  /// secretaries. Area and district secretaries see numbers only.
+  final bool seesNames;
 
   /// A local secretary: chooses the booth secretaries.
   final bool boothLead;
@@ -81,6 +95,10 @@ class VoterAccess {
   /// Branches a secretary chose this person to look after the voters of.
   final List<AdminBranch> adminBranches;
 
+  /// Branches whose booths this person picks: the branch secretary's own
+  /// branch, and for a local secretary branches with no secretary.
+  final List<AdminBranch> pickBranches;
+
   /// Booths this person is booth secretary of: every voter in them.
   final List<BoothJob> booths;
 
@@ -90,7 +108,8 @@ class VoterAccess {
 
 /// A booth someone is booth secretary of.
 class BoothJob {
-  const BoothJob(this.id, this.partNumber, this.acNumber, this.station, this.localBodyId, this.givenBy);
+  const BoothJob(this.id, this.partNumber, this.acNumber, this.station, this.localBodyId, this.givenBy,
+      {this.shared = false, this.toSettle = 0});
 
   final String id;
   final int partNumber;
@@ -98,6 +117,12 @@ class BoothJob {
   final String station;
   final String? localBodyId;
   final String? givenBy;
+
+  /// Picked by more than one branch.
+  final bool shared;
+
+  /// Streets several branches asked for, still to give to one.
+  final int toSettle;
 }
 
 class AdminBranch {
@@ -286,6 +311,10 @@ class GeoRepository extends ChangeNotifier {
   /// above and electoral admins only look (the database refuses their
   /// changes). The State office tries it out on the demo voters only.
   bool get canUpdateVoters => _access.canUpdate || (_isOffice && VoterDemo.instance.active);
+
+  /// Voter names, lists and families; false: numbers and charts only (area and
+  /// district secretaries). The database checks the same.
+  bool get seesVoterNames => _access.seesNames || _isOffice || _roles.isNotEmpty;
 
   /// Looks after the roll and nothing else: linking houses comes first for them.
   bool get isElectoralAdmin => _roles.isNotEmpty && !canUpdateVoters && !_access.secretary;

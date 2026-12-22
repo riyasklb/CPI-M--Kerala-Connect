@@ -9,8 +9,8 @@ import '../../organisation/data/org_models.dart';
 import '../../organisation/data/org_repository.dart';
 import '../../organisation/org_ui.dart';
 import '../../organisation/widgets/member_sheet.dart' show showMemberSheet;
+import 'voter_dashboard_screen.dart';
 import 'voter_data.dart';
-import 'voter_list_screen.dart';
 import 'voter_widgets.dart';
 
 // The voters by party committee, for those who look on from above: State ›
@@ -102,6 +102,12 @@ class TreeUnit {
   int get pollingDay => transport + homeVote + away + followUp;
   double get updatedRate => voters == 0 ? 0 : updated / voters;
   double? get withUsRate => marked == 0 ? null : withUs / marked;
+
+  /// Shares are compared only from 50 voters marked, so a committee that has
+  /// just started is not shown as weak (or strong).
+  static const int fair = 50;
+  double? get fairWithUs => marked < fair ? null : withUs / marked;
+  double? get fairNeutral => marked < fair ? null : undecided / marked;
   bool get isQuiet => voters > 0 && week == 0 && updated < voters;
 
   /// Nothing to show yet: no voters, and none waiting for a branch.
@@ -128,7 +134,8 @@ class TreeLevel {
 /// What the tree shows on the right, and how it is sorted.
 enum TreeMeasure {
   fieldWork('House visits', 'Least visited first'),
-  withUs('With us', 'Weakest first, among marked voters'),
+  withUs('With us', 'Weakest first, among those with 50 or more marked'),
+  neutral('Neutral', 'Most neutral first, among those with 50 or more marked'),
   week('This week', 'Quiet committees first'),
   votersList('Voters list', 'Most to add or take off first'),
   pollingDay('Polling day', 'Most help needed first'),
@@ -143,7 +150,8 @@ enum TreeMeasure {
     int by(TreeUnit a, TreeUnit b) => switch (this) {
           fieldWork => a.updatedRate.compareTo(b.updatedRate),
           // Nobody marked yet: after those with something to compare.
-          withUs => (a.withUsRate ?? 2).compareTo(b.withUsRate ?? 2),
+          withUs => (a.fairWithUs ?? 2).compareTo(b.fairWithUs ?? 2),
+          neutral => (b.fairNeutral ?? -1).compareTo(a.fairNeutral ?? -1),
           week => a.week.compareTo(b.week),
           votersList => (b.toAdd + b.toTakeOff).compareTo(a.toAdd + a.toTakeOff),
           pollingDay => b.pollingDay.compareTo(a.pollingDay),
@@ -235,8 +243,10 @@ class _CommitteeTreeState extends State<CommitteeTree> {
     if (!wasOpen && u.level != OrgLevel.branch && !_under.containsKey(u.id)) unawaited(_loadUnder(u.id));
   }
 
+  /// A branch opens its dashboard: numbers for everyone; the lists behind it
+  /// only for those who see names (the dashboard checks).
   void _openVoters(TreeUnit u) => Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => VoterListScreen(scope: VoterScope.branch(null, u.id), title: u.name)));
+      builder: (_) => VoterDashboardScreen(scope: VoterScope.branch(null, u.id), title: u.name)));
 
   @override
   Widget build(BuildContext context) {
@@ -455,6 +465,15 @@ class _UnitRow extends StatelessWidget {
                 u.toAdd + u.toTakeOff > 0 ? OrgColors.brandRed : OrgColors.muted,
                 '${tr('To add')} ${voterNum(u.toAdd)} · ${tr('Died or moved')} ${voterNum(u.toTakeOff)}',
               ),
+            TreeMeasure.neutral => (
+                u.marked == 0
+                    ? '–'
+                    : u.marked < TreeUnit.fair
+                        ? voterNum(u.undecided)
+                        : '${voterPct(u.undecided, u.marked)}%',
+                u.marked == 0 ? OrgColors.muted : VoterLeaning.undecided.color,
+                u.marked == 0 ? tr('Nobody marked yet') : tr('${voterNum(u.marked)} marked'),
+              ),
             TreeMeasure.pollingDay => (
                 voterNum(u.pollingDay),
                 u.pollingDay > 0 ? OrgColors.info : OrgColors.muted,
@@ -660,8 +679,8 @@ class _Figures extends StatelessWidget {
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: onVoters,
-                icon: const Icon(Icons.groups_rounded),
-                label: const Text('Open its voters'),
+                icon: const Icon(Icons.space_dashboard_outlined),
+                label: const Text('Open its dashboard'),
                 style: orgOutlinedButton,
               ),
             ],

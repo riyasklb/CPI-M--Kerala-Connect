@@ -13,6 +13,7 @@ import 'branch_data.dart';
 import 'branch_links_screen.dart';
 import 'roll_upload_screen.dart';
 import 'roll_checks.dart' show CheckPills, VoterChecks;
+import 'voter_dashboard_screen.dart';
 import 'voter_data.dart';
 import 'voter_list_screen.dart';
 import 'voter_tools.dart';
@@ -77,7 +78,13 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
         _booths = [
           for (final b in r[0] as List<BoothOverview>)
             if (b.localBodyId == widget.localBodyId) b,
-        ]..sort((a, b) => a.partNumber.compareTo(b.partNumber));
+        ]..sort((a, b) {
+            // The booth that needs help first: lowest share visited.
+            final ra = a.total == 0 ? 2.0 : a.updated / a.total;
+            final rb = b.total == 0 ? 2.0 : b.updated / b.total;
+            final c = ra.compareTo(rb);
+            return c != 0 ? c : a.partNumber.compareTo(b.partNumber);
+          });
         _slices = r[1] as List<BranchSlice>;
         _failed = false;
       });
@@ -105,13 +112,21 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
     _push(VoterListScreen(scope: scope, filter: filter, title: title ?? '${widget.name} voters'));
   }
 
+  /// A booth opens its booth page; a branch its dashboard. The lists are
+  /// behind them, for those who see names.
   void _openBooth(BoothOverview b) =>
-      _push(VoterListScreen(scope: VoterScope.booth(b.partId), title: 'Booth ${b.partNumber} voters'));
+      _push(VoterDashboardScreen(scope: VoterScope.booth(b.partId), title: '${tr('Booth')} ${b.partNumber}'));
 
-  void _openBranch(BranchTotals b) => _push(VoterListScreen(
-        scope: VoterScope.branch(widget.localBodyId!, b.branchId ?? VoterScope.noBranch),
-        title: b.branchName ?? 'No branch yet',
+  void _openBranch(BranchTotals b) {
+    if (b.branchId != null) {
+      _push(VoterDashboardScreen(scope: VoterScope.branch(null, b.branchId!), title: b.branchName ?? tr('Branch')));
+    } else if (GeoRepository.instance.seesVoterNames) {
+      _push(VoterListScreen(
+        scope: VoterScope.branch(widget.localBodyId!, VoterScope.noBranch),
+        title: 'No branch yet',
       ));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -121,6 +136,7 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
     Widget reveal(Widget child) => FadeSlideIn(index: step++, child: child);
     final id = widget.localBodyId;
     final repo = GeoRepository.instance;
+    final names = repo.seesVoterNames;
     final lb = repo.localBody(id);
     final electoral = repo.isElectoralAdmin && _slices.isNotEmpty;
     final canLink = id != null && _slices.any((s) => s.canLink);
@@ -165,7 +181,7 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
                 : booths.isEmpty
                     ? [reveal(_NoListsYet(onAdd: () => _push(const RollUploadScreen())))]
                     : [
-                        if (_allScope != null) ...[
+                        if (_allScope != null && names) ...[
                           reveal(VotersSearch(hint: 'Name, house, voter ID or phone', onTap: _openAll)),
                           const SizedBox(height: 14),
                         ],
@@ -187,7 +203,7 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
                           progress: electoral ? '${voterNum(linked)} of ${voterNum(t.total)} voters have a branch' : null,
                           button: electoral && canLink
                               ? 'Link houses to branches'
-                              : _allScope == null || t.updated >= t.total || !repo.canUpdateVoters
+                              : _allScope == null || t.updated >= t.total || !repo.canUpdateVoters || !names
                                   ? null
                                   : 'Start visiting',
                           onButton: electoral && canLink
@@ -221,7 +237,7 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
                           ..._branchList(reveal)
                         else
                           ..._boothList(booths, reveal),
-                        if (_allScope != null && _WorkList.all.any((w) => w.count(t) > 0)) ...[
+                        if (_allScope != null && names && _WorkList.all.any((w) => w.count(t) > 0)) ...[
                           const SizedBox(height: 14),
                           reveal(const StarTitle('Lists')),
                           const SizedBox(height: 12),
@@ -234,7 +250,7 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
                         reveal(const StarTitle('More')),
                         const SizedBox(height: 12),
                         reveal(TileGrid(children: [
-                          if (id != null)
+                          if (id != null && names)
                             CheckRollTile(
                               parts: {for (final b in booths) b.partId},
                               onTap: () => _push(CheckRollScreen(
@@ -283,6 +299,11 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
     final cut = long && q.isEmpty && !_allBooths;
     return [
       if (long) _search('Find a booth by number or school'),
+      if (booths.length > 1 && q.isEmpty)
+        const Padding(
+          padding: EdgeInsets.only(left: 4, bottom: 8),
+          child: Text('Lowest visited first', style: TextStyle(color: Pal.muted, fontSize: 12.5)),
+        ),
       if (shown.isEmpty)
         const EmptyHint(icon: Icons.search_off_rounded, message: 'No booths match.')
       else

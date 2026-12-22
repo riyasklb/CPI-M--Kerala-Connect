@@ -12,6 +12,7 @@ import '../../organisation/widgets/org_visuals.dart' show FadeSlideIn;
 import '../geo_repository.dart';
 import '../geo_ui.dart';
 import 'branch_data.dart';
+import 'booth_pick_screens.dart';
 import 'branch_links_screen.dart';
 import 'committee_tree.dart';
 import 'life_events_screen.dart';
@@ -105,6 +106,16 @@ class _VotersTabState extends State<VotersTab> {
     if (mounted) _load();
   }
 
+  Future<void> _pushAsync(Future<void> Function(BuildContext) open) async {
+    await open(context);
+    if (mounted) _load();
+  }
+
+  int get _toSettle => _access.booths.fold(0, (a, b) => a + b.toSettle);
+
+  /// Area and district secretaries: numbers and charts, no voter names.
+  bool get _names => GeoRepository.instance.seesVoterNames;
+
   String get _areaName =>
       _access.unitName ??
       [
@@ -151,6 +162,14 @@ class _VotersTabState extends State<VotersTab> {
                               style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
                         Text('${tr('Booth secretary')} · ${tr('every voter of the booth')}',
                             style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
+                        if (b.toSettle > 0 || b.shared)
+                          Text(
+                            b.toSettle > 0
+                                ? '${tr('Shared booth')} · ${b.toSettle} ${tr(b.toSettle == 1 ? 'street to settle' : 'streets to settle')}'
+                                : tr('Shared by branches'),
+                            style: TextStyle(
+                                color: b.toSettle > 0 ? Pal.red : Pal.muted, fontSize: 12.5, fontWeight: FontWeight.w600),
+                          ),
                       ],
                     ),
                   ),
@@ -234,7 +253,9 @@ class _VotersTabState extends State<VotersTab> {
             icon: Icons.how_to_vote_outlined,
             message: _access.canLink
                 ? 'No voter list for your area yet. Tap "Add voters" below to upload the roll PDFs of your booths.'
-                : 'Your local secretary links houses to your branch. Its voters will show here.',
+                : _access.pickBranches.isNotEmpty
+                    ? 'Pick your branch\'s booths in "Our booths" below. Their voters will show here.'
+                    : 'Your branch secretary picks the booths your branch works in. Their voters will show here.',
           ),
         )),
       ];
@@ -242,7 +263,7 @@ class _VotersTabState extends State<VotersTab> {
     final branches = BranchTotals.of(_slices);
     return [
       // The first step, until some houses are linked; then a tile below.
-      if (_canLink && branches.every((b) => b.branchId == null)) ...[
+      if (_canLink && GeoRepository.instance.isElectoralAdmin && branches.every((b) => b.branchId == null)) ...[
         reveal(LinkHousesCard(started: false, onTap: _link)),
         const SizedBox(height: 10),
       ],
@@ -255,9 +276,13 @@ class _VotersTabState extends State<VotersTab> {
   }
 
   /// A branch opens its dashboard; houses with no branch yet open as a list.
-  void _openBranch(BranchTotals b) => _push(b.branchId == null
-      ? const VoterListScreen(scope: VoterScope.branch(null, VoterScope.noBranch), title: 'No branch yet')
-      : VoterDashboardScreen(scope: VoterScope.branch(null, b.branchId!), title: b.branchName ?? tr('Branch')));
+  /// Area and district secretaries (numbers only) open no names list.
+  void _openBranch(BranchTotals b) {
+    if (b.branchId == null && !_names) return;
+    _push(b.branchId == null
+        ? const VoterListScreen(scope: VoterScope.branch(null, VoterScope.noBranch), title: 'No branch yet')
+        : VoterDashboardScreen(scope: VoterScope.branch(null, b.branchId!), title: b.branchName ?? tr('Branch')));
+  }
 
   bool get _canLink => _slices.any((s) => s.canLink);
 
@@ -283,16 +308,32 @@ class _VotersTabState extends State<VotersTab> {
 
   /// One tile for each job, the same for everyone who may do it.
   List<Widget> _tools(List<BoothOverview> booths) => [
-        if (booths.isNotEmpty)
+        if (_access.pickBranches.isNotEmpty)
+          ModuleTile(
+            icon: Icons.how_to_vote_rounded,
+            title: 'Our booths',
+            subtitle: 'Pick the booths your branch works in',
+            onTap: () => _pushAsync(openOurBooths),
+          ),
+        if (_access.booths.isNotEmpty)
+          ModuleTile(
+            icon: Icons.call_split_rounded,
+            title: 'Booth branches',
+            subtitle: _toSettle > 0
+                ? '$_toSettle ${tr(_toSettle == 1 ? 'street to settle' : 'streets to settle')}'
+                : 'Which branch has which street',
+            onTap: () => _pushAsync(openBoothBranches),
+          ),
+        if (booths.isNotEmpty && _names)
           CheckRollTile(onTap: () => _push(CheckRollScreen(name: _areaName))),
-        if (booths.isNotEmpty)
+        if (booths.isNotEmpty && _names)
           ModuleTile(
             icon: Icons.history_rounded,
             title: 'Latest visits',
             subtitle: 'Who noted what, and when',
             onTap: () => _push(const LatestVisitsScreen()),
           ),
-        if (booths.isNotEmpty && _today == null && GeoRepository.instance.seesFamilyEvents)
+        if (booths.isNotEmpty && _today == null && _names && GeoRepository.instance.seesFamilyEvents)
           ModuleTile(
             icon: Icons.cake_rounded,
             title: 'Family events',
@@ -313,14 +354,9 @@ class _VotersTabState extends State<VotersTab> {
             subtitle: 'One for each booth',
             onTap: () => _push(const BoothSecretariesScreen()),
           ),
-        // On the red card already for an electoral admin.
-        if (_canLink && !GeoRepository.instance.isElectoralAdmin)
-          ModuleTile(
-            icon: Icons.link_rounded,
-            title: 'Link houses',
-            subtitle: 'Which house is in which branch',
-            onTap: _link,
-          ),
+        // Branches pick their booths and the booth secretary splits a shared
+        // one ("Our booths", "Booth branches"); the electoral admin links
+        // from the red card.
         if (!_branchOnly)
           ModuleTile(
             icon: Icons.upload_file_rounded,
@@ -387,8 +423,10 @@ class _VotersTabState extends State<VotersTab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (booths.isNotEmpty) ...[
-          reveal(VotersSearch(hint: 'Name, house, voter ID or phone', onTap: _findVoter)),
-          const SizedBox(height: 14),
+          if (_names) ...[
+            reveal(VotersSearch(hint: 'Name, house, voter ID or phone', onTap: _findVoter)),
+            const SizedBox(height: 14),
+          ],
           reveal(VotersHero(
             eyebrow: _access.secretary
                 ? switch (_access.level) {
@@ -422,6 +460,32 @@ class _VotersTabState extends State<VotersTab> {
                 : _boothOnly && _access.booths.length == 1
                     ? () => _openBooth(_access.booths.first)
                     : _link,
+          )),
+          const SizedBox(height: 22),
+        ],
+        if (booths.isEmpty && _access.pickBranches.isNotEmpty) ...[
+          reveal(PaperCard(
+            onTap: () => _pushAsync(openOurBooths),
+            padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
+            child: const Row(
+              children: [
+                Icon(Icons.how_to_vote_rounded, color: Pal.red, size: 28),
+                SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Pick your branch\'s booths',
+                          style: TextStyle(color: Pal.ink, fontSize: 16, fontWeight: FontWeight.w700)),
+                      SizedBox(height: 2),
+                      Text('Your voters show here once you pick the booths your branch works in.',
+                          style: TextStyle(color: Pal.muted, fontSize: 13, height: 1.35)),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: Pal.muted),
+              ],
+            ),
           )),
           const SizedBox(height: 22),
         ],
@@ -463,7 +527,10 @@ class _VotersTabState extends State<VotersTab> {
           const SizedBox(height: 16),
         ],
         if (givers.isNotEmpty) GeoNote('Given by $givers', icon: Icons.verified_user_outlined),
-        if (_access.secretary && !GeoRepository.instance.canUpdateVoters)
+        if (!_names)
+          const GeoNote('Numbers and charts only. Voter names are seen by the branch and local committees.',
+              icon: Icons.bar_chart_rounded)
+        else if (_access.secretary && !GeoRepository.instance.canUpdateVoters)
           const GeoNote(
               'You can see the voters. The branch secretary, the voter admin and the booth secretary update them.',
               icon: Icons.visibility_outlined),

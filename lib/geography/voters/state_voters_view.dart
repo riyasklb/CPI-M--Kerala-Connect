@@ -10,19 +10,20 @@ import '../../organisation/widgets/org_visuals.dart' show FadeSlideIn;
 import '../geo_ui.dart';
 import 'committee_tree.dart';
 import 'roll_checks.dart' show CheckPills, VoterChecks;
+import 'voter_atlas.dart';
 import 'voter_data.dart';
 import 'voter_demo.dart';
-import 'voter_demo_bar.dart';
 import 'voter_field_map.dart';
 import 'voter_groups.dart';
 import 'voter_overview_screen.dart';
+import 'voter_state_overview.dart';
 import 'voter_widgets.dart';
 import 'voters_ui.dart';
 
 /// The Voters tab for the State Committee, in the same order as everyone's:
-/// go to a place, the red card with Kerala's numbers, then one of three: the
-/// people (not on the list, died, new voters…), the places (map and districts)
-/// or the committees (the tree). Every line opens one level down, to a booth.
+/// search, then one of four: the overview (Kerala's map and what to do next),
+/// the people (not on the list, died, new voters…), the districts, or the
+/// committees (the tree). Every line opens one level down, to a booth.
 class StateVotersView extends StatefulWidget {
   const StateVotersView({super.key});
 
@@ -41,34 +42,21 @@ class _Agg {
   final List<BoothOverview> booths;
   final OverviewTotals t;
 
-  int get against => (t.leanings[VoterLeaning.leaningAway] ?? 0) + (t.leanings[VoterLeaning.opposed] ?? 0);
-  int get undecided => t.leanings[VoterLeaning.undecided] ?? 0;
   double get updatedRate => t.total == 0 ? 0 : t.updated / t.total;
   /// A share only where enough voters are marked for it to mean something.
   double? get withUsRate => t.assessed < 50 ? null : t.withUs / t.assessed;
-
-  /// Points ahead (+) or behind (-) among marked voters.
-  int? get margin => t.assessed < 50 ? null : ((t.withUs - against) * 100 / t.assessed).round();
 
   BoothOverview get first => booths.first;
 }
 
 /// One at a time, never one list under another.
 enum _View {
-  people(Icons.groups_rounded, 'People'),
-  places(Icons.place_rounded, 'Places'),
-  committees(Icons.account_tree_rounded, 'Committees');
+  overview('Overview'),
+  people('People'),
+  places('Districts'),
+  committees('Committees');
 
-  const _View(this.icon, this.label);
-  final IconData icon;
-  final String label;
-}
-
-enum _Watch {
-  close('Close fights'),
-  behind('Behind');
-
-  const _Watch(this.label);
+  const _View(this.label);
   final String label;
 }
 
@@ -80,11 +68,13 @@ class _StateVotersViewState extends State<StateVotersView> {
   /// Goes up with every load, so the committee tree loads again too.
   int _loads = 0;
 
-  _View _view = _View.people;
+  _View _view = _View.overview;
   List<_Agg> _districts = const [];
   List<_Agg> _acs = const [];
-  FieldMapMetric _metric = FieldMapMetric.updated;
-  _Watch _watch = _Watch.close;
+  List<AcStat> _stats = const [];
+
+  /// Districts by how many are with us, rather than by visits.
+  bool _byWithUs = false;
 
   @override
   void initState() {
@@ -116,6 +106,7 @@ class _StateVotersViewState extends State<StateVotersView> {
         _loads++;
         _districts = _group(booths, district: true);
         _acs = _group(booths, district: false);
+        _stats = AcStat.from(booths);
         _failed = false;
       });
     } catch (_) {
@@ -159,32 +150,34 @@ class _StateVotersViewState extends State<StateVotersView> {
     }
   }
 
-  /// A page for one tile, made of the parts below.
-  void _page(String title, List<Widget> Function(StateSetter set) children) =>
-      _push(StatefulBuilder(builder: (context, set) => GeoPage(title: title, children: children(set))));
-
   @override
   Widget build(BuildContext context) {
     final booths = _booths;
     final t = _t;
     var step = 0;
     Widget reveal(Widget child) => FadeSlideIn(index: step++, child: child);
+    final top = MediaQuery.paddingOf(context).top;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
-      child: RedWavePage(
-        child: RefreshIndicator(
+      child: ColoredBox(
+        color: _pageColor,
+        child: Stack(
+          children: [
+            RefreshIndicator(
           color: Pal.red,
-          edgeOffset: MediaQuery.paddingOf(context).top,
+          edgeOffset: top,
           onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.only(bottom: 130),
+            padding: EdgeInsets.only(top: top + 6, bottom: 130),
             children: [
-              const LightHeader(title: 'Voters', subtitle: 'House visits and the voter roll', color: Pal.voters),
-              Padding(
+              _Header(acs: _acs.length, onSearch: _goTo),
+              if (booths != null)
+                _content(t, reveal)
+              else
+                Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: booths == null
-                    ? (_failed
+                child: _failed
                         ? PaperCard(
                             onTap: _load,
                             child: const EmptyHint(
@@ -192,11 +185,14 @@ class _StateVotersViewState extends State<StateVotersView> {
                               message: 'Could not load voters. Tap to try again.',
                             ),
                           )
-                        : const SkeletonList())
-                    : _content(t, reveal),
+                        : const SkeletonList(),
               ),
             ],
           ),
+        ),
+            // The status bar stays readable over the page.
+            Positioned(left: 0, right: 0, top: 0, height: top, child: const ColoredBox(color: _pageColor)),
+          ],
         ),
       ),
     );
@@ -205,323 +201,128 @@ class _StateVotersViewState extends State<StateVotersView> {
   Widget _content(OverviewTotals t, Widget Function(Widget) reveal) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          reveal(VotersSearch(hint: 'Go to a district or constituency', onTap: _goTo)),
-          const SizedBox(height: 14),
-          reveal(VotersHero(
-            eyebrow: 'State Committee',
-            name: 'Kerala',
-            compact: t.total >= 100000,
-            stats: [
-              (t.total >= 100000 ? voterCompact(t.total) : voterNum(t.total), 'Voters'),
-              (voterNum(t.booths), t.booths == 1 ? 'Booth' : 'Booths'),
-              (
-                t.assessed == 0
-                    ? '–'
-                    : t.assessed < 50
-                        ? voterNum(t.withUs)
-                        : '${voterPct(t.withUs, t.assessed)}%',
-                'With us'
+          _Tabs(selected: _view, onChanged: (v) => setState(() => _view = v)),
+          const SizedBox(height: 16),
+          if (_view == _View.overview)
+            StateOverview(
+              key: ValueKey('overview-${VoterDemo.instance.active}-$_loads'),
+              stats: _stats,
+              onOpenAc: (a) => _push(VoterOverviewScreen(startAc: a.id)),
+              onOpenDistrict: (key) => _push(VoterOverviewScreen(startDistrict: key)),
+              onTree: () => setState(() => _view = _View.committees),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: switch (_view) {
+                  _View.overview => const [],
+                  _View.people => [VoterGroupCards(booths: _booths ?? const [], name: 'Kerala', wholeArea: true)],
+                  _View.places => [
+                      reveal(AtlasSwitch<bool>(
+                        values: const [(false, 'Visited'), (true, 'With us')],
+                        selected: _byWithUs,
+                        onChanged: (v) => setState(() => _byWithUs = v),
+                      )),
+                      const SizedBox(height: 14),
+                      reveal(_DistrictList(
+                        districts: _sortedDistricts(),
+                        stats: _stats,
+                        byWithUs: _byWithUs,
+                        onTap: _openDistrict,
+                      )),
+                    ],
+                  _View.committees => [CommitteeTree(key: ValueKey(VoterDemo.instance.active), reload: _loads)],
+                },
               ),
-            ],
-            visited: t.updated,
-            total: t.total,
-          )),
-          if (VoterDemo.instance.offered || _acs.length < 140) ...[
-            const SizedBox(height: 12),
-            reveal(VoterDemoBar(loaded: _acs.length)),
-          ],
-          const SizedBox(height: 16),
-          reveal(VotersSwitch(
-            labels: [for (final v in _View.values) (v.icon, v.label)],
-            selected: _view.index,
-            onChanged: (i) => setState(() => _view = _View.values[i]),
-          )),
-          const SizedBox(height: 18),
-          ...switch (_view) {
-            _View.people => [
-                VoterGroupCards(booths: _booths ?? const [], name: 'Kerala', wholeArea: true),
-              ],
-            _View.places => [
-                if (t.assessed > 0) ...[StandCard(t: t), const SizedBox(height: 14)],
-                VoterFieldMap(
-                  districts: {for (final d in _districts) fieldMapKey(d.first.districtName): d.t},
-                  names: {for (final d in _districts) fieldMapKey(d.first.districtName): d.name},
-                  metric: _metric,
-                  onMetric: (v) => setState(() => _metric = v),
-                  onOpen: (key) => _push(VoterOverviewScreen(startDistrict: key)),
-                ),
-                const SizedBox(height: 14),
-                _DistrictList(districts: _sortedDistricts(), metric: _metric, onTap: _openDistrict),
-                if (_acs.any((a) => a.margin != null)) ...[
-                  const SizedBox(height: 14),
-                  _closeFights(),
-                ],
-              ],
-            _View.committees => [CommitteeTree(key: ValueKey(VoterDemo.instance.active), reload: _loads)],
-          },
-          if (!VoterDemo.instance.active) ...[
-          const SizedBox(height: 16),
-          const GeoNote(
-            'Numbers come only from house visits and the voter roll. "With us" is what workers saw or heard '
-            'in person, never guessed from a name or community.',
-            icon: Icons.lock_outline_rounded,
-          ),
-          ],
+            ),
+          if (!VoterDemo.instance.active)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 32, 16, 0),
+              child: GeoNote(
+                'Numbers come only from house visits and the voter roll. "With us" is what workers saw or heard '
+                'in person, never guessed from a name or community.',
+                icon: Icons.lock_outline_rounded,
+              ),
+            ),
         ],
       );
 
-  Widget _closeFights() => ModuleTile(
-        icon: Icons.balance_rounded,
-        title: 'Close fights',
-        subtitle: 'Constituencies to watch',
-        onTap: () => _page(
-          'Constituencies to watch',
-          (set) => [
-            _Chips<_Watch>(
-              values: _Watch.values,
-              selected: _watch,
-              label: (s) => s.label,
-              onSelect: (s) => set(() => _watch = s),
-            ),
-            const SizedBox(height: 10),
-            _WatchList(acs: _watched(), watch: _watch, onTap: _openAc),
-          ],
-        ),
-      );
-
-  List<_Agg> _sortedDistricts() {
-    final l = [..._districts];
-    switch (_metric) {
-      case FieldMapMetric.updated:
-        l.sort((a, b) => a.updatedRate.compareTo(b.updatedRate));
-      case FieldMapMetric.withUs:
-        l.sort((a, b) => (a.withUsRate ?? 2).compareTo(b.withUsRate ?? 2));
-    }
-    return l;
-  }
-
-  List<_Agg> _watched() {
-    final marked = _acs.where((a) => a.margin != null).toList();
-    switch (_watch) {
-      case _Watch.close:
-        marked.sort((a, b) => a.margin!.abs().compareTo(b.margin!.abs()));
-        return marked.take(6).toList();
-      case _Watch.behind:
-        final l = marked.where((a) => a.margin! < 0).toList()..sort((a, b) => a.margin!.compareTo(b.margin!));
-        return l.take(6).toList();
-    }
-  }
+  List<_Agg> _sortedDistricts() => [..._districts]..sort((a, b) => _byWithUs
+      ? (a.withUsRate ?? 2).compareTo(b.withUsRate ?? 2)
+      : a.updatedRate.compareTo(b.updatedRate));
 }
 
-class _Chips<T> extends StatelessWidget {
-  const _Chips({required this.values, required this.selected, required this.label, required this.onSelect});
-
-  final List<T> values;
-  final T selected;
-  final String Function(T) label;
-  final ValueChanged<T> onSelect;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 38,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          children: [
-            for (final v in values)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: SoftChip(label: label(v), selected: v == selected, onTap: () => onSelect(v)),
-              ),
-          ],
-        ),
-      );
-}
-
-/// Every district on one card: field work bar and "with us".
+/// Every district with its own outline, its constituencies coloured inside:
+/// the lowest first.
 class _DistrictList extends StatelessWidget {
-  const _DistrictList({required this.districts, required this.metric, required this.onTap});
+  const _DistrictList({required this.districts, required this.stats, required this.byWithUs, required this.onTap});
 
   final List<_Agg> districts;
-  final FieldMapMetric metric;
+  final List<AcStat> stats;
+  final bool byWithUs;
   final ValueChanged<_Agg> onTap;
 
   @override
   Widget build(BuildContext context) {
-    return OrgCard(
-      padding: const EdgeInsets.fromLTRB(14, 10, 8, 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            metric == FieldMapMetric.updated ? 'Least visited first' : 'Weakest first, among marked voters',
-            style: const TextStyle(color: OrgColors.muted, fontSize: 12),
-          ),
-          for (final d in districts)
-            InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: () => onTap(d),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 9),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(
-                  children: [
-                    Expanded(
-                      flex: 5,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(d.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style:
-                                  const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
-                          Text('${voterCompact(d.t.total)} ${tr('voters')}',
-                              style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
-                        ],
-                      ),
+    final colours = {for (final a in stats) a.number: byWithUs ? withUsColour(a.withUs) : visitColour(a.visited)};
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          byWithUs ? 'Weakest first, among voters noted' : 'Least visited first',
+          style: const TextStyle(color: Pal.muted, fontSize: 13.5),
+        ),
+        const SizedBox(height: 4),
+        for (final (i, d) in districts.indexed) ...[
+          if (i > 0) const Divider(height: 1, color: Pal.edge, indent: 68),
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => onTap(d),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                children: [
+                  DistrictShape(district: fieldMapKey(d.first.districtName), colours: colours, size: 52),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(d.name,
+                            style: const TextStyle(color: Pal.ink, fontSize: 16, fontWeight: FontWeight.w600, height: 1.2)),
+                        const SizedBox(height: 2),
+                        Text(
+                          byWithUs
+                              ? '${voterCompact(d.t.assessed)} ${tr('voters noted')}'
+                              : '${voterCompact(d.t.total - d.t.updated)} ${tr('not visited yet')}',
+                          style: const TextStyle(color: Pal.muted, fontSize: 13),
+                        ),
+                        CheckPills(parts: {for (final b in d.booths) b.partId}),
+                      ],
                     ),
-                    Expanded(
-                      flex: 5,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('${(d.updatedRate * 100).round()}% visited',
-                              style: const TextStyle(color: OrgColors.text, fontSize: 12, fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 4),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: LinearProgressIndicator(
-                              value: d.updatedRate,
-                              minHeight: 6,
-                              backgroundColor: OrgColors.line,
-                              // Greens as on the map: red is kept for "with us".
-                              color: d.updatedRate >= 0.5
-                                  ? const Color(0xFF1F8A55)
-                                  : d.updatedRate >= 0.2
-                                      ? const Color(0xFF79C497)
-                                      : const Color(0xFFA9D8BA),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(
-                      width: 62,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                              d.withUsRate != null
-                                  ? '${(d.withUsRate! * 100).round()}%'
-                                  : d.t.assessed == 0
-                                      ? '–'
-                                      : voterNum(d.t.withUs),
-                              style: TextStyle(
-                                  color: VoterLeaning.supporter.color, fontSize: 15, fontWeight: FontWeight.w600)),
-                          const Text('with us', style: TextStyle(color: OrgColors.muted, fontSize: 10.5)),
-                        ],
-                      ),
-                    ),
-                    const Icon(Icons.chevron_right_rounded, color: OrgColors.muted, size: 20),
-                  ],
-                ),
-                  // Its own line: too wide beside the numbers in Malayalam.
-                  CheckPills(parts: {for (final b in d.booths) b.partId}),
-                ]),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    !byWithUs
+                        ? '${(d.updatedRate * 100).round()}%'
+                        : d.withUsRate == null
+                            ? '–'
+                            : '${(d.withUsRate! * 100).round()}%',
+                    style: TextStyle(
+                        color: byWithUs ? Pal.red : atlasGreen,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.5),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, color: Pal.muted, size: 22),
+                ],
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Close fights, where we are behind, or where field work is slowest.
-class _WatchList extends StatelessWidget {
-  const _WatchList({required this.acs, required this.watch, required this.onTap});
-
-  final List<_Agg> acs;
-  final _Watch watch;
-  final ValueChanged<_Agg> onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return OrgCard(
-      padding: const EdgeInsets.fromLTRB(14, 10, 8, 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            switch (watch) {
-              _Watch.close => 'Smallest gap between with us and against, among marked voters',
-              _Watch.behind => 'Where more marked voters are against than with us',
-            },
-            style: const TextStyle(color: OrgColors.muted, fontSize: 12),
           ),
-          if (acs.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Text('None right now.', style: TextStyle(color: OrgColors.muted, fontSize: 13)),
-            ),
-          for (final a in acs)
-            InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: () => onTap(a),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 9),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(a.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style:
-                                  const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
-                          Text(
-                            '${a.sub} · ${voterCompact(a.undecided)} ${tr('undecided')} · '
-                            '${(a.updatedRate * 100).round()}% ${tr('visited')}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: OrgColors.muted, fontSize: 11.5),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    _MarginBadge(a.margin),
-                    const Icon(Icons.chevron_right_rounded, color: OrgColors.muted, size: 20),
-                  ],
-                ),
-              ),
-            ),
         ],
-      ),
-    );
-  }
-}
-
-class _MarginBadge extends StatelessWidget {
-  const _MarginBadge(this.margin);
-
-  final int? margin;
-
-  @override
-  Widget build(BuildContext context) {
-    final m = margin;
-    final (text, color) = m == null
-            ? ('–', OrgColors.muted)
-            : m.abs() <= 5
-                ? (m >= 0 ? '+$m' : '$m', OrgColors.warning)
-                : m > 0
-                    ? ('+$m', OrgColors.success)
-                    : ('$m', OrgColors.brandRed);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-      child: Text(text, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600)),
+      ],
     );
   }
 }
@@ -577,4 +378,116 @@ class _GoToSheetState extends State<_GoToSheet> {
       ],
     );
   }
+}
+
+
+const Color _pageColor = Colors.white;
+const Color _soft = Color(0xFFF7F3F1);
+
+/// The top: the page's name, the demo or real switch and search. No banner.
+class _Header extends StatelessWidget {
+  const _Header({required this.acs, required this.onSearch});
+
+  final int acs;
+  final VoidCallback onSearch;
+
+  @override
+  Widget build(BuildContext context) {
+    final demo = VoterDemo.instance;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 16, 8),
+      child: Row(
+        children: [
+          Expanded(
+            // A long press on the title switches demo and real numbers (for
+            // the State office only); nothing on screen for it.
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onLongPress: demo.offered
+                  ? () {
+                      demo.set(!demo.active);
+                      showOrgSnack(context, demo.active ? 'Showing real numbers' : 'Showing demo numbers');
+                    }
+                  : null,
+              child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Voters', style: Pal.serif(size: 32, height: 1.1)),
+                const SizedBox(height: 2),
+                Text(
+                  !demo.offered && acs < 140
+                      ? '${tr('Kerala')} · ${tr('lists loaded for')} $acs / 140'
+                      : '${tr('Kerala')} · ${tr('State Committee')}',
+                  style: const TextStyle(color: Pal.muted, fontSize: 13.5, fontWeight: FontWeight.w500),
+                ),
+              ],
+            ),
+            ),
+          ),
+          Material(
+            color: _soft,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onSearch,
+              child: const SizedBox(
+                width: 42,
+                height: 42,
+                child: Icon(Icons.search_rounded, color: Pal.ink),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Four words in a row, the chosen one underlined.
+class _Tabs extends StatelessWidget {
+  const _Tabs({required this.selected, required this.onChanged});
+
+  final _View selected;
+  final ValueChanged<_View> onChanged;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Pal.edge))),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            children: [
+              for (final v in _View.values)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: v == selected,
+                    child: InkWell(
+                      onTap: () => onChanged(v),
+                      child: Container(
+                        height: 46,
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(color: v == selected ? Pal.red : const Color(0x00FFFFFF), width: 2.5),
+                          ),
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(v.label,
+                              style: TextStyle(
+                                color: v == selected ? Pal.ink : Pal.muted,
+                                fontSize: 14.5,
+                                fontWeight: v == selected ? FontWeight.w600 : FontWeight.w500,
+                              )),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
 }

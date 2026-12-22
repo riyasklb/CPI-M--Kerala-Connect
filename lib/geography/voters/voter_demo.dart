@@ -79,6 +79,7 @@ class VoterDemo extends ChangeNotifier {
   Future<dynamic> _answer(String name, Map<String, dynamic> p) async {
     // A moment, as from the database, so the page can draw first.
     await Future<void>.delayed(const Duration(milliseconds: 60));
+    await _ensureBooths();
     switch (name) {
       case 'voter_overview':
         return _Rows(_all.length, (i) => _all[i].overview);
@@ -93,6 +94,8 @@ class VoterDemo extends ChangeNotifier {
         };
       case 'voter_tree':
         return _tree(p['p_unit_id'] as String?);
+      case 'voter_big_picture':
+        return _bigPicture();
       case 'voter_summary':
         return [_summary(_scope(p))];
       case 'voter_list':
@@ -133,11 +136,127 @@ class VoterDemo extends ChangeNotifier {
     throw _noChange;
   }
 
+  // ----------------------------------------------------------- big picture
+
+  /// Kerala's picture for the State Committee, made from the demo booths.
+  /// What the booths do not carry (community, job, age groups, booth work)
+  /// is spread from fixed shares, the same each time.
+  Map<String, dynamic> _bigPicture() {
+    int sum(int Function(_Booth) f) => _all.fold(0, (a, b) => a + f(b));
+    final total = sum((b) => b.total);
+    final women = sum((b) => b.women);
+    final updated = sum((b) => b.updated);
+    final ours = sum((b) => b.supporter);
+    final canWin = sum((b) => b.leaningUs);
+    final neutral = sum((b) => b.undecided);
+    final other = sum((b) => b.leaningAway);
+    final opposed = sum((b) => b.opposed);
+    final udf = (opposed * 0.64).round();
+    final bjp = opposed - udf;
+    final noted = ours + canWin + neutral + other + opposed;
+    int of(int n, double share) => (n * share).round();
+
+    final told = of(updated, 0.82);
+    final community = {
+      'hindu': of(told, 0.52), 'muslim': of(told, 0.27), 'christian': of(told, 0.17),
+      'other': of(told, 0.01), 'not_told': of(told, 0.03),
+    };
+    final jobsNoted = of(updated, 0.74);
+    const jobShares = {
+      'govt': 0.07, 'private': 0.16, 'daily_wage': 0.21, 'gulf': 0.09, 'farmer': 0.08, 'fishing': 0.03,
+      'business': 0.06, 'homemaker': 0.15, 'student': 0.07, 'retired': 0.05, 'no_job': 0.03,
+    };
+    final job = {for (final e in jobShares.entries) e.key: of(jobsNoted, e.value)};
+    final week = sum((b) => b.week);
+    final now = DateTime.now();
+    final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
+    const ramp = [0.34, 0.41, 0.47, 0.58, 0.66, 0.74, 0.88, 1.0];
+    final booths = _all.length;
+    final picked = of(booths, 0.83);
+    final shared = of(booths, 0.07);
+
+    final byDistrict = <String, List<_Booth>>{};
+    for (final b in _all) {
+      byDistrict.putIfAbsent(b.districtName, () => []).add(b);
+    }
+    return {
+      'voters': total,
+      'houses': sum((b) => b.households),
+      'visited': updated,
+      'side': {
+        'ours': ours, 'can_win': canWin, 'neutral': neutral, 'udf': udf, 'bjp': bjp, 'other': other,
+        'none': total - noted,
+      },
+      'gender': {'male': total - women, 'female': women, 'third_gender': of(total, 0.0001)},
+      'age': {
+        '18-25': of(total, 0.13), '26-40': of(total, 0.30), '41-55': of(total, 0.27),
+        '56-70': of(total, 0.20), '71+': of(total, 0.10),
+      },
+      'community': {...community, 'none': total - community.values.fold(0, (a, b) => a + b)},
+      'job': {...job, 'other': of(jobsNoted, 0.02), 'none': total - jobsNoted},
+      'polling': {
+        'will_vote': of(ours + canWin, 0.81),
+        'transport': sum((b) => b.transport),
+        'home_vote': sum((b) => b.homeVote),
+        'abroad_coming': of(sum((b) => b.abroad), 0.34),
+        'died': sum((b) => b.died),
+        'visit_again': sum((b) => b.followUp),
+      },
+      'weeks': [
+        for (final (i, k) in ramp.indexed)
+          {
+            'start': monday.subtract(Duration(days: 7 * (ramp.length - 1 - i))).toIso8601String().substring(0, 10),
+            'visits': (week * k).round(),
+          },
+      ],
+      'booths': {
+        'total': booths, 'picked': picked, 'shared': shared, 'to_settle': of(shared, 0.46),
+        'with_secretary': of(booths, 0.58), 'no_branch_voters': of(total, 0.12),
+      },
+      'branches': {
+        'started': of(booths, 0.9), 'active_week': _all.where((b) => b.week > 0).length,
+        'voter_admins': of(booths, 0.41),
+      },
+      'districts': [
+        for (final e in byDistrict.entries)
+          {
+            'id': e.value.first.ac.districtId, 'name': e.key,
+            'voters': e.value.fold(0, (a, b) => a + b.total),
+            'visited': e.value.fold(0, (a, b) => a + b.updated),
+            'ours': e.value.fold(0, (a, b) => a + b.supporter),
+            'can_win': e.value.fold(0, (a, b) => a + b.leaningUs),
+            'noted': e.value.fold(0, (a, b) => a + b.supporter + b.leaningUs + b.undecided + b.leaningAway + b.opposed),
+            'booths': e.value.length,
+          },
+      ],
+    };
+  }
+
   // ---------------------------------------------------------------- booths
 
-  late final List<_Booth> _all = _makeBooths();
-  late final Map<String, _Booth> _byId = {for (final b in _all) b.id: b};
-  late final List<_Booth> _checked = [for (final b in _all) if (b.dups > 0) b];
+  // Made once Kerala's places are loaded: made earlier (a page opened right
+  // after the app starts) they would stay empty.
+  List<_Booth> _all = const [];
+  Map<String, _Booth> _byId = const {};
+  List<_Booth> _checked = const [];
+
+  Future<void> _ensureBooths() async {
+    if (_all.isNotEmpty) return;
+    final repo = GeoRepository.instance;
+    if (!repo.loaded || repo.allConstituencies.isEmpty) {
+      try {
+        await repo.load();
+      } catch (_) {
+        // Answer with what there is; the next call tries again.
+      }
+    }
+    final made = _makeBooths();
+    if (made.isEmpty) return;
+    _all = made;
+    _byId = {for (final b in made) b.id: b};
+    _checked = [for (final b in made) if (b.dups > 0) b];
+    _nodes.clear();
+  }
 
   static List<_Booth> _makeBooths() {
     final repo = GeoRepository.instance;

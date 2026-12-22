@@ -1,10 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/material.dart' as m show Text;
 
 import '../../home/page_bar.dart';
 import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../../organisation/utils/org_format.dart' show formatIndian;
+import '../geo_repository.dart';
+import 'booth_pick_screens.dart' show BoothPicks, BoothSplit, BoothSplitScreen;
+import 'polling_day_screen.dart';
 import 'voter_data.dart';
 import 'voter_demo.dart' show voterRpc;
 import 'voter_list_screen.dart';
@@ -96,6 +102,10 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
   VoterDashboard? _d;
   bool _failed = false;
 
+  // A booth's page also shows its branches, booth secretary and polling day.
+  BoothSplit? _split;
+  BoothPoll? _poll;
+
   /// "Ours" as a share only from this many noted voters, so a few visits
   /// don't mislead.
   static const _enough = 50;
@@ -107,6 +117,20 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
   }
 
   Future<void> _load() async {
+    final part = widget.scope.partId;
+    if (part != null) {
+      // Extras for the booth page; the page works without them.
+      unawaited(BoothPicks.split(part).then((s) {
+        if (mounted) setState(() => _split = s);
+      }).catchError((Object e) {
+        debugPrint('booth_split: $e');
+      }));
+      unawaited(BoothPoll.loadCounts(part).then((p) {
+        if (mounted) setState(() => _poll = p);
+      }).catchError((Object e) {
+        debugPrint('booth_poll: $e');
+      }));
+    }
     try {
       final d = await VoterDashboard.load(widget.scope);
       if (mounted) {
@@ -120,7 +144,110 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
     }
   }
 
+  Future<void> _go(Widget page) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    if (mounted) _load();
+  }
+
+  /// The booth page's own cards: who works the booth, and polling day.
+  List<Widget> _boothCards() {
+    final s = _split;
+    final p = _poll;
+    final part = widget.scope.partId!;
+    final settle = s?.streets.where((x) => x.settle).toList() ?? const [];
+    return [
+      if (s != null) ...[
+        const SizedBox(height: 14),
+        PaperCard(
+          onTap: () => _go(BoothSplitScreen(partId: part)),
+          padding: const EdgeInsets.fromLTRB(16, 14, 12, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text(tr('Who works this booth'), style: Pal.serif(size: 16, weight: FontWeight.w600))),
+                  const Icon(Icons.chevron_right_rounded, color: Pal.muted),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(s.secretary == null ? Icons.person_outline_rounded : Icons.person_rounded,
+                      size: 17, color: s.secretary == null ? Pal.red : Pal.ink),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: s.secretary == null
+                        ? Text(tr('No booth secretary yet'),
+                            style: const TextStyle(color: Pal.red, fontSize: 13.5, fontWeight: FontWeight.w600))
+                        : m.Text('${tr('Booth secretary')}: ${s.secretary}',
+                            style: const TextStyle(color: Pal.ink, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              for (final b in s.branches)
+                _Row(
+                  label: s.streets.length > 1 && b.sections != null
+                      ? '${tr(b.name)} · ${b.sections!.length == 1 ? '${tr('Street')} ${b.sections!.first}' : '${tr('Streets')} ${b.sections!.join(', ')}'}'
+                      : tr(b.name),
+                  count: b.voters,
+                ),
+              for (final x in settle)
+                _Row(label: '${tr('To settle')} · ${tr('Street')} ${x.number}', count: x.voters, color: Pal.red),
+              if (s.noBranchVoters > 0) _Row(label: 'No branch yet', count: s.noBranchVoters, color: Pal.red),
+              if (s.branches.isEmpty)
+                const Text('No branch has picked this booth yet.', style: TextStyle(color: Pal.muted, fontSize: 13)),
+            ],
+          ),
+        ),
+      ],
+      if (p != null) ...[
+        const SizedBox(height: 14),
+        PaperCard(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text(tr('Polling day'), style: Pal.serif(size: 16, weight: FontWeight.w600))),
+                  Text(tr('today'), style: const TextStyle(color: Pal.muted, fontSize: 12)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              _Row(label: 'Voted', count: p.counts.voted),
+              _Row(
+                label: 'Ours not voted yet',
+                count: p.counts.ours - p.counts.oursVoted,
+                color: Pal.red,
+                onTap: _names ? () => _go(PollingDayScreen(partId: part, partNumber: _split?.partNumber ?? 0)) : null,
+              ),
+              if (_names) ...[
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: () => _go(PollingDayScreen(partId: part, partNumber: _split?.partNumber ?? 0)),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Pal.red,
+                  minimumSize: const Size.fromHeight(46),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                icon: Icon(p.canMark ? Icons.how_to_vote_rounded : Icons.list_alt_rounded, size: 18),
+                label: Text(p.canMark ? 'Mark who voted' : 'See who voted'),
+              ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    ];
+  }
+
+  /// Names are behind the lists; above the local committee, numbers only.
+  static bool _names = true;
+
   Future<void> _list(String label, VoterFilter filter) async {
+    if (!_names) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => VoterListScreen(scope: widget.scope, title: '${tr(label)} · ${widget.title}', filter: filter),
     ));
@@ -131,10 +258,12 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _names = GeoRepository.instance.seesVoterNames;
     final d = _d;
     return Scaffold(
       backgroundColor: Pal.page,
-      appBar: palAppBar(widget.title, subtitle: tr('Voters at a glance')),
+      appBar: palAppBar(widget.title,
+          subtitle: (_split?.station.isNotEmpty ?? false) ? _split!.station : tr('Voters at a glance')),
       body: RefreshIndicator(
         color: Pal.red,
         onRefresh: _load,
@@ -186,6 +315,7 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
             ? tr('"Ours" shows as a share once 50 voters are noted.')
             : '${formatIndian(d.sideNoted)} ${tr('voters noted so far')}',
       ),
+      if (_names) ...[
       const SizedBox(height: 12),
       Row(
         children: [
@@ -217,6 +347,8 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
           ),
         ],
       ),
+      ],
+      if (widget.scope.partId != null) ..._boothCards(),
       gap,
       _Card(
         title: 'Which side',
@@ -390,16 +522,19 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
         ),
       ],
       const SizedBox(height: 14),
-      const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 4),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.lock_outline_rounded, size: 15, color: Pal.muted),
-            SizedBox(width: 8),
+            const Icon(Icons.lock_outline_rounded, size: 15, color: Pal.muted),
+            const SizedBox(width: 8),
             Expanded(
-              child: Text('Numbers only. Names are in the lists, for those who work on these voters.',
-                  style: TextStyle(color: Pal.muted, fontSize: 12.5, height: 1.4)),
+              child: Text(
+                  _names
+                      ? 'Numbers only. Names are in the lists, for those who work on these voters.'
+                      : 'Numbers only. Voter names are seen by the branch and local committees.',
+                  style: const TextStyle(color: Pal.muted, fontSize: 12.5, height: 1.4)),
             ),
           ],
         ),
@@ -495,9 +630,13 @@ class _StackBar extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({this.dot, required this.label, required this.count, this.share, this.onTap, this.muted = false});
+  const _Row(
+      {this.dot, required this.label, required this.count, this.share, this.onTap, this.muted = false, this.color});
 
   final Color? dot;
+
+  /// Text colour for a row that needs attention (red for "to settle").
+  final Color? color;
   final String label;
   final int count;
   final String? share;
@@ -507,7 +646,7 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: count == 0 ? null : onTap,
+      onTap: count == 0 || !_VoterDashboardScreenState._names ? null : onTap,
       borderRadius: BorderRadius.circular(8),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -519,17 +658,17 @@ class _Row extends StatelessWidget {
             ],
             Expanded(
               child: Text(label,
-                  style: TextStyle(color: muted ? Pal.muted : Pal.ink, fontSize: 14, fontWeight: FontWeight.w500)),
+                  style: TextStyle(color: color ?? (muted ? Pal.muted : Pal.ink), fontSize: 14, fontWeight: FontWeight.w500)),
             ),
             if (share != null) ...[
               Text(share!, style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
               const SizedBox(width: 10),
             ],
             Text(formatIndian(count),
-                style: TextStyle(color: muted ? Pal.muted : Pal.ink, fontSize: 14, fontWeight: FontWeight.w700)),
+                style: TextStyle(color: color ?? (muted ? Pal.muted : Pal.ink), fontSize: 14, fontWeight: FontWeight.w700)),
             SizedBox(
               width: 20,
-              child: count > 0 && onTap != null
+              child: count > 0 && onTap != null && _VoterDashboardScreenState._names
                   ? const Icon(Icons.chevron_right_rounded, size: 18, color: Pal.muted)
                   : null,
             ),

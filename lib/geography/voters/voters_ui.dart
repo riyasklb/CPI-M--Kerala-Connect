@@ -236,13 +236,24 @@ class VotersSwitch extends StatelessWidget {
                               const SizedBox(width: 6),
                             ],
                             Flexible(
-                              child: Text(label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                      color: i == selected ? Colors.white : Pal.ink,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600)),
+                              // Four tabs: the word shrinks rather than being cut.
+                              child: labels.length > 3
+                                  ? FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(label,
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                              color: i == selected ? Colors.white : Pal.ink,
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w600)),
+                                    )
+                                  : Text(label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          color: i == selected ? Colors.white : Pal.ink,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600)),
                             ),
                           ],
                         ),
