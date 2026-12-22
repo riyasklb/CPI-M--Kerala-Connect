@@ -33,14 +33,14 @@ class VoterScope {
       };
 }
 
-/// What the worker saw or heard from the voter in person. Never guessed
-/// from a name, religion, caste or community.
+/// Totals by side, in five groups: the counts on every overview page.
+/// Worked out from [VoterSide] (UDF and BJP share the last group).
 enum VoterLeaning {
-  supporter('supporter', 'Supporter', Color(0xFFB80A0A)),
-  leaningUs('leaning_us', 'Leaning to us', Color(0xFFE0603A)),
-  undecided('undecided', 'Undecided', Color(0xFFC77700)),
-  leaningAway('leaning_away', 'Leaning away', Color(0xFF5B7083)),
-  opposed('opposed', 'Opposed', Color(0xFF3B3B3B));
+  supporter('supporter', 'Ours', Color(0xFFB80A0A)),
+  leaningUs('leaning_us', 'Can win', Color(0xFFE0603A)),
+  undecided('undecided', 'Neutral', Color(0xFF9A8F88)),
+  leaningAway('leaning_away', 'Other', Color(0xFF5E5E5E)),
+  opposed('opposed', 'UDF / BJP', Color(0xFF2D6A8F));
 
   const VoterLeaning(this.db, this.label, this.color);
 
@@ -51,6 +51,95 @@ enum VoterLeaning {
   bool get withUs => this == supporter || this == leaningUs;
 
   static VoterLeaning? parse(Object? v) => values.where((s) => s.db == v).firstOrNull;
+}
+
+/// Which side the voter is on, as the worker heard or saw in person. Never
+/// guessed from a name, religion, caste or community.
+enum VoterSide {
+  ours('ours', 'Ours', Color(0xFFB3121B)),
+  canWin('can_win', 'Can win', Color(0xFFE0603A)),
+  neutral('neutral', 'Neutral', Color(0xFF9A8F88)),
+  udf('udf', 'UDF', Color(0xFF2D6A8F)),
+  bjp('bjp', 'BJP', Color(0xFFE08A1E)),
+  other('other', 'Other', Color(0xFF5E5E5E));
+
+  const VoterSide(this.db, this.label, this.color);
+
+  final String db;
+  final String label;
+  final Color color;
+
+  /// The group it is counted in on the overview pages.
+  VoterLeaning get bucket => switch (this) {
+        ours => VoterLeaning.supporter,
+        canWin => VoterLeaning.leaningUs,
+        neutral => VoterLeaning.undecided,
+        other => VoterLeaning.leaningAway,
+        udf || bjp => VoterLeaning.opposed,
+      };
+
+  static VoterSide? parse(Object? v) => values.where((s) => s.db == v).firstOrNull;
+
+  /// Notes made before sides: supporter, leaning to us and undecided move
+  /// across; leaning away and opposed are asked again.
+  static VoterSide? fromLeaning(Object? v) => switch (v) {
+        'supporter' => ours,
+        'leaning_us' => canWin,
+        'undecided' => neutral,
+        _ => null,
+      };
+}
+
+/// The voter's community, only as they told it; optional.
+enum VoterCommunity {
+  hindu('hindu', 'Hindu'),
+  muslim('muslim', 'Muslim'),
+  christian('christian', 'Christian'),
+  other('other', 'Other'),
+  notTold('not_told', 'Not told');
+
+  const VoterCommunity(this.db, this.label);
+
+  final String db;
+  final String label;
+
+  static VoterCommunity? parse(Object? v) => values.where((s) => s.db == v).firstOrNull;
+}
+
+/// One-tap job choices, kept as codes. Older notes typed in words are read
+/// back where they match.
+enum VoterJob {
+  govt('govt', 'Govt job'),
+  private('private', 'Private job'),
+  dailyWage('daily_wage', 'Daily wage'),
+  gulf('gulf', 'Gulf / abroad'),
+  farmer('farmer', 'Farmer'),
+  fishing('fishing', 'Fishing'),
+  business('business', 'Business'),
+  homemaker('homemaker', 'Homemaker'),
+  student('student', 'Student'),
+  retired('retired', 'Retired'),
+  noJob('no_job', 'No job');
+
+  const VoterJob(this.db, this.label);
+
+  final String db;
+  final String label;
+
+  static VoterJob? parse(String? v) {
+    final t = (v ?? '').trim().toLowerCase();
+    if (t.isEmpty) return null;
+    for (final j in values) {
+      if (j.db == t || j.label.toLowerCase() == t) return j;
+    }
+    return switch (t) {
+      'government job' => govt,
+      'working abroad' => gulf,
+      'self-employed' => business,
+      'unemployed' => noJob,
+      _ => null,
+    };
+  }
 }
 
 /// Where the voter is now. Null means living here.
@@ -168,6 +257,9 @@ class VoterFilter {
     this.updated,
     this.hasPhone,
     this.householdId,
+    this.side,
+    this.community,
+    this.job,
   });
 
   final String search;
@@ -191,6 +283,13 @@ class VoterFilter {
   final bool? hasPhone;
   final String? householdId;
 
+  /// A [VoterSide], [VoterCommunity] or [VoterJob] db value, 'none' for not
+  /// noted ('other' for a job typed in words), or null for any. Set from the
+  /// dashboard.
+  final String? side;
+  final String? community;
+  final String? job;
+
   /// Filters other than search, for the "Filters (3)" count.
   int get count => [
         gender != null,
@@ -201,6 +300,9 @@ class VoterFilter {
         need != null,
         updated != null,
         hasPhone != null,
+        side != null,
+        community != null,
+        job != null,
       ].where((on) => on).length;
 
   bool get isEmpty => search.trim().isEmpty && count == 0;
@@ -229,6 +331,9 @@ class VoterFilter {
         updated: updated == _keep ? this.updated : updated as bool?,
         hasPhone: hasPhone == _keep ? this.hasPhone : hasPhone as bool?,
         householdId: householdId,
+        side: side,
+        community: community,
+        job: job,
       );
 
   /// Same search, no other filters.
@@ -248,6 +353,9 @@ class VoterFilter {
         'p_need': need,
         'p_updated': updated,
         'p_has_phone': hasPhone,
+        'p_side': side,
+        'p_community': community,
+        'p_job': job,
       };
 }
 
@@ -272,6 +380,8 @@ class Voter {
         householdId = r['household_id'] as String?,
         householdLabel = r['household_label'] as String?,
         leaning = VoterLeaning.parse(r['leaning']),
+        side = VoterSide.parse(r['side']) ?? VoterSide.fromLeaning(r['leaning']),
+        community = VoterCommunity.parse(r['community']),
         status = VoterStatus.parse(r['status']),
         needs = (r['needs'] as List? ?? const []).map(VoterNeed.parse).whereType<VoterNeed>().toSet(),
         phone = r['phone'] as String?,
@@ -286,6 +396,8 @@ class Voter {
   Voter._copy(
     Voter v, {
     required this.leaning,
+    required this.side,
+    required this.community,
     required this.status,
     required this.needs,
     required this.phone,
@@ -317,6 +429,8 @@ class Voter {
   Voter withUpdate(VoterUpdate u, {String? by}) => Voter._copy(
         this,
         leaning: u.leaning,
+        side: u.side,
+        community: u.community,
         status: u.status,
         needs: u.needs,
         phone: u.phone.isEmpty ? null : u.phone,
@@ -350,7 +464,10 @@ class Voter {
   final String? branchName;
 
   // Our side: what party workers recorded.
+  /// The group the voter is counted in (from [side]).
   final VoterLeaning? leaning;
+  final VoterSide? side;
+  final VoterCommunity? community;
   final VoterStatus? status;
   final Set<VoterNeed> needs;
   final String? phone;
@@ -367,7 +484,8 @@ class Voter {
   bool get isUpdated => updatedAt != null;
 
   VoterUpdate get update => VoterUpdate(
-        leaning: leaning,
+        side: side,
+        community: community,
         status: status,
         needs: needs,
         phone: phone ?? '',
@@ -402,7 +520,8 @@ class Voter {
 /// The editable part of a voter: what our side records.
 class VoterUpdate {
   const VoterUpdate({
-    this.leaning,
+    this.side,
+    this.community,
     this.status,
     this.needs = const {},
     this.phone = '',
@@ -411,7 +530,8 @@ class VoterUpdate {
     this.life = const VoterLife(),
   });
 
-  final VoterLeaning? leaning;
+  final VoterSide? side;
+  final VoterCommunity? community;
   final VoterStatus? status;
   final Set<VoterNeed> needs;
   final String phone;
@@ -419,10 +539,15 @@ class VoterUpdate {
   final String remark;
   final VoterLife life;
 
+  /// The group the side is counted in.
+  VoterLeaning? get leaning => side?.bucket;
+
   bool get isEmpty =>
       life.bornOn == null &&
       life.weddingOn == null &&
-      leaning == null &&
+      life.votePlan == null &&
+      side == null &&
+      community == null &&
       status == null &&
       needs.isEmpty &&
       phone.trim().isEmpty &&
@@ -432,7 +557,8 @@ class VoterUpdate {
   @override
   bool operator ==(Object other) =>
       other is VoterUpdate &&
-      other.leaning == leaning &&
+      other.side == side &&
+      other.community == community &&
       other.status == status &&
       other.needs.length == needs.length &&
       other.needs.containsAll(needs) &&
@@ -442,7 +568,8 @@ class VoterUpdate {
       other.life == life;
 
   @override
-  int get hashCode => Object.hash(leaning, status, needs.length, phone.trim(), employment.trim(), remark.trim(), life);
+  int get hashCode =>
+      Object.hash(side, community, status, needs.length, phone.trim(), employment.trim(), remark.trim(), life);
 }
 
 class VoterHousehold {
@@ -642,6 +769,14 @@ class VoterData {
   }
 
   /// Moves people into a family of the same booth. The family becomes ours.
+  /// "Same for family": side and community for everyone in the voter's house.
+  static Future<void> familyApply(String voterId, {VoterSide? side, VoterCommunity? community}) =>
+      voterRpc('voter_family_apply', params: {
+        'p_voter_id': voterId,
+        'p_side': side?.db,
+        'p_community': community?.db,
+      });
+
   static Future<void> familyMove(List<String> voterIds, String familyId) =>
       voterRpc('voter_family_move', params: {'p_voter_ids': voterIds, 'p_household_id': familyId});
 
@@ -657,7 +792,10 @@ class VoterData {
   /// shows as not updated again.
   static Future<void> save(String voterId, VoterUpdate u) => voterRpc('voter_set_note', params: {
         'p_voter_id': voterId,
+        // The group too, for the demo; the database works it out from the side.
         'p_leaning': u.leaning?.db,
+        'p_side': u.side?.db,
+        'p_community': u.community?.db,
         'p_status': u.status?.db,
         'p_needs': [for (final n in u.needs) n.db],
         'p_phone': u.phone.trim(),

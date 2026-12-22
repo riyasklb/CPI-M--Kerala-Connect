@@ -36,19 +36,6 @@ class VoterUpdateScreen extends StatefulWidget {
 }
 
 class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
-  static const _jobs = [
-    'Student',
-    'Government job',
-    'Private job',
-    'Working abroad',
-    'Self-employed',
-    'Farmer',
-    'Daily wage',
-    'Homemaker',
-    'Retired',
-    'Unemployed',
-  ];
-
   late final List<Voter> _list = [...widget.voters];
   late int _i = widget.index;
   final _scroll = ScrollController();
@@ -60,7 +47,12 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
   VotePlan? _plan;
   DateTime? _bornOn;
   DateTime? _weddingOn;
-  VoterLeaning? _leaning;
+  VoterSide? _side;
+  VoterCommunity? _community;
+
+  /// A one-tap job, or null with [_otherJob] for a job typed in words.
+  VoterJob? _jobPick;
+  bool _otherJob = false;
   VoterStatus? _status;
   Set<VoterNeed> _needs = {};
   bool _saving = false;
@@ -74,22 +66,40 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
   bool get _hasNext => _i < _list.length - 1;
 
   VoterUpdate get _draft => VoterUpdate(
-        leaning: _leaning,
+        side: _side,
+        community: _community,
         status: _status,
         needs: _needs,
         phone: _phone.text,
-        employment: _job.text,
+        employment: _jobPick?.db ?? (_otherJob ? _job.text : ''),
         remark: _remark.text,
         life: VoterLife(
           statusOn: _status == null || _status == VoterStatus.duplicate ? null : _statusOn,
           statusPlace: _status?.hasPlace ?? false ? _place.text : '',
-          votePlan: _status?.mayCome ?? false ? _plan : null,
+          votePlan: _status == null || _status!.mayCome ? _plan : null,
           bornOn: _bornOn,
           weddingOn: _weddingOn,
         ),
       );
 
-  bool get _dirty => _draft != _v.update;
+  /// The saved update, with an older job typed in words read as a choice.
+  VoterUpdate get _saved {
+    final u = _v.update;
+    final j = VoterJob.parse(u.employment);
+    if (j == null || j.db == u.employment) return u;
+    return VoterUpdate(
+      side: u.side,
+      community: u.community,
+      status: u.status,
+      needs: u.needs,
+      phone: u.phone,
+      employment: j.db,
+      remark: u.remark,
+      life: u.life,
+    );
+  }
+
+  bool get _dirty => _draft != _saved;
 
   @override
   void initState() {
@@ -112,11 +122,14 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
 
   void _fill() {
     final u = _v.update;
-    _leaning = u.leaning;
+    _side = u.side;
+    _community = u.community;
     _status = u.status;
     _needs = {...u.needs};
     _phone.text = u.phone;
-    _job.text = u.employment;
+    _jobPick = VoterJob.parse(u.employment);
+    _otherJob = _jobPick == null && u.employment.trim().isNotEmpty;
+    _job.text = _jobPick == null ? u.employment : '';
     _remark.text = u.remark;
     _place.text = u.life.statusPlace;
     _statusOn = u.life.statusOn;
@@ -171,6 +184,65 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
       final text = e.toString();
       showOrgSnack(context, text.contains('10-digit') ? 'Enter a 10-digit mobile number.' : geoErrorText(e));
       return false;
+    }
+  }
+
+  /// "Same for family": this voter's side and community for everyone on the
+  /// roll in the house. Saves this voter first.
+  Future<void> _sameForFamily() async {
+    final v = _v;
+    if (v.householdId == null || (_side == null && _community == null)) return;
+    final what = [if (_side != null) tr(_side!.label), if (_community != null) tr(_community!.label)].join(' · ');
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Same for the whole family?'),
+        content: Text('$what — ${tr('for everyone on the roll in this house. You can change anyone who is different.')}'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: OrgColors.brandRed),
+            child: const Text('Yes, for all'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    if (_dirty && !await _save()) return;
+    setState(() => _saving = true);
+    try {
+      await VoterData.familyApply(v.id, side: _side, community: _community);
+      if (!mounted) return;
+      setState(() {
+        for (var k = 0; k < _list.length; k++) {
+          final o = _list[k];
+          if (o.householdId != v.householdId || k == _i) continue;
+          final u = o.update;
+          final changed = o.withUpdate(
+            VoterUpdate(
+              side: _side ?? u.side,
+              community: _community ?? u.community,
+              status: u.status,
+              needs: u.needs,
+              phone: u.phone,
+              employment: u.employment,
+              remark: u.remark,
+              life: u.life,
+            ),
+            by: tr('You'),
+          );
+          _list[k] = changed;
+          widget.onSaved?.call(changed);
+        }
+        _saving = false;
+        _savedAny = true;
+      });
+      showOrgSnack(context, 'Saved for the whole family.');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showOrgSnack(context, geoErrorText(e));
     }
   }
 
@@ -277,34 +349,94 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
             const SizedBox(height: 12),
             _UpdatedBanner(voter: v, dirty: _dirty),
             if (!_canChange)
-              const GeoNote('You can look, not change. The branch or local secretary, or a voter admin, notes the visits.',
+              const GeoNote(
+                  'You can look, not change. The branch secretary, the voter admin or the booth secretary notes the visits.',
                   icon: Icons.visibility_outlined),
             for (final part in <Widget>[
-              SmallHeading('Political leaning', trailing: _leaning == null ? null : _clear(() => _leaning = null)),
+              SmallHeading('Side', trailing: _side == null ? null : _clear(() => _side = null)),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final l in VoterLeaning.values)
+                  for (final l in VoterSide.values)
                     SoftChip(
                       label: l.label,
                       dot: l.color,
                       color: l.color,
-                      selected: _leaning == l,
-                      onTap: () => setState(() => _leaning = _leaning == l ? null : l),
+                      selected: _side == l,
+                      onTap: () => setState(() => _side = _side == l ? null : l),
                     ),
                 ],
               ),
-              const GeoNote('Mark only what the voter told you or what you saw yourself. '
-                  'Never guess it from a name, religion, caste or community.',
+              const SmallHeading('Job'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final j in VoterJob.values)
+                    SoftChip(
+                      label: j.label,
+                      color: OrgColors.text,
+                      selected: _jobPick == j,
+                      onTap: () => setState(() {
+                        _jobPick = _jobPick == j ? null : j;
+                        _otherJob = false;
+                      }),
+                    ),
+                  SoftChip(
+                    label: 'Other',
+                    icon: Icons.edit_outlined,
+                    color: OrgColors.text,
+                    selected: _otherJob,
+                    onTap: () => setState(() {
+                      _otherJob = !_otherJob;
+                      _jobPick = null;
+                    }),
+                  ),
+                ],
+              ),
+              if (_otherJob) ...[
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _job,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: orgInput('Which job?', icon: Icons.work_outline_rounded),
+                ),
+              ],
+              SmallHeading('Community', trailing: _community == null ? null : _clear(() => _community = null)),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final c in VoterCommunity.values)
+                    SoftChip(
+                      label: c.label,
+                      color: OrgColors.text,
+                      selected: _community == c,
+                      onTap: () => setState(() => _community = _community == c ? null : c),
+                    ),
+                ],
+              ),
+              const GeoNote('Note side and community only as the voter told you or as you saw yourself. '
+                  'Never guess them from a name.',
                   icon: Icons.privacy_tip_outlined),
+              if (v.householdId != null && (_side != null || _community != null))
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _saving ? null : _sameForFamily,
+                    icon: const Icon(Icons.groups_rounded, size: 18, color: OrgColors.brandRed),
+                    label: const Text('Same side and community for the whole family',
+                        style: TextStyle(color: OrgColors.brandRed, fontWeight: FontWeight.w600)),
+                  ),
+                ),
               const SmallHeading('Where is the voter now?'),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
                   SoftChip(
-                    label: 'Living here',
+                    label: 'Here',
                     icon: Icons.home_outlined,
                     selected: _status == null,
                     onTap: () => _setStatus(null),
@@ -328,6 +460,26 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
                   plan: _plan,
                   onPlan: (p) => setState(() => _plan = p),
                 ),
+              if (_status == null) ...[
+                const SmallHeading('Will they vote?'),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final p in VotePlan.values)
+                      SoftChip(
+                        label: switch (p) {
+                          VotePlan.coming => 'Yes',
+                          VotePlan.notComing => 'No',
+                          VotePlan.notSure => 'Not sure',
+                        },
+                        color: OrgColors.success,
+                        selected: _plan == p,
+                        onTap: () => setState(() => _plan = _plan == p ? null : p),
+                      ),
+                  ],
+                ),
+              ],
               const SmallHeading('Needs'),
               Wrap(
                 spacing: 8,
@@ -343,30 +495,6 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
                     ),
                 ],
               ),
-              const SmallHeading('Phone'),
-              TextField(
-                controller: _phone,
-                keyboardType: TextInputType.phone,
-                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')), LengthLimitingTextInputFormatter(16)],
-                decoration: orgInput('Mobile number (optional)', icon: Icons.phone_outlined).copyWith(
-                  errorText: trn(_phoneProblem(_phone.text)),
-                  suffixIcon: _phone.text.trim().isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: tr('Call'),
-                          onPressed: _call,
-                          icon: const Icon(Icons.call_rounded, color: OrgColors.success),
-                        ),
-                ),
-              ),
-              const SmallHeading('Remark'),
-              TextField(
-                controller: _remark,
-                minLines: 2,
-                maxLines: 5,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: orgInput('What should the next visitor know?', icon: Icons.notes_rounded),
-              ),
               const SizedBox(height: 12),
               OrgCard(
                 padding: EdgeInsets.zero,
@@ -375,35 +503,42 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
                   child: ExpansionTile(
                     // A new voter starts folded, or open where something is noted.
                     key: ValueKey('more-${v.id}'),
-                    initiallyExpanded: v.update.employment.isNotEmpty || v.life.bornOn != null || v.life.weddingOn != null,
+                    initiallyExpanded: (v.phone ?? '').isNotEmpty ||
+                        v.remark.isNotEmpty ||
+                        v.life.bornOn != null ||
+                        v.life.weddingOn != null,
                     iconColor: OrgColors.brandRed,
                     collapsedIconColor: OrgColors.muted,
                     childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
                     expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-                    title: const Text('More details (optional)',
+                    title: const Text('Phone, remark and more (optional)',
                         style: TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
-                    subtitle: const Text('Occupation, birthday, wedding day',
+                    subtitle: const Text('Phone, remark, birthday, wedding day',
                         style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
                     children: [
-                    const SmallHeading('Occupation'),
+                    const SmallHeading('Phone'),
                     TextField(
-                      controller: _job,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: orgInput('Occupation (optional)', icon: Icons.work_outline_rounded),
+                      controller: _phone,
+                      keyboardType: TextInputType.phone,
+                      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')), LengthLimitingTextInputFormatter(16)],
+                      decoration: orgInput('Mobile number (optional)', icon: Icons.phone_outlined).copyWith(
+                        errorText: trn(_phoneProblem(_phone.text)),
+                        suffixIcon: _phone.text.trim().isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: tr('Call'),
+                                onPressed: _call,
+                                icon: const Icon(Icons.call_rounded, color: OrgColors.success),
+                              ),
+                      ),
                     ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final j in _jobs)
-                          SoftChip(
-                            label: j,
-                            color: OrgColors.text,
-                            selected: _job.text.trim() == j || _job.text.trim() == tr(j),
-                            onTap: () => _job.text = _job.text.trim() == tr(j) ? '' : tr(j),
-                          ),
-                      ],
+                    const SmallHeading('Remark'),
+                    TextField(
+                      controller: _remark,
+                      minLines: 2,
+                      maxLines: 5,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: orgInput('What should the next visitor know?', icon: Icons.notes_rounded),
                     ),
                     const SmallHeading('Birthday and wedding'),
                     DateField(
@@ -437,7 +572,10 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
                         ? null
                         : () {
                             setState(() {
-                              _leaning = null;
+                              _side = null;
+                              _community = null;
+                              _jobPick = null;
+                              _otherJob = false;
                               _status = null;
                               _needs = {};
                               _statusOn = null;
@@ -498,7 +636,7 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
                     onPressed: _saving ? null : (_dirty ? _saveAndNext : () => _moveTo(_i + 1)),
                     style: orgFilledButton,
                     icon: const Icon(Icons.arrow_forward_rounded),
-                    label: Text(_saving ? 'Saving…' : (_dirty ? 'Save & next' : 'Next voter')),
+                    label: Text(_saving ? 'Saving…' : (_dirty ? 'Save · next' : 'Next voter')),
                   ),
                 ),
               ],

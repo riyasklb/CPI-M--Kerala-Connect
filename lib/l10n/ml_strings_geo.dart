@@ -233,6 +233,8 @@ final Map<String, String> geoExact = {
   'Uploads rolls, links houses to branches and checks the roll of a constituency or panchayat': 'ഒരു മണ്ഡലത്തിലെയോ പഞ്ചായത്തിലെയോ വോട്ടർ പട്ടിക അപ്‌ലോഡ് ചെയ്യുന്നു, വീടുകളെ ബ്രാഞ്ചുകളുമായി ബന്ധിപ്പിക്കുന്നു, പട്ടിക പരിശോധിക്കുന്നു',
   'You can look, not change. The branch or local secretary, or a voter admin, looks after the families.': 'നിങ്ങൾക്ക് കാണാം, മാറ്റാനാവില്ല. ബ്രാഞ്ച് / ലോക്കൽ സെക്രട്ടറിയോ വോട്ടർ അഡ്മിനോ ആണ് കുടുംബങ്ങളെ നോക്കുന്നത്.',
   'House visits by district · tap one': 'ജില്ല തിരിച്ചുള്ള ഭവന സന്ദർശനം · ഒന്നിൽ തൊടുക',
+  'People with us, by district': 'ജില്ല തിരിച്ച് നമ്മോടൊപ്പമുള്ളവർ',
+  'Share of marked voters with us · tap one': 'അടയാളപ്പെടുത്തിയവരിൽ നമ്മോടൊപ്പമുള്ളവർ · ഒരു ജില്ലയിൽ തൊടുക',
   'House visits across Kerala': 'കേരളമാകെ ഭവന സന്ദർശനം',
   'Fewest visits': 'കുറഞ്ഞ സന്ദർശനം',
   'Name, house, voter ID or phone': 'പേര്, വീട്, ഐഡി, ഫോൺ',

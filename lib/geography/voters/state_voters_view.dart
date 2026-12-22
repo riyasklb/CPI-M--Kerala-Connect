@@ -394,11 +394,12 @@ class _DistrictList extends StatelessWidget {
                               value: d.updatedRate,
                               minHeight: 6,
                               backgroundColor: OrgColors.line,
+                              // Greens as on the map: red is kept for "with us".
                               color: d.updatedRate >= 0.5
-                                  ? OrgColors.success
+                                  ? const Color(0xFF1F8A55)
                                   : d.updatedRate >= 0.2
-                                      ? OrgColors.warning
-                                      : OrgColors.brandRed,
+                                      ? const Color(0xFF79C497)
+                                      : const Color(0xFFA9D8BA),
                             ),
                           ),
                         ],

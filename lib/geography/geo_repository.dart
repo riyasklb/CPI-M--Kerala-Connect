@@ -7,6 +7,7 @@ import '../backend/backend.dart';
 import '../organisation/data/org_repository.dart';
 import '../organisation/data/org_session.dart';
 import 'geo_models.dart';
+import 'voters/voter_demo.dart' show VoterDemo;
 
 /// Booths and wards for the signed-in person, plus what they may change.
 ///
@@ -27,8 +28,10 @@ class VoterAccess {
         level = null,
         canLink = false,
         canUpdate = false,
+        boothLead = false,
         uploadAcs = const {},
-        adminBranches = const [];
+        adminBranches = const [],
+        booths = const [];
 
   VoterAccess.fromJson(Map<String, dynamic> r)
       : secretary = r['secretary'] as bool? ?? false,
@@ -36,10 +39,22 @@ class VoterAccess {
         level = r['level'] as String?,
         canLink = r['can_link'] as bool? ?? false,
         canUpdate = r['can_update'] as bool? ?? false,
+        boothLead = r['booth_lead'] as bool? ?? false,
         uploadAcs = {for (final n in (r['upload_acs'] as List? ?? const [])) (n as num).toInt()},
         adminBranches = [
           for (final b in (r['admin_branches'] as List? ?? const []))
             AdminBranch((b as Map)['id'] as String, b['name'] as String? ?? '', b['given_by'] as String?),
+        ],
+        booths = [
+          for (final b in (r['booths'] as List? ?? const []))
+            BoothJob(
+              (b as Map)['id'] as String,
+              (b['part_number'] as num?)?.toInt() ?? 0,
+              (b['ac_number'] as num?)?.toInt() ?? 0,
+              b['station'] as String? ?? '',
+              b['local_body_id'] as String?,
+              b['given_by'] as String?,
+            ),
         ];
 
   static const VoterAccess none = VoterAccess._();
@@ -53,8 +68,12 @@ class VoterAccess {
   /// May link houses to branches (local secretaries and above).
   final bool canLink;
 
-  /// May note house visits: branch and local secretaries, and voter admins.
+  /// May note house visits: the branch secretary, the branch's voter admin
+  /// and booth secretaries. The local secretary and those above only look.
   final bool canUpdate;
+
+  /// A local secretary: chooses the booth secretaries.
+  final bool boothLead;
 
   /// Constituency numbers this person may upload rolls for.
   final Set<int> uploadAcs;
@@ -62,8 +81,23 @@ class VoterAccess {
   /// Branches a secretary chose this person to look after the voters of.
   final List<AdminBranch> adminBranches;
 
+  /// Booths this person is booth secretary of: every voter in them.
+  final List<BoothJob> booths;
+
   /// Has voters by branch: as a secretary, or as a chosen voter admin.
   bool get byBranch => secretary || adminBranches.isNotEmpty;
+}
+
+/// A booth someone is booth secretary of.
+class BoothJob {
+  const BoothJob(this.id, this.partNumber, this.acNumber, this.station, this.localBodyId, this.givenBy);
+
+  final String id;
+  final int partNumber;
+  final int acNumber;
+  final String station;
+  final String? localBodyId;
+  final String? givenBy;
 }
 
 class AdminBranch {
@@ -235,28 +269,30 @@ class GeoRepository extends ChangeNotifier {
 
   /// Shows the Voters tab: voter roles, every committee secretary, the voter
   /// admins they choose, and the State office.
-  bool get hasAccess => _roles.isNotEmpty || _isOffice || _access.byBranch;
+  bool get hasAccess => _roles.isNotEmpty || _isOffice || _access.byBranch || _access.booths.isNotEmpty;
 
   /// Family events are for those close to the families: branch and local
   /// secretaries, voter admins, and the electoral admin of one panchayat.
   /// Nobody above the local committee (the database checks the same).
   bool get seesFamilyEvents =>
+      _access.booths.isNotEmpty ||
       _access.level == 'branch' ||
       _access.level == 'local' ||
       _access.adminBranches.isNotEmpty ||
       _roles.any((r) => r.localBodyId != null);
 
-  /// May note house visits and change families: those who know the families.
-  /// Electoral admins, and area and district secretaries, only look (the
-  /// database refuses their changes).
-  bool get canUpdateVoters => _isOffice || _access.canUpdate;
+  /// May note house visits and change families: the branch secretary, the
+  /// branch's voter admin and the booth secretary. The local secretary, those
+  /// above and electoral admins only look (the database refuses their
+  /// changes). The State office tries it out on the demo voters only.
+  bool get canUpdateVoters => _access.canUpdate || (_isOffice && VoterDemo.instance.active);
 
   /// Looks after the roll and nothing else: linking houses comes first for them.
   bool get isElectoralAdmin => _roles.isNotEmpty && !canUpdateVoters && !_access.secretary;
 
   /// May report a suspicious vote and decide on duplicates: the same people,
   /// and the electoral admins, whose work is the roll.
-  bool get canCheckRoll => canUpdateVoters || _roles.isNotEmpty;
+  bool get canCheckRoll => canUpdateVoters || _roles.isNotEmpty || _isOffice;
 
   /// May mark something verified somewhere.
   bool get isVerifier => _isOffice || _roles.any((r) => r.canVerify);

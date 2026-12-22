@@ -25,10 +25,17 @@ enum FieldMapMetric {
 String fieldMapKey(String? districtName) =>
     'd-${(districtName ?? '').toLowerCase().replaceAll(RegExp('[^a-z]'), '')}';
 
-const Color _good = Color(0xFF3BB273);
-const Color _fair = Color(0xFFF2B233);
-const Color _poor = Color(0xFFFF5A4F);
-const Color _gold = Color(0xFFFFD27A);
+// Colours keep the app's meaning: red is "with us" (as in "Where people
+// stand"), so a low figure is never shown in red.
+const Color _noData = Color(0xFFEDE7E4);
+
+/// Visited: green, darker means more houses visited.
+const List<Color> _visitScale = [Color(0xFF1F8A55), Color(0xFF79C497), Color(0xFFD3ECDC)];
+
+/// With us: party red, darker means more people with us.
+const List<Color> _withUsScale = [Color(0xFFB80A0A), Color(0xFFE5675F), Color(0xFFF7CBC6)];
+
+List<Color> _scale(FieldMapMetric m) => m == FieldMapMetric.updated ? _visitScale : _withUsScale;
 
 /// Bands per metric: (good from, fair from) as fractions.
 (double, double) _bands(FieldMapMetric m) => switch (m) {
@@ -43,9 +50,10 @@ double? _rate(OverviewTotals t, FieldMapMetric m) => switch (m) {
     };
 
 Color _colour(double? rate, FieldMapMetric m) {
-  if (rate == null) return Colors.white.withValues(alpha: 0.14);
+  if (rate == null) return _noData;
   final (good, fair) = _bands(m);
-  return rate >= good ? _good : rate >= fair ? _fair : _poor;
+  final c = _scale(m);
+  return rate >= good ? c[0] : rate >= fair ? c[1] : c[2];
 }
 
 /// Kerala, each district coloured by field work (or by leaning). Tap a
@@ -113,15 +121,10 @@ class _VoterFieldMapState extends State<VoterFieldMap> with SingleTickerProvider
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
       decoration: BoxDecoration(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF3D0000), Color(0xFF6E0505), Color(0xFF8E0606)],
-        ),
-        boxShadow: [
-          BoxShadow(color: OrgColors.deepRed.withValues(alpha: 0.3), blurRadius: 22, offset: const Offset(0, 10)),
-        ],
+        border: Border.all(color: const Color(0xFFF1E9E5)),
+        boxShadow: Pal.soft,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -132,14 +135,16 @@ class _VoterFieldMapState extends State<VoterFieldMap> with SingleTickerProvider
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'House visits across Kerala',
-                      style: TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600),
+                    Text(
+                      _metric == FieldMapMetric.updated ? 'House visits across Kerala' : 'People with us, by district',
+                      style: Pal.serif(size: 17, weight: FontWeight.w600),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'House visits by district · tap one',
-                      style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 12, height: 1.3),
+                      _metric == FieldMapMetric.updated
+                          ? 'House visits by district · tap one'
+                          : 'Share of marked voters with us · tap one',
+                      style: const TextStyle(color: Pal.muted, fontSize: 12, height: 1.3),
                     ),
                   ],
                 ),
@@ -148,30 +153,35 @@ class _VoterFieldMapState extends State<VoterFieldMap> with SingleTickerProvider
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.12),
+                    color: _metric == FieldMapMetric.updated ? const Color(0xFFEAF6EE) : Pal.redSoft,
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Column(
                     children: [
                       Text(
                         '${(rate * 100).round()}%',
-                        style: const TextStyle(color: _gold, fontSize: 18, fontWeight: FontWeight.w700, height: 1.1),
+                        style: Pal.number(size: 18, color: _scale(_metric)[0], height: 1.1),
                       ),
-                      Text('Kerala', style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 10.5)),
+                      const Text('Kerala', style: TextStyle(color: Pal.muted, fontSize: 10.5)),
                     ],
                   ),
                 ),
             ],
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              for (final m in FieldMapMetric.values)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: _MetricChip(label: m.label, selected: m == _metric, onTap: () => _setMetric(m)),
-                ),
-            ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(color: const Color(0xFFF4F0EE), borderRadius: BorderRadius.circular(20)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final m in FieldMapMetric.values)
+                    _MetricChip(label: m.label, selected: m == _metric, onTap: () => _setMetric(m)),
+                ],
+              ),
+            ),
           ),
           const SizedBox(height: 10),
           SizedBox(
@@ -246,23 +256,27 @@ class _MetricChip extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: selected ? Colors.white : Colors.white.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withValues(alpha: selected ? 1 : 0.25)),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? OrgColors.deepRed : Colors.white,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        selected: selected,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            decoration: BoxDecoration(
+              color: selected ? Colors.white : Colors.transparent,
+              borderRadius: BorderRadius.circular(17),
+              boxShadow: selected ? const [BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 2))] : null,
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                color: selected ? Pal.ink : Pal.muted,
+                fontSize: 12.5,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              ),
             ),
           ),
         ),
@@ -288,31 +302,31 @@ class _FieldPainter extends CustomPainter {
       final id = ids[i];
       final path = KeralaShapes.paths[id]!;
       final t = ((intro * 1.5) - i / ids.length * 0.5).clamp(0.0, 1.0);
-      final colour = Color.lerp(Colors.white.withValues(alpha: 0.08), _colour(rates[id], metric), t)!;
+      final colour = Color.lerp(_noData, _colour(rates[id], metric), t)!;
       final on = id == selected;
       if (on) {
         canvas.drawPath(
           path,
           Paint()
-            ..color = _gold.withValues(alpha: 0.7)
-            ..maskFilter = MaskFilter.blur(BlurStyle.normal, 7 / s),
+            ..color = Pal.ink.withValues(alpha: 0.35)
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, 6 / s),
         );
       }
-      canvas.drawPath(path, Paint()..color = on ? colour : colour.withValues(alpha: colour.a * 0.88));
+      canvas.drawPath(path, Paint()..color = colour);
       canvas.drawPath(
         path,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeJoin = StrokeJoin.round
-          ..strokeWidth = (on ? 2.6 : 1.1) / s
-          ..color = on ? _gold : const Color(0xFF3D0000).withValues(alpha: 0.85),
+          ..strokeWidth = (on ? 2.4 : 1.2) / s
+          ..color = on ? Pal.ink : Colors.white,
       );
     }
     final c = selected == null ? null : keralaDistrictCentres[selected];
     if (c != null) {
       final p = Offset(c.$1 * KeralaShapes.width, c.$2 * KeralaShapes.height);
       canvas.drawCircle(p, 8 / s, Paint()..color = Colors.white);
-      canvas.drawCircle(p, 4.5 / s, Paint()..color = const Color(0xFF8E0606));
+      canvas.drawCircle(p, 4.5 / s, Paint()..color = Pal.ink);
     }
     canvas.restore();
   }
@@ -333,11 +347,12 @@ class _Legend extends StatelessWidget {
     final (good, fair) = _bands(metric);
     int count(bool Function(double) f) => rates.values.whereType<double>().where(f).length;
     final g = (good * 100).round(), f = (fair * 100).round();
+    final c = _scale(metric);
     final rows = [
-      (_good, '$g% or more', count((r) => r >= good)),
-      (_fair, '$f to ${g - 1}%', count((r) => r >= fair && r < good)),
-      (_poor, 'Under $f%', count((r) => r < fair)),
-      (Colors.white.withValues(alpha: 0.25), 'No data yet', 14 - rates.values.whereType<double>().length),
+      (c[0], '$g% or more', count((r) => r >= good)),
+      (c[1], '$f to ${g - 1}%', count((r) => r >= fair && r < good)),
+      (c[2], 'Under $f%', count((r) => r < fair)),
+      (_noData, 'No data yet', 14 - rates.values.whereType<double>().length),
     ];
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -345,8 +360,8 @@ class _Legend extends StatelessWidget {
       children: [
         Text(
           metric.legendTitle,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.6),
+          style: const TextStyle(
+            color: Pal.muted,
             fontSize: 10.5,
             fontWeight: FontWeight.w600,
             letterSpacing: 1,
@@ -364,11 +379,10 @@ class _Legend extends StatelessWidget {
                   decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4)),
                 ),
                 const SizedBox(width: 8),
-                Expanded(child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 12.5))),
+                Expanded(child: Text(label, style: const TextStyle(color: Pal.ink, fontSize: 12.5))),
                 Text(
                   '${n < 0 ? 0 : n}',
-                  style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.8), fontSize: 12.5, fontWeight: FontWeight.w600),
+                  style: const TextStyle(color: Pal.inkSoft, fontSize: 12.5, fontWeight: FontWeight.w600),
                 ),
               ],
             ),
@@ -376,12 +390,12 @@ class _Legend extends StatelessWidget {
         const SizedBox(height: 6),
         Row(
           children: [
-            const Icon(Icons.touch_app_rounded, size: 16, color: _gold),
+            const Icon(Icons.touch_app_rounded, size: 16, color: Pal.muted),
             const SizedBox(width: 6),
-            Expanded(
+            const Expanded(
               child: Text(
                 'Tap a district',
-                style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12, fontWeight: FontWeight.w600),
+                style: TextStyle(color: Pal.muted, fontSize: 12, fontWeight: FontWeight.w600),
               ),
             ),
           ],
@@ -411,7 +425,8 @@ class _Panel extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = this.t;
     final rate = t == null ? null : _rate(t, metric);
-    final colour = rate == null ? Colors.white54 : _colour(rate, metric);
+    final colour = rate == null ? _noData : _colour(rate, metric);
+    final strong = _scale(metric)[0];
     final acs = t?.constituencies ?? 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -423,10 +438,9 @@ class _Panel extends StatelessWidget {
               height: 34,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.12),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+                color: metric == FieldMapMetric.updated ? const Color(0xFFEAF6EE) : Pal.redSoft,
               ),
-              child: const Icon(Icons.how_to_vote_rounded, size: 18, color: Colors.white),
+              child: Icon(Icons.how_to_vote_rounded, size: 18, color: strong),
             ),
             const Spacer(),
             InkWell(
@@ -434,7 +448,7 @@ class _Panel extends StatelessWidget {
               customBorder: const CircleBorder(),
               child: Padding(
                 padding: const EdgeInsets.all(4),
-                child: Icon(Icons.close_rounded, size: 18, color: Colors.white.withValues(alpha: 0.7)),
+                child: Icon(Icons.close_rounded, size: 18, color: Pal.muted),
               ),
             ),
           ],
@@ -444,18 +458,18 @@ class _Panel extends StatelessWidget {
           name,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600, height: 1.15),
+          style: Pal.serif(size: 16, weight: FontWeight.w600, height: 1.15),
         ),
         if (t != null)
           Text(
             '${fieldNumber(t.total)} voters · ${acs == 1 ? '1 constituency' : '$acs constituencies'}',
             maxLines: 2,
-            style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 11.5, fontWeight: FontWeight.w600),
+            style: const TextStyle(color: Pal.muted, fontSize: 11.5, fontWeight: FontWeight.w500),
           ),
         const Spacer(),
         Text(
           rate == null ? '–' : '${(rate * 100).round()}%',
-          style: TextStyle(color: colour, fontSize: 30, fontWeight: FontWeight.w700, height: 1),
+          style: Pal.number(size: 30, color: rate == null ? Pal.muted : strong, height: 1),
         ),
         const SizedBox(height: 2),
         Text(
@@ -464,7 +478,7 @@ class _Panel extends StatelessWidget {
               : metric == FieldMapMetric.updated
                   ? 'Visited ${fieldNumber(t.updated)} of ${fieldNumber(t.total)}'
                   : 'With us ${fieldNumber(t.withUs)} of ${fieldNumber(t.assessed)} marked',
-          style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12, fontWeight: FontWeight.w600),
+          style: const TextStyle(color: Pal.inkSoft, fontSize: 12, fontWeight: FontWeight.w500),
         ),
         const SizedBox(height: 6),
         ClipRRect(
@@ -472,8 +486,8 @@ class _Panel extends StatelessWidget {
           child: LinearProgressIndicator(
             value: rate ?? 0,
             minHeight: 6,
-            backgroundColor: Colors.white.withValues(alpha: 0.15),
-            color: colour,
+            backgroundColor: const Color(0xFFF1ECEA),
+            color: rate == null ? _noData : strong,
           ),
         ),
         const SizedBox(height: 10),
@@ -483,8 +497,8 @@ class _Panel extends StatelessWidget {
             child: FilledButton(
               onPressed: onOpen,
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: OrgColors.deepRed,
+                backgroundColor: Pal.red,
+                foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
@@ -519,7 +533,7 @@ class _Lowest extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
+        color: const Color(0xFFF7F3F1),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -527,7 +541,7 @@ class _Lowest extends StatelessWidget {
         children: [
           Text(
             'Lowest first · worth a call',
-            style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 11.5, fontWeight: FontWeight.w600),
+            style: const TextStyle(color: Pal.muted, fontSize: 11.5, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),
           for (final (id, r) in low)
@@ -546,12 +560,12 @@ class _Lowest extends StatelessWidget {
                     Expanded(
                       child: Text(
                         names[id] ?? id,
-                        style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                        style: const TextStyle(color: Pal.ink, fontSize: 13, fontWeight: FontWeight.w600),
                       ),
                     ),
                     Text(
                       '${(r * 100).round()}% ${tr(metric == FieldMapMetric.updated ? 'visited' : 'with us')}',
-                      style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12.5),
+                      style: const TextStyle(color: Pal.inkSoft, fontSize: 12.5),
                     ),
                   ],
                 ),

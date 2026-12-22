@@ -325,6 +325,8 @@ class VoterDemo extends ChangeNotifier {
     final life = (n['p_life'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
     String? text(String k) => (n[k] as String?)?.trim().isEmpty ?? true ? null : n[k] as String;
     final empty = n['p_leaning'] == null &&
+        n['p_side'] == null &&
+        n['p_community'] == null &&
         n['p_status'] == null &&
         (n['p_needs'] as List? ?? const []).isEmpty &&
         text('p_phone') == null &&
@@ -333,6 +335,8 @@ class VoterDemo extends ChangeNotifier {
     return {
       ...v,
       'leaning': n['p_leaning'],
+      'side': n['p_side'],
+      'community': n['p_community'],
       'status': n['p_status'],
       'needs': n['p_needs'],
       'phone': text('p_phone'),
