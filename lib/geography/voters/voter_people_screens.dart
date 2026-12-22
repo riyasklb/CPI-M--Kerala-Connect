@@ -4,7 +4,6 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
-import '../../backend/backend.dart';
 import '../../home/page_bar.dart';
 import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
@@ -17,6 +16,7 @@ import '../../organisation/widgets/top_toast.dart' show ToastKind;
 import '../geo_repository.dart';
 import 'voter_dashboard_screen.dart' show VoterDashboardScreen;
 import 'voter_data.dart' show VoterScope;
+import 'voter_demo.dart' show voterRpc;
 
 // The few people who work on voters (voters plan, step 1):
 // * the branch secretary chooses ONE voter admin from the branch;
@@ -188,7 +188,7 @@ class _VoterAdminScreenState extends State<VoterAdminScreen> {
 
   Future<void> _load() async {
     try {
-      final rows = await Backend.db.rpc('branch_voter_admin_list') as List;
+      final rows = await voterRpc('branch_voter_admin_list') as List;
       if (mounted) {
         setState(() {
           _rows = [for (final r in rows) _AdminRow(Map<String, dynamic>.from(r as Map))];
@@ -211,7 +211,7 @@ class _VoterAdminScreenState extends State<VoterAdminScreen> {
     if (p == null || !mounted) return;
     final ok = await _save(
       context,
-      () => Backend.db.rpc('access_give', params: {
+      () => voterRpc('access_give', params: {
         'p_member': p.id,
         'p_job': 'branch_voter',
         'p_places': [b.branchId],
@@ -241,7 +241,7 @@ class _VoterAdminScreenState extends State<VoterAdminScreen> {
     if (yes != true || !mounted) return;
     final ok = await _save(
       context,
-      () => Backend.db.rpc('access_remove', params: {'p_job': 'branch_voter', 'p_id': b.grantId}),
+      () => voterRpc('access_remove', params: {'p_job': 'branch_voter', 'p_id': b.grantId}),
       'Voter admin removed',
     );
     if (ok) _load();
@@ -460,7 +460,7 @@ class _BoothSecretariesScreenState extends State<BoothSecretariesScreen> {
 
   Future<void> _load() async {
     try {
-      final rows = await Backend.db.rpc('booth_secretary_list') as List;
+      final rows = await voterRpc('booth_secretary_list') as List;
       if (mounted) {
         setState(() {
           _rows = [for (final r in rows) _BoothRow(Map<String, dynamic>.from(r as Map))];
@@ -513,7 +513,7 @@ class _BoothSecretariesScreenState extends State<BoothSecretariesScreen> {
     if (choice == 'remove') {
       final ok = await _save(
         context,
-        () => Backend.db.rpc('booth_secretary_remove', params: {'p_part': b.partId}),
+        () => voterRpc('booth_secretary_remove', params: {'p_part': b.partId}),
         'Booth secretary removed',
       );
       if (ok) _load();
@@ -529,7 +529,7 @@ class _BoothSecretariesScreenState extends State<BoothSecretariesScreen> {
     if (p == null || !mounted) return;
     final ok = await _save(
       context,
-      () => Backend.db.rpc('booth_secretary_set', params: {'p_part': b.partId, 'p_member': p.id}),
+      () => voterRpc('booth_secretary_set', params: {'p_part': b.partId, 'p_member': p.id}),
       '${p.name} ${tr('is now the booth secretary')}',
     );
     if (ok) _load();

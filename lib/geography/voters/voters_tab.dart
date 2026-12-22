@@ -14,7 +14,7 @@ import '../geo_ui.dart';
 import 'branch_data.dart';
 import 'booth_pick_screens.dart';
 import 'branch_links_screen.dart';
-import 'committee_picture.dart' show MyPicture;
+import 'committee_picture.dart' show MyPicture, MyWeeks;
 import 'committee_tree.dart';
 import 'life_events_screen.dart';
 import 'panchayat_voters_screen.dart' show BranchVotersCard, LinkHousesCard, PanchayatVotersScreen, VoterRing;
@@ -24,6 +24,7 @@ import 'state_voters_view.dart';
 import 'todays_work.dart';
 import 'voter_dashboard_screen.dart';
 import 'voter_data.dart';
+import 'voter_demo.dart';
 import 'voter_list_screen.dart';
 import 'voter_people_screens.dart';
 import 'voter_tools.dart';
@@ -35,8 +36,8 @@ import 'voters_ui.dart';
 /// 2. Whose voters, three numbers, how many are visited.
 /// 3. Today's work, for those who visit houses.
 /// 4. Committees with others under them: Overview (map and graphs) ·
-///    Committees (the tree) · Places. A single branch or booth: its map and
-///    graphs. Others: by branch or by place. One list at a time.
+///    Committees (the tree) · Places. A single branch or booth: its own
+///    dashboard, house by house. Others: by branch or by place. One list at a time.
 /// 5. More: one tile for each other job.
 /// The State office gets the Kerala view instead.
 class VotersTab extends StatefulWidget {
@@ -116,6 +117,8 @@ class _VotersTabState extends State<VotersTab> {
     await open(context);
     if (mounted) _load();
   }
+
+  bool get _demo => VoterDemo.instance.active;
 
   int get _toSettle => _access.booths.fold(0, (a, b) => a + b.toSettle);
 
@@ -366,7 +369,8 @@ class _VotersTabState extends State<VotersTab> {
         // Branches pick their booths and the booth secretary splits a shared
         // one ("Our booths", "Booth branches"); the electoral admin links
         // from the red card.
-        if (!_branchOnly)
+        // Uploading a real roll waits for the live version.
+        if (!_branchOnly && !_demo)
           ModuleTile(
             icon: Icons.upload_file_rounded,
             title: 'Add voters',
@@ -387,7 +391,8 @@ class _VotersTabState extends State<VotersTab> {
       value: SystemUiOverlayStyle.dark,
       child: ColoredBox(
         color: Pal.page,
-        child: RefreshIndicator(
+        child: Stack(children: [
+          RefreshIndicator(
           color: Pal.red,
           edgeOffset: MediaQuery.paddingOf(context).top,
           onRefresh: _load,
@@ -412,7 +417,7 @@ class _VotersTabState extends State<VotersTab> {
                 ]),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
                 child: booths == null
                     ? (_failed
                         ? PaperCard(
@@ -428,6 +433,10 @@ class _VotersTabState extends State<VotersTab> {
             ],
           ),
         ),
+          // The clock stays readable over the page.
+          Positioned(
+              left: 0, right: 0, top: 0, height: MediaQuery.paddingOf(context).top, child: const ColoredBox(color: Pal.page)),
+        ]),
       ),
     );
   }
@@ -444,6 +453,12 @@ class _VotersTabState extends State<VotersTab> {
     final electoral = GeoRepository.instance.isElectoralAdmin && _slices.isNotEmpty;
     final linked = _slices.fold(0, (a, s) => s.branchId == null ? a : a + s.voters);
     final tools = _tools(booths);
+    // One branch or one booth: its dashboard is the page, nothing to open.
+    final alone = single?.branchId != null
+        ? VoterScope.branch(null, single!.branchId!)
+        : _boothOnly && _access.booths.length == 1
+            ? VoterScope.booth(_access.booths.first.id)
+            : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -464,23 +479,18 @@ class _VotersTabState extends State<VotersTab> {
             name: _heroName,
             stats: [
               (voterNum(t.total), 'Voters'),
-              ('${t.booths}', t.booths == 1 ? 'Booth' : 'Booths'),
+              if (alone != null)
+                (voterNum(t.households), 'Houses')
+              else
+                ('${t.booths}', t.booths == 1 ? 'Booth' : 'Booths'),
               (t.assessed == 0 ? '–' : voterNum(t.withUs), 'With us'),
             ],
             // An electoral admin's work is linking houses, not visits.
             visited: electoral ? linked : t.updated,
             total: t.total,
             progress: electoral ? '${voterNum(linked)} of ${voterNum(t.total)} voters have a branch' : null,
-            button: single != null || (_boothOnly && _access.booths.length == 1)
-                ? 'Open dashboard'
-                : electoral && _canLink
-                    ? 'Link houses to branches'
-                    : null,
-            onButton: single != null
-                ? () => _openBranch(single)
-                : _boothOnly && _access.booths.length == 1
-                    ? () => _openBooth(_access.booths.first)
-                    : _link,
+            button: alone == null && electoral && _canLink ? 'Link houses to branches' : null,
+            onButton: _link,
           )),
           const SizedBox(height: 22),
         ],
@@ -529,16 +539,29 @@ class _VotersTabState extends State<VotersTab> {
           ),
           const SizedBox(height: 20),
           switch (_view) {
-            _View.overview => MyPicture(booths: booths, reload: _loads, tree: true),
+            _View.overview => MyPicture(key: const ValueKey('picture'), booths: booths, reload: _loads, tree: true),
             _View.committees =>
-              CommitteeTree(reload: _loads, onLink: _canLink ? _link : _names ? _openNoBranch : null),
+              CommitteeTree(
+                key: const ValueKey('tree'),
+                reload: _loads,
+                onLink: _canLink ? _link : _names ? _openNoBranch : null),
             _View.places => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: _placeCards(areas, (w) => w),
               ),
           },
           const SizedBox(height: 32),
-        ] else if (booths.isNotEmpty && (single != null || _boothOnly)) ...[
+        ] else if (booths.isNotEmpty && alone != null) ...[
+          VoterDashboardScreen.embedded(
+            key: const ValueKey('mine'),
+            scope: alone,
+            title: _heroName,
+            reload: _loads,
+            onChanged: _load,
+          ),
+          MyWeeks(key: const ValueKey('weeks'), reload: _loads),
+          const SizedBox(height: 38),
+        ] else if (booths.isNotEmpty && _boothOnly) ...[
           MyPicture(booths: booths, reload: _loads, tree: false),
           const SizedBox(height: 32),
         ] else if (single == null && !_boothOnly) ...[

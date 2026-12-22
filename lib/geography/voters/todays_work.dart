@@ -135,7 +135,7 @@ class TodaysWorkCard extends StatelessWidget {
         color: visit == 0 ? OrgColors.success : OrgColors.brandRed,
         count: visit,
         title: visit == 0 ? 'Every house is visited' : 'Houses to visit',
-        subtitle: next == null ? null : '${tr('Next')}: ${next.label}',
+        subtitle: next == null ? null : '${tr('Next')}: ${[next.label, next.names.split(', ').first].where((x) => x.isNotEmpty).join(' · ')}',
         onTap: visit == 0 ? null : () => openList(WorkList.visit),
       ),
       if (w.counts[WorkList.again]! > 0)

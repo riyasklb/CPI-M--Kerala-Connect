@@ -4,13 +4,13 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
-import '../../backend/backend.dart';
 import '../../home/page_bar.dart';
 import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../../organisation/utils/org_format.dart' show formatDate, formatIndian, formatTime;
 import '../../organisation/widgets/top_toast.dart' show ToastKind;
+import 'voter_demo.dart' show voterRpc;
 
 // Polling day (voters plan, step 5): the booth team ticks who has voted, in
 // roll order, and sees who among ours has not voted yet. A tick counts for
@@ -75,7 +75,7 @@ class BoothPoll {
 
   static Future<BoothPoll> load(String partId,
           {String show = 'ours', bool? voted = false, String search = '', int limit = 200, int offset = 0}) async =>
-      BoothPoll(((await Backend.db.rpc('booth_poll', params: {
+      BoothPoll(((await voterRpc('booth_poll', params: {
         'p_part': partId,
         'p_show': show,
         'p_voted': voted,
@@ -89,7 +89,7 @@ class BoothPoll {
   static Future<BoothPoll> loadCounts(String partId) => load(partId, show: 'all', voted: null, limit: 0);
 
   static Future<void> mark(String voterId, bool voted) =>
-      Backend.db.rpc('voter_mark_voted', params: {'p_voter_id': voterId, 'p_voted': voted});
+      voterRpc('voter_mark_voted', params: {'p_voter_id': voterId, 'p_voted': voted});
 }
 
 Future<void> openPollingDay(BuildContext context, String partId, int partNumber) => Navigator.of(context)

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
-import '../../backend/backend.dart';
 import '../../home/page_bar.dart';
 import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
@@ -16,6 +15,7 @@ import 'branch_data.dart';
 import 'branch_links_screen.dart' show BoothBranchesScreen, BranchHousesScreen;
 import 'voter_dashboard_screen.dart' show VoterDashboardScreen;
 import 'voter_data.dart' show VoterScope;
+import 'voter_demo.dart' show voterRpc;
 
 // Booths for branches (voters plan, step 4).
 // * The branch secretary picks the booths the branch works in: the whole
@@ -201,7 +201,7 @@ class BoothPicks {
   BoothPicks._();
 
   static Future<List<BoothChoice>> choices(String branchId, String? search) async => [
-        for (final r in await Backend.db.rpc('branch_booth_choices', params: {
+        for (final r in await voterRpc('branch_booth_choices', params: {
           'p_branch': branchId,
           'p_search': (search ?? '').trim().isEmpty ? null : search!.trim(),
         }) as List)
@@ -209,7 +209,7 @@ class BoothPicks {
       ];
 
   static Future<Map<String, dynamic>> pick(String branchId, String partId, List<int>? sections) async =>
-      ((await Backend.db.rpc('branch_booth_pick', params: {
+      ((await voterRpc('branch_booth_pick', params: {
         'p_branch': branchId,
         'p_part': partId,
         'p_sections': sections,
@@ -217,12 +217,12 @@ class BoothPicks {
           .cast<String, dynamic>();
 
   static Future<void> drop(String branchId, String partId) =>
-      Backend.db.rpc('branch_booth_drop', params: {'p_branch': branchId, 'p_part': partId});
+      voterRpc('branch_booth_drop', params: {'p_branch': branchId, 'p_part': partId});
 
   static Future<BoothSplit> split(String partId) async =>
-      BoothSplit(((await Backend.db.rpc('booth_split', params: {'p_part': partId})) as Map).cast<String, dynamic>());
+      BoothSplit(((await voterRpc('booth_split', params: {'p_part': partId})) as Map).cast<String, dynamic>());
 
-  static Future<void> settle(String partId, int section, String branchId) => Backend.db.rpc('booth_section_set',
+  static Future<void> settle(String partId, int section, String branchId) => voterRpc('booth_section_set',
       params: {'p_part': partId, 'p_section': section, 'p_branch': branchId});
 }
 
@@ -429,7 +429,14 @@ class _OurBoothsScreenState extends State<OurBoothsScreen> {
     final mine = rows?.where((r) => r.mine).toList() ?? const <BoothChoice>[];
     final rest = rows?.where((r) => !r.mine).toList() ?? const <BoothChoice>[];
     final searching = _search.text.trim().isNotEmpty;
-    final voters = mine.fold(0, (a, b) => a + b.voters);
+    // Only the streets picked, where it is not the whole booth.
+    final voters = mine.fold(
+        0,
+        (a, b) =>
+            a +
+            (b.mySections == null
+                ? b.voters
+                : b.streets.where((s) => b.mySections!.contains(s.number)).fold(0, (x, s) => x + s.voters)));
     return Scaffold(
       backgroundColor: Pal.page,
       appBar: palAppBar('Our booths', subtitle: tr(widget.branchName)),

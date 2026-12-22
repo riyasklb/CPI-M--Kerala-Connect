@@ -9,7 +9,6 @@ import '../geo_repository.dart';
 import '../geo_ui.dart';
 import 'family_screens.dart';
 import 'voter_data.dart';
-import 'voter_demo_bar.dart';
 import 'voter_update_screen.dart';
 import 'voter_widgets.dart';
 
@@ -83,7 +82,6 @@ class _VoterListScreenState extends State<VoterListScreen> {
           backgroundColor: OrgColors.background,
           surfaceTintColor: Colors.transparent,
           title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 21)),
-          actions: const [DemoTag()],
           bottom: isWard && s != null && s.total == 0
               ? null
               : TabBar(

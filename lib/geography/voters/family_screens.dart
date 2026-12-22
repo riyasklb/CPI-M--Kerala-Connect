@@ -12,7 +12,6 @@ import 'branch_data.dart';
 import 'family_circle.dart';
 import 'family_people.dart';
 import 'voter_data.dart';
-import 'voter_demo_bar.dart';
 import 'voter_update_screen.dart';
 import 'voter_widgets.dart';
 
@@ -300,7 +299,6 @@ class _FamilyScreenState extends State<FamilyScreen> {
           surfaceTintColor: Colors.transparent,
           title: Text(_label, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 21)),
           actions: [
-            const DemoTag(),
             if (_canChange)
               IconButton(
                 tooltip: tr('Rename family'),

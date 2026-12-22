@@ -79,19 +79,6 @@ class _StateVotersViewState extends State<StateVotersView> {
   @override
   void initState() {
     super.initState();
-    VoterDemo.instance.addListener(_switched);
-    _load();
-  }
-
-  @override
-  void dispose() {
-    VoterDemo.instance.removeListener(_switched);
-    super.dispose();
-  }
-
-  /// Demo or real: nothing of the other stays on the page.
-  void _switched() {
-    setState(() => _booths = null);
     _load();
   }
 
@@ -209,7 +196,7 @@ class _StateVotersViewState extends State<StateVotersView> {
           const SizedBox(height: 16),
           if (_view == _View.overview)
             StateOverview(
-              key: ValueKey('overview-${VoterDemo.instance.active}-$_loads'),
+              key: ValueKey('overview-$_loads'),
               stats: _stats,
               onOpenAc: (a) => _push(VoterOverviewScreen(startAc: a.id)),
               onOpenDistrict: (key) => _push(VoterOverviewScreen(startDistrict: key)),
@@ -237,7 +224,7 @@ class _StateVotersViewState extends State<StateVotersView> {
                         onTap: _openDistrict,
                       )),
                     ],
-                  _View.committees => [CommitteeTree(key: ValueKey(VoterDemo.instance.active), reload: _loads)],
+                  _View.committees => [CommitteeTree(reload: _loads)],
                 },
               ),
             ),
@@ -388,7 +375,7 @@ class _GoToSheetState extends State<_GoToSheet> {
 const Color _pageColor = Colors.white;
 const Color _soft = Color(0xFFF7F3F1);
 
-/// The top: the page's name, the demo or real switch and search. No banner.
+/// The top: the page's name and search. No banner.
 class _Header extends StatelessWidget {
   const _Header({required this.acs, required this.onSearch});
 
@@ -397,35 +384,23 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final demo = VoterDemo.instance;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 16, 8),
       child: Row(
         children: [
           Expanded(
-            // A long press on the title switches demo and real numbers (for
-            // the State office only); nothing on screen for it.
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onLongPress: demo.offered
-                  ? () {
-                      demo.set(!demo.active);
-                      showOrgSnack(context, demo.active ? 'Showing real numbers' : 'Showing demo numbers');
-                    }
-                  : null,
               child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Voters', style: Pal.serif(size: 32, height: 1.1)),
                 const SizedBox(height: 2),
                 Text(
-                  !demo.offered && acs < 140
+                  !VoterDemo.instance.active && acs < 140
                       ? '${tr('Kerala')} · ${tr('lists loaded for')} $acs / 140'
                       : '${tr('Kerala')} · ${tr('State Committee')}',
                   style: const TextStyle(color: Pal.muted, fontSize: 13.5, fontWeight: FontWeight.w500),
                 ),
               ],
-            ),
             ),
           ),
           Material(

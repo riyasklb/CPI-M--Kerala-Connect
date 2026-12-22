@@ -22,9 +22,8 @@ class AppFeatures {
   /// links). Hidden for now: the screen stays in place.
   static const bool voterHelp = false;
 
-  /// Voters for the State office: a demo with made-up voters and numbers for
-  /// all of Kerala, switched on and off on the Voters page, where it is marked
-  /// as demo. The real voter lists are not touched by it.
-  /// TURN OFF (false) before real use.
+  /// Voters are made up on the phone for everyone, each with their own part;
+  /// the real voter lists are neither read nor written, and nothing on screen
+  /// says so. For the live version, with the correct voters list: false.
   static const bool voterDemo = true;
 }

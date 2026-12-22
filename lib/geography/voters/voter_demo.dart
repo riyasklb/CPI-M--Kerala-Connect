@@ -2,7 +2,6 @@ import 'dart:collection';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../app_features.dart';
@@ -20,60 +19,33 @@ import 'voter_field_map.dart' show fieldMapKey;
 // Places and committees are the real ones; every voter, family and number is
 // made up on the phone, the same way each time. While the demo is on, every
 // voter page asks [voterRpc], which answers from here: the real voter
-// database is neither read nor written. Only the State office has it.
+// database is neither read nor written. Everyone who works with voters has it,
+// cut to their own committee, branch or booth: they see as much as they would
+// see of the real voters, never more.
 
 /// The one way the voter pages reach the database.
 Future<dynamic> voterRpc(String name, {Map<String, dynamic>? params}) async {
   final demo = VoterDemo.instance;
-  await demo.ready();
   if (demo.active) return demo._answer(name, params ?? const {});
   return Backend.db.rpc(name, params: params);
 }
 
-class VoterDemo extends ChangeNotifier {
+class VoterDemo {
   VoterDemo._();
 
   static final VoterDemo instance = VoterDemo._();
-  static const _prefKey = 'voters_demo';
 
-  bool _on = true;
-  Future<void>? _loading;
-
-  /// Remembers on this phone whether the demo was left on.
-  Future<void> ready() => _loading ??= () async {
-        try {
-          _on = (await SharedPreferences.getInstance()).getBool(_prefKey) ?? true;
-        } catch (_) {
-          // Not readable: as it starts.
-        }
-      }();
-
-  /// This person may switch it on and off.
-  bool get offered =>
-      AppFeatures.voterDemo && OrgRepository.instance.isStateOffice(OrgSession.instance.memberId);
-  bool get active => offered && _on;
-
-  Future<void> set(bool on) async {
-    await ready();
-    if (on == _on) return;
-    _on = on;
-    _notes.clear();
-    notifyListeners();
-    try {
-      await (await SharedPreferences.getInstance()).setBool(_prefKey, on);
-    } catch (_) {
-      // Still applies until the app is closed.
-    }
-  }
+  /// Everything is demo until the live version: [AppFeatures.voterDemo] is the
+  /// one place that decides, for everyone alike.
+  bool get active => AppFeatures.voterDemo && OrgSession.instance.memberId != null;
 
   /// For changes that do not go through [voterRpc] (a photo).
   Future<void> refuseChange() async {
-    await ready();
     if (active) throw _noChange;
   }
 
   static const _noChange =
-      PostgrestException(message: 'This is demo data. Nothing is changed.', code: 'P0001');
+      PostgrestException(message: 'This will work with the real voters list.', code: 'P0001');
 
   // --------------------------------------------------------------- answers
 
@@ -81,11 +53,12 @@ class VoterDemo extends ChangeNotifier {
     // A moment, as from the database, so the page can draw first.
     await Future<void>.delayed(const Duration(milliseconds: 60));
     await _ensureBooths();
+    _findMine();
     switch (name) {
       case 'voter_overview':
-        return _Rows(_all.length, (i) => _all[i].overview);
+        return _Rows(_mine.length, (i) => _overviewOf(_mine[i]));
       case 'voter_off_roll_counts':
-        return _Rows(_all.length, (i) => _all[i].offRoll);
+        return _Rows(_mine.length, (i) => _mine[i].offRoll);
       case 'voter_workers':
         return _workers();
       case 'voter_check_counts':
@@ -144,13 +117,55 @@ class VoterDemo extends ChangeNotifier {
         }
         return null;
       case 'voter_today':
+        return _today();
+      case 'voter_recent_updates':
+        return _recent(p['p_limit'] as int? ?? 30);
+      case 'voter_life_events':
+        return _events();
+      case 'voter_branch_overview':
+        return _slices(p['p_local_body_id'] as String?);
+      case 'branch_booth_choices':
+        return _choices(p['p_branch'] as String, p['p_search'] as String?);
+      case 'branch_booth_pick':
+        return _pick(p['p_branch'] as String, p['p_part'] as String, (p['p_sections'] as List?)?.cast<int>());
+      case 'branch_booth_drop':
+        return _drop(p['p_branch'] as String, p['p_part'] as String);
+      case 'booth_split':
+        return _split(p['p_part'] as String);
+      case 'booth_section_set':
+        final b = _byId[p['p_part']];
+        if (b != null) {
+          _settled['${b.id}/${p['p_section']}'] = p['p_branch'] as String;
+          _applyPicks();
+        }
+        return null;
+      case 'branch_voter_admin_list':
+        return _adminList();
+      case 'access_give':
+        for (final id in p['p_places'] as List? ?? const []) {
+          _admins['$id'] = (p['p_member'] as String?, DateTime.now());
+        }
+        return null;
+      case 'access_remove':
+        _admins['${p['p_id']}'.replaceFirst('demo-grant:', '')] = (null, DateTime.now());
+        return null;
+      case 'booth_secretary_list':
+        return _secretaryList();
+      case 'booth_secretary_set':
+        _secretaries[p['p_part'] as String] = p['p_member'] as String?;
+        return null;
+      case 'booth_secretary_remove':
+        _secretaries[p['p_part'] as String] = null;
+        return null;
+      case 'booth_poll':
+        return _poll(p);
+      case 'voter_mark_voted':
+        final id = p['p_voter_id'] as String;
+        p['p_voted'] == true ? _voted[id] = DateTime.now() : _voted.remove(id);
         return null;
       case 'voter_overview_wards' ||
-            'voter_recent_updates' ||
             'voter_family_suggestions' ||
             'voter_crowded_houses' ||
-            'voter_life_events' ||
-            'voter_branch_overview' ||
             'voter_branch_options':
         return const <Map<String, dynamic>>[];
     }
@@ -164,7 +179,7 @@ class VoterDemo extends ChangeNotifier {
   /// What the booths do not carry (community, job, age groups, booth work)
   /// is spread from fixed shares, the same each time.
   Map<String, dynamic> _bigPicture() {
-    int sum(int Function(_Booth) f) => _all.fold(0, (a, b) => a + f(b));
+    int sum(int Function(_Booth) f) => _mine.fold(0, (a, b) => a + f(b));
     final total = sum((b) => b.total);
     final women = sum((b) => b.women);
     final updated = sum((b) => b.updated);
@@ -189,16 +204,16 @@ class VoterDemo extends ChangeNotifier {
       'business': 0.06, 'homemaker': 0.15, 'student': 0.07, 'retired': 0.05, 'no_job': 0.03,
     };
     final job = {for (final e in jobShares.entries) e.key: of(jobsNoted, e.value)};
-    final week = sum((b) => b.week);
+    final week = sum((b) => b.week * (b.only?.length ?? 4) ~/ 4);
     final now = DateTime.now();
     final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
     const ramp = [0.34, 0.41, 0.47, 0.58, 0.66, 0.74, 0.88, 1.0];
-    final booths = _all.length;
+    final booths = _mine.length;
     final picked = of(booths, 0.83);
     final shared = of(booths, 0.07);
 
     final byDistrict = <String, List<_Booth>>{};
-    for (final b in _all) {
+    for (final b in _mine) {
       byDistrict.putIfAbsent(b.districtName, () => []).add(b);
     }
     return {
@@ -228,7 +243,7 @@ class VoterDemo extends ChangeNotifier {
         for (final (i, k) in ramp.indexed)
           {
             'start': monday.subtract(Duration(days: 7 * (ramp.length - 1 - i))).toIso8601String().substring(0, 10),
-            'visits': (week * k).round(),
+            'visits': (week * k).round() + (i == ramp.length - 1 ? _fresh : 0),
           },
       ],
       'booths': {
@@ -236,7 +251,7 @@ class VoterDemo extends ChangeNotifier {
         'with_secretary': of(booths, 0.58), 'no_branch_voters': of(total, 0.12),
       },
       'branches': {
-        'started': of(booths, 0.9), 'active_week': _all.where((b) => b.week > 0).length,
+        'started': of(booths, 0.9), 'active_week': _mine.where((b) => b.week > 0).length,
         'voter_admins': of(booths, 0.41),
       },
       'districts': [
@@ -262,6 +277,513 @@ class VoterDemo extends ChangeNotifier {
   Map<String, _Booth> _byId = const {};
   List<_Booth> _checked = const [];
 
+  /// The booths of the person signed in, and their committee (null for the
+  /// State, and for those who have places and not a committee).
+  List<_Booth> _mine = const [];
+  _Node? _home;
+  String? _mineFor;
+
+  void _findMine() {
+    final me = OrgSession.instance.memberId;
+    final geo = GeoRepository.instance;
+    final access = geo.voterAccess;
+    final key = '$me|${access.level}|${access.adminBranches.length}|${access.booths.length}|${geo.roles.length}';
+    if (_mineFor == key || _all.isEmpty) return;
+    _mineFor = key;
+    for (final m in [_notes, _nodes, _cache, _picks, _settled, _admins, _secretaries, _voted]) {
+      m.clear();
+    }
+    for (final b in _all) {
+      b.only = null;
+    }
+    _home = null;
+    final repo = OrgRepository.instance;
+    if (repo.isStateOffice(me)) {
+      _mine = _all;
+    } else {
+      final seat = me == null
+          ? null
+          : repo.seatsOf(me).where((s) => s.role == CommitteeRole.secretary && s.unit.level.name == access.level).firstOrNull;
+      if (access.secretary && seat != null) {
+        final home = _nodeOf(seat.unit.id);
+        _home = home;
+        _mine = home?.booths ?? const [];
+      } else {
+        // A real booth stands for the demo booth with its number.
+        for (final b in access.booths) {
+          final d = _byId['demo-${b.acNumber}-${b.partNumber}'] ??
+              _all.where((x) => x.ac.number == b.acNumber).firstOrNull;
+          if (d != null) _byId[b.id] = d;
+        }
+        final acs = {for (final x in geo.roles) if (x.acId != null) x.acId!};
+        final bodies = {for (final x in geo.roles) if (x.localBodyId != null) x.localBodyId!};
+        _mine = {
+          for (final a in access.adminBranches) ...?_nodeOf(a.id)?.booths,
+          for (final b in access.booths) if (_byId[b.id] case final d?) d,
+          if (acs.isNotEmpty || bodies.isNotEmpty)
+            for (final b in _all) if (acs.contains(b.ac.id) || bodies.contains(b.body?.id)) b,
+        }.toList();
+      }
+    }
+    // A small area may have none of its own to check: there it gets a few.
+    if (_mine.isNotEmpty && _mine.length <= 24 && !_mine.any((b) => b.dups > 0)) {
+      _mine.first
+        ..dups = 2
+        ..flags = 1;
+      _cache.remove(_mine.first.id);
+    }
+    _checked = [for (final b in _mine) if (b.dups > 0) b];
+  }
+
+  /// A committee in the demo tree, by going down to it from the State. One the
+  /// tree has no room for takes a share of the booths of the one above it.
+  _Node? _nodeOf(String unitId) {
+    final repo = OrgRepository.instance;
+    final path = <OrgUnit>[];
+    for (String? id = unitId; id != null && repo.hasUnit(id); id = path.last.parentId) {
+      path.add(repo.unit(id));
+    }
+    var node = _rootNode();
+    for (final u in path.reversed) {
+      if (u.id == node.id) continue;
+      final under = _open(node);
+      var next = under.where((n) => n.id == u.id).firstOrNull;
+      if (next == null || next.booths.isEmpty) {
+        final above = node.booths.isEmpty ? _all : node.booths;
+        final at = u.id.codeUnits.fold<int>(0, (a, c) => (a * 31 + c) & 0xffff) % above.length;
+        final many = switch (u.level) {
+          OrgLevel.branch => 1,
+          OrgLevel.local => 16,
+          _ => 160,
+        };
+        next = _Node(u.id, u.name, u.level, above.skip(math.min(at, math.max(0, above.length - many))).take(many).toList());
+        node.under = [for (final n in under) if (n.id != u.id) n, next];
+        _nodes[u.id] = next;
+      }
+      node = next;
+    }
+    return node.id == unitId ? node : null;
+  }
+
+  // ------------------------------------------------------- one's own work
+
+  bool _touched(_Booth b) => _notes.keys.any((k) => k.startsWith('dv:${b.ac.number}-${b.number}:'));
+
+  /// A booth's numbers with what was noted in the demo, so a visit moves them;
+  /// only the branch's streets where it has not the whole booth.
+  Map<String, dynamic> _overviewOf(_Booth b) {
+    if (b.only == null && (_notes.isEmpty || !_touched(b))) return b.overview;
+    final people = _people(b);
+    final v = [for (final raw in people.voters) _noted(raw)];
+    int n(bool Function(Map<String, dynamic>) f) => v.where(f).length;
+    return {
+      ...b.overview,
+      'total': v.length,
+      'men': n((x) => x['gender'] == 'male'),
+      'women': n((x) => x['gender'] == 'female'),
+      'first_time': n((x) => (x['age'] as int) <= 21),
+      'seniors': n((x) => (x['age'] as int) >= 60),
+      'households': people.houses.length,
+      'updated': n((x) => x['updated_at'] != null),
+      for (final l in const ['supporter', 'leaning_us', 'undecided', 'leaning_away', 'opposed'])
+        l: n((x) => x['leaning'] == l),
+      for (final st in const ['abroad', 'away', 'shifted', 'married', 'died']) st: n((x) => x['status'] == st),
+      for (final nd in const ['transport', 'home_vote', 'correction', 'follow_up'])
+        nd: n((x) => (x['needs'] as List? ?? const []).contains(nd)),
+    };
+  }
+
+  // ------------------------------------------------- booths, admins, polling
+
+  /// The booths a branch picked, as long as the app is open.
+  final Map<String, List<_Pick>> _picks = {};
+
+  /// 'booth/street' -> the branch the booth secretary gave it to.
+  final Map<String, String> _settled = {};
+  final Map<String, (String?, DateTime)> _admins = {};
+  final Map<String, String?> _secretaries = {};
+  final Map<String, DateTime> _voted = {};
+
+  static const _streetNames = ['School Road', 'Library Road', 'Market Road', 'Canal Road'];
+  static const _streets = [1, 2, 3, 4];
+
+  /// What a branch has: at first the booths of its place in the tree.
+  List<_Pick> _picksOf(String branch) => _picks.putIfAbsent(
+      branch, () => [for (final b in _nodeOf(branch)?.booths ?? const <_Booth>[]) _Pick(b.id, null, first: true)]);
+
+  String _branchName(String id) => _nodes[id]?.name ?? '';
+
+  /// Another, made-up branch that has the booth already; some have none yet.
+  (String, String, Set<int>?)? _neighbour(_Booth b) {
+    if (_picks.values.any((l) => l.any((x) => x.first && x.booth == b.id))) return null;
+    if (b.number % 3 == 0) return null;
+    return ('demo-branch-${b.id}', '${_places[b.number % _places.length]} Branch', b.number % 3 == 1 ? null : {1, 2});
+  }
+
+  /// Everyone who asked for a street, who came first first.
+  List<(String, String)> _claims(_Booth b, int street) {
+    final mine = [
+      for (final e in _picks.entries)
+        for (final x in e.value)
+          if (x.booth == b.id && (x.streets?.contains(street) ?? true)) (x.first, e.key),
+    ];
+    final other = _neighbour(b);
+    return [
+      for (final m in mine) if (m.$1) (m.$2, _branchName(m.$2)),
+      if (other != null && (other.$3?.contains(street) ?? true)) (other.$1, other.$2),
+      for (final m in mine) if (!m.$1) (m.$2, _branchName(m.$2)),
+    ];
+  }
+
+  String? _ownerOf(_Booth b, int street) => _settled['${b.id}/$street'] ?? _claims(b, street).firstOrNull?.$1;
+
+  bool _toSettle(_Booth b, int street) => _claims(b, street).length > 1 && !_settled.containsKey('${b.id}/$street');
+
+  /// After a pick: the branch's voters are those of the streets it has now.
+  void _applyPicks() {
+    for (final e in _picks.entries) {
+      final old = _nodes[e.key];
+      if (old == null) continue;
+      final booths = <_Booth>[];
+      for (final x in e.value) {
+        final b = _byId[x.booth];
+        if (b == null) continue;
+        final own = {for (final s in _streets) if (_ownerOf(b, s) == e.key) s};
+        final only = own.length == _streets.length ? null : own;
+        _cache.remove(b.id);
+        b.only = only;
+        if (own.isNotEmpty) booths.add(b);
+      }
+      final node = _Node(old.id, old.name, old.level, booths);
+      _nodes[old.id] = node;
+      if (_home?.id == old.id) {
+        _home = node;
+        _mine = booths;
+      } else if (_home?.under case final under?) {
+        _home!.under = [for (final n in under) n.id == node.id ? node : n];
+      }
+    }
+    _checked = [for (final b in _mine) if (b.dups > 0) b];
+  }
+
+  /// Street by street, over the whole booth.
+  List<Map<String, dynamic>> _streetsOf(_Booth b) {
+    final whole = b.only == null ? _people(b) : _People(b);
+    final voters = <int, int>{}, houses = <int, Set<String>>{};
+    for (final v in whole.voters) {
+      final s = v['section_number'] as int;
+      voters[s] = (voters[s] ?? 0) + 1;
+      houses.putIfAbsent(s, () => {}).add(v['household_id'] as String);
+    }
+    return [
+      for (final s in _streets)
+        {'number': s, 'name': _streetNames[s - 1], 'voters': voters[s] ?? 0, 'houses': houses[s]?.length ?? 0},
+    ];
+  }
+
+  Future<List<Map<String, dynamic>>> _choices(String branch, String? search) async {
+    final picks = _picksOf(branch);
+    final mine = [for (final x in picks) if (_byId[x.booth] case final b?) b];
+    final q = (search ?? '').trim().toLowerCase();
+    final at = mine.firstOrNull ?? _mine.firstOrNull ?? _all.first;
+    final near = q.isEmpty
+        ? ([for (final b in _all) if (b.ac.number == at.ac.number) b]
+              ..sort((a, b) => (a.number - at.number).abs().compareTo((b.number - at.number).abs())))
+            .take(16)
+        : [
+            for (final b in _all)
+              if (b.districtName == at.districtName && ('${b.number}' == q || b.station.toLowerCase().contains(q))) b,
+          ].take(16);
+    final list = [...mine, for (final b in near.toList()..sort((a, b) => a.number.compareTo(b.number))) if (!mine.contains(b)) b];
+    final out = <Map<String, dynamic>>[];
+    for (final (i, b) in list.indexed) {
+      if (i % 3 == 2) await Future<void>.delayed(Duration.zero);
+      final own = picks.where((x) => x.booth == b.id).firstOrNull;
+      final other = _neighbour(b);
+      out.add({
+        'part_id': b.id, 'part_number': b.number, 'ac_number': b.ac.number, 'station': b.station,
+        'local_body': b.body?.name, 'mine': own != null, 'my_sections': own?.streets?.toList(),
+        'voters': b.total, 'houses': b.households, 'sections': _streetsOf(b),
+        'others': [if (other != null) {'id': other.$1, 'name': other.$2, 'sections': other.$3?.toList()}],
+        'to_settle': own == null ? 0 : _streets.where((s) => _toSettle(b, s)).length,
+        'has_secretary': b.number % 4 != 0,
+      });
+    }
+    return out;
+  }
+
+  Map<String, dynamic> _pick(String branch, String part, List<int>? streets) {
+    final b = _byId[part];
+    if (b == null) throw _noChange;
+    final l = _picksOf(branch);
+    final i = l.indexWhere((x) => x.booth == b.id);
+    final now = _Pick(b.id, streets?.toSet(), first: i >= 0 && l[i].first);
+    i >= 0 ? l[i] = now : l.add(now);
+    _applyPicks();
+    return {'to_settle': _streets.where((s) => _toSettle(b, s)).length, 'shared': _neighbour(b) != null};
+  }
+
+  void _drop(String branch, String part) {
+    final id = _byId[part]?.id;
+    _picksOf(branch).removeWhere((x) => x.booth == id);
+    if (_byId[part] case final b?) {
+      _cache.remove(b.id);
+      b.only = null;
+    }
+    _applyPicks();
+  }
+
+  Map<String, dynamic>? _split(String part) {
+    final b = _byId[part];
+    if (b == null) return null;
+    final access = GeoRepository.instance.voterAccess;
+    final canPick = {for (final x in access.pickBranches) x.id};
+    for (final id in canPick) {
+      _picksOf(id);
+    }
+    final streets = _streetsOf(b);
+    int sum(String key, bool Function(int) f) =>
+        streets.where((s) => f(s['number'] as int)).fold(0, (a, s) => a + (s[key] as int));
+    final all = <String, String>{for (final s in _streets) for (final (id, name) in _claims(b, s)) id: name};
+    return {
+      'part_id': b.id, 'part_number': b.number, 'station': b.station, 'local_body': b.body?.name,
+      'can_settle': access.booths.any((x) => _byId[x.id]?.id == b.id) ||
+          OrgRepository.instance.isStateOffice(OrgSession.instance.memberId),
+      'can_link': false,
+      'secretary': b.number % 4 == 0 ? null : _workerNames[b.number % _workerNames.length],
+      'voters': b.total, 'houses': b.households,
+      'no_branch': sum('houses', (s) => _ownerOf(b, s) == null),
+      'no_branch_voters': sum('voters', (s) => _ownerOf(b, s) == null),
+      'by_hand': 0, 'no_street': 0,
+      'branches': [
+        for (final e in all.entries)
+          {
+            'id': e.key, 'name': e.value, 'can_pick': canPick.contains(e.key),
+            'sections': () {
+              final own = [for (final s in _streets) if (_claims(b, s).any((c) => c.$1 == e.key)) s];
+              return own.length == _streets.length ? null : own;
+            }(),
+            'voters': sum('voters', (s) => _ownerOf(b, s) == e.key),
+            'houses': sum('houses', (s) => _ownerOf(b, s) == e.key),
+          },
+      ],
+      'sections': [
+        for (final s in streets)
+          () {
+            final n = s['number'] as int;
+            final owner = _ownerOf(b, n);
+            return {
+              ...s,
+              'claims': [for (final (id, name) in _claims(b, n)) {'id': id, 'name': name}],
+              'owner_id': owner, 'owner_name': all[owner],
+              'decided': _settled.containsKey('${b.id}/$n'), 'settle': _toSettle(b, n),
+            };
+          }(),
+      ],
+    };
+  }
+
+  /// Each branch's one voter admin. Until chosen, a member of the branch.
+  List<Map<String, dynamic>> _adminList() {
+    final repo = OrgRepository.instance;
+    final home = _home;
+    if (home == null || home.level != OrgLevel.branch) return const [];
+    if (!_admins.containsKey(home.id)) {
+      final me = OrgSession.instance.memberId;
+      final first = repo.hasUnit(home.id)
+          ? repo.peopleWithin(home.id).where((m) => m.isActive && m.id != me).firstOrNull
+          : null;
+      _admins[home.id] = (first?.id, DateTime.now().subtract(const Duration(days: 24)));
+    }
+    final (id, since) = _admins[home.id]!;
+    final known = id != null && repo.knowsMember(id);
+    return [
+      {
+        'branch_id': home.id, 'branch_name': home.name, 'grant_id': known ? 'demo-grant:${home.id}' : null,
+        'member_id': known ? id : null, 'member_name': known ? repo.member(id).name : null,
+        'since': known ? since.toIso8601String() : null,
+        'updated': known && DateTime.now().difference(since).inDays > 1 ? _mine.fold(0, (a, b) => a + b.updated) ~/ 3 : 0,
+      },
+    ];
+  }
+
+  /// The booths of a local committee, about two in three with a secretary.
+  List<Map<String, dynamic>> _secretaryList() {
+    final home = _home;
+    if (home == null || home.level != OrgLevel.local) return const [];
+    final repo = OrgRepository.instance;
+    final people = repo.hasUnit(home.id) ? [for (final m in repo.peopleWithin(home.id)) if (m.isActive) m] : const <Member>[];
+    final out = <Map<String, dynamic>>[];
+    for (final n in _open(home)) {
+      for (final b in n.booths) {
+        if (!_secretaries.containsKey(b.id)) {
+          _secretaries[b.id] = people.isEmpty || out.length % 3 == 2 ? null : people[out.length % people.length].id;
+        }
+        final id = _secretaries[b.id];
+        final has = id != null && repo.knowsMember(id);
+        out.add({
+          'part_id': b.id, 'ac_number': b.ac.number, 'ac_name': b.ac.name, 'part_number': b.number, 'station': b.station,
+          'local_id': home.id, 'voters': b.total, 'visited': b.updated, 'branches': n.name,
+          'member_id': has ? id : null, 'member_name': has ? repo.member(id).name : null, 'member_branch': n.name,
+        });
+      }
+    }
+    return out;
+  }
+
+  /// Polling day: nobody has voted until it is ticked.
+  Map<String, dynamic> _poll(Map<String, dynamic> p) {
+    final b = _byId[p['p_part']];
+    final canMark = GeoRepository.instance.canUpdateVoters;
+    final seen = b == null ? const <Map<String, dynamic>>[] : [for (final v in _people(b).voters) _noted(v)];
+    int n(String? side, bool votedOnly) => seen
+        .where((v) => (side == null || v['side'] == side) && (!votedOnly || _voted.containsKey(v['id'])))
+        .length;
+    final show = p['p_show'] as String? ?? 'ours';
+    final want = p['p_voted'] as bool?;
+    final q = (p['p_search'] as String? ?? '').trim().toLowerCase();
+    final found = [
+      for (final v in seen)
+        if ((show == 'all' || v['side'] == show) &&
+            (want == null || _voted.containsKey(v['id']) == want) &&
+            (q.isEmpty ||
+                '${v['serial_no']}' == q ||
+                (int.tryParse(q) == null && '${v['name_ml']} ${v['name_en']} ${v['house_raw']}'.toLowerCase().contains(q))))
+          v,
+    ];
+    return {
+      'can_mark': canMark,
+      'counts': {
+        'voters': seen.length, 'voted': n(null, true), 'ours': n('ours', false), 'ours_voted': n('ours', true),
+        'can_win': n('can_win', false), 'can_win_voted': n('can_win', true),
+      },
+      'total': found.length,
+      'rows': [
+        for (final v in found.skip(p['p_offset'] as int? ?? 0).take(p['p_limit'] as int? ?? 200))
+          {
+            'id': v['id'], 'serial_no': v['serial_no'], 'name': v['name_ml'], 'name_en': v['name_en'], 'house': v['house_raw'],
+            'age': v['age'], 'gender': v['gender'], 'side': v['side'], 'voted_at': _voted[v['id']]?.toIso8601String(),
+            'can_mark': canMark,
+          },
+      ],
+    };
+  }
+
+  /// Voters first visited during the demo.
+  int get _fresh => _notes.isEmpty
+      ? 0
+      : [
+          for (final b in _near)
+            if (_touched(b))
+              for (final raw in _people(b).voters)
+                if (raw['updated_at'] == null && _noted(raw)['updated_at'] != null) 1,
+        ].length;
+
+  /// Few enough booths to read house by house at once.
+  List<_Booth> get _near => _mine.take(4).toList();
+
+  /// Today's work, for those who visit houses.
+  Map<String, dynamic>? _today() {
+    if (!GeoRepository.instance.voterAccess.canUpdate) return null;
+    final rows = [
+      for (final b in _near)
+        for (final id in _people(b).houses.keys) _householdRow(id),
+    ];
+    final visit = [for (final h in rows) if ((h['updated'] as int) < (h['members'] as int)) h];
+    // A family somebody has started comes first, then the order of the roll.
+    final begun = [for (final h in visit) if (h['updated'] != 0) h], fresh = [for (final h in visit) if (h['updated'] == 0) h];
+    final again = [for (final h in rows) if (h['follow_up'] != 0) h];
+    Map<String, dynamic> house(String list, Map<String, dynamic> h) => {
+          'list': list, 'id': h['id'], 'label': h['label_ml'], 'part_id': h['ac_part_id'], 'part_number': h['part_number'],
+          'members': h['members'], 'todo': (h['members'] as int) - (h['updated'] as int), 'names': h['member_names'],
+        };
+    final events = _events();
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    final kinds = <String, int>{};
+    for (final e in events.where((e) => e['kind'] != 'death')) {
+      kinds[e['kind'] as String] = (kinds[e['kind']] ?? 0) + 1;
+    }
+    return {
+      'families': rows.length, 'visit': visit.length, 'again': again.length, 'match': 0,
+      'dups': _checked.fold(0, (a, b) => a + b.dups), 'flags': _checked.fold(0, (a, b) => a + b.flags),
+      'sees_events': true, 'events': kinds,
+      'events_today': events.where((e) => e['on_date'] == today && e['kind'] != 'death').length,
+      'done_by_me': _notes.length,
+      'houses': [
+        for (final h in [...begun, ...fresh].take(30)) house('visit', h),
+        for (final h in again.take(30)) house('again', h),
+      ],
+    };
+  }
+
+  /// The last voters noted, newest first.
+  List<Map<String, dynamic>> _recent(int limit) {
+    final seen = [
+      for (final b in _near)
+        for (final raw in _people(b).voters)
+          if (_noted(raw) case final v when v['updated_at'] != null) {...v, 'voter_id': v['id'], 'part_id': b.id},
+    ]..sort((a, b) => '${b['updated_at']}'.compareTo('${a['updated_at']}'));
+    return seen.take(limit).toList();
+  }
+
+  /// Birthdays, weddings and the like: a few in each booth, over this week.
+  List<Map<String, dynamic>> _events() {
+    final now = DateTime.now();
+    final out = <Map<String, dynamic>>[];
+    for (final b in _near) {
+      final people = _people(b);
+      final all = people.voters;
+      if (all.isEmpty) continue;
+      final r = math.Random(b.ac.number * 733 + b.number * 17 + now.day);
+      for (final (kind, day) in const [
+        ('birthday', 0), ('birthday', 1), ('anniversary', 2), ('birthday', 4), ('wedding', 5), ('anniversary', 6), ('death', -3),
+      ]) {
+        final v = all.skip(r.nextInt(all.length)).firstWhere(
+              (v) => switch (kind) {
+                'wedding' => (v['age'] as int) < 32,
+                'anniversary' => (v['age'] as int) > 38,
+                'death' => (v['age'] as int) > 68,
+                _ => v['status'] != 'died',
+              },
+              orElse: () => all.first,
+            );
+        final age = v['age'] as int;
+        out.add({
+          'kind': kind,
+          'on_date': DateTime(now.year, now.month, now.day + day).toIso8601String().substring(0, 10),
+          'years': switch (kind) { 'birthday' => age + 1, 'anniversary' => age - 26, _ => null },
+          'name': v['name_ml'], 'phone': null, 'off_roll': false, 'household_id': v['household_id'],
+          'household_label': v['household_label'], 'part_id': b.id, 'part_number': b.number, 'branch_name': null,
+        });
+      }
+    }
+    return out..sort((a, b) => '${a['on_date']}'.compareTo('${b['on_date']}'));
+  }
+
+  /// The voters of each branch, for a branch or local committee.
+  List<Map<String, dynamic>> _slices(String? body) {
+    final home = _home;
+    final branches = switch (home?.level) {
+      OrgLevel.branch => [home!],
+      OrgLevel.local => _open(home!),
+      _ => [
+          for (final a in GeoRepository.instance.voterAccess.adminBranches)
+            if (_nodes[a.id] case final n?) n,
+        ],
+    };
+    return [
+      for (final n in branches)
+        for (final b in n.booths)
+          if (body == null || b.body?.id == body)
+            if (_overviewOf(b) case final o)
+              {
+                'part_id': b.id, 'part_number': b.number, 'station_name': b.station, 'can_link': false, 'branch_id': n.id,
+                'branch_name': n.name, 'voters': o['total'], 'families': o['households'], 'updated': o['updated'],
+                'with_us': (o['supporter'] as int) + (o['leaning_us'] as int),
+              },
+    ];
+  }
+
   Future<void> _ensureBooths() async {
     if (_all.isNotEmpty) return;
     final repo = GeoRepository.instance;
@@ -276,8 +798,8 @@ class VoterDemo extends ChangeNotifier {
     if (made.isEmpty) return;
     _all = made;
     _byId = {for (final b in made) b.id: b};
-    _checked = [for (final b in made) if (b.dups > 0) b];
     _nodes.clear();
+    _mineFor = null;
   }
 
   static List<_Booth> _makeBooths() {
@@ -330,7 +852,7 @@ class VoterDemo extends ChangeNotifier {
     final out = <Map<String, dynamic>>[];
     final now = DateTime.now();
     final byAc = <int, List<_Booth>>{};
-    for (final b in _all) {
+    for (final b in _mine) {
       byAc.putIfAbsent(b.ac.number, () => []).add(b);
     }
     for (final e in byAc.entries) {
@@ -365,15 +887,25 @@ class VoterDemo extends ChangeNotifier {
 
   final Map<String, _Node> _nodes = {};
 
-  Map<String, dynamic>? _tree(String? id) {
-    final repo = OrgRepository.instance;
-    final root = _nodes.putIfAbsent(repo.root.id, () => _Node(repo.root.id, repo.root.name, OrgLevel.state, _all));
-    final node = id == null ? root : _nodes[id];
-    if (node == null) return null;
+  _Node _rootNode() {
+    final root = OrgRepository.instance.root;
+    return _nodes.putIfAbsent(root.id, () => _Node(root.id, root.name, OrgLevel.state, _all));
+  }
+
+  /// The committees under this one, known by their id from then on.
+  List<_Node> _open(_Node node) {
     final under = node.under ??= _under(node);
     for (final u in under) {
       _nodes[u.id] = u;
     }
+    return under;
+  }
+
+  /// Null id: the person's own committee.
+  Map<String, dynamic>? _tree(String? id) {
+    final node = id == null ? _home ?? _rootNode() : _nodes[id];
+    if (node == null) return null;
+    final under = _open(node);
     return {
       'unit': node.json,
       'children': [for (final u in under) u.json],
@@ -448,7 +980,7 @@ class VoterDemo extends ChangeNotifier {
   final Map<String, Map<String, dynamic>> _notes = {};
 
   _People _people(_Booth b) {
-    final p = _cache.remove(b.id) ?? _People(b);
+    final p = _cache.remove(b.id) ?? (_People(b)..keep(b.only));
     _cache[b.id] = p;
     if (_cache.length > 30) _cache.remove(_cache.keys.first);
     return p;
@@ -784,6 +1316,9 @@ class _Booth {
   late final int transport, homeVote, correction, followUp;
   late final int adults, children, turning18, week;
   late final DateTime? lastUpdate;
+
+  /// Only these streets belong to the branch signed in; null: the whole booth.
+  Set<int>? only;
   int dups = 0;
   int flags = 0;
 
@@ -807,6 +1342,17 @@ class _Booth {
 
   Map<String, dynamic> get offRoll =>
       {'part_id': id, 'adults': adults, 'turning18': turning18, 'children': children};
+}
+
+/// A booth a branch picked, whole or only some of its streets.
+class _Pick {
+  const _Pick(this.booth, this.streets, {required this.first});
+
+  final String booth;
+  final Set<int>? streets;
+
+  /// Its own from the start: before anyone else asked.
+  final bool first;
 }
 
 class _Node {
@@ -873,6 +1419,17 @@ class _People {
   final Map<String, List<Map<String, dynamic>>> others = {};
   final List<List<Map<String, dynamic>>> dups = [];
   final List<Map<String, dynamic>> flagged = [];
+
+  /// Leaves only the voters of these streets.
+  void keep(Set<int>? streets) {
+    if (streets == null) return;
+    voters.removeWhere((v) => !streets.contains(v['section_number']));
+    final here = {for (final v in voters) v['household_id']};
+    houses.removeWhere((id, _) => !here.contains(id));
+    others.removeWhere((id, _) => !here.contains(id));
+    dups.removeWhere((pair) => pair.any((v) => !here.contains(v['household_id'])));
+    flagged.removeWhere((v) => !here.contains(v['household_id']));
+  }
 
   void _make() {
     final b = booth;

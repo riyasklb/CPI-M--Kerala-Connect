@@ -13,7 +13,6 @@ import '../../organisation/org_ui.dart';
 import '../geo_ui.dart';
 import '../screens/wards_screen.dart';
 import 'panchayat_voters_screen.dart' show PanchayatVotersScreen;
-import 'voter_demo_bar.dart';
 import 'roll_checks.dart';
 import 'voter_atlas.dart';
 import 'voter_dashboard_screen.dart' show VoterDashboardScreen;
@@ -316,7 +315,6 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
         surfaceTintColor: Colors.transparent,
         title: Text('Voters by place', style: Pal.serif(size: 21)),
         actions: [
-          const DemoTag(),
           IconButton(
             tooltip: tr('Refresh'),
             onPressed: _load,

@@ -13,8 +13,7 @@ import 'booth_pick_screens.dart' show BoothPicks, BoothSplit, BoothSplitScreen;
 import 'polling_day_screen.dart';
 import 'voter_atlas.dart';
 import 'voter_data.dart';
-import 'voter_demo.dart' show VoterDemo, voterRpc;
-import 'voter_demo_bar.dart' show DemoTag;
+import 'voter_demo.dart' show voterRpc;
 import 'voter_house_wall.dart';
 import 'voter_list_screen.dart';
 import 'voter_widgets.dart' show voterNum, voterPct;
@@ -103,10 +102,30 @@ enum _Who {
 }
 
 class VoterDashboardScreen extends StatefulWidget {
-  const VoterDashboardScreen({super.key, required this.scope, required this.title});
+  const VoterDashboardScreen({super.key, required this.scope, required this.title})
+      : embedded = false,
+        reload = 0,
+        onChanged = null;
+
+  /// On the Voters tab of someone with one branch or one booth: only what is
+  /// under the top, without a page of its own.
+  const VoterDashboardScreen.embedded({
+    super.key,
+    required this.scope,
+    required this.title,
+    required this.reload,
+    required VoidCallback this.onChanged,
+  }) : embedded = true;
 
   final VoterScope scope;
   final String title;
+  final bool embedded;
+
+  /// Changes when the tab is refreshed.
+  final int reload;
+
+  /// Something was noted: the tab loads again, and this with it.
+  final VoidCallback? onChanged;
 
   @override
   State<VoterDashboardScreen> createState() => _VoterDashboardScreenState();
@@ -134,8 +153,7 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
 
   Future<void> _load() async {
     final part = widget.scope.partId;
-    // A demo booth is not in the database: nothing to ask it.
-    if (part != null && !VoterDemo.instance.active) {
+    if (part != null) {
       // Extras for the booth page; the page works without them.
       unawaited(BoothPicks.split(part).then((s) {
         if (mounted) setState(() => _split = s);
@@ -162,9 +180,19 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
     }
   }
 
+  @override
+  void didUpdateWidget(VoterDashboardScreen old) {
+    super.didUpdateWidget(old);
+    if (old.reload != widget.reload || old.scope.partId != widget.scope.partId || old.scope.branchId != widget.scope.branchId) {
+      _load();
+    }
+  }
+
+  void _again() => widget.onChanged == null ? _load() : widget.onChanged!();
+
   Future<void> _go(Widget page) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
-    if (mounted) _load();
+    if (mounted) _again();
   }
 
   /// The booth page's own cards: who works the booth, and polling day.
@@ -269,7 +297,7 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => VoterListScreen(scope: widget.scope, title: '${tr(label)} · ${widget.title}', filter: filter),
     ));
-    if (mounted) _load();
+    if (mounted) _again();
   }
 
   /// One way of looking at the voters at a time, as bars; those not noted
@@ -331,11 +359,16 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
   Widget build(BuildContext context) {
     _names = GeoRepository.instance.seesVoterNames;
     final d = _d;
+    if (widget.embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: d == null ? _waiting() : _content(d),
+      );
+    }
     return Scaffold(
       backgroundColor: Pal.page,
       appBar: palAppBar(widget.title,
-          subtitle: (_split?.station.isNotEmpty ?? false) ? _split!.station : tr('Voters at a glance'),
-          actions: const [DemoTag()]),
+          subtitle: (_split?.station.isNotEmpty ?? false) ? _split!.station : tr('Voters at a glance')),
       body: RefreshIndicator(
         color: Pal.red,
         onRefresh: _load,
@@ -343,23 +376,25 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(20, 6, 20, 40 + MediaQuery.paddingOf(context).bottom),
           children: d == null
-              ? [
-                  if (_failed)
-                    PaperCard(
-                      onTap: _load,
-                      child: const EmptyHint(icon: Icons.cloud_off_rounded, message: 'Could not load. Tap to try again.'),
-                    )
-                  else
-                    const Padding(
-                      padding: EdgeInsets.only(top: 80),
-                      child: Center(child: CircularProgressIndicator(color: Pal.red)),
-                    ),
-                ]
+              ? _waiting()
               : _content(d),
         ),
       ),
     );
   }
+
+  List<Widget> _waiting() => [
+        if (_failed)
+          PaperCard(
+            onTap: _load,
+            child: const EmptyHint(icon: Icons.cloud_off_rounded, message: 'Could not load. Tap to try again.'),
+          )
+        else
+          const Padding(
+            padding: EdgeInsets.only(top: 80, bottom: 80),
+            child: Center(child: CircularProgressIndicator(color: Pal.red)),
+          ),
+      ];
 
   List<Widget> _content(VoterDashboard d) {
     if (d.voters == 0) {
@@ -382,9 +417,8 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
       ('Died, still on roll', d.polling['died'] ?? 0, const VoterFilter(status: 'died')),
     ].where((x) => x.$2 > 0).toList();
     return [
-      _Top(d: d, enough: _enough),
+      if (!widget.embedded) ...[_Top(d: d, enough: _enough), if (_names) const SizedBox(height: 20)],
       if (_names) ...[
-        const SizedBox(height: 20),
         Row(children: [
           _Go(label: 'Not visited', count: d.voters - d.visited, onTap: () => _list('Not visited', const VoterFilter(updated: false))),
           const SizedBox(width: 10),
@@ -396,7 +430,7 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
           scope: widget.scope,
           canVisit: GeoRepository.instance.canUpdateVoters,
           version: _loads,
-          onChanged: _load,
+          onChanged: _again,
         ),
       ],
       if (widget.scope.partId != null) ...[const SizedBox(height: 20), ..._boothCards()],
@@ -481,8 +515,9 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
           ),
         ),
       ],
-      const SizedBox(height: 20),
-      Padding(
+      // The tab has its own note at the end.
+      if (!widget.embedded) const SizedBox(height: 20),
+      if (!widget.embedded) Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,

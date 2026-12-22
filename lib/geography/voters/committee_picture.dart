@@ -12,7 +12,6 @@ import 'voter_atlas.dart';
 import 'voter_big_picture.dart';
 import 'voter_dashboard_screen.dart';
 import 'voter_data.dart';
-import 'voter_demo_bar.dart';
 import 'voter_field_map.dart';
 import 'voter_state_overview.dart' show PeopleChart, VisitPlanner;
 import 'voter_widgets.dart';
@@ -92,6 +91,50 @@ class _MyPictureState extends State<MyPicture> {
         loading: _p == null && !_failed,
         onRetry: _failed && _p == null ? _load : null,
       );
+}
+
+/// House visits by week for one branch or booth, under its own dashboard.
+class MyWeeks extends StatefulWidget {
+  const MyWeeks({super.key, required this.reload});
+
+  final int reload;
+
+  @override
+  State<MyWeeks> createState() => _MyWeeksState();
+}
+
+class _MyWeeksState extends State<MyWeeks> {
+  BigPicture? _p;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(MyWeeks old) {
+    super.didUpdateWidget(old);
+    if (old.reload != widget.reload) _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final p = await BigPicture.load();
+      if (mounted) setState(() => _p = p);
+    } catch (e) {
+      // The page is whole without it.
+      debugPrint('my weeks: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _p;
+    return p == null || p.weeks.isEmpty
+        ? const SizedBox.shrink()
+        : Padding(padding: const EdgeInsets.only(top: 38), child: WeekChart(p: p));
+  }
 }
 
 /// One committee: its map, its graphs, and the committees under it.
@@ -227,7 +270,6 @@ class _CommitteeScreenState extends State<CommitteeScreen> {
         backgroundColor: Pal.page,
         surfaceTintColor: Colors.transparent,
         title: Text(u.level.title, style: Pal.serif(size: 19)),
-        actions: const [DemoTag(), SizedBox(width: 16)],
       ),
       body: RefreshIndicator(
         color: Pal.red,
@@ -357,7 +399,7 @@ class _PictureViewState extends State<PictureView> {
           child: Center(child: CircularProgressIndicator(color: Pal.red, strokeWidth: 2.5)),
         ),
       if (p != null && p.voters > 0) ...[
-        if (p.weeks.isNotEmpty) _Weeks(p: p),
+        if (p.weeks.isNotEmpty) WeekChart(p: p),
         _Sides(p: p),
         PeopleChart(p: p),
       ],
@@ -534,8 +576,8 @@ class _UnderChartState extends State<UnderChart> {
 // --------------------------------------------------------------------- graphs
 
 /// House visits, week by week.
-class _Weeks extends StatelessWidget {
-  const _Weeks({required this.p});
+class WeekChart extends StatelessWidget {
+  const WeekChart({super.key, required this.p});
 
   final BigPicture p;
 

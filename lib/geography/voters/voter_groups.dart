@@ -9,7 +9,6 @@ import '../../organisation/org_ui.dart';
 import '../geo_ui.dart';
 import 'roll_checks.dart' show VoterChecks;
 import 'voter_data.dart';
-import 'voter_demo_bar.dart';
 import 'voter_list_screen.dart';
 import 'voter_tools.dart';
 import 'voter_widgets.dart';
@@ -404,7 +403,6 @@ class _VoterGroupScreenState extends State<VoterGroupScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const DemoTag(),
                     Text(widget.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
