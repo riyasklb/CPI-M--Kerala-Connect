@@ -1,3 +1,5 @@
+import 'app_environment.dart';
+
 /// Parts of the app that are built but switched off for now. Set a switch
 /// to true to bring that part back everywhere; nothing else needs changing.
 class AppFeatures {
@@ -24,6 +26,7 @@ class AppFeatures {
 
   /// Voters are made up on the phone for everyone, each with their own part;
   /// the real voter lists are neither read nor written, and nothing on screen
-  /// says so. For the live version, with the correct voters list: false.
-  static const bool voterDemo = true;
+  /// says so. Follows the one switch in app_environment.dart: made up on dev,
+  /// the real voters list on prod.
+  static const bool voterDemo = !isProd;
 }

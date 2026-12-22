@@ -134,7 +134,16 @@ def build_payload(pdf_path, file_name):
         problems = [p for p in problems if p not in unprinted]
         if unprinted:
             _genders(cover, voters)
-            notes.append(f"Serial {_serials(unprinted)}: age not printed on the roll.")
+            for k, word in (('age', 'age'), ('house_raw', 'house')):
+                some = [p for p in unprinted if k in p['missing']]
+                if some:
+                    notes.append(f"Serial {_serials(some)}: {word} not printed on the roll.")
+    # A few house numbers are typed with Malayalam digits; the database needs 0-9.
+    digits = str.maketrans('൦൧൨൩൪൫൬൭൮൯', '0123456789')
+    for v in voters:
+        for k in ('house_raw', 'house_no', 'house_name'):
+            if v[k]:
+                v[k] = v[k].translate(digits)
     g = Counter(v['gender'] for v in voters)
     # Deleted entries keep their serial number on the roll but are not voters.
     serials = sorted(v['serial'] or 0 for v in voters + deleted)

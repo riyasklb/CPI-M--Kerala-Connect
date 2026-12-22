@@ -137,6 +137,9 @@ def parse_voters(path):
                     flat = norm(txt)
                     not_printed = [k for k, label in (('age', 'പ്രായം'), ('gender', 'ലിംഗം'))
                                    if k in missing and label not in flat]
+                    # Or the house line is there with nothing after it.
+                    if 'house_raw' in missing and re.search(r'വീട്ടു നമ്പർ\s*:\s*പ്രായം', flat):
+                        not_printed.append('house_raw')
                     problems.append({'serial': v['serial'], 'page': pno, 'missing': missing,
                                      'not_printed': not_printed, 'text': txt})
                 voters.append(v)

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kDebugMode;
+
+import '../app_environment.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
 import 'package:flutter/services.dart';
@@ -92,7 +94,7 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() => _resendIn--);
       if (_resendIn <= 0) t.cancel();
     });
-    if (kDebugMode) showOrgSnack(context, 'OTP sent. Test numbers use 123456.');
+    if (kDebugMode && !isProd) showOrgSnack(context, 'OTP sent. Test numbers use 123456.');
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _otpFocus.requestFocus();
     });
@@ -160,7 +162,7 @@ class _LoginScreenState extends State<LoginScreen> {
             'Only party members, and DYFI and SFI members added by their unit, can log in. Ask your secretary to add your number.',
             style: TextStyle(color: OrgColors.text, fontSize: 14.5, height: 1.45),
           ),
-          if (kDebugMode) ...[
+          if (kDebugMode && !isProd) ...[
             const SizedBox(height: 12),
             const m.Text(
               'Test build: 9000000001 to 9000000005 (secretaries, State down to branch), 9000000006 (branch '

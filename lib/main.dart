@@ -44,6 +44,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'l10n/language_picker.dart';
 import 'l10n/l10n.dart';
+import 'app_environment.dart';
 import 'app_features.dart';
 import 'organisation/widgets/account_actions.dart';
 import 'organisation/widgets/circular_extras.dart';
@@ -51,8 +52,34 @@ import 'organisation/widgets/top_toast.dart';
 import 'mass_org/mass_org_screens.dart' show MassOrgShell;
 
 
+/// The switch says prod, but there is no live database yet.
+class _NotSetUp extends StatelessWidget {
+  const _NotSetUp();
+
+  @override
+  Widget build(BuildContext context) => const MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Scaffold(
+          body: Center(
+            child: Padding(
+              padding: EdgeInsets.all(32),
+              child: Text(
+                'The live database is not set up yet.\n\n'
+                'Add its address and key in lib/app_environment.dart, or change appEnv back to AppEnv.dev.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (!AppEnvironment.current.ready) {
+    runApp(const _NotSetUp());
+    return;
+  }
   await AppLanguage.instance.load();
   await Backend.init();
   await PushService.instance.init();

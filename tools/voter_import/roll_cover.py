@@ -10,8 +10,9 @@ def _page_text(path, page):
     return unicodedata.normalize('NFC', raw)
 
 def _after(label, text):
-    m = re.search(re.escape(label) + r'\s*:\s*(.+)', text)
-    return m.group(1).strip() if m else None
+    # Same line only: city rolls leave the panchayat empty.
+    m = re.search(re.escape(label) + r'[ \t]*:[ \t]*(.*)', text)
+    return (m.group(1).strip() or None) if m else None
 
 def _date(s):
     m = re.search(r'(\d{2})-(\d{2})-(\d{4})', s or '')
@@ -46,6 +47,8 @@ def parse_cover(path):
     try:
         i = next(k for k, l in enumerate(lines) if 'സെക്ഷന്റെ നമ്പറും പേരും' in l)
         for l in lines[i + 1:]:
+            # A booth with one section has it on the same line as the town.
+            l = l.split('പ്രധാന ടൌൺ')[0].strip()
             m = re.match(r'^(\d+)\s*-\s*(.+)$', l)
             if not m or ':' in l:
                 break
@@ -54,9 +57,10 @@ def parse_cover(path):
         pass
     out['sections'] = sections
     # Polling station number, name and address.
-    m = re.search(r'വോട്ടെടുപ്പ് കേന്ദ്രത്തിന്റെ നമ്പറും പേരും\s*:\s*\n?\s*(\d+)\s*-\s*(.+)', t)
+    m = re.search(r'വോട്ടെടുപ്പ് കേന്ദ്രത്തിന്റെ നമ്പറും പേരും\s*:\s*\n?\s*(\d+)\s*-\s*'
+                  r'(.+?)(?=\n\s*(?:വോട്ടെടുപ്പ് കേന്ദ്രത്തിന്റെ|ഈ പാർട്ടിലെ|4\.)|\Z)', t, re.S)
     out['station_number'] = int(m.group(1)) if m else None
-    out['station_name_ml'] = m.group(2).strip() if m else None
+    out['station_name_ml'] = re.sub(r'\s+', ' ', m.group(2)).strip() if m else None
     m = re.search(r'വോട്ടെടുപ്പ് കേന്ദ്രത്തിന്റെ വിലാസം\s*:\s*\n(.+?)\n(?:ഈ പാർട്ടിലെ|4\.)', t, re.S)
     out['station_address_ml'] = re.sub(r'\s+', ' ', m.group(1)).strip() if m else None
     m = re.search(r'\(പുരുഷൻ\s*\n?/സ്ത്രീ/ ജനറൽ \)\s*\n(\S+)', t)

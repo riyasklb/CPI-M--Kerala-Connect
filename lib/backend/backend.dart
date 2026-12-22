@@ -6,6 +6,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../app_environment.dart';
 import '../app_features.dart';
 import '../chat/chat_service.dart';
 import '../geography/geo_repository.dart';
@@ -36,12 +37,8 @@ enum SignInResult { ok, notRegistered }
 class Backend {
   Backend._();
 
-  static const String url = 'https://wahhcokdvvqsshifqail.supabase.co';
-
-  /// Publishable key: meant to be in the app. It gives no rights by itself;
-  /// the database policies decide what each user can read and change.
-  /// Never put the secret or service_role key in the app.
-  static const String publishableKey = 'sb_publishable_BFAxF8uwPvAcM_TbqGwwsQ_1t5uEXvL';
+  /// Which database: chosen by the one switch in app_environment.dart.
+  static const AppEnvironment _env = AppEnvironment.current;
 
   /// Lets background saves show a message on whatever screen is open.
   static final GlobalKey<ScaffoldMessengerState> messengerKey =
@@ -56,11 +53,11 @@ class Backend {
 
   static Future<void> init() async {
     await Supabase.initialize(
-      url: url,
-      publishableKey: publishableKey,
+      url: _env.url,
+      publishableKey: _env.publishableKey,
       // Debug builds log every request and response (secrets redacted);
-      // release builds use the normal client and log nothing.
-      httpClient: kDebugMode ? LoggingClient() : null,
+      // release builds, and anything on the live database, log nothing.
+      httpClient: kDebugMode && !isProd ? LoggingClient() : null,
     );
     db.auth.onAuthStateChange.listen((state) {
       // The session ended on its own (expired or revoked): back to visitor.
