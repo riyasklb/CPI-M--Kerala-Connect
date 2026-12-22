@@ -63,6 +63,11 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
   /// Electoral admins, area and district secretaries look on; the database refuses their changes.
   bool get _canChange => GeoRepository.instance.canUpdateVoters;
 
+  /// Everyone of this house in the list it was opened from.
+  List<Voter> get _family => _v.householdId == null
+      ? const []
+      : [for (final o in _list) if (o.householdId == _v.householdId) o];
+
   bool get _hasNext => _i < _list.length - 1;
 
   VoterUpdate get _draft => VoterUpdate(
@@ -343,31 +348,29 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
         ),
         body: ListView(
           controller: _scroll,
-          padding: EdgeInsets.fromLTRB(16, 4, 16, 24 + MediaQuery.paddingOf(context).bottom),
+          padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + MediaQuery.paddingOf(context).bottom),
           children: [
             _RollCard(voter: v),
-            const SizedBox(height: 12),
+            if (_family.length > 1) ...[
+              const SizedBox(height: 16),
+              _FamilyStrip(voters: _family, chosen: v.id, onTap: _saving ? null : (o) => _go(_list.indexOf(o))),
+            ],
+            const SizedBox(height: 16),
             _UpdatedBanner(voter: v, dirty: _dirty),
+            const SizedBox(height: 14),
+            _Noted(steps: [
+              ('Side', _side != null),
+              ('Job', _jobPick != null || (_otherJob && _job.text.trim().isNotEmpty)),
+              ('Community', _community != null),
+              ('Will vote', _plan != null || (_status != null && !_status!.mayCome)),
+            ]),
             if (!_canChange)
               const GeoNote(
                   'You can look, not change. The branch secretary, the voter admin or the booth secretary notes the visits.',
                   icon: Icons.visibility_outlined),
             for (final part in <Widget>[
-              SmallHeading('Side', trailing: _side == null ? null : _clear(() => _side = null)),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final l in VoterSide.values)
-                    SoftChip(
-                      label: l.label,
-                      dot: l.color,
-                      color: l.color,
-                      selected: _side == l,
-                      onTap: () => setState(() => _side = _side == l ? null : l),
-                    ),
-                ],
-              ),
+              SmallHeading('Side', trailing: _clear(_side != null, () => _side = null)),
+              _SidePicker(value: _side, onPick: (l) => setState(() => _side = _side == l ? null : l)),
               const SmallHeading('Job'),
               Wrap(
                 spacing: 8,
@@ -403,7 +406,7 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
                   decoration: orgInput('Which job?', icon: Icons.work_outline_rounded),
                 ),
               ],
-              SmallHeading('Community', trailing: _community == null ? null : _clear(() => _community = null)),
+              SmallHeading('Community', trailing: _clear(_community != null, () => _community = null)),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -647,10 +650,18 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
     );
   }
 
-  Widget _clear(VoidCallback clear) => TextButton(
-        onPressed: () => setState(clear),
-        style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-        child: const Text('Clear', style: TextStyle(color: OrgColors.muted)),
+  /// Keeps its room when hidden: the choices below must not move under a
+  /// thumb that is already on its way to the next one.
+  Widget _clear(bool shown, VoidCallback clear) => Visibility(
+        visible: shown,
+        maintainSize: true,
+        maintainAnimation: true,
+        maintainState: true,
+        child: TextButton(
+          onPressed: () => setState(clear),
+          style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+          child: const Text('Clear', style: TextStyle(color: OrgColors.muted)),
+        ),
       );
 }
 
@@ -674,31 +685,16 @@ class _RollCard extends StatelessWidget {
             ],
           ),
         );
-    return OrgCard(
-      child: Column(
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(v.name,
-                    style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, color: OrgColors.text, fontSize: 21, fontWeight: FontWeight.w600)),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: OrgColors.brandRed.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text('${v.age ?? '–'} · ${tr(v.genderLabel)}',
-                    style: const TextStyle(color: OrgColors.brandRed, fontSize: 13, fontWeight: FontWeight.w600)),
-              ),
-            ],
+          Text(v.name, style: Pal.serif(size: 28, height: 1.15)),
+          const SizedBox(height: 4),
+          Text(
+            [if (v.nameEn != null) v.nameEn!, '${v.age ?? '–'}', tr(v.genderLabel)].join(', '),
+            style: const TextStyle(color: Pal.inkSoft, fontSize: 15, fontWeight: FontWeight.w500),
           ),
-          if (v.nameEn != null)
-            Text(v.nameEn!, style: const TextStyle(color: OrgColors.info, fontSize: 14, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
           if (v.relationName != null) fact(Icons.family_restroom_rounded, '${tr(v.relationLabel)}: ${v.relationName}'),
           if (v.house != null) fact(Icons.home_outlined, v.house!),
           if (v.branchName != null) fact(Icons.account_tree_outlined, v.branchName!),
@@ -731,9 +727,8 @@ class _RollCard extends StatelessWidget {
           if (v.age == null) fact(Icons.info_outline_rounded, 'Age is not printed on the roll for this voter.'),
           const SizedBox(height: 10),
           const Text('From the official roll. It cannot be changed here.',
-              style: TextStyle(color: OrgColors.muted, fontSize: 11.5)),
+              style: TextStyle(color: OrgColors.muted, fontSize: 12)),
         ],
-      ),
     );
   }
 }
@@ -775,4 +770,124 @@ class _UpdatedBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The six sides as large blocks: one tap, easy to hit while standing at a
+/// door.
+class _SidePicker extends StatelessWidget {
+  const _SidePicker({required this.value, required this.onPick});
+
+  final VoterSide? value;
+  final ValueChanged<VoterSide> onPick;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final w = (box.maxWidth - 16) / 3 - 0.01;
+        return Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final s in VoterSide.values)
+            Semantics(
+              button: true,
+              selected: s == value,
+              child: GestureDetector(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onPick(s);
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  width: w,
+                  height: 58,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: s == value ? s.color : s.color.withValues(alpha: 0.09),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: s == value ? s.color : s.color.withValues(alpha: 0.35), width: 1.2),
+                  ),
+                  child: Text(s.label,
+                      style: TextStyle(
+                        color: s == value && s.color.computeLuminance() < 0.22 ? Colors.white : Pal.ink,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w600,
+                      )),
+                ),
+              ),
+            ),
+        ]);
+      });
+}
+
+/// The others in the house, to go from one to the next without the list.
+class _FamilyStrip extends StatelessWidget {
+  const _FamilyStrip({required this.voters, required this.chosen, required this.onTap});
+
+  final List<Voter> voters;
+  final String chosen;
+  final ValueChanged<Voter>? onTap;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 44,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: voters.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          itemBuilder: (context, i) {
+            final v = voters[i];
+            final on = v.id == chosen;
+            return Material(
+              color: on ? Pal.ink : const Color(0xFFF3EFEC),
+              borderRadius: BorderRadius.circular(22),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(22),
+                onTap: on || onTap == null ? null : () => onTap!(v),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Row(children: [
+                    if (v.isUpdated) ...[
+                      Icon(Icons.check_circle_rounded, size: 16, color: on ? Colors.white : OrgColors.success),
+                      const SizedBox(width: 6),
+                    ],
+                    Text('${v.name}, ${v.age ?? '–'}',
+                        style: TextStyle(
+                            color: on ? Colors.white : Pal.ink, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+}
+
+/// What is known so far, in four steps.
+class _Noted extends StatelessWidget {
+  const _Noted({required this.steps});
+
+  final List<(String, bool)> steps;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        for (final (i, (label, done)) in steps.indexed) ...[
+          if (i > 0) const SizedBox(width: 6),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                height: 5,
+                decoration: BoxDecoration(
+                  color: done ? OrgColors.success : const Color(0xFFE9E3DF),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(label,
+                  maxLines: 1,
+                  style: TextStyle(
+                      color: done ? Pal.ink : Pal.muted,
+                      fontSize: 12,
+                      fontWeight: done ? FontWeight.w600 : FontWeight.w400)),
+            ]),
+          ),
+        ],
+      ]);
 }

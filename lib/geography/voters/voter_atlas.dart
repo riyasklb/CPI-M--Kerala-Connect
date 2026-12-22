@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 
 import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
+import '../../organisation/org_ui.dart' show OrgSheet, showOrgSheet;
+import '../geo_repository.dart';
 import 'ac_map_data.dart';
 import 'voter_data.dart';
 import 'voter_widgets.dart';
@@ -205,10 +207,26 @@ class KeralaAtlas extends StatefulWidget {
     this.height = 446,
     this.aside,
     this.layer = AtlasLayer.visits,
+    this.layers = AtlasLayer.values,
+    this.chosen,
+    this.compare = true,
+    this.inset = 20,
   });
 
   final List<AcStat> stats;
-  final ValueChanged<AcStat> onOpenAc;
+
+  /// Null: a constituency shows its figures and leads nowhere.
+  final ValueChanged<AcStat>? onOpenAc;
+  final List<AtlasLayer> layers;
+
+  /// This constituency is chosen from the start.
+  final int? chosen;
+
+  /// Kerala's figure under each of the place's.
+  final bool compare;
+
+  /// Room at the sides; 0 where the page already leaves it.
+  final double inset;
 
   /// Opens a district by its map key ('d-malappuram').
   final ValueChanged<String>? onOpenDistrict;
@@ -257,14 +275,21 @@ class _KeralaAtlasState extends State<KeralaAtlas> with TickerProviderStateMixin
     _place();
   }
 
+  /// Also of the constituencies with no voter lists yet.
+  late Map<int, String> _names;
+
   void _read() {
+    _names = {
+      for (final a in GeoRepository.instance.allConstituencies) a.number: a.name,
+      for (final a in widget.stats) a.number: a.name,
+    };
     _by = {for (final a in widget.stats) a.number: a};
     _order = AcStat.order(widget.stats);
     _to = _tints();
   }
 
   void _place() {
-    _ac = widget.ac;
+    _ac = widget.ac ?? widget.chosen;
     _district = widget.district ?? (widget.ac == null ? null : AcShapes.districtOf(widget.ac!));
     if (!AcShapes.byDistrict.containsKey(_district)) _district = null;
   }
@@ -398,15 +423,17 @@ class _KeralaAtlasState extends State<KeralaAtlas> with TickerProviderStateMixin
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: AtlasSwitch<AtlasLayer>(
-            values: [for (final l in AtlasLayer.values) (l, l.label)],
-            selected: _layer,
-            onChanged: _pick,
+        if (widget.layers.length > 1) ...[
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: widget.inset),
+            child: AtlasSwitch<AtlasLayer>(
+              values: [for (final l in widget.layers) (l, l.label)],
+              selected: _layer,
+              onChanged: _pick,
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
+          const SizedBox(height: 10),
+        ],
         LayoutBuilder(builder: (context, box) {
           final size = Size(box.maxWidth, widget.height);
           if (size != _size) {
@@ -414,7 +441,8 @@ class _KeralaAtlasState extends State<KeralaAtlas> with TickerProviderStateMixin
             _camFrom = null;
             _camTo = _target(size);
           }
-          return ClipRect(
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(widget.inset == 0 ? 20 : 0),
             child: SizedBox(
               height: widget.height,
               child: Stack(
@@ -439,7 +467,7 @@ class _KeralaAtlasState extends State<KeralaAtlas> with TickerProviderStateMixin
                                 tint: Curves.easeOut.transform(_tint.value),
                                 district: _district,
                                 ac: _ac,
-                                names: {for (final a in widget.stats) a.number: a.name},
+                                names: _names,
                                 labels: whole ? 0 : ((_move.value - 0.7) / 0.3).clamp(0.0, 1.0),
                                 pins: whole && _layer == AtlasLayer.goFirst
                                     ? {for (final e in _order.entries) if (e.value <= 5) e.key: e.value}
@@ -521,8 +549,8 @@ class _KeralaAtlasState extends State<KeralaAtlas> with TickerProviderStateMixin
           );
         }),
         const SizedBox(height: 12),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: _LegendBar(items: _legend(_layer))),
-        if (whole || _locked) Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 0), child: _panel(all)),
+        Padding(padding: EdgeInsets.symmetric(horizontal: widget.inset), child: _LegendBar(items: _legend(_layer))),
+        if (whole || _locked) Padding(padding: EdgeInsets.fromLTRB(widget.inset, 14, widget.inset, 0), child: _panel(all)),
       ],
     );
   }
@@ -533,11 +561,12 @@ class _KeralaAtlasState extends State<KeralaAtlas> with TickerProviderStateMixin
       final a = _by[n];
       return PlaceSummary(
         key: ValueKey(n),
-        name: widget.ac != null ? '' : a == null ? '$n' : '${a.number} ${tr(a.name)}',
+        name: widget.ac != null ? '' : '$n ${tr(a?.name ?? _names[n] ?? '')}'.trim(),
         line: a == null ? tr('No voter lists here yet') : '${tr(a.district)} · ${voterCompact(a.t.total)} ${tr('voters')}',
         t: a?.t,
-        kerala: widget.ac != null ? null : all,
-        onOpen: a == null || widget.ac != null ? null : () => widget.onOpenAc(a),
+        visitsOnly: widget.layers.length == 1,
+        kerala: widget.ac != null || !widget.compare ? null : all,
+        onOpen: a == null || widget.ac != null || widget.onOpenAc == null ? null : () => widget.onOpenAc!(a),
       );
     }
     final d = _district;
@@ -555,7 +584,8 @@ class _KeralaAtlasState extends State<KeralaAtlas> with TickerProviderStateMixin
             ? ''
             : '${acs.length} ${tr('constituencies')} · ${voterCompact(t.total)} ${tr('voters')}${widget.district == null ? '' : ' · ${tr('tap one')}'}',
         t: acs.isEmpty ? null : t,
-        kerala: widget.district != null ? null : all,
+        visitsOnly: widget.layers.length == 1,
+        kerala: widget.district != null || !widget.compare ? null : all,
         onOpen: acs.isEmpty || widget.district != null || widget.onOpenDistrict == null
             ? null
             : () => widget.onOpenDistrict!(d),
@@ -647,7 +677,10 @@ class _LegendBar extends StatelessWidget {
 
 /// A place in three figures, each beside Kerala's, and the way in.
 class PlaceSummary extends StatelessWidget {
-  const PlaceSummary({super.key, required this.name, required this.line, this.t, this.kerala, this.onOpen});
+  const PlaceSummary({super.key, required this.name, required this.line, this.t, this.kerala, this.onOpen, this.visitsOnly = false});
+
+  /// Who is with us is not known for this part of the place.
+  final bool visitsOnly;
 
   final String name;
   final String line;
@@ -710,12 +743,12 @@ class PlaceSummary extends StatelessWidget {
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             figure('${voterPct(t.updated, t.total)}%', tr('visited'), atlasGreen,
                 k == null ? null : '${voterPct(k.updated, k.total)}%'),
-            figure(t.assessed < 50 ? '–' : '${voterPct(t.withUs, t.assessed)}%', tr('with us'), Pal.red,
+            if (!visitsOnly) figure(t.assessed < 50 ? '–' : '${voterPct(t.withUs, t.assessed)}%', tr('with us'), Pal.red,
                 k == null || k.assessed < 50 ? null : '${voterPct(k.withUs, k.assessed)}%'),
-            figure(margin == null ? '–' : signed(margin), tr('points ahead'), (margin ?? 0) < 0 ? atlasBlue : Pal.ink,
+            if (!visitsOnly) figure(margin == null ? '–' : '${margin.abs()}', tr((margin ?? 0) < 0 ? 'points behind' : 'points ahead'), (margin ?? 0) < 0 ? atlasBlue : Pal.ink,
                 kMargin == null ? null : signed(kMargin)),
           ]),
-          if (t.assessed < 50) ...[
+          if (t.assessed < 50 && !visitsOnly) ...[
             const SizedBox(height: 8),
             const Text('Shares show once 50 voters are noted.', style: TextStyle(color: Pal.muted, fontSize: 12.5)),
           ],
@@ -969,7 +1002,10 @@ class _ShapePainter extends CustomPainter {
 /// Every booth of a place as one small square, in booth order: the gaps show
 /// at once. Tap one for its name, then open it.
 class BoothWall extends StatefulWidget {
-  const BoothWall({super.key, required this.booths, required this.onOpen});
+  const BoothWall({super.key, required this.booths, required this.onOpen, this.visitsOnly = false});
+
+  /// Who is with us is not known booth by booth here.
+  final bool visitsOnly;
 
   final List<BoothOverview> booths;
   final ValueChanged<BoothOverview> onOpen;
@@ -982,6 +1018,42 @@ class _BoothWallState extends State<BoothWall> {
   bool _withUs = false;
   String? _id;
 
+  /// The booth's figures come up from the bottom: the wall is taller than the
+  /// phone, so anything under it would not be seen.
+  Future<void> _show(BoothOverview b) async {
+    HapticFeedback.selectionClick();
+    setState(() => _id = b.partId);
+    final open = await showOrgSheet<bool>(
+      context,
+      Builder(
+        builder: (context) => OrgSheet(
+          title: '${tr('Booth')} ${b.partNumber}',
+          subtitle: (b.stationName ?? '').isEmpty ? null : b.stationName,
+          children: [
+            const SizedBox(height: 6),
+            if (widget.visitsOnly)
+              m.Text('${voterNum(b.updated)} ${tr('of')} ${voterNum(b.total)} ${tr("of this committee's voters visited")}',
+                  style: const TextStyle(color: Pal.inkSoft, fontSize: 14.5))
+            else
+              PlaceSummary(name: '', line: '${voterNum(b.total)} ${tr('voters')} · ${voterNum(b.households)} ${tr('houses')}', t: OverviewTotals([b])),
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: FilledButton.styleFrom(
+                backgroundColor: Pal.red,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(50),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              child: const Text('Open booth page', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (open == true && mounted) widget.onOpen(b);
+  }
+
   Color _colour(BoothOverview b) => _withUs
       ? withUsColour(b.assessed < 50 ? null : b.withUs / b.assessed)
       : visitColour(b.total == 0 ? 0 : b.updated / b.total);
@@ -991,7 +1063,6 @@ class _BoothWallState extends State<BoothWall> {
     final booths = [...widget.booths]..sort((a, b) =>
         a.acNumber != b.acNumber ? a.acNumber.compareTo(b.acNumber) : a.partNumber.compareTo(b.partNumber));
     final low = booths.where((b) => b.total > 0 && b.updated / b.total < .2).length;
-    final sel = booths.where((b) => b.partId == _id).firstOrNull;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('Booth by booth', style: Pal.serif(size: 20.5)),
       const SizedBox(height: 3),
@@ -1001,13 +1072,17 @@ class _BoothWallState extends State<BoothWall> {
             : '${voterNum(low)} ${tr('of')} ${voterNum(booths.length)} ${tr('booths are under 20% visited')}',
         style: const TextStyle(color: Pal.muted, fontSize: 13.5),
       ),
+      const SizedBox(height: 2),
+      const Text('Tap a booth to see it', style: TextStyle(color: Pal.muted, fontSize: 13.5)),
       const SizedBox(height: 14),
-      AtlasSwitch<bool>(
-        values: const [(false, 'Visited'), (true, 'With us')],
-        selected: _withUs,
-        onChanged: (v) => setState(() => _withUs = v),
-      ),
-      const SizedBox(height: 12),
+      if (!widget.visitsOnly) ...[
+        AtlasSwitch<bool>(
+          values: const [(false, 'Visited'), (true, 'With us')],
+          selected: _withUs,
+          onChanged: (v) => setState(() => _withUs = v),
+        ),
+        const SizedBox(height: 12),
+      ],
       LayoutBuilder(builder: (context, box) {
         const gap = 3.0;
         final columns = math.max(6, (box.maxWidth / 33).floor());
@@ -1018,10 +1093,7 @@ class _BoothWallState extends State<BoothWall> {
               button: true,
               label: '${tr('Booth')} ${b.partNumber}',
               child: GestureDetector(
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  setState(() => _id = _id == b.partId ? null : b.partId);
-                },
+                onTap: () => _show(b),
                 child: Container(
                   // A hair under, so rounding never drops a square to the next row.
                   width: side - 0.01,
@@ -1047,35 +1119,6 @@ class _BoothWallState extends State<BoothWall> {
       }),
       const SizedBox(height: 12),
       _LegendBar(items: _legend(_withUs ? AtlasLayer.withUs : AtlasLayer.visits)),
-      const SizedBox(height: 14),
-      if (sel == null)
-        const Text('Tap a booth to see it', style: TextStyle(color: Pal.muted, fontSize: 13))
-      else
-        Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              m.Text('${tr('Booth')} ${sel.partNumber}',
-                  style: const TextStyle(color: Pal.ink, fontSize: 15.5, fontWeight: FontWeight.w600)),
-              if ((sel.stationName ?? '').isNotEmpty)
-                Text(sel.stationName!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Pal.inkSoft, fontSize: 13, height: 1.3)),
-              m.Text(
-                '${voterNum(sel.total)} ${tr('voters')} · ${voterPct(sel.updated, sel.total)}% ${tr('visited')}'
-                '${sel.assessed < 50 ? '' : ' · ${voterPct(sel.withUs, sel.assessed)}% ${tr('with us')}'}',
-                style: const TextStyle(color: Pal.muted, fontSize: 13, height: 1.4),
-              ),
-            ]),
-          ),
-          const SizedBox(width: 12),
-          FilledButton(
-            onPressed: () => widget.onOpen(sel),
-            style: FilledButton.styleFrom(
-                backgroundColor: Pal.red, foregroundColor: Colors.white, minimumSize: const Size(84, 44), shape: const StadiumBorder()),
-            child: const Text('View', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
-          ),
-        ]),
     ]);
   }
 }
@@ -1116,4 +1159,35 @@ class PlaceFacts extends StatelessWidget {
       ]);
     });
   }
+}
+
+/// A heading and its one-line answer; no box around it.
+class VoterSection extends StatelessWidget {
+  const VoterSection({super.key, required this.title, this.line, this.action, required this.child});
+
+  final String title;
+  final String? line;
+  final Widget? action;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: Pal.serif(size: 22, height: 1.15)),
+                if (line != null) ...[
+                  const SizedBox(height: 4),
+                  m.Text(line!, style: const TextStyle(color: Pal.muted, fontSize: 13.5, height: 1.4)),
+                ],
+              ]),
+            ),
+            if (action != null) action!,
+          ]),
+          const SizedBox(height: 14),
+          child,
+        ],
+      );
 }

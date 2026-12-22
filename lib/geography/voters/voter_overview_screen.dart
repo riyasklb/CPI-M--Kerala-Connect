@@ -16,6 +16,7 @@ import 'panchayat_voters_screen.dart' show PanchayatVotersScreen;
 import 'voter_demo_bar.dart';
 import 'roll_checks.dart';
 import 'voter_atlas.dart';
+import 'voter_dashboard_screen.dart' show VoterDashboardScreen;
 import 'voter_data.dart';
 import 'voter_field_map.dart';
 import 'voter_groups.dart';
@@ -589,7 +590,7 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
       showOrgSnack(context, 'Booth $number: voter list not loaded yet.');
       return;
     }
-    _push(VoterListScreen(scope: VoterScope.booth(partId), title: 'Booth $number voters'));
+    _push(VoterDashboardScreen(scope: VoterScope.booth(partId), title: '${tr('Booth')} $number'));
   }
 
   Future<void> _pickArea(List<BoothOverview> all) async {

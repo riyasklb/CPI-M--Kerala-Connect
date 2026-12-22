@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' as m show Text;
 import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
+import 'voter_atlas.dart' show atlasGreen;
 import 'voter_data.dart';
 import 'voter_widgets.dart';
 
@@ -47,7 +48,7 @@ class VotersSearch extends StatelessWidget {
       );
 }
 
-/// The one strong card: whose voters these are, three numbers, how many are
+/// The top of a page: whose voters these are, three numbers, how many are
 /// visited, and at most one button.
 class VotersHero extends StatelessWidget {
   const VotersHero({
@@ -81,121 +82,82 @@ class VotersHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(24);
     String n(int v) => compact ? voterCompact(v) : voterNum(v);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: [BoxShadow(color: Pal.redDeep.withValues(alpha: 0.32), blurRadius: 28, offset: const Offset(0, 12))],
-      ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: DecoratedBox(
-          decoration: const BoxDecoration(gradient: Pal.hero),
-          child: Stack(
-            children: [
-              // The rally with flags, in dark red, as on the Party card.
-              Positioned(
-                right: -8,
-                top: 6,
-                width: 170,
-                child: IgnorePointer(
-                  child: ShaderMask(
-                    blendMode: BlendMode.dstIn,
-                    shaderCallback: (b) => const LinearGradient(
-                      colors: [Color(0x00000000), Color(0xBB000000)],
-                      stops: [0.0, 0.5],
-                    ).createShader(b),
-                    child: Image.asset(
-                      'assets/images/home/rally_sketch.webp',
-                      color: const Color(0xFF7E0A10),
-                      colorBlendMode: BlendMode.multiply,
-                    ),
-                  ),
-                ),
+    // Red only for "with us", as on the map.
+    Color tone(String label) => label == 'With us' ? Pal.red : Pal.ink;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // "District Committee" over "Ernakulam District Committee" says it twice.
+        if (eyebrow.isNotEmpty && !name.contains(eyebrow)) ...[
+          Text(eyebrow,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Pal.muted, fontSize: 13.5, fontWeight: FontWeight.w500)),
+          const SizedBox(height: 2),
+        ],
+        Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 26, height: 1.15)),
+        if (total > 0) ...[
+          const SizedBox(height: 16),
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            m.Text('${voterPct(visited, total)}%',
+                style: const TextStyle(
+                    color: atlasGreen, fontSize: 56, fontWeight: FontWeight.w700, height: 1, letterSpacing: -2.2)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 5),
+                child: Text(progress ?? '${n(visited)} of ${n(total)} visited',
+                    style: const TextStyle(color: Pal.inkSoft, fontSize: 13.5, height: 1.35, fontWeight: FontWeight.w500)),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+                value: visited / total, minHeight: 8, color: atlasGreen, backgroundColor: const Color(0xFFE4F0E9)),
+          ),
+        ],
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            for (final (value, label) in stats)
+              Expanded(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    m.Text(tr(eyebrow).toUpperCase(),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: m.Text(value,
+                          style: TextStyle(
+                              color: tone(label), fontSize: 21, fontWeight: FontWeight.w700, height: 1.15, letterSpacing: -0.4)),
+                    ),
+                    Text(label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Pal.eyebrow(color: Pal.goldLight, size: 11)),
-                    const SizedBox(height: 6),
-                    Text(name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Pal.serif(size: 24, color: Colors.white, weight: FontWeight.w600, height: 1.15)),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        for (final (value, label) in stats)
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.centerLeft,
-                                  child: m.Text(value,
-                                      style: const TextStyle(
-                                          color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700, height: 1.15)),
-                                ),
-                                Text(label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12)),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                    if (total > 0) ...[
-                      const SizedBox(height: 16),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                          value: visited / total,
-                          minHeight: 6,
-                          backgroundColor: Colors.white.withValues(alpha: 0.2),
-                          color: Pal.goldLight,
-                        ),
-                      ),
-                      const SizedBox(height: 7),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(progress ?? '${n(visited)} of ${n(total)} visited',
-                                style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12.5)),
-                          ),
-                          m.Text('${voterPct(visited, total)}%',
-                              style: const TextStyle(color: Pal.goldLight, fontSize: 14, fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                    ],
-                    if (button != null) ...[
-                      const SizedBox(height: 14),
-                      FilledButton(
-                        onPressed: onButton,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: Pal.red,
-                          minimumSize: const Size.fromHeight(46),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                        ),
-                        child: Text(button!),
-                      ),
-                    ],
+                        style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
                   ],
                 ),
               ),
-            ],
-          ),
+          ],
         ),
-      ),
+        if (button != null) ...[
+          const SizedBox(height: 18),
+          FilledButton(
+            onPressed: onButton,
+            style: FilledButton.styleFrom(
+              backgroundColor: Pal.red,
+              foregroundColor: Colors.white,
+              minimumSize: const Size.fromHeight(50),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+            child: Text(button!),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -343,4 +305,55 @@ class StandCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A few words in a row, the chosen one underlined.
+class WordTabs<T> extends StatelessWidget {
+  const WordTabs({super.key, required this.values, required this.selected, required this.onChanged, this.inset = 12});
+
+  final List<(T, String)> values;
+  final T selected;
+  final ValueChanged<T> onChanged;
+  final double inset;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Pal.edge))),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: Row(
+            children: [
+              for (final (v, label) in values)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: v == selected,
+                    child: InkWell(
+                      onTap: () => onChanged(v),
+                      child: Container(
+                        height: 46,
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(color: v == selected ? Pal.red : const Color(0x00FFFFFF), width: 2.5),
+                          ),
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(label,
+                              style: TextStyle(
+                                color: v == selected ? Pal.ink : Pal.muted,
+                                fontSize: 14.5,
+                                fontWeight: v == selected ? FontWeight.w600 : FontWeight.w500,
+                              )),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
 }

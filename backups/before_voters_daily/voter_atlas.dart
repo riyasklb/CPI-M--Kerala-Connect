@@ -1,0 +1,1119 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/material.dart' as m show Text;
+import 'package:flutter/services.dart';
+
+import '../../home/party_style.dart';
+import '../../l10n/l10n.dart';
+import 'ac_map_data.dart';
+import 'voter_data.dart';
+import 'voter_widgets.dart';
+
+// Kerala as the way in to the voters: the 140 constituencies on one map.
+// Tap a district and the map moves in to it; tap a constituency there for its
+// figures and open it. The same map heads the district and constituency pages.
+//
+// Colours keep the app's meaning: green is "visited", red is "with us", blue
+// is "behind", gold is "go here first". A share of fewer than 50 noted voters
+// misleads, so it is never coloured.
+
+/// One constituency with its totals.
+class AcStat {
+  AcStat(this.booths) : t = OverviewTotals(booths);
+
+  final List<BoothOverview> booths;
+  final OverviewTotals t;
+
+  BoothOverview get _b => booths.first;
+  String get id => _b.acId;
+  int get number => _b.acNumber;
+  String get name => _b.acName;
+  String get district => _b.districtName ?? '';
+
+  int get against => (t.leanings[VoterLeaning.leaningAway] ?? 0) + (t.leanings[VoterLeaning.opposed] ?? 0);
+  int get undecided => t.leanings[VoterLeaning.undecided] ?? 0;
+  int get left => math.max(0, t.total - t.updated);
+  double get visited => t.total == 0 ? 0 : t.updated / t.total;
+  double? get withUs => t.assessed < 50 ? null : t.withUs / t.assessed;
+
+  /// Points ahead (+) or behind (-) among voters noted.
+  int? get margin => t.assessed < 50 ? null : ((t.withUs - against) * 100 / t.assessed).round();
+
+  /// Where a visit counts most: many people still to meet or undecided, in a
+  /// close place. Used only to put places in order, never shown as a number.
+  late final double need = (left + 2 * undecided) / (3 + (margin?.abs() ?? 6));
+
+  static List<AcStat> from(List<BoothOverview> booths) {
+    final g = <String, List<BoothOverview>>{};
+    for (final b in booths) {
+      g.putIfAbsent(b.acId, () => []).add(b);
+    }
+    return [for (final l in g.values) AcStat(l)]..sort((a, b) => a.number.compareTo(b.number));
+  }
+
+  /// Constituency number -> its place in the order (1 is first).
+  static Map<int, int> order(List<AcStat> acs) {
+    final l = [for (final a in acs) if (a.left + a.undecided > 0) a]..sort((a, b) => b.need.compareTo(a.need));
+    return {for (final (i, a) in l.indexed) a.number: i + 1};
+  }
+}
+
+enum AtlasLayer {
+  visits('Visited'),
+  withUs('With us'),
+  lead('Lead'),
+  goFirst('Go first');
+
+  const AtlasLayer(this.label);
+  final String label;
+}
+
+const Color atlasNoData = Color(0xFFEDE8E5);
+const Color atlasGreen = Color(0xFF14633F);
+const Color atlasBlue = Color(0xFF2D6A8F);
+const Color atlasGold = Color(0xFF9A5B00);
+
+const _greens = [Color(0xFFDDEFE4), Color(0xFFB0D9C1), Color(0xFF74BC94), Color(0xFF379163), atlasGreen];
+const _reds = [Color(0xFFFADFDA), Color(0xFFF1B0A7), Color(0xFFE07167), Color(0xFFC3282D), Color(0xFF8A0C13)];
+
+/// Green, darker where more are visited.
+Color visitColour(double r) => _greens[r >= .65 ? 4 : r >= .5 ? 3 : r >= .35 ? 2 : r >= .2 ? 1 : 0];
+
+/// Red, darker where more are with us.
+Color withUsColour(double? r) =>
+    r == null ? atlasNoData : _reds[r >= .55 ? 4 : r >= .48 ? 3 : r >= .42 ? 2 : r >= .35 ? 1 : 0];
+
+/// Red ahead, blue behind, grey when close.
+Color leadColour(int? p) => p == null
+    ? atlasNoData
+    : p >= 10
+        ? Pal.red
+        : p >= 3
+            ? const Color(0xFFE88C82)
+            : p > -3
+                ? const Color(0xFFB9ADA6)
+                : p > -10
+                    ? const Color(0xFF8FB3CF)
+                    : atlasBlue;
+
+Color _orderColour(int? rank) => rank == null || rank > 15
+    ? atlasNoData
+    : rank <= 5
+        ? atlasGold
+        : const Color(0xFFE6B45C);
+
+Color _colourOf(AcStat? a, AtlasLayer l, Map<int, int> order) => a == null || a.t.total == 0
+    ? atlasNoData
+    : switch (l) {
+        AtlasLayer.visits => visitColour(a.visited),
+        AtlasLayer.withUs => withUsColour(a.withUs),
+        AtlasLayer.lead => leadColour(a.margin),
+        AtlasLayer.goFirst => _orderColour(order[a.number]),
+      };
+
+List<(Color, String)> _legend(AtlasLayer l) => switch (l) {
+      AtlasLayer.visits => [
+          (_greens[0], '<20%'), (_greens[1], '20–34'), (_greens[2], '35–49'), (_greens[3], '50–64'), (_greens[4], '65%+'),
+        ],
+      AtlasLayer.withUs => [
+          (_reds[0], '<35%'), (_reds[1], '35–41'), (_reds[2], '42–47'), (_reds[3], '48–54'), (_reds[4], '55%+'),
+        ],
+      AtlasLayer.lead => [
+          (atlasBlue, tr('Behind')), (const Color(0xFF8FB3CF), ''), (const Color(0xFFB9ADA6), tr('Even')),
+          (const Color(0xFFE88C82), ''), (Pal.red, tr('Ahead')),
+        ],
+      AtlasLayer.goFirst => [(atlasGold, tr('First 5')), (const Color(0xFFE6B45C), tr('Next 10'))],
+    };
+
+String signed(int v) => v > 0 ? '+$v' : '$v';
+
+/// The shapes, read once from the map data.
+class AcShapes {
+  AcShapes._();
+
+  static Path _ring(Path p, String ring) {
+    final v = ring.split(' ');
+    var x = double.parse(v[0]), y = double.parse(v[1]);
+    p.moveTo(x, y);
+    for (var i = 2; i + 1 < v.length; i += 2) {
+      x += double.parse(v[i]);
+      y += double.parse(v[i + 1]);
+      p.lineTo(x, y);
+    }
+    return p;
+  }
+
+  static final Map<int, Path> paths = {
+    for (final e in acMapShapes.entries)
+      e.key: () {
+        final p = Path();
+        for (final r in e.value.$4.split('|')) {
+          _ring(p, r).close();
+        }
+        return p;
+      }(),
+  };
+
+  static final Map<String, List<int>> byDistrict = () {
+    final g = <String, List<int>>{};
+    for (final e in acMapShapes.entries) {
+      g.putIfAbsent(e.value.$1, () => []).add(e.key);
+    }
+    return g;
+  }();
+
+  static Path _join(Iterable<int> acs) {
+    final p = Path();
+    for (final n in acs) {
+      p.addPath(paths[n]!, Offset.zero);
+    }
+    return p;
+  }
+
+  static final Path state = _join(paths.keys);
+  static final Map<String, Path> districts = {for (final e in byDistrict.entries) e.key: _join(e.value)};
+
+  /// The coast, carried on past both ends of Kerala.
+  static final Path coast = () {
+    final v = [for (final s in acMapCoast.split(' ')) double.parse(s)];
+    var x = v[0], y = v[1];
+    final p = Path()..moveTo(x - 900, y - 2300);
+    p.lineTo(x, y);
+    for (var i = 2; i + 1 < v.length; i += 2) {
+      x += v[i];
+      y += v[i + 1];
+      p.lineTo(x, y);
+    }
+    p.lineTo(x + 1500, y + 1900);
+    return p;
+  }();
+
+  static String? districtOf(int ac) => acMapShapes[ac]?.$1;
+  static Offset centre(int ac) => Offset(acMapShapes[ac]!.$2, acMapShapes[ac]!.$3);
+}
+
+/// The map with its layers, legend and the figures of the place chosen.
+class KeralaAtlas extends StatefulWidget {
+  const KeralaAtlas({
+    super.key,
+    required this.stats,
+    required this.onOpenAc,
+    this.onOpenDistrict,
+    this.district,
+    this.ac,
+    this.height = 446,
+    this.aside,
+    this.layer = AtlasLayer.visits,
+  });
+
+  final List<AcStat> stats;
+  final ValueChanged<AcStat> onOpenAc;
+
+  /// Opens a district by its map key ('d-malappuram').
+  final ValueChanged<String>? onOpenDistrict;
+
+  /// Stay on this district (its page).
+  final String? district;
+
+  /// Stay on this constituency (its page).
+  final int? ac;
+  final double height;
+
+  /// Shown in the empty corner over the hills, on the whole map only.
+  final Widget? aside;
+  final AtlasLayer layer;
+
+  @override
+  State<KeralaAtlas> createState() => _KeralaAtlasState();
+}
+
+class _KeralaAtlasState extends State<KeralaAtlas> with TickerProviderStateMixin {
+  late final AnimationController _move =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 620), value: 1);
+  late final AnimationController _tint =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 700))..forward();
+
+  late AtlasLayer _layer = widget.layer;
+  late Map<int, AcStat> _by;
+  late Map<int, int> _order;
+  late Map<int, Color> _to;
+  Map<int, Color> _from = const {};
+  String? _district;
+  int? _ac;
+  Rect? _camFrom;
+  Rect? _camTo;
+  Size _size = Size.zero;
+
+  /// The height kept free for the card over a zoomed map.
+  static const double _cardRoom = 186;
+
+  bool get _locked => widget.district != null || widget.ac != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _read();
+    _place();
+  }
+
+  void _read() {
+    _by = {for (final a in widget.stats) a.number: a};
+    _order = AcStat.order(widget.stats);
+    _to = _tints();
+  }
+
+  void _place() {
+    _ac = widget.ac;
+    _district = widget.district ?? (widget.ac == null ? null : AcShapes.districtOf(widget.ac!));
+    if (!AcShapes.byDistrict.containsKey(_district)) _district = null;
+  }
+
+  Map<int, Color> _tints() => {for (final n in AcShapes.paths.keys) n: _colourOf(_by[n], _layer, _order)};
+
+  @override
+  void didUpdateWidget(KeralaAtlas old) {
+    super.didUpdateWidget(old);
+    if (old.stats != widget.stats) _read();
+    if (old.district != widget.district || old.ac != widget.ac) {
+      _place();
+      _travel();
+    }
+  }
+
+  @override
+  void dispose() {
+    _move.dispose();
+    _tint.dispose();
+    super.dispose();
+  }
+
+  void _pick(AtlasLayer l) {
+    if (l == _layer) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _from = _to;
+      _layer = l;
+      _to = _tints();
+    });
+    _tint.forward(from: 0);
+  }
+
+  // ---------------------------------------------------------------- camera
+
+  /// The part of the map that fills the box: all of Kerala to the right (the
+  /// sea keeps the headline), or the district chosen.
+  Rect _target(Size s) {
+    final d = widget.ac != null
+        ? AcShapes.paths[widget.ac]?.getBounds()
+        : _district == null
+            ? null
+            : AcShapes.districts[_district]?.getBounds();
+    if (d == null) {
+      final scale = (s.height - 22) / acMapHeight;
+      final w = s.width / scale;
+      return Rect.fromLTWH(acMapWidth + 14 / scale - w, -8 / scale, w, s.height / scale);
+    }
+    final pad = widget.ac != null ? 46.0 : 24.0;
+    // Room for "All Kerala" above and the place's card below.
+    final top = _locked ? 0.0 : 34.0, bottom = _locked ? 0.0 : _cardRoom;
+    final scale = math.min((s.width - pad * 2) / d.width, (s.height - top - bottom - pad * 2) / d.height);
+    return Rect.fromCenter(
+      center: d.center + Offset(0, (bottom - top) / 2 / scale),
+      width: s.width / scale,
+      height: s.height / scale,
+    );
+  }
+
+  Rect _cam() =>
+      Rect.lerp(_camFrom ?? _camTo, _camTo, Curves.easeInOutCubic.transform(_move.value)) ?? _target(_size);
+
+  void _travel() {
+    _camFrom = _camTo == null ? null : _cam();
+    _camTo = _target(_size);
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _move.value = 1;
+    } else {
+      _move.forward(from: 0);
+    }
+  }
+
+  void _goTo(String? district) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _district = district;
+      _ac = null;
+      _travel();
+    });
+  }
+
+  void _tap(Offset at) {
+    final cam = _cam();
+    final scale = _size.width / cam.width;
+    final p = cam.topLeft + at / scale;
+    int? hit;
+    for (final e in AcShapes.paths.entries) {
+      if (e.value.contains(p)) {
+        hit = e.key;
+        break;
+      }
+    }
+    if (hit == null) {
+      // Thin coastal places: the nearest one within a finger's width.
+      var best = 26 / scale;
+      for (final n in AcShapes.paths.keys) {
+        final d = (AcShapes.centre(n) - p).distance;
+        if (d < best) {
+          best = d;
+          hit = n;
+        }
+      }
+    }
+    if (hit == null) {
+      if (_ac != null && widget.ac == null) {
+        setState(() => _ac = null);
+      } else if (!_locked && _district != null) {
+        _goTo(null);
+      }
+      return;
+    }
+    final d = AcShapes.districtOf(hit);
+    if (widget.ac != null) return;
+    if (d != _district) {
+      if (!_locked) _goTo(d);
+      return;
+    }
+    HapticFeedback.selectionClick();
+    setState(() => _ac = _ac == hit ? null : hit);
+  }
+
+  // ----------------------------------------------------------------- build
+
+  List<AcStat> _statsOf(String d) => [for (final n in AcShapes.byDistrict[d] ?? const <int>[]) if (_by[n] case final a?) a];
+
+  @override
+  Widget build(BuildContext context) {
+    final all = OverviewTotals.sum(widget.stats.map((a) => a.t));
+    final whole = _district == null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: AtlasSwitch<AtlasLayer>(
+            values: [for (final l in AtlasLayer.values) (l, l.label)],
+            selected: _layer,
+            onChanged: _pick,
+          ),
+        ),
+        const SizedBox(height: 10),
+        LayoutBuilder(builder: (context, box) {
+          final size = Size(box.maxWidth, widget.height);
+          if (size != _size) {
+            _size = size;
+            _camFrom = null;
+            _camTo = _target(size);
+          }
+          return ClipRect(
+            child: SizedBox(
+              height: widget.height,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: Semantics(
+                      label: tr('Map of Kerala by constituency'),
+                      image: true,
+                      // The lists below reach every place without the map.
+                      child: GestureDetector(
+                        excludeFromSemantics: true,
+                        behavior: HitTestBehavior.opaque,
+                        onTapUp: (d) => _tap(d.localPosition),
+                        child: RepaintBoundary(
+                          child: AnimatedBuilder(
+                            animation: Listenable.merge([_move, _tint]),
+                            builder: (context, _) => CustomPaint(
+                              painter: _AtlasPainter(
+                                cam: _cam(),
+                                from: _from,
+                                to: _to,
+                                tint: Curves.easeOut.transform(_tint.value),
+                                district: _district,
+                                ac: _ac,
+                                names: {for (final a in widget.stats) a.number: a.name},
+                                labels: whole ? 0 : ((_move.value - 0.7) / 0.3).clamp(0.0, 1.0),
+                                pins: whole && _layer == AtlasLayer.goFirst
+                                    ? {for (final e in _order.entries) if (e.value <= 5) e.key: e.value}
+                                    : const {},
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 20,
+                    bottom: 14,
+                    width: size.width * 0.44,
+                    child: IgnorePointer(
+                      child: AnimatedOpacity(
+                        opacity: whole ? 1 : 0,
+                        duration: const Duration(milliseconds: 220),
+                        child: _Headline(layer: _layer, all: all, stats: widget.stats),
+                      ),
+                    ),
+                  ),
+                  if (widget.aside != null)
+                    Positioned(
+                      right: 20,
+                      top: 6,
+                      width: size.width * 0.4,
+                      child: IgnorePointer(
+                        child: AnimatedOpacity(
+                          opacity: whole ? 1 : 0,
+                          duration: const Duration(milliseconds: 220),
+                          child: widget.aside!,
+                        ),
+                      ),
+                    ),
+                  if (!whole && !_locked)
+                    Positioned(
+                      left: 14,
+                      right: 14,
+                      bottom: 12,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: const [BoxShadow(color: Color(0x292A1A14), blurRadius: 22, offset: Offset(0, 7))],
+                        ),
+                        child: _panel(all),
+                      ),
+                    ),
+                  if (!whole && !_locked)
+                    Positioned(
+                      left: 16,
+                      top: 4,
+                      child: Material(
+                        color: Colors.white,
+                        elevation: 3,
+                        shadowColor: const Color(0x40000000),
+                        shape: const StadiumBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => _goTo(null),
+                          child: const Padding(
+                            padding: EdgeInsets.fromLTRB(10, 11, 16, 11),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Icon(Icons.zoom_out_map_rounded, size: 18, color: Pal.ink),
+                              SizedBox(width: 7),
+                              Text('All Kerala',
+                                  style: TextStyle(color: Pal.ink, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        }),
+        const SizedBox(height: 12),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: _LegendBar(items: _legend(_layer))),
+        if (whole || _locked) Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 0), child: _panel(all)),
+      ],
+    );
+  }
+
+  Widget _panel(OverviewTotals all) {
+    final n = _ac;
+    if (n != null) {
+      final a = _by[n];
+      return PlaceSummary(
+        key: ValueKey(n),
+        name: widget.ac != null ? '' : a == null ? '$n' : '${a.number} ${tr(a.name)}',
+        line: a == null ? tr('No voter lists here yet') : '${tr(a.district)} · ${voterCompact(a.t.total)} ${tr('voters')}',
+        t: a?.t,
+        kerala: widget.ac != null ? null : all,
+        onOpen: a == null || widget.ac != null ? null : () => widget.onOpenAc(a),
+      );
+    }
+    final d = _district;
+    if (d != null) {
+      final acs = _statsOf(d);
+      final t = OverviewTotals.sum(acs.map((a) => a.t));
+      return PlaceSummary(
+        key: ValueKey(d),
+        name: widget.district != null
+            ? ''
+            : acs.isEmpty
+                ? tr('No voter lists here yet')
+                : tr(acs.first.district),
+        line: acs.isEmpty
+            ? ''
+            : '${acs.length} ${tr('constituencies')} · ${voterCompact(t.total)} ${tr('voters')}${widget.district == null ? '' : ' · ${tr('tap one')}'}',
+        t: acs.isEmpty ? null : t,
+        kerala: widget.district != null ? null : all,
+        onOpen: acs.isEmpty || widget.district != null || widget.onOpenDistrict == null
+            ? null
+            : () => widget.onOpenDistrict!(d),
+      );
+    }
+    return const Row(children: [
+      Icon(Icons.touch_app_outlined, size: 17, color: Pal.muted),
+      SizedBox(width: 7),
+      Expanded(
+        child: Text('Tap a district to move in, then a constituency',
+            style: TextStyle(color: Pal.muted, fontSize: 13)),
+      ),
+    ]);
+  }
+}
+
+/// The one number for the layer shown, over the sea.
+class _Headline extends StatelessWidget {
+  const _Headline({required this.layer, required this.all, required this.stats});
+
+  final AtlasLayer layer;
+  final OverviewTotals all;
+  final List<AcStat> stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final margins = [for (final a in stats) if (a.margin case final x?) x];
+    final ahead = margins.where((x) => x >= 3).length;
+    final behind = margins.where((x) => x <= -3).length;
+    final (big, line, colour) = switch (layer) {
+      AtlasLayer.visits => (
+          '${voterPct(all.updated, all.total)}%',
+          '${tr('visited')}\n${voterCompact(all.updated)} ${tr('of')} ${voterCompact(all.total)} ${tr('voters')}',
+          atlasGreen,
+        ),
+      AtlasLayer.withUs => (
+          all.assessed < 50 ? voterNum(all.withUs) : '${voterPct(all.withUs, all.assessed)}%',
+          '${tr('with us')}\n${tr('of')} ${voterCompact(all.assessed)} ${tr('voters noted')}',
+          Pal.red,
+        ),
+      AtlasLayer.lead => (
+          '$ahead',
+          '${tr('of')} ${stats.length} ${tr('ahead')}\n${margins.length - ahead - behind} ${tr('close')}, $behind ${tr('behind')}',
+          Pal.red,
+        ),
+      AtlasLayer.goFirst => ('${math.min(15, AcStat.order(stats).length)}', tr('places where house visits count most now'), atlasGold),
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: m.Text(big,
+              style: TextStyle(
+                  color: colour, fontSize: 62, fontWeight: FontWeight.w700, height: 1, letterSpacing: -2.5)),
+        ),
+        const SizedBox(height: 5),
+        m.Text(line, style: const TextStyle(color: Pal.inkSoft, fontSize: 13.5, height: 1.35, fontWeight: FontWeight.w500)),
+      ],
+    );
+  }
+}
+
+/// The colours as one bar, each with its meaning under it.
+class _LegendBar extends StatelessWidget {
+  const _LegendBar({required this.items});
+
+  final List<(Color, String)> items;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (i, (c, label)) in items.indexed) ...[
+            if (i > 0) const SizedBox(width: 2),
+            Expanded(
+              child: Column(children: [
+                Container(height: 6, color: c),
+                const SizedBox(height: 4),
+                m.Text(label, maxLines: 1, style: const TextStyle(color: Pal.muted, fontSize: 11.5)),
+              ]),
+            ),
+          ],
+        ],
+      );
+}
+
+/// A place in three figures, each beside Kerala's, and the way in.
+class PlaceSummary extends StatelessWidget {
+  const PlaceSummary({super.key, required this.name, required this.line, this.t, this.kerala, this.onOpen});
+
+  final String name;
+  final String line;
+  final OverviewTotals? t;
+
+  /// To compare with; left out on the place's own page.
+  final OverviewTotals? kerala;
+  final VoidCallback? onOpen;
+
+  static int? _margin(OverviewTotals t) {
+    if (t.assessed < 50) return null;
+    final against = (t.leanings[VoterLeaning.leaningAway] ?? 0) + (t.leanings[VoterLeaning.opposed] ?? 0);
+    return ((t.withUs - against) * 100 / t.assessed).round();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = this.t;
+    final k = kerala;
+    Widget figure(String value, String label, Color c, String? all) => Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            m.Text(value, style: TextStyle(color: c, fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.6, height: 1.1)),
+            const SizedBox(height: 2),
+            m.Text(label, style: const TextStyle(color: Pal.ink, fontSize: 12.5, fontWeight: FontWeight.w500)),
+            if (all != null) m.Text('${tr('Kerala')} $all', style: const TextStyle(color: Pal.muted, fontSize: 12)),
+          ]),
+        );
+    final margin = t == null ? null : _margin(t);
+    final kMargin = k == null ? null : _margin(k);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (name.isNotEmpty || line.isNotEmpty) Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (name.isNotEmpty)
+                m.Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 21, height: 1.15)),
+              if (line.isNotEmpty) ...[
+                if (name.isNotEmpty) const SizedBox(height: 3),
+                m.Text(line, style: const TextStyle(color: Pal.muted, fontSize: 13)),
+              ],
+            ]),
+          ),
+          if (onOpen != null) ...[
+            const SizedBox(width: 12),
+            FilledButton(
+              onPressed: onOpen,
+              style: FilledButton.styleFrom(
+                backgroundColor: Pal.red,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(84, 44),
+                shape: const StadiumBorder(),
+              ),
+              child: const Text('View', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ]),
+        if (t != null) ...[
+          const SizedBox(height: 14),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            figure('${voterPct(t.updated, t.total)}%', tr('visited'), atlasGreen,
+                k == null ? null : '${voterPct(k.updated, k.total)}%'),
+            figure(t.assessed < 50 ? '–' : '${voterPct(t.withUs, t.assessed)}%', tr('with us'), Pal.red,
+                k == null || k.assessed < 50 ? null : '${voterPct(k.withUs, k.assessed)}%'),
+            figure(margin == null ? '–' : signed(margin), tr('points ahead'), (margin ?? 0) < 0 ? atlasBlue : Pal.ink,
+                kMargin == null ? null : signed(kMargin)),
+          ]),
+          if (t.assessed < 50) ...[
+            const SizedBox(height: 8),
+            const Text('Shares show once 50 voters are noted.', style: TextStyle(color: Pal.muted, fontSize: 12.5)),
+          ],
+        ],
+      ],
+    );
+  }
+}
+
+/// Two to four choices in one quiet row; the chosen one is lifted.
+class AtlasSwitch<T> extends StatelessWidget {
+  const AtlasSwitch({super.key, required this.values, required this.selected, required this.onChanged});
+
+  final List<(T, String)> values;
+  final T selected;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(color: const Color(0xFFF3EFEC), borderRadius: BorderRadius.circular(13)),
+        child: Row(children: [
+          for (final (v, label) in values)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: v == selected,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(v),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    height: 40,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    decoration: BoxDecoration(
+                      color: v == selected ? Colors.white : const Color(0x00FFFFFF),
+                      borderRadius: BorderRadius.circular(10),
+                      boxShadow: v == selected
+                          ? const [BoxShadow(color: Color(0x1A2A1A14), blurRadius: 6, offset: Offset(0, 1))]
+                          : null,
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(label,
+                          style: TextStyle(
+                              color: v == selected ? Pal.ink : Pal.muted,
+                              fontSize: 13.5,
+                              fontWeight: v == selected ? FontWeight.w600 : FontWeight.w500)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      );
+}
+
+class _AtlasPainter extends CustomPainter {
+  _AtlasPainter({
+    required this.cam,
+    required this.from,
+    required this.to,
+    required this.tint,
+    required this.district,
+    required this.ac,
+    required this.names,
+    required this.labels,
+    required this.pins,
+  });
+
+  final Rect cam;
+  final Map<int, Color> from;
+  final Map<int, Color> to;
+  final double tint;
+  final String? district;
+  final int? ac;
+  final Map<int, String> names;
+  final double labels;
+  final Map<int, int> pins;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / cam.width;
+    canvas.save();
+    canvas.scale(s);
+    canvas.translate(-cam.left, -cam.top);
+
+    // The sea, in three depths along the coast; land covers the inner half.
+    for (final (w, c) in const [(640.0, Color(0xFFF5FAFC)), (380.0, Color(0xFFEAF3F8)), (150.0, Color(0xFFDCEBF3))]) {
+      canvas.drawPath(
+        AcShapes.coast,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w
+          ..strokeJoin = StrokeJoin.round
+          ..color = c,
+      );
+    }
+    // Kerala as a raised plate: a soft shadow and an edge under it.
+    canvas.save();
+    canvas.translate(0, 9 / s);
+    canvas.drawPath(
+      AcShapes.state,
+      Paint()
+        ..color = const Color(0x262A1A14)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 7 / s),
+    );
+    canvas.translate(0, -5 / s);
+    canvas.drawPath(AcShapes.state, Paint()..color = const Color(0xFFC9BDB6));
+    canvas.restore();
+
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round
+      ..color = Colors.white;
+    for (final e in AcShapes.paths.entries) {
+      // Through pale: red straight to green would pass through brown.
+      var c = tint < 0.5
+          ? Color.lerp(from[e.key] ?? atlasNoData, atlasNoData, tint * 2)!
+          : Color.lerp(atlasNoData, to[e.key] ?? atlasNoData, tint * 2 - 1)!;
+      final inside = district == null || AcShapes.districtOf(e.key) == district;
+      if (!inside) c = Color.lerp(c, const Color(0xFFF8F6F4), 0.9)!;
+      canvas.drawPath(e.value, Paint()..color = c);
+      canvas.drawPath(e.value, line..strokeWidth = (district == null ? 0.7 : 1.2) / s);
+    }
+    if (district == null) {
+      for (final p in AcShapes.byDistrict.keys) {
+        _districtEdge(canvas, p, s);
+      }
+    } else {
+      _districtEdge(canvas, district!, s, colour: Pal.inkSoft, width: 1.5);
+    }
+    final chosen = ac == null ? null : AcShapes.paths[ac];
+    if (chosen != null) {
+      canvas.drawPath(chosen, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = 2.6 / s
+        ..color = Pal.ink);
+    }
+    canvas.restore();
+
+    Offset at(int n) => (AcShapes.centre(n) - cam.topLeft) * s;
+    if (labels > 0 && district != null) {
+      final used = <Rect>[];
+      final list = [...?AcShapes.byDistrict[district]];
+      // The chosen one first, so its name is always there.
+      list.sort((a, b) => a == ac ? -1 : b == ac ? 1 : a.compareTo(b));
+      for (final n in list) {
+        final name = names[n];
+        if (name == null) continue;
+        final dark = (to[n] ?? atlasNoData).computeLuminance() < 0.36;
+        final tp = _text(tr(name), 11, (dark ? Colors.white : Pal.ink).withValues(alpha: labels), FontWeight.w600, 112,
+            glow: (dark ? Color.lerp(to[n], Colors.black, 0.35)! : Colors.white).withValues(alpha: labels * 0.85));
+        final r = Rect.fromCenter(center: at(n), width: tp.width, height: tp.height);
+        if (used.any((u) => u.overlaps(r))) continue;
+        used.add(r.inflate(2));
+        tp.paint(canvas, r.topLeft);
+      }
+    }
+    for (final e in pins.entries) {
+      final c = at(e.key);
+      canvas.drawCircle(c, 11.5, Paint()..color = Colors.white);
+      canvas.drawCircle(c, 10, Paint()..color = Pal.ink);
+      final tp = _text('${e.value}', 11.5, Colors.white, FontWeight.w700, 20);
+      tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
+    }
+  }
+
+  /// District edges a little heavier than constituency ones.
+  void _districtEdge(Canvas canvas, String d, double s, {Color colour = Colors.white, double width = 2}) {
+    final edge = _edges[d] ??= () {
+      var p = Path();
+      for (final n in AcShapes.byDistrict[d]!) {
+        p = Path.combine(PathOperation.union, p, AcShapes.paths[n]!);
+      }
+      return p;
+    }();
+    canvas.drawPath(edge, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = width / s
+      ..color = colour);
+  }
+
+  static final Map<String, Path> _edges = {};
+
+  TextPainter _text(String s, double size, Color c, FontWeight w, double max, {Color? glow}) => TextPainter(
+        text: TextSpan(
+          text: s,
+          style: TextStyle(
+              fontFamily: Pal.sansFont, fontFamilyFallback: Pal.sansFallback, color: c, fontSize: size, fontWeight: w, height: 1.1,
+              shadows: glow == null ? null : [Shadow(color: glow, blurRadius: 3), Shadow(color: glow, blurRadius: 5)]),
+        ),
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: max);
+
+  @override
+  bool shouldRepaint(_AtlasPainter old) =>
+      old.cam != cam ||
+      old.tint != tint ||
+      old.to != to ||
+      old.district != district ||
+      old.ac != ac ||
+      old.labels != labels ||
+      old.pins.length != pins.length;
+}
+
+/// A district's own outline with its constituencies coloured, for lists.
+class DistrictShape extends StatelessWidget {
+  const DistrictShape({super.key, required this.district, required this.colours, this.size = 44});
+
+  final String district;
+  final Map<int, Color> colours;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.square(size), painter: _ShapePainter(district, colours));
+}
+
+class _ShapePainter extends CustomPainter {
+  _ShapePainter(this.district, this.colours);
+
+  final String district;
+  final Map<int, Color> colours;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final b = AcShapes.districts[district]?.getBounds();
+    if (b == null) return;
+    final s = math.min(size.width / b.width, size.height / b.height);
+    canvas.translate((size.width - b.width * s) / 2, (size.height - b.height * s) / 2);
+    canvas.scale(s);
+    canvas.translate(-b.left, -b.top);
+    for (final n in AcShapes.byDistrict[district]!) {
+      canvas.drawPath(AcShapes.paths[n]!, Paint()..color = colours[n] ?? atlasNoData);
+      canvas.drawPath(AcShapes.paths[n]!, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.6 / s
+        ..color = Colors.white);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ShapePainter old) => old.district != district || old.colours != colours;
+}
+
+/// Every booth of a place as one small square, in booth order: the gaps show
+/// at once. Tap one for its name, then open it.
+class BoothWall extends StatefulWidget {
+  const BoothWall({super.key, required this.booths, required this.onOpen});
+
+  final List<BoothOverview> booths;
+  final ValueChanged<BoothOverview> onOpen;
+
+  @override
+  State<BoothWall> createState() => _BoothWallState();
+}
+
+class _BoothWallState extends State<BoothWall> {
+  bool _withUs = false;
+  String? _id;
+
+  Color _colour(BoothOverview b) => _withUs
+      ? withUsColour(b.assessed < 50 ? null : b.withUs / b.assessed)
+      : visitColour(b.total == 0 ? 0 : b.updated / b.total);
+
+  @override
+  Widget build(BuildContext context) {
+    final booths = [...widget.booths]..sort((a, b) =>
+        a.acNumber != b.acNumber ? a.acNumber.compareTo(b.acNumber) : a.partNumber.compareTo(b.partNumber));
+    final low = booths.where((b) => b.total > 0 && b.updated / b.total < .2).length;
+    final sel = booths.where((b) => b.partId == _id).firstOrNull;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('Booth by booth', style: Pal.serif(size: 20.5)),
+      const SizedBox(height: 3),
+      m.Text(
+        low == 0
+            ? '${booths.length} ${tr('booths')}'
+            : '${voterNum(low)} ${tr('of')} ${voterNum(booths.length)} ${tr('booths are under 20% visited')}',
+        style: const TextStyle(color: Pal.muted, fontSize: 13.5),
+      ),
+      const SizedBox(height: 14),
+      AtlasSwitch<bool>(
+        values: const [(false, 'Visited'), (true, 'With us')],
+        selected: _withUs,
+        onChanged: (v) => setState(() => _withUs = v),
+      ),
+      const SizedBox(height: 12),
+      LayoutBuilder(builder: (context, box) {
+        const gap = 3.0;
+        final columns = math.max(6, (box.maxWidth / 33).floor());
+        final side = (box.maxWidth - gap * (columns - 1)) / columns;
+        return Wrap(spacing: gap, runSpacing: gap, children: [
+          for (final b in booths)
+            Semantics(
+              button: true,
+              label: '${tr('Booth')} ${b.partNumber}',
+              child: GestureDetector(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _id = _id == b.partId ? null : b.partId);
+                },
+                child: Container(
+                  // A hair under, so rounding never drops a square to the next row.
+                  width: side - 0.01,
+                  height: side,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _colour(b),
+                    borderRadius: BorderRadius.circular(6),
+                    border: b.partId == _id ? Border.all(color: Pal.ink, width: 2.2) : null,
+                  ),
+                  child: ExcludeSemantics(
+                    child: m.Text('${b.partNumber}',
+                        textScaler: TextScaler.noScaling,
+                        style: TextStyle(
+                            color: _colour(b).computeLuminance() < 0.36 ? Colors.white : Pal.ink,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600)),
+                  ),
+                ),
+              ),
+            ),
+        ]);
+      }),
+      const SizedBox(height: 12),
+      _LegendBar(items: _legend(_withUs ? AtlasLayer.withUs : AtlasLayer.visits)),
+      const SizedBox(height: 14),
+      if (sel == null)
+        const Text('Tap a booth to see it', style: TextStyle(color: Pal.muted, fontSize: 13))
+      else
+        Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              m.Text('${tr('Booth')} ${sel.partNumber}',
+                  style: const TextStyle(color: Pal.ink, fontSize: 15.5, fontWeight: FontWeight.w600)),
+              if ((sel.stationName ?? '').isNotEmpty)
+                Text(sel.stationName!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Pal.inkSoft, fontSize: 13, height: 1.3)),
+              m.Text(
+                '${voterNum(sel.total)} ${tr('voters')} · ${voterPct(sel.updated, sel.total)}% ${tr('visited')}'
+                '${sel.assessed < 50 ? '' : ' · ${voterPct(sel.withUs, sel.assessed)}% ${tr('with us')}'}',
+                style: const TextStyle(color: Pal.muted, fontSize: 13, height: 1.4),
+              ),
+            ]),
+          ),
+          const SizedBox(width: 12),
+          FilledButton(
+            onPressed: () => widget.onOpen(sel),
+            style: FilledButton.styleFrom(
+                backgroundColor: Pal.red, foregroundColor: Colors.white, minimumSize: const Size(84, 44), shape: const StadiumBorder()),
+            child: const Text('View', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
+          ),
+        ]),
+    ]);
+  }
+}
+
+/// Who lives in a place, in plain figures.
+class PlaceFacts extends StatelessWidget {
+  const PlaceFacts({super.key, required this.t});
+
+  final OverviewTotals t;
+
+  @override
+  Widget build(BuildContext context) {
+    final facts = [
+      ('Not visited yet', math.max(0, t.total - t.updated)),
+      ('Families', t.households),
+      ('Booths', t.booths),
+      ('Women', t.women),
+      ('Men', t.men),
+      ('Phones', t.withPhone),
+      ('First-time', t.firstTime),
+      ('Aged 60+', t.seniors),
+    ];
+    return LayoutBuilder(builder: (context, box) {
+      final w = (box.maxWidth - 24) / 3;
+      return Wrap(spacing: 12, runSpacing: 16, children: [
+        for (final (label, n) in facts)
+          SizedBox(
+            width: w - 0.01,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: m.Text(voterCompact(n),
+                    style: const TextStyle(color: Pal.ink, fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -0.3)),
+              ),
+              Text(label, style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
+            ]),
+          ),
+      ]);
+    });
+  }
+}

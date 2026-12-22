@@ -11,9 +11,13 @@ import '../../organisation/utils/org_format.dart' show formatIndian;
 import '../geo_repository.dart';
 import 'booth_pick_screens.dart' show BoothPicks, BoothSplit, BoothSplitScreen;
 import 'polling_day_screen.dart';
+import 'voter_atlas.dart';
 import 'voter_data.dart';
-import 'voter_demo.dart' show voterRpc;
+import 'voter_demo.dart' show VoterDemo, voterRpc;
+import 'voter_demo_bar.dart' show DemoTag;
+import 'voter_house_wall.dart';
 import 'voter_list_screen.dart';
+import 'voter_widgets.dart' show voterNum, voterPct;
 
 // The branch dashboard (voters plan, step 3): one page that tells a branch,
 // or a booth, where it stands. Every bar opens the list of those voters.
@@ -88,6 +92,16 @@ class DashBooth {
 Future<void> openVoterDashboard(BuildContext context, VoterScope scope, String title) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VoterDashboardScreen(scope: scope, title: title)));
 
+enum _Who {
+  age('Age'),
+  gender('Gender'),
+  job('Job'),
+  community('Community');
+
+  const _Who(this.label);
+  final String label;
+}
+
 class VoterDashboardScreen extends StatefulWidget {
   const VoterDashboardScreen({super.key, required this.scope, required this.title});
 
@@ -105,6 +119,8 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
   // A booth's page also shows its branches, booth secretary and polling day.
   BoothSplit? _split;
   BoothPoll? _poll;
+  _Who _who = _Who.age;
+  int _loads = 0;
 
   /// "Ours" as a share only from this many noted voters, so a few visits
   /// don't mislead.
@@ -118,7 +134,8 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
 
   Future<void> _load() async {
     final part = widget.scope.partId;
-    if (part != null) {
+    // A demo booth is not in the database: nothing to ask it.
+    if (part != null && !VoterDemo.instance.active) {
       // Extras for the booth page; the page works without them.
       unawaited(BoothPicks.split(part).then((s) {
         if (mounted) setState(() => _split = s);
@@ -136,6 +153,7 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
       if (mounted) {
         setState(() {
           _d = d;
+          _loads++;
           _failed = false;
         });
       }
@@ -254,6 +272,59 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
     if (mounted) _load();
   }
 
+  /// One way of looking at the voters at a time, as bars; those not noted
+  /// yet are last and pale.
+  List<Widget> _people(VoterDashboard d) {
+    final rows = <(String, int, VoterFilter)>[];
+    var none = 0;
+    VoterFilter? noneFilter;
+    switch (_who) {
+      case _Who.age:
+        for (final (key, min, max) in const [
+          ('18-25', 18, 25), ('26-40', 26, 40), ('41-55', 41, 55), ('56-70', 56, 70), ('71+', 71, null),
+        ]) {
+          rows.add((key, d.age[key] ?? 0, VoterFilter(ageMin: min, ageMax: max)));
+        }
+      case _Who.gender:
+        for (final (key, label) in const [('female', 'Women'), ('male', 'Men'), ('third_gender', 'Third gender')]) {
+          rows.add((label, d.gender[key] ?? 0, VoterFilter(gender: key)));
+        }
+      case _Who.job:
+        for (final j in VoterJob.values) {
+          rows.add((j.label, d.job[j.db] ?? 0, VoterFilter(job: j.db)));
+        }
+        rows.sort((a, b) => b.$2.compareTo(a.$2));
+        rows.add(('Other', d.job['other'] ?? 0, const VoterFilter(job: 'other')));
+        none = d.job['none'] ?? 0;
+        noneFilter = const VoterFilter(job: 'none');
+      case _Who.community:
+        for (final c in VoterCommunity.values) {
+          rows.add((c.label, d.community[c.db] ?? 0, VoterFilter(community: c.db)));
+        }
+        none = d.community['none'] ?? 0;
+        noneFilter = const VoterFilter(community: 'none');
+    }
+    rows.removeWhere((x) => x.$2 == 0);
+    final top = rows.fold(none, (a, x) => x.$2 > a ? x.$2 : a);
+    return [
+      for (final (label, n, f) in rows)
+        _Bar(label: label, count: n, top: top, total: d.voters, onTap: () => _list(label, f)),
+      if (none > 0)
+        _Bar(
+            label: 'Not noted yet',
+            count: none,
+            top: top,
+            total: d.voters,
+            muted: true,
+            onTap: () => _list('${_who.label} not noted', noneFilter!)),
+      if (_who == _Who.community)
+        const Padding(
+          padding: EdgeInsets.only(top: 6),
+          child: Text('Only as people told us, never guessed.', style: TextStyle(color: Pal.muted, fontSize: 12.5)),
+        ),
+    ];
+  }
+
   static String _pct(int part, int whole) => whole == 0 ? '0%' : '${(part * 100 / whole).round()}%';
 
   @override
@@ -263,13 +334,14 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
     return Scaffold(
       backgroundColor: Pal.page,
       appBar: palAppBar(widget.title,
-          subtitle: (_split?.station.isNotEmpty ?? false) ? _split!.station : tr('Voters at a glance')),
+          subtitle: (_split?.station.isNotEmpty ?? false) ? _split!.station : tr('Voters at a glance'),
+          actions: const [DemoTag()]),
       body: RefreshIndicator(
         color: Pal.red,
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(16, 6, 16, 40 + MediaQuery.paddingOf(context).bottom),
+          padding: EdgeInsets.fromLTRB(20, 6, 20, 40 + MediaQuery.paddingOf(context).bottom),
           children: d == null
               ? [
                   if (_failed)
@@ -300,67 +372,57 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
         ),
       ];
     }
-    final ours = d.side['ours'] ?? 0;
-    final oursText = d.sideNoted >= _enough ? _pct(ours, d.sideNoted) : formatIndian(ours);
-    final gap = const SizedBox(height: 14);
+    const gap = SizedBox(height: 38);
+    final polling = [
+      ('Will vote', d.polling['will_vote'] ?? 0, null),
+      ('Need transport', d.polling['transport'] ?? 0, const VoterFilter(need: 'transport')),
+      ('Home voting', d.polling['home_vote'] ?? 0, const VoterFilter(need: 'home_vote')),
+      ('Away, coming to vote', d.polling['abroad_coming'] ?? 0, const VoterFilter(status: 'not_here')),
+      ('Visit again', d.polling['visit_again'] ?? 0, const VoterFilter(need: 'follow_up')),
+      ('Died, still on roll', d.polling['died'] ?? 0, const VoterFilter(status: 'died')),
+    ].where((x) => x.$2 > 0).toList();
     return [
-      _Hero(
-        stats: [
-          (formatIndian(d.voters), 'Voters'),
-          (formatIndian(d.houses), 'Houses'),
-          (_pct(d.visited, d.voters), 'Visited'),
-          (oursText, 'Ours'),
-        ],
-        note: d.sideNoted < _enough
-            ? tr('"Ours" shows as a share once 50 voters are noted.')
-            : '${formatIndian(d.sideNoted)} ${tr('voters noted so far')}',
-      ),
+      _Top(d: d, enough: _enough),
       if (_names) ...[
-      const SizedBox(height: 12),
-      Row(
-        children: [
-          Expanded(
-            child: FilledButton.icon(
-              onPressed: () => _list('All voters', const VoterFilter()),
-              style: FilledButton.styleFrom(
-                backgroundColor: Pal.red,
-                minimumSize: const Size.fromHeight(46),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-              icon: const Icon(Icons.list_alt_rounded, size: 18),
-              label: const Text('All voters'),
-            ),
-          ),
+        const SizedBox(height: 20),
+        Row(children: [
+          _Go(label: 'Not visited', count: d.voters - d.visited, onTap: () => _list('Not visited', const VoterFilter(updated: false))),
           const SizedBox(width: 10),
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: () => _list('Not visited', const VoterFilter(updated: false)),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Pal.red,
-                side: const BorderSide(color: Pal.line),
-                minimumSize: const Size.fromHeight(46),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-              icon: const Icon(Icons.directions_walk_rounded, size: 18),
-              label: Text('${tr('Not visited')} ${formatIndian(d.voters - d.visited)}'),
-            ),
-          ),
-        ],
-      ),
+          _Go(label: 'All voters', count: d.voters, onTap: () => _list('All voters', const VoterFilter())),
+        ]),
+        const SizedBox(height: 34),
+        HouseWall(
+          key: ValueKey('wall-${widget.scope.partId}-${widget.scope.branchId}'),
+          scope: widget.scope,
+          canVisit: GeoRepository.instance.canUpdateVoters,
+          version: _loads,
+          onChanged: _load,
+        ),
       ],
-      if (widget.scope.partId != null) ..._boothCards(),
+      if (widget.scope.partId != null) ...[const SizedBox(height: 20), ..._boothCards()],
       gap,
-      _Card(
+      VoterSection(
         title: 'Which side',
-        trailing: '${formatIndian(d.sideNoted)} ${tr('noted')}',
+        line: d.sideNoted == 0
+            ? tr('No sides noted yet. They come from house visits.')
+            : '${voterNum(d.sideNoted)} ${tr('of')} ${voterNum(d.voters)} ${tr('voters noted')}',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _StackBar(parts: [
-              for (final s in VoterSide.values) (d.side[s.db] ?? 0, s.color),
-              (d.side['none'] ?? 0, const Color(0xFFEDE6E2)),
-            ]),
-            const SizedBox(height: 8),
+            if (d.sideNoted > 0) ...[
+              SizedBox(
+                height: 26,
+                child: Row(children: [
+                  for (final s in VoterSide.values)
+                    if ((d.side[s.db] ?? 0) > 0)
+                      Expanded(
+                        flex: d.side[s.db]!,
+                        child: Container(margin: const EdgeInsets.only(right: 2), color: s.color),
+                      ),
+                ]),
+              ),
+              const SizedBox(height: 8),
+            ],
             for (final s in VoterSide.values)
               _Row(
                 dot: s.color,
@@ -380,134 +442,32 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
         ),
       ),
       gap,
-      _Card(
-        title: 'Gender',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _StackBar(parts: [
-              (d.gender['male'] ?? 0, const Color(0xFF534AB7)),
-              (d.gender['female'] ?? 0, const Color(0xFFD4537E)),
-              (d.gender['third_gender'] ?? 0, const Color(0xFF1D9E75)),
-            ]),
-            const SizedBox(height: 8),
-            for (final (key, label, color) in const [
-              ('male', 'Men', Color(0xFF534AB7)),
-              ('female', 'Women', Color(0xFFD4537E)),
-              ('third_gender', 'Third gender', Color(0xFF1D9E75)),
-            ])
-              if ((d.gender[key] ?? 0) > 0 || key != 'third_gender')
-                _Row(
-                  dot: color,
-                  label: label,
-                  count: d.gender[key] ?? 0,
-                  share: _pct(d.gender[key] ?? 0, d.voters),
-                  onTap: () => _list(label, VoterFilter(gender: key)),
-                ),
-          ],
-        ),
+      VoterSection(
+        title: 'Who the voters are',
+        line: _names ? tr('Tap a line for those voters') : null,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          AtlasSwitch<_Who>(
+            values: [for (final w in _Who.values) (w, w.label)],
+            selected: _who,
+            onChanged: (w) => setState(() => _who = w),
+          ),
+          const SizedBox(height: 10),
+          ..._people(d),
+        ]),
       ),
-      gap,
-      _Card(
-        title: 'Age',
-        child: _AgeBars(
-          groups: [
-            for (final (key, min, max) in const [
-              ('18-25', 18, 25),
-              ('26-40', 26, 40),
-              ('41-55', 41, 55),
-              ('56-70', 56, 70),
-              ('71+', 71, null),
-            ])
-              (key, d.age[key] ?? 0, () => _list('${tr('Age')} $key', VoterFilter(ageMin: min, ageMax: max))),
-          ],
+      if (polling.isNotEmpty) ...[
+        gap,
+        VoterSection(
+          title: 'For polling day',
+          child: Column(children: [
+            for (final (label, n, filter) in polling)
+              _Row(label: label, count: n, onTap: filter == null ? null : () => _list(label, filter)),
+          ]),
         ),
-      ),
-      gap,
-      _Card(
-        title: 'Community',
-        trailing: tr('Only as told'),
-        child: Column(
-          children: [
-            for (final c in VoterCommunity.values)
-              _Row(
-                dot: switch (c) {
-                  VoterCommunity.hindu => const Color(0xFF7F77DD),
-                  VoterCommunity.muslim => const Color(0xFF1D9E75),
-                  VoterCommunity.christian => const Color(0xFF378ADD),
-                  VoterCommunity.other => const Color(0xFF878787),
-                  VoterCommunity.notTold => const Color(0xFFB3B3B3),
-                },
-                label: c.label,
-                count: d.community[c.db] ?? 0,
-                onTap: () => _list(c.label, VoterFilter(community: c.db)),
-              ),
-            _Row(
-              dot: const Color(0xFFD8CEC8),
-              label: 'Not noted yet',
-              count: d.community['none'] ?? 0,
-              muted: true,
-              onTap: () => _list('Community not noted', const VoterFilter(community: 'none')),
-            ),
-          ],
-        ),
-      ),
-      gap,
-      _Card(
-        title: 'Job',
-        child: Column(
-          children: [
-            for (final j in [...VoterJob.values]..sort((a, b) => (d.job[b.db] ?? 0).compareTo(d.job[a.db] ?? 0)))
-              if ((d.job[j.db] ?? 0) > 0)
-                _Row(label: j.label, count: d.job[j.db] ?? 0, onTap: () => _list(j.label, VoterFilter(job: j.db))),
-            if ((d.job['other'] ?? 0) > 0)
-              _Row(label: 'Other', count: d.job['other'] ?? 0, onTap: () => _list('Other job', const VoterFilter(job: 'other'))),
-            _Row(
-              label: 'Not noted yet',
-              count: d.job['none'] ?? 0,
-              muted: true,
-              onTap: () => _list('Job not noted', const VoterFilter(job: 'none')),
-            ),
-          ],
-        ),
-      ),
-      gap,
-      _Card(
-        title: 'For polling day',
-        child: Column(
-          children: [
-            _Row(label: 'Will vote', count: d.polling['will_vote'] ?? 0),
-            _Row(
-              label: 'Need transport',
-              count: d.polling['transport'] ?? 0,
-              onTap: () => _list('Need transport', const VoterFilter(need: 'transport')),
-            ),
-            _Row(
-              label: 'Home voting',
-              count: d.polling['home_vote'] ?? 0,
-              onTap: () => _list('Home voting', const VoterFilter(need: 'home_vote')),
-            ),
-            _Row(
-              label: 'Away, coming to vote',
-              count: d.polling['abroad_coming'] ?? 0,
-              onTap: () => _list('Abroad or away', const VoterFilter(status: 'not_here')),
-            ),
-            _Row(
-              label: 'Visit again',
-              count: d.polling['visit_again'] ?? 0,
-              onTap: () => _list('Visit again', const VoterFilter(need: 'follow_up')),
-            ),
-            _Row(
-              label: 'Died, still on roll',
-              count: d.polling['died'] ?? 0,
-              onTap: () => _list('Died', const VoterFilter(status: 'died')),
-            ),
-          ],
-        ),
-      ),
+      ],
       if (d.booths.length > 1 || widget.scope.partId == null) ...[
         gap,
-        _Card(
+        VoterSection(
           title: 'By booth',
           child: Column(
             children: [
@@ -521,7 +481,7 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
           ),
         ),
       ],
-      const SizedBox(height: 14),
+      const SizedBox(height: 20),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Row(
@@ -543,90 +503,143 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
   }
 }
 
-class _Hero extends StatelessWidget {
-  const _Hero({required this.stats, required this.note});
+/// How far the visits are, large, with the share that is with us beside it.
+class _Top extends StatelessWidget {
+  const _Top({required this.d, required this.enough});
 
-  final List<(String, String)> stats;
-  final String note;
+  final VoterDashboard d;
+  final int enough;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-      decoration: BoxDecoration(gradient: Pal.hero, borderRadius: BorderRadius.circular(22)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              for (final (value, label) in stats)
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(value,
-                          maxLines: 1,
-                          style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
-                      Text(label, style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12)),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Container(height: 1, color: Colors.white.withValues(alpha: 0.18)),
-          const SizedBox(height: 8),
-          Text(note, style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12)),
-        ],
+    // Ours and can win together: what "with us" counts on the map and the booth wall.
+    final withUs = (d.side['ours'] ?? 0) + (d.side['can_win'] ?? 0);
+    final share = d.voters == 0 ? 0.0 : d.visited / d.voters;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 6),
+      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            m.Text('${voterPct(d.visited, d.voters)}%',
+                style: const TextStyle(
+                    color: atlasGreen, fontSize: 60, fontWeight: FontWeight.w700, height: 1, letterSpacing: -2.4)),
+            const SizedBox(height: 4),
+            m.Text('${voterNum(d.visited)} ${tr('of')} ${voterNum(d.voters)} ${tr('voters visited')}',
+                style: const TextStyle(color: Pal.inkSoft, fontSize: 13.5, fontWeight: FontWeight.w500)),
+          ]),
+        ),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          m.Text(d.sideNoted >= enough ? '${voterPct(withUs, d.sideNoted)}%' : voterNum(withUs),
+              style: const TextStyle(
+                  color: Pal.red, fontSize: 32, fontWeight: FontWeight.w700, height: 1, letterSpacing: -1)),
+          const SizedBox(height: 4),
+          m.Text('${tr('with us')}, ${voterNum(d.houses)} ${tr('houses')}',
+              style: const TextStyle(color: Pal.inkSoft, fontSize: 13.5, fontWeight: FontWeight.w500)),
+        ]),
+      ]),
+      const SizedBox(height: 14),
+      TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: share),
+        duration: const Duration(milliseconds: 700),
+        curve: Curves.easeOutCubic,
+        builder: (context, v, _) => ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+              value: v, minHeight: 8, color: atlasGreen, backgroundColor: const Color(0xFFE4F0E9)),
+        ),
       ),
-    );
+    ]);
   }
 }
 
-class _Card extends StatelessWidget {
-  const _Card({required this.title, this.trailing, required this.child});
+/// A way into a list, with how many are in it.
+class _Go extends StatelessWidget {
+  const _Go({required this.label, required this.count, required this.onTap});
 
-  final String title;
-  final String? trailing;
-  final Widget child;
+  final String label;
+  final int count;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => PaperCard(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(child: Text(title, style: Pal.serif(size: 16, weight: FontWeight.w600))),
-                if (trailing != null) Text(trailing!, style: const TextStyle(color: Pal.muted, fontSize: 12)),
-              ],
+  Widget build(BuildContext context) => Expanded(
+        child: Material(
+          color: const Color(0xFFF7F4F2),
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            onTap: count == 0 ? null : onTap,
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    m.Text(voterNum(count),
+                        style: const TextStyle(color: Pal.ink, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.3)),
+                    Text(label, style: const TextStyle(color: Pal.inkSoft, fontSize: 13)),
+                  ]),
+                ),
+                if (count > 0) const Icon(Icons.chevron_right_rounded, color: Pal.muted, size: 22),
+              ]),
             ),
-            const SizedBox(height: 10),
-            child,
-          ],
+          ),
         ),
       );
 }
 
-class _StackBar extends StatelessWidget {
-  const _StackBar({required this.parts});
+/// A bar that opens the voters it counts.
+class _Bar extends StatelessWidget {
+  const _Bar({required this.label, required this.count, required this.top, required this.total, this.muted = false, required this.onTap});
 
-  final List<(int, Color)> parts;
+  final String label;
+  final int count;
+  final int top;
+  final int total;
+  final bool muted;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final shown = [for (final p in parts) if (p.$1 > 0) p];
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
-      child: SizedBox(
-        height: 12,
-        child: shown.isEmpty
-            ? Container(color: const Color(0xFFEDE6E2))
-            : Row(children: [for (final (n, c) in shown) Expanded(flex: n, child: Container(color: c))]),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => InkWell(
+        onTap: count == 0 || !_VoterDashboardScreenState._names ? null : onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          child: Row(children: [
+            SizedBox(
+              width: 104,
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: muted ? Pal.muted : Pal.ink, fontSize: 14)),
+            ),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FractionallySizedBox(
+                  widthFactor: top == 0 ? 0.006 : (count / top).clamp(0.006, 1.0),
+                  child: Container(
+                    height: 14,
+                    decoration: BoxDecoration(
+                      color: muted ? const Color(0xFFDDD5D0) : const Color(0xFF3F6B8C),
+                      borderRadius: const BorderRadius.horizontal(right: Radius.circular(4)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(
+              width: 92,
+              child: m.Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: voterNum(count), style: const TextStyle(color: Pal.ink, fontWeight: FontWeight.w600)),
+                  TextSpan(text: '  ${voterPct(count, total)}%', style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
+                ]),
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontSize: 14),
+              ),
+            ),
+          ]),
+        ),
+      );
 }
 
 class _Row extends StatelessWidget {
@@ -679,51 +692,6 @@ class _Row extends StatelessWidget {
   }
 }
 
-class _AgeBars extends StatelessWidget {
-  const _AgeBars({required this.groups});
-
-  final List<(String, int, VoidCallback)> groups;
-
-  @override
-  Widget build(BuildContext context) {
-    final top = groups.fold(0, (m, g) => g.$2 > m ? g.$2 : m);
-    return SizedBox(
-      height: 130,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (final (label, n, tap) in groups)
-            Expanded(
-              child: InkWell(
-                onTap: n == 0 ? null : tap,
-                borderRadius: BorderRadius.circular(8),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 5),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Text(formatIndian(n), style: const TextStyle(color: Pal.ink, fontSize: 12, fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 4),
-                      Container(
-                        height: top == 0 ? 2 : 2 + 78 * n / top,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF1D9E75),
-                          borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(label, style: const TextStyle(color: Pal.muted, fontSize: 11.5)),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 class _BoothRow extends StatelessWidget {
   const _BoothRow({required this.booth, required this.enough, required this.onTap});
 
@@ -751,14 +719,21 @@ class _BoothRow extends StatelessWidget {
                       style: const TextStyle(color: Pal.ink, fontSize: 14, fontWeight: FontWeight.w600)),
                   Text('${formatIndian(b.voters)} ${tr('voters')}',
                       style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
+                  const SizedBox(height: 7),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(
+                        value: visited / 100, minHeight: 5, color: atlasGreen, backgroundColor: const Color(0xFFE4F0E9)),
+                  ),
                 ],
               ),
             ),
+            const SizedBox(width: 18),
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text('$visited% ${tr('visited')}',
-                    style: const TextStyle(color: Pal.ink, fontSize: 13, fontWeight: FontWeight.w600)),
+                    style: const TextStyle(color: atlasGreen, fontSize: 13, fontWeight: FontWeight.w600)),
                 Text(ours, style: const TextStyle(color: Pal.red, fontSize: 12.5, fontWeight: FontWeight.w600)),
               ],
             ),

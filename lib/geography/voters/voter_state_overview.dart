@@ -83,45 +83,14 @@ class _StateOverviewState extends State<StateOverview> {
               : const Center(child: CircularProgressIndicator(color: Pal.red, strokeWidth: 2.5)))
         else ...[
           pad(_Attention(p: p, stats: widget.stats, onOpenAc: widget.onOpenAc, onOpenDistrict: widget.onOpenDistrict, onTree: widget.onTree)),
-          if (p.voters > p.visited) pad(_Planner(p: p)),
+          if (p.voters > p.visited) pad(VisitPlanner(p: p)),
           pad(_Spread(p: p, stats: widget.stats, onOpen: widget.onOpenAc)),
-          pad(_People(p: p)),
+          pad(PeopleChart(p: p)),
           pad(_Booths(p: p, onTree: widget.onTree)),
         ],
       ],
     );
   }
-}
-
-/// A heading and its one-line answer; no box around it.
-class _Section extends StatelessWidget {
-  const _Section({required this.title, this.line, this.action, required this.child});
-
-  final String title;
-  final String? line;
-  final Widget? action;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: Pal.serif(size: 22, height: 1.15)),
-                if (line != null) ...[
-                  const SizedBox(height: 4),
-                  m.Text(line!, style: const TextStyle(color: Pal.muted, fontSize: 13.5, height: 1.4)),
-                ],
-              ]),
-            ),
-            if (action != null) action!,
-          ]),
-          const SizedBox(height: 14),
-          child,
-        ],
-      );
 }
 
 /// This week's visits with the weeks before, for the map's empty corner.
@@ -223,7 +192,7 @@ class _GoFirstState extends State<_GoFirst> {
       ..sort((a, b) => order[a.number]!.compareTo(order[b.number]!));
     if (list.isEmpty) return const SizedBox.shrink();
     final shown = list.take(_more ? 15 : 5).toList();
-    return _Section(
+    return VoterSection(
       title: 'Where to go first',
       line: tr('Close contests with the most people still to meet or undecided'),
       action: IconButton(
@@ -470,16 +439,17 @@ Future<AcStat?> showAcSheet(BuildContext context, String title, List<AcStat> lis
 
 /// When will every voter be visited? The line so far, where this pace leads,
 /// and a finish date to try: the pace it needs, down to one booth.
-class _Planner extends StatefulWidget {
-  const _Planner({required this.p});
+class VisitPlanner extends StatefulWidget {
+  const VisitPlanner({super.key, required this.p, this.where = 'visits a week, all Kerala'});
 
   final BigPicture p;
+  final String where;
 
   @override
-  State<_Planner> createState() => _PlannerState();
+  State<VisitPlanner> createState() => _PlannerState();
 }
 
-class _PlannerState extends State<_Planner> {
+class _PlannerState extends State<VisitPlanner> {
   static const _min = 4, _max = 52;
   int? _weeks;
 
@@ -500,7 +470,7 @@ class _PlannerState extends State<_Planner> {
     final booths = math.max(1, p.booths['total'] ?? 1);
     final perBooth = (perWeek / booths).ceil();
     final times = pace == 0 ? null : perWeek / pace;
-    return _Section(
+    return VoterSection(
       title: 'When will we finish?',
       line: atPace == null
           ? tr('No full week of visits yet')
@@ -555,7 +525,7 @@ class _PlannerState extends State<_Planner> {
         const SizedBox(height: 4),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           for (final (v, l) in [
-            (bigNum(perWeek), tr('visits a week, all Kerala')),
+            (bigNum(perWeek), tr(widget.where)),
             (voterNum(perBooth), tr('a week in each booth')),
             (times == null ? '–' : '${times.toStringAsFixed(1)}×', tr("today's pace")),
           ])
@@ -738,7 +708,7 @@ class _SpreadState extends State<_Spread> {
             ),
           ),
         );
-    return _Section(
+    return VoterSection(
       title: 'How the constituencies stand',
       line: tr('Among voters noted on house visits. Not a forecast.'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -908,16 +878,16 @@ enum _Who {
   final String label;
 }
 
-class _People extends StatefulWidget {
-  const _People({required this.p});
+class PeopleChart extends StatefulWidget {
+  const PeopleChart({super.key, required this.p});
 
   final BigPicture p;
 
   @override
-  State<_People> createState() => _PeopleState();
+  State<PeopleChart> createState() => _PeopleState();
 }
 
-class _PeopleState extends State<_People> {
+class _PeopleState extends State<PeopleChart> {
   _Who _who = _Who.age;
 
   @override
@@ -952,7 +922,7 @@ class _PeopleState extends State<_People> {
     };
     final total = rows.fold(0, (a, r) => a + r.$2);
     final top = rows.fold(1, (a, r) => math.max(a, r.$2));
-    return _Section(
+    return VoterSection(
       title: 'Who the voters are',
       line: '${bigNum(p.voters)} ${tr('voters')}, ${bigNum(p.houses)} ${tr('houses')}',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1044,7 +1014,7 @@ class _Booths extends StatelessWidget {
             ),
           ]),
         );
-    return _Section(
+    return VoterSection(
       title: 'Booths and branches',
       line: '${voterNum(total)} ${tr('booths')}, ${voterNum(started)} ${tr('branches working on voters')}',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

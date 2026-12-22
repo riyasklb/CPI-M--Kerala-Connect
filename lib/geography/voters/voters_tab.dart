@@ -14,6 +14,7 @@ import '../geo_ui.dart';
 import 'branch_data.dart';
 import 'booth_pick_screens.dart';
 import 'branch_links_screen.dart';
+import 'committee_picture.dart' show MyPicture;
 import 'committee_tree.dart';
 import 'life_events_screen.dart';
 import 'panchayat_voters_screen.dart' show BranchVotersCard, LinkHousesCard, PanchayatVotersScreen, VoterRing;
@@ -30,11 +31,12 @@ import 'voter_widgets.dart';
 import 'voters_ui.dart';
 
 /// The Voters tab, the same order for everyone (as Party, Study and Media):
-/// 1. Find a voter.
-/// 2. The red card: whose voters, three numbers, how many are visited.
+/// 1. Search, beside the title.
+/// 2. Whose voters, three numbers, how many are visited.
 /// 3. Today's work, for those who visit houses.
-/// 4. Where: by branch (or the committee tree, for area and district
-///    secretaries) or by place. One list at a time.
+/// 4. Committees with others under them: Overview (map and graphs) ·
+///    Committees (the tree) · Places. A single branch or booth: its map and
+///    graphs. Others: by branch or by place. One list at a time.
 /// 5. More: one tile for each other job.
 /// The State office gets the Kerala view instead.
 class VotersTab extends StatefulWidget {
@@ -57,6 +59,7 @@ class _VotersTabState extends State<VotersTab> {
 
   /// Where: by place instead of by branch or committee.
   bool _place = false;
+  _View _view = _View.overview;
 
   VoterAccess get _access => GeoRepository.instance.voterAccess;
 
@@ -65,8 +68,11 @@ class _VotersTabState extends State<VotersTab> {
   bool get _branchOnly =>
       _access.byBranch && (_access.level ?? 'branch') == 'branch' && GeoRepository.instance.roles.isEmpty;
 
-  /// Looks on from above: committees first, not single branches.
-  bool get _seesTree => _access.secretary && (_access.level == 'area' || _access.level == 'district');
+  /// Has committees under it: they show as a tree. A local committee's tree is
+  /// its branches; with no voters at all yet it gets the first step instead.
+  bool get _seesTree =>
+      _access.secretary &&
+      (_access.level == 'area' || _access.level == 'district' || (_access.level == 'local' && _slices.isNotEmpty));
 
   bool get _isOffice => OrgRepository.instance.isStateOffice(OrgSession.instance.memberId);
 
@@ -284,6 +290,9 @@ class _VotersTabState extends State<VotersTab> {
         : VoterDashboardScreen(scope: VoterScope.branch(null, b.branchId!), title: b.branchName ?? tr('Branch')));
   }
 
+  void _openNoBranch() =>
+      _push(const VoterListScreen(scope: VoterScope.branch(null, VoterScope.noBranch), title: 'No branch yet'));
+
   bool get _canLink => _slices.any((s) => s.canLink);
 
   void _link() => _push(BranchLinksScreen(localBodyId: null, name: _heroName));
@@ -376,18 +385,34 @@ class _VotersTabState extends State<VotersTab> {
     Widget reveal(Widget child) => FadeSlideIn(index: step++, child: child);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
-      child: RedWavePage(
+      child: ColoredBox(
+        color: Pal.page,
         child: RefreshIndicator(
           color: Pal.red,
           edgeOffset: MediaQuery.paddingOf(context).top,
           onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.only(bottom: 130),
+            padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top + 6, bottom: 130),
             children: [
-              const LightHeader(title: 'Voters', subtitle: 'House visits and the voter roll', color: Pal.voters),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                padding: const EdgeInsets.fromLTRB(20, 8, 16, 14),
+                child: Row(children: [
+                  Expanded(child: Text('Voters', style: Pal.serif(size: 32, height: 1.1))),
+                  if (_names && (booths?.isNotEmpty ?? false))
+                    Material(
+                      color: const Color(0xFFF7F3F1),
+                      shape: const CircleBorder(),
+                      child: IconButton(
+                        tooltip: tr('Find a voter'),
+                        onPressed: _findVoter,
+                        icon: const Icon(Icons.search_rounded, color: Pal.ink),
+                      ),
+                    ),
+                ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
                 child: booths == null
                     ? (_failed
                         ? PaperCard(
@@ -423,10 +448,6 @@ class _VotersTabState extends State<VotersTab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (booths.isNotEmpty) ...[
-          if (_names) ...[
-            reveal(VotersSearch(hint: 'Name, house, voter ID or phone', onTap: _findVoter)),
-            const SizedBox(height: 14),
-          ],
           reveal(VotersHero(
             eyebrow: _access.secretary
                 ? switch (_access.level) {
@@ -499,7 +520,28 @@ class _VotersTabState extends State<VotersTab> {
           ..._boothCards(reveal),
           const SizedBox(height: 14),
         ],
-        if (single == null && !_boothOnly) ...[
+        if (_seesTree && booths.isNotEmpty) ...[
+          WordTabs<_View>(
+            values: [for (final v in _View.values) if (v != _View.places || areas.isNotEmpty) (v, v.label)],
+            selected: _view,
+            inset: 0,
+            onChanged: (v) => setState(() => _view = v),
+          ),
+          const SizedBox(height: 20),
+          switch (_view) {
+            _View.overview => MyPicture(booths: booths, reload: _loads, tree: true),
+            _View.committees =>
+              CommitteeTree(reload: _loads, onLink: _canLink ? _link : _names ? _openNoBranch : null),
+            _View.places => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: _placeCards(areas, (w) => w),
+              ),
+          },
+          const SizedBox(height: 32),
+        ] else if (booths.isNotEmpty && (single != null || _boothOnly)) ...[
+          MyPicture(booths: booths, reload: _loads, tree: false),
+          const SizedBox(height: 32),
+        ] else if (single == null && !_boothOnly) ...[
           // The switch says it all; a single list gets its own title.
           if (!both) reveal(StarTitle(showPlace ? 'Your panchayats' : _seesTree ? 'Your committees' : 'Your branches')),
           if (both)
@@ -515,7 +557,7 @@ class _VotersTabState extends State<VotersTab> {
           if (showPlace)
             ..._placeCards(areas, reveal)
           else if (_seesTree)
-            reveal(CommitteeTree(reload: _loads, onLink: _canLink ? _link : null))
+            reveal(CommitteeTree(reload: _loads, onLink: _canLink ? _link : _names ? _openNoBranch : null))
           else
             ..._branchCards(reveal),
           const SizedBox(height: 24),
@@ -539,6 +581,16 @@ class _VotersTabState extends State<VotersTab> {
       ],
     );
   }
+}
+
+/// What a committee with others under it looks at.
+enum _View {
+  overview('Overview'),
+  committees('Committees'),
+  places('Places');
+
+  const _View(this.label);
+  final String label;
 }
 
 /// One panchayat (or the booths not yet in one) and its booths.

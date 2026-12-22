@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
 
+import '../../home/party_style.dart';
+import 'committee_picture.dart' show openCommittee;
+import 'voter_atlas.dart' show atlasGreen;
 import 'voter_demo.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/data/org_models.dart';
@@ -16,8 +19,9 @@ import 'voter_widgets.dart';
 // The voters by party committee, for those who look on from above: State ›
 // District › Area › Local › Branch. One question at a time (field work, with
 // us, this week…), the committee that needs help first. Tapping a committee
-// opens its figures and the committees under it, in the same tree. Numbers
-// only; names start at the branch's own voter list.
+// opens the committees under it, joined by lines, as many as wanted; "Map and
+// graphs" opens its own page, and a branch shows its figures. Numbers only; names start at
+// the branch's own voter list.
 
 int _i(Object? v) => (v as num?)?.toInt() ?? 0;
 
@@ -208,6 +212,7 @@ class _CommitteeTreeState extends State<CommitteeTree> {
     try {
       final r = await TreeLevel.load(null);
       if (!mounted) return;
+      final first = !_loaded;
       setState(() {
         _root = r;
         _loaded = true;
@@ -216,6 +221,7 @@ class _CommitteeTreeState extends State<CommitteeTree> {
       for (final id in _open.where(_under.containsKey).toList()) {
         unawaited(_loadUnder(id));
       }
+      if (first && r != null) unawaited(_openOnlyPath(r.children));
     } catch (e) {
       debugPrint('voter_tree: $e');
       if (mounted) setState(() => _failed = true);
@@ -233,20 +239,47 @@ class _CommitteeTreeState extends State<CommitteeTree> {
     }
   }
 
-  /// One open at a time on each level, so the list stays short.
-  void _toggle(TreeUnit u, List<TreeUnit> siblings) {
+  /// Any number may be open at once, so the whole tree can be seen.
+  void _toggle(TreeUnit u) {
     final wasOpen = _open.contains(u.id);
-    setState(() {
-      _open.removeAll([for (final s in siblings) s.id]);
-      if (!wasOpen) _open.add(u.id);
-    });
-    if (!wasOpen && u.level != OrgLevel.branch && !_under.containsKey(u.id)) unawaited(_loadUnder(u.id));
+    setState(() => wasOpen ? _open.remove(u.id) : _open.add(u.id));
+    if (!wasOpen && !_under.containsKey(u.id)) unawaited(_loadUnder(u.id));
   }
 
-  /// A branch opens its dashboard: numbers for everyone; the lists behind it
-  /// only for those who see names (the dashboard checks).
-  void _openVoters(TreeUnit u) => Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => VoterDashboardScreen(scope: VoterScope.branch(null, u.id), title: u.name)));
+  /// While only one committee on a level has voters, there is nothing to
+  /// choose: open it, down to where the tree spreads.
+  Future<void> _openOnlyPath(List<TreeUnit> units) async {
+    var level = units;
+    while (mounted) {
+      final busy = [for (final u in level) if (!u.isEmpty) u];
+      if (busy.length != 1 || busy.first.level == OrgLevel.branch) return;
+      final id = busy.first.id;
+      setState(() => _open.add(id));
+      await _loadUnder(id);
+      level = _under[id] ?? const [];
+    }
+  }
+
+  /// Its own page, with map and graphs. A branch shows its figures and its
+  /// secretary first, and goes on to its dashboard:
+  /// numbers for everyone; the lists behind it only for those who see names
+  /// (the dashboard checks).
+  Future<void> _details(TreeUnit u) async {
+    if (u.level != OrgLevel.branch) return openCommittee(context, u);
+    final go = await showOrgSheet<bool>(
+      context,
+      Builder(
+        builder: (context) => OrgSheet(
+          title: u.name,
+          subtitle: u.level.title,
+          children: [CommitteeFigures(unit: u, onVoters: () => Navigator.of(context).pop(true))],
+        ),
+      ),
+    );
+    if (go != true || !mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => VoterDashboardScreen(scope: VoterScope.branch(null, u.id), title: u.name)));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -264,18 +297,11 @@ class _CommitteeTreeState extends State<CommitteeTree> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Attention(
-          level: root,
-          onLink: widget.onLink,
-          onOpen: (c) {
-            if (!_open.contains(c.id)) _toggle(c, root.children);
-          },
-        ),
-        const SizedBox(height: 12),
         SizedBox(
           height: 38,
           child: ListView(
             scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
             children: [
               for (final v in TreeMeasure.values)
                 Padding(
@@ -286,140 +312,259 @@ class _CommitteeTreeState extends State<CommitteeTree> {
           ),
         ),
         const SizedBox(height: 10),
-        OrgCard(
-          padding: const EdgeInsets.fromLTRB(10, 10, 12, 8),
+        Text(_measure.order, style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
+        const SizedBox(height: 4),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _UnitRow(unit: u, measure: _measure, depth: 0, open: true, onTap: null),
-              const Divider(height: 12, color: OrgColors.line),
-              Text(_measure.order, style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
-              ..._rows(u.id, root.children, 0),
+              _UnitRow(
+                unit: u,
+                measure: _measure,
+                place: const _Place.root(),
+                open: true,
+                onTap: null,
+                onDetails: null,
+              ),
+              ..._rows(u.id, root.children, const [], noBranch: u.noBranch),
             ],
           ),
         ),
+        const SizedBox(height: 18),
+        _Attention(level: root, onOpen: _details),
       ],
     );
   }
 
-  List<Widget> _rows(String parent, List<TreeUnit> units, int depth) {
-    final empty = [for (final u in units) if (u.isEmpty) u];
-    final shown = _measure.sorted([for (final u in units) if (!u.isEmpty) u]);
+  /// The committees under [parent]. [guides]: for each level above, whether
+  /// its line goes on past these rows.
+  List<Widget> _rows(String parent, List<TreeUnit> units, List<bool> guides, {int noBranch = 0}) {
+    final empty = [for (final u in units) if (u.isEmpty) u]..sort((a, b) => b.branches.compareTo(a.branches));
+    final busy = _measure.sorted([for (final u in units) if (!u.isEmpty) u]);
+    // A few with no voters yet are simply shown; a long run of them is folded.
+    final fold = empty.length > _foldFrom;
     final all = _showEmpty.contains(parent);
+    final shown = [...busy, if (!fold || all) ...empty];
+    final after = (fold ? 1 : 0) + (noBranch > 0 ? 1 : 0);
     return [
-      for (final u in [...shown, if (all) ...empty]) ...[
+      for (final (i, u) in shown.indexed) ...[
         _UnitRow(
           unit: u,
           measure: _measure,
-          depth: depth,
+          place: _Place(guides, last: after == 0 && i == shown.length - 1),
           open: _open.contains(u.id),
-          onTap: () => _toggle(u, units),
+          onTap: u.level == OrgLevel.branch ? () => _details(u) : () => _toggle(u),
+          onDetails: () => _details(u),
         ),
-        if (_open.contains(u.id)) ..._inside(u, depth + 1),
+        if (u.level != OrgLevel.branch && _open.contains(u.id))
+          ..._inside(u, [...guides, after > 0 || i < shown.length - 1]),
       ],
-      if (empty.isNotEmpty)
-        _Indent(
-          depth: depth,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => setState(() => all ? _showEmpty.remove(parent) : _showEmpty.add(parent)),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      empty.length == 1 ? '1 committee has no voters yet' : '${empty.length} committees have no voters yet',
-                      style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, fontWeight: FontWeight.w600),
-                    ),
+      if (fold)
+        _Leaf(
+          place: _Place(guides, last: noBranch == 0),
+          icon: all ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+          text: tr('${empty.length} committees have no voters yet'),
+          onTap: () => setState(() => all ? _showEmpty.remove(parent) : _showEmpty.add(parent)),
+        ),
+      if (noBranch > 0)
+        _Leaf(
+          place: _Place(guides, last: true),
+          icon: Icons.link_off_rounded,
+          color: OrgColors.warning,
+          text: tr('${voterNum(noBranch)} voters have no branch yet'),
+          sub: widget.onLink == null
+              ? 'Their houses are not linked to a branch'
+              : 'Link their houses to a branch, so somebody visits them',
+          onTap: widget.onLink,
+        ),
+    ];
+  }
+
+  static const int _foldFrom = 12;
+
+  /// What is under an open committee.
+  List<Widget> _inside(TreeUnit u, List<bool> guides) {
+    final under = _under[u.id];
+    final place = _Place(guides, last: true);
+    if (_failedUnits.contains(u.id)) {
+      return [
+        _Leaf(
+          place: place,
+          icon: Icons.refresh_rounded,
+          text: tr('Could not load. Tap to try again.'),
+          onTap: () => _loadUnder(u.id),
+        ),
+      ];
+    }
+    if (under == null) {
+      return [_Leaf(place: place, icon: Icons.more_horiz_rounded, text: tr('Loading…'))];
+    }
+    if (under.isEmpty) {
+      return [_Leaf(place: place, icon: Icons.remove_rounded, text: tr('No committees added under this one yet.'))];
+    }
+    return _rows(u.id, under, guides);
+  }
+}
+
+/// Where a row sits in the tree, for the lines that join it to its parent.
+class _Place {
+  const _Place(this.guides, {required this.last}) : root = false;
+  const _Place.root()
+      : guides = const [],
+        last = true,
+        root = true;
+
+  /// For each level above the parent: whether its line goes on below.
+  final List<bool> guides;
+
+  /// The last one under its parent: the line stops here.
+  final bool last;
+  final bool root;
+
+  int get depth => root ? 0 : guides.length + 1;
+}
+
+/// The lines of the tree: down from each open committee, with a turn to each
+/// one under it.
+class _Branches extends StatelessWidget {
+  const _Branches({required this.place, required this.open, required this.child});
+
+  final _Place place;
+
+  /// Rows follow under this one: its own line starts below its icon.
+  final bool open;
+  final Widget child;
+
+  static const double step = 24;
+  static const double icon = 30;
+
+  /// The middle of the icon, from the top of the row.
+  static const double middle = 26;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        painter: _LinePainter(place, open),
+        child: Padding(padding: EdgeInsets.only(left: place.depth * step), child: child),
+      );
+}
+
+class _LinePainter extends CustomPainter {
+  const _LinePainter(this.place, this.open);
+
+  final _Place place;
+  final bool open;
+
+  static double _x(int depth) => depth * _Branches.step + _Branches.icon / 2;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pen = Paint()
+      ..color = const Color(0xFFD3C5BE)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6;
+    for (final (i, on) in place.guides.indexed) {
+      if (on) canvas.drawLine(Offset(_x(i), 0), Offset(_x(i), size.height), pen);
+    }
+    const y = _Branches.middle;
+    if (!place.root) {
+      final x = _x(place.depth - 1);
+      const bend = 7.0;
+      canvas.drawPath(
+        Path()
+          ..moveTo(x, 0)
+          ..lineTo(x, y - bend)
+          ..quadraticBezierTo(x, y, x + bend, y)
+          ..lineTo(place.depth * _Branches.step, y),
+        pen,
+      );
+      if (!place.last) canvas.drawLine(Offset(x, y - bend), Offset(x, size.height), pen);
+    }
+    if (open) {
+      final x = _x(place.depth);
+      canvas.drawLine(Offset(x, y + _Branches.icon / 2), Offset(x, size.height), pen);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LinePainter old) => old.place != place || old.open != open;
+}
+
+/// A line of the tree that is not a committee.
+class _Leaf extends StatelessWidget {
+  const _Leaf({required this.place, required this.icon, required this.text, this.sub, this.color, this.onTap});
+
+  final _Place place;
+  final IconData icon;
+
+  /// Already in the reader's language.
+  final String text;
+  final String? sub;
+  final Color? color;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => _Branches(
+        place: place,
+        open: false,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(0, 11, 0, 11),
+            child: Row(
+              children: [
+                Container(
+                  width: _Branches.icon,
+                  height: _Branches.icon,
+                  decoration: BoxDecoration(
+                    color: Color.alphaBlend((color ?? Pal.muted).withValues(alpha: 0.12), Colors.white),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  Icon(all ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: OrgColors.muted, size: 20),
-                ],
-              ),
+                  child: Icon(icon, size: 17, color: color ?? Pal.muted),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      m.Text(text,
+                          style: TextStyle(
+                              color: color == null ? Pal.muted : Pal.ink, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                      if (sub != null) Text(sub!, style: const TextStyle(color: Pal.muted, fontSize: 12)),
+                    ],
+                  ),
+                ),
+                if (onTap != null && color != null) const Icon(Icons.chevron_right_rounded, color: Pal.muted, size: 20),
+              ],
             ),
           ),
         ),
-    ];
-  }
-
-  /// An open committee: its figures, then the committees under it.
-  List<Widget> _inside(TreeUnit u, int depth) {
-    final under = _under[u.id];
-    return [
-      _Indent(depth: depth, child: _Figures(unit: u, onVoters: () => _openVoters(u))),
-      if (u.level != OrgLevel.branch)
-        if (_failedUnits.contains(u.id))
-          _Indent(
-            depth: depth,
-            child: InkWell(
-              onTap: () => _loadUnder(u.id),
-              child: const Padding(
-                padding: EdgeInsets.all(12),
-                child: Text('Could not load. Tap to try again.', style: TextStyle(color: OrgColors.muted, fontSize: 13)),
-              ),
-            ),
-          )
-        else if (under == null)
-          _Indent(
-            depth: depth,
-            child: const Padding(
-              padding: EdgeInsets.symmetric(vertical: 14),
-              child: LinearProgressIndicator(minHeight: 3, color: OrgColors.brandRed, backgroundColor: OrgColors.line),
-            ),
-          )
-        else if (under.isEmpty)
-          _Indent(
-            depth: depth,
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-              child: Text('No committees added under this one yet.',
-                  style: TextStyle(color: OrgColors.muted, fontSize: 12.5)),
-            ),
-          )
-        else
-          ..._rows(u.id, under, depth),
-    ];
-  }
-}
-
-/// The line down the left that makes it read as a tree.
-class _Indent extends StatelessWidget {
-  const _Indent({required this.depth, required this.child});
-
-  final int depth;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    var out = child;
-    for (var i = 0; i < depth; i++) {
-      out = Container(
-        margin: const EdgeInsets.only(left: 10),
-        padding: const EdgeInsets.only(left: 6),
-        decoration: const BoxDecoration(border: Border(left: BorderSide(color: OrgColors.line, width: 1.5))),
-        child: out,
       );
-    }
-    return out;
-  }
 }
 
 class _UnitRow extends StatelessWidget {
-  const _UnitRow({required this.unit, required this.measure, required this.depth, required this.open, required this.onTap});
+  const _UnitRow({
+    required this.unit,
+    required this.measure,
+    required this.place,
+    required this.open,
+    required this.onTap,
+    required this.onDetails,
+  });
 
   final TreeUnit unit;
   final TreeMeasure measure;
-  final int depth;
+  final _Place place;
   final bool open;
 
   /// Null for the person's own committee at the top.
   final VoidCallback? onTap;
 
-  static Color _rateColor(double r) => r >= 0.5
-      ? OrgColors.success
-      : r >= 0.2
-          ? OrgColors.warning
-          : OrgColors.brandRed;
+  /// Null for the person's own committee: that is the Overview.
+  final VoidCallback? onDetails;
 
   @override
   Widget build(BuildContext context) {
@@ -431,12 +576,15 @@ class _UnitRow extends StatelessWidget {
         ? (
             '–',
             OrgColors.muted,
-            u.noBranch > 0 ? tr('${voterNum(u.noBranch)} voters have no branch yet') : tr('No voters yet'),
+            u.noBranch > 0 ? tr('${voterNum(u.noBranch)} voters have no branch yet') 
+                : u.level != OrgLevel.branch && u.branches > 0
+                    ? '${tr('No voters yet')} · ${tr(u.branches == 1 ? '1 branch' : '${u.branches} branches')}'
+                    : tr('No voters yet'),
           )
         : switch (measure) {
             TreeMeasure.fieldWork => (
                 '${voterPct(u.updated, u.voters)}%',
-                _rateColor(u.updatedRate),
+                atlasGreen,
                 u.level == OrgLevel.branch
                     ? '$voters · ${tr('${voterNum(u.families)} families')}'
                     : '$voters · ${tr('${u.started} of ${u.branches} branches')}',
@@ -491,23 +639,28 @@ class _UnitRow extends StatelessWidget {
               ),
           };
 
-    return _Indent(
-      depth: depth,
+    final branch = u.level == OrgLevel.branch;
+    final tint = none ? Pal.muted : u.level.color;
+    return _Branches(
+      place: place,
+      open: open && !branch,
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
+          padding: const EdgeInsets.symmetric(vertical: _Branches.middle - _Branches.icon / 2),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 32,
-                height: 32,
+                width: _Branches.icon,
+                height: _Branches.icon,
                 decoration: BoxDecoration(
-                  color: u.level.color.withValues(alpha: open ? 1 : 0.10),
+                  // Solid, so the lines never show through.
+                  color: open ? tint : Color.alphaBlend(tint.withValues(alpha: 0.12), Colors.white),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(u.level.icon, size: 17, color: open ? Colors.white : u.level.color),
+                child: Icon(u.level.icon, size: 16, color: open ? Colors.white : tint),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -517,31 +670,63 @@ class _UnitRow extends StatelessWidget {
                     Text(u.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
-                    m.Text(sub, style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
+                        style: TextStyle(
+                            color: none ? Pal.inkSoft : Pal.ink,
+                            fontSize: place.root ? 16 : 14.5,
+                            height: 1.25,
+                            fontWeight: place.root ? FontWeight.w700 : FontWeight.w600)),
+                    const SizedBox(height: 1),
+                    m.Text(sub, style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
                     if (!none && measure == TreeMeasure.fieldWork) ...[
-                      const SizedBox(height: 5),
+                      const SizedBox(height: 6),
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(3),
                         child: LinearProgressIndicator(
                           value: u.updatedRate,
                           minHeight: 5,
-                          backgroundColor: OrgColors.line,
+                          backgroundColor: const Color(0xFFE4F0E9),
                           color: color,
                         ),
                       ),
                     ],
                     if (!none && measure == TreeMeasure.withUs && u.marked > 0) ...[
-                      const SizedBox(height: 5),
+                      const SizedBox(height: 6),
                       _SplitBar(unit: u),
                     ],
+                    if (open && !branch && onDetails != null)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: onDetails,
+                        child: const Padding(
+                          padding: EdgeInsets.fromLTRB(0, 9, 16, 9),
+                          child: Text('Map and graphs',
+                              style: TextStyle(color: Pal.red, fontSize: 13, fontWeight: FontWeight.w600)),
+                        ),
+                      ),
                   ],
                 ),
               ),
               const SizedBox(width: 10),
-              m.Text(value, style: TextStyle(color: color, fontSize: 15, fontWeight: FontWeight.w600)),
-              if (onTap != null)
-                Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: OrgColors.muted, size: 20),
+              Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: Row(children: [
+                  if (!none)
+                    m.Text(value, style: TextStyle(color: color, fontSize: 15, fontWeight: FontWeight.w700)),
+                  SizedBox(
+                    width: 22,
+                    child: onTap == null
+                        ? null
+                        : Icon(
+                            branch
+                                ? Icons.chevron_right_rounded
+                                : open
+                                    ? Icons.expand_less_rounded
+                                    : Icons.expand_more_rounded,
+                            color: Pal.muted,
+                            size: 20),
+                  ),
+                ]),
+              ),
             ],
           ),
         ),
@@ -576,8 +761,8 @@ class _SplitBar extends StatelessWidget {
 }
 
 /// Everything about one committee, and whom to call about it.
-class _Figures extends StatelessWidget {
-  const _Figures({required this.unit, required this.onVoters});
+class CommitteeFigures extends StatelessWidget {
+  const CommitteeFigures({super.key, required this.unit, required this.onVoters});
 
   final TreeUnit unit;
   final VoidCallback onVoters;
@@ -693,10 +878,9 @@ class _Figures extends StatelessWidget {
 
 /// Plain sentences first: what this secretary should act on.
 class _Attention extends StatelessWidget {
-  const _Attention({required this.level, required this.onLink, required this.onOpen});
+  const _Attention({required this.level, required this.onOpen});
 
   final TreeLevel level;
-  final VoidCallback? onLink;
   final ValueChanged<TreeUnit> onOpen;
 
   static String _names(List<TreeUnit> list) => [
@@ -715,14 +899,6 @@ class _Attention extends StatelessWidget {
     String share(TreeUnit c) => '${voterPct(c.withUs, c.marked)}% ${tr('with us')}';
 
     final rows = <(IconData, Color, String, String, VoidCallback?)>[
-      if (u.noBranch > 0)
-        (
-          Icons.link_off_rounded,
-          OrgColors.warning,
-          tr('${voterNum(u.noBranch)} voters have no branch yet'),
-          tr('Link their houses to a branch, so somebody visits them'),
-          onLink,
-        ),
       if (waiting > 0)
         (
           Icons.hourglass_empty_rounded,

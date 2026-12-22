@@ -201,7 +201,11 @@ class _StateVotersViewState extends State<StateVotersView> {
   Widget _content(OverviewTotals t, Widget Function(Widget) reveal) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Tabs(selected: _view, onChanged: (v) => setState(() => _view = v)),
+          WordTabs<_View>(
+            values: [for (final v in _View.values) (v, v.label)],
+            selected: _view,
+            onChanged: (v) => setState(() => _view = v),
+          ),
           const SizedBox(height: 16),
           if (_view == _View.overview)
             StateOverview(
@@ -441,53 +445,4 @@ class _Header extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Four words in a row, the chosen one underlined.
-class _Tabs extends StatelessWidget {
-  const _Tabs({required this.selected, required this.onChanged});
-
-  final _View selected;
-  final ValueChanged<_View> onChanged;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Pal.edge))),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(
-            children: [
-              for (final v in _View.values)
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: v == selected,
-                    child: InkWell(
-                      onTap: () => onChanged(v),
-                      child: Container(
-                        height: 46,
-                        margin: const EdgeInsets.symmetric(horizontal: 4),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          border: Border(
-                            bottom: BorderSide(color: v == selected ? Pal.red : const Color(0x00FFFFFF), width: 2.5),
-                          ),
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(v.label,
-                              style: TextStyle(
-                                color: v == selected ? Pal.ink : Pal.muted,
-                                fontSize: 14.5,
-                                fontWeight: v == selected ? FontWeight.w600 : FontWeight.w500,
-                              )),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      );
 }
