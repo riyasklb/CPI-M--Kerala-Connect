@@ -41,8 +41,6 @@ flutter:
     - assets/images/
     - assets/images/leaders/
     - assets/images/home/
-    # Study tab: header picture, today's reading picture and the four section tile drawings.
-    - assets/images/study/
 
   # Inter: the typeface used in the home screen reference design.
   fonts:

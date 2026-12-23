@@ -43,20 +43,6 @@ class OrgPageHeader extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          // The rally with flags, in dark red, at the bottom right.
-          Positioned(
-            right: -10,
-            bottom: -6,
-            width: 210,
-            child: Opacity(
-              opacity: 0.55,
-              child: Image.asset(
-                'assets/images/home/rally_sketch.webp',
-                color: const Color(0xFF7E0A10),
-                colorBlendMode: BlendMode.multiply,
-              ),
-            ),
-          ),
           Padding(
       padding: EdgeInsets.fromLTRB(20, top + 12, 16, 20),
       child: Column(

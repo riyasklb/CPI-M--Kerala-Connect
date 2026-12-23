@@ -546,13 +546,6 @@ class _NextHero extends StatelessWidget {
       padding: EdgeInsets.zero,
       child: Stack(
         children: [
-          Positioned(
-            right: 6,
-            bottom: 0,
-            width: 104,
-            child: Opacity(opacity: 0.30, child: Image.asset('assets/images/home/study_sketch.webp')),
-          ),
-          const Positioned(right: 0, bottom: 0, width: 90, height: 16, child: CustomPaint(painter: _CornerSweep())),
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 14, 14, 18),
             child: Column(
@@ -653,29 +646,6 @@ class _NextHero extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A short red sweep along the bottom-right corner of a card.
-class _CornerSweep extends CustomPainter {
-  const _CornerSweep();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final path = Path()
-      ..moveTo(0, h)
-      ..cubicTo(w * 0.45, h * 0.9, w * 0.75, h * 0.55, w, 0)
-      ..lineTo(w, h)
-      ..close();
-    canvas.drawPath(
-      path,
-      Paint()..shader = const LinearGradient(colors: [Color(0x00B3121B), Pal.red]).createShader(Offset.zero & size),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_CornerSweep oldDelegate) => false;
 }
 
 /// Meetings in one white card, a thin line between them.

@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
@@ -10,7 +8,7 @@ import '../l10n/l10n.dart';
 /// switch from the native screen to Flutter can't be seen.
 const Color splashNativeRed = Color(0xFFB00909);
 
-/// The first screen: the party emblem rises out of a red sunburst, the name
+/// The first screen: the party emblem on plain red, the name
 /// comes in, and a loading bar runs while the app reaches the server. If it
 /// cannot connect, the bar turns into a "Try again" button.
 class SplashScreen extends StatefulWidget {
@@ -31,7 +29,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   late final AnimationController _intro =
       AnimationController(vsync: this, duration: SplashScreen.introLength);
 
-  /// Drives the things that keep moving: rays, rings, embers, loading bar.
+  /// Drives the loading bar.
   late final AnimationController _loop =
       AnimationController(vsync: this, duration: const Duration(seconds: 6));
 
@@ -91,110 +89,22 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     const emblemWidth = 120.0;
     final rise = _phase(0.55, 1.25);
     final centre = Offset(size.width / 2, size.height / 2 - 78 * rise);
-    final pop = 1 + 0.08 * math.sin(math.pi * _phase(0.15, 0.6, Curves.easeInOut));
-
-    final background = _phase(0.0, 0.6, Curves.easeOut);
-    final rays = _phase(0.2, 1.1);
     final title = _phase(1.0, 1.6);
     final tagline = _phase(1.35, 1.95);
-    final skyline = _phase(0.8, 1.7);
     final status = _phase(1.6, 2.2);
 
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Deep red, brightest behind the emblem. Fades in over the flat
-        // native colour.
-        Opacity(
-          opacity: background,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: Alignment(0, (centre.dy / size.height) * 2 - 1),
-                radius: 1.05,
-                colors: const [Color(0xFFD8160F), Color(0xFF9A0707), Color(0xFF3E0202)],
-                stops: const [0.0, 0.55, 1.0],
-              ),
-            ),
-          ),
-        ),
-
-        // Sunburst turning slowly behind the emblem, and pulse rings.
-        CustomPaint(
-          painter: _BurstPainter(
-            centre: centre,
-            reveal: rays,
-            spin: loop,
-            ringRadius: emblemWidth * 0.62,
-          ),
-        ),
-
-        // Embers drifting up.
-        CustomPaint(painter: _EmberPainter(progress: loop, visibility: rays)),
-
-        // Kerala skyline along the bottom.
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: padding.bottom + 70 - 30 * (1 - skyline),
-          child: Opacity(
-            opacity: 0.22 * skyline,
-            child: ColorFiltered(
-              colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
-              child: Image.asset(
-                'assets/images/kerala_skyline.png',
-                fit: BoxFit.fitWidth,
-                height: 64,
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: padding.bottom + 74,
-          child: const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x003E0202), Color(0xFF3E0202)],
-              ),
-            ),
-          ),
-        ),
-
-        // Soft glow, then the emblem.
-        Positioned(
-          left: centre.dx - 110,
-          top: centre.dy - 110,
-          width: 220,
-          height: 220,
-          child: Opacity(
-            opacity: 0.55 * rays,
-            child: const DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [Color(0x66FFD9C2), Color(0x00FFD9C2)],
-                ),
-              ),
-            ),
-          ),
-        ),
         Positioned(
           left: centre.dx - emblemWidth / 2,
           top: centre.dy - emblemWidth * 379 / 480 / 2,
           width: emblemWidth,
-          child: Transform.scale(
-            scale: pop,
-            child: Image.asset(
+          child: Image.asset(
               'assets/images/cpim_emblem.png',
               width: emblemWidth,
               filterQuality: FilterQuality.medium,
             ),
-          ),
         ),
 
         // Name and tagline.
@@ -220,15 +130,6 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                 ),
               ),
               const SizedBox(height: 16),
-              Container(
-                width: 56 * tagline,
-                height: 2,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFD27A),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 14),
               Opacity(
                 opacity: tagline,
                 child: Transform.translate(
@@ -309,9 +210,8 @@ class _RisingWord extends StatelessWidget {
                     color: Colors.white,
                     fontSize: 44,
                     height: 1.05,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: 1,
-                    shadows: [Shadow(color: Color(0x55000000), blurRadius: 18, offset: Offset(0, 4))],
                   ),
                 ),
               ),
@@ -429,110 +329,3 @@ class _SweepPainter extends CustomPainter {
   bool shouldRepaint(_SweepPainter old) => old.t != t;
 }
 
-/// Rays of light around the emblem plus two rings pulsing outwards.
-class _BurstPainter extends CustomPainter {
-  _BurstPainter({
-    required this.centre,
-    required this.reveal,
-    required this.spin,
-    required this.ringRadius,
-  });
-
-  final Offset centre;
-  final double reveal;
-  final double spin;
-  final double ringRadius;
-
-  static const int _rays = 16;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (reveal <= 0) return;
-    final reach = size.longestSide;
-
-    // Rays: 16-fold, turned by one ray-step per loop so the loop is seamless.
-    final step = 2 * math.pi / _rays;
-    final angle = spin * step;
-    final rayPaint = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          Colors.white.withValues(alpha: 0.10 * reveal),
-          Colors.white.withValues(alpha: 0.0),
-        ],
-      ).createShader(Rect.fromCircle(center: centre, radius: reach * 0.75 * (0.4 + 0.6 * reveal)));
-    final path = Path();
-    for (var i = 0; i < _rays; i++) {
-      final a = angle + i * step;
-      path
-        ..moveTo(centre.dx, centre.dy)
-        ..lineTo(centre.dx + reach * math.cos(a - step * 0.22),
-            centre.dy + reach * math.sin(a - step * 0.22))
-        ..lineTo(centre.dx + reach * math.cos(a + step * 0.22),
-            centre.dy + reach * math.sin(a + step * 0.22))
-        ..close();
-    }
-    canvas.drawPath(path, rayPaint);
-
-    // Two rings, half a beat apart, three beats per loop.
-    for (final offset in [0.0, 0.5]) {
-      final t = (spin * 3 + offset) % 1.0;
-      final radius = ringRadius * (1 + 1.4 * Curves.easeOut.transform(t));
-      canvas.drawCircle(
-        centre,
-        radius,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6 * (1 - t) + 0.4
-          ..color = Colors.white.withValues(alpha: 0.35 * (1 - t) * reveal),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_BurstPainter old) =>
-      old.centre != centre || old.reveal != reveal || old.spin != spin;
-}
-
-/// Small sparks rising and fading, like embers from a torch.
-class _EmberPainter extends CustomPainter {
-  _EmberPainter({required this.progress, required this.visibility});
-
-  final double progress;
-  final double visibility;
-
-  static final List<({double x, double phase, double size, double sway, int speed})> _embers = () {
-    final random = math.Random(1920);
-    return [
-      for (var i = 0; i < 26; i++)
-        (
-          x: random.nextDouble(),
-          phase: random.nextDouble(),
-          size: 0.8 + random.nextDouble() * 1.8,
-          sway: 6 + random.nextDouble() * 14,
-          speed: 1 + random.nextInt(2), // 1 or 2 trips per loop: stays seamless
-        ),
-    ];
-  }();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (visibility <= 0) return;
-    for (final e in _embers) {
-      final t = (progress * e.speed + e.phase) % 1.0;
-      final y = size.height * (1.05 - 1.1 * t);
-      final x = size.width * e.x + e.sway * math.sin((t * 2 + e.phase) * math.pi * 2);
-      final fade = math.sin(math.pi * t); // in at the bottom, out at the top
-      canvas.drawCircle(
-        Offset(x, y),
-        e.size,
-        Paint()
-          ..color = const Color(0xFFFFC27A).withValues(alpha: 0.55 * fade * visibility)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_EmberPainter old) =>
-      old.progress != progress || old.visibility != visibility;
-}

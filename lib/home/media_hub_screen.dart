@@ -42,8 +42,6 @@ class MediaHubScreen extends StatelessWidget {
                   LightHeader(
                     title: tr('Media'),
                     subtitle: tr('Posts to share, news and programmes'),
-                    icon: Icons.campaign_rounded,
-                    color: Pal.media,
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),

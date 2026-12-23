@@ -60,7 +60,7 @@ TextStyle _serif(double size, {Color color = _C.ink, FontWeight weight = FontWei
       letterSpacing: -0.3,
     );
 
-/// Home for a signed-in member: a greeting over the party flag, what waits
+/// Home for a signed-in member: a greeting, what waits
 /// today, the modules, and the latest from the party.
 class HomeDashboard extends StatelessWidget {
   const HomeDashboard({super.key, required this.onOpenTab});
@@ -92,16 +92,12 @@ class HomeDashboard extends StatelessWidget {
             decoration: const BoxDecoration(color: Pal.page),
             child: Stack(
               children: [
-                // The red wave behind the bottom bar.
-                const Positioned(left: 0, right: 0, bottom: 0, height: 70, child: _RedWave()),
                 PullToRefreshList(
                   padding: EdgeInsets.zero,
                   children: [
                     _Hero(greeting: _greeting(), name: me.name, initials: me.initials, photoPath: me.photoPath),
-                    Transform.translate(
-                      offset: const Offset(0, -52),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                    Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -126,26 +122,19 @@ class HomeDashboard extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   Expanded(
-                                    child: _SketchTile(
-                                      icon: const Icon(Icons.menu_book_outlined, color: _C.red, size: 30),
+                                    child: _ModuleCard(
+                                      icon: Icons.menu_book_rounded,
                                       title: 'Study',
                                       subtitle: 'Classes, documents, books',
-                                      sketch: 'assets/images/home/study_sketch.webp',
                                       onTap: () => onOpenTab('Study'),
                                     ),
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
-                                    child: _SketchTile(
-                                      icon: Container(
-                                        width: 38,
-                                        height: 38,
-                                        decoration: const BoxDecoration(shape: BoxShape.circle, color: _C.redSoft),
-                                        child: const Icon(Icons.play_arrow_rounded, color: _C.red, size: 28),
-                                      ),
+                                    child: _ModuleCard(
+                                      icon: Icons.play_circle_fill_rounded,
                                       title: 'Media',
                                       subtitle: 'Posts to share, and news',
-                                      sketch: 'assets/images/home/rally_sketch.webp',
                                       onTap: () => onOpenTab('Media'),
                                     ),
                                   ),
@@ -165,7 +154,6 @@ class HomeDashboard extends StatelessWidget {
                           ],
                         ),
                       ),
-                    ),
                   ],
                 ),
                 // Keeps the clock and battery readable over scrolled content.
@@ -200,135 +188,87 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
-    final width = MediaQuery.sizeOf(context).width;
-    return SizedBox(
-      height: top + 300,
-      child: Stack(
-        clipBehavior: Clip.none,
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, top + 8, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // The flag over the rally, fading into the page on the left and
-          // at the bottom.
-          Positioned(
-            right: -width * 0.03,
-            top: top + 58,
-            width: width * 0.78,
-            child: ShaderMask(
-              blendMode: BlendMode.dstIn,
-              shaderCallback: (r) => const LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [Color(0x00000000), Color(0x99000000), Color(0xFF000000)],
-                stops: [0.0, 0.34, 0.58],
-              ).createShader(r),
-              child: ShaderMask(
-                blendMode: BlendMode.dstIn,
-                shaderCallback: (r) => const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
-                  stops: [0.0, 0.72, 1.0],
-                ).createShader(r),
-                child: Image.asset('assets/images/home/hero_flag.webp', fit: BoxFit.contain),
-              ),
-            ),
-          ),
           // Top bar.
-          Positioned(
-            left: 20,
-            right: 16,
-            top: top + 8,
-            child: Row(
-              children: [
-                const PartyEmblem(size: 40, color: _C.red),
-                const SizedBox(width: 10),
-                Container(width: 1.2, height: 32, color: _C.red.withValues(alpha: 0.8)),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text('CPI(M)',
-                            maxLines: 1,
-                            style: TextStyle(color: _C.red, fontSize: 21, fontWeight: FontWeight.w800, height: 1.05, letterSpacing: 0.2)),
-                      ),
-                      SizedBox(height: 2),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text('KERALA CONNECT',
-                            maxLines: 1,
-                            style: TextStyle(color: _C.ink, fontSize: 8.6, fontWeight: FontWeight.w500, letterSpacing: 3.0)),
-                      ),
-                    ],
-                  ),
+          Row(
+            children: [
+              const PartyEmblem(size: 40, color: _C.red),
+              const SizedBox(width: 10),
+              Container(width: 1.2, height: 32, color: _C.red.withValues(alpha: 0.8)),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text('CPI(M)',
+                          maxLines: 1,
+                          style: TextStyle(color: _C.red, fontSize: 21, fontWeight: FontWeight.w800, height: 1.05, letterSpacing: 0.2)),
+                    ),
+                    SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text('KERALA CONNECT',
+                          maxLines: 1,
+                          style: TextStyle(color: _C.ink, fontSize: 8.6, fontWeight: FontWeight.w500, letterSpacing: 3.0)),
+                    ),
+                  ],
                 ),
-                _TopButton(
-                  tooltip: tr('Language'),
-                  onTap: () => showLanguagePicker(context),
-                  child: const Icon(Icons.translate_rounded, size: 18, color: _C.ink),
-                ),
-                const SizedBox(width: 8),
-                _TopButton(
-                  tooltip: tr('Chats'),
-                  badge: ChatService.instance.totalUnread,
-                  onTap: () => openAsPage(context, const ChatListScreen()),
-                  child: const Icon(Icons.chat_bubble_rounded, size: 16, color: _C.ink),
-                ),
-                const SizedBox(width: 8),
-                _TopButton(
-                  tooltip: tr('Notifications'),
-                  badge: Notifications.instance.unread,
-                  onTap: () => openNotifications(context),
-                  child: const Icon(Icons.notifications_rounded, size: 19, color: _C.ink),
-                ),
-                const SizedBox(width: 8),
-                _TopButton(
-                  tooltip: tr('Profile'),
-                  color: _C.beige,
-                  onTap: () => openProfile(context),
-                  child: photoPath == null
-                      ? Text(initials, style: const TextStyle(color: _C.ink, fontWeight: FontWeight.w600, fontSize: 13.5))
-                      : SizedBox(
-                          width: 38,
-                          height: 38,
-                          child: ClipOval(
-                            child: MemberPhotoImage(
-                              path: photoPath!,
-                              cacheWidth: 120,
-                              fallback: Center(
-                                child: Text(initials,
-                                    style: const TextStyle(color: _C.ink, fontWeight: FontWeight.w600, fontSize: 13.5)),
-                              ),
+              ),
+              _TopButton(
+                tooltip: tr('Language'),
+                onTap: () => showLanguagePicker(context),
+                child: const Icon(Icons.translate_rounded, size: 18, color: _C.ink),
+              ),
+              const SizedBox(width: 8),
+              _TopButton(
+                tooltip: tr('Chats'),
+                badge: ChatService.instance.totalUnread,
+                onTap: () => openAsPage(context, const ChatListScreen()),
+                child: const Icon(Icons.chat_bubble_rounded, size: 16, color: _C.ink),
+              ),
+              const SizedBox(width: 8),
+              _TopButton(
+                tooltip: tr('Notifications'),
+                badge: Notifications.instance.unread,
+                onTap: () => openNotifications(context),
+                child: const Icon(Icons.notifications_rounded, size: 19, color: _C.ink),
+              ),
+              const SizedBox(width: 8),
+              _TopButton(
+                tooltip: tr('Profile'),
+                color: _C.beige,
+                onTap: () => openProfile(context),
+                child: photoPath == null
+                    ? Text(initials, style: const TextStyle(color: _C.ink, fontWeight: FontWeight.w600, fontSize: 13.5))
+                    : SizedBox(
+                        width: 38,
+                        height: 38,
+                        child: ClipOval(
+                          child: MemberPhotoImage(
+                            path: photoPath!,
+                            cacheWidth: 120,
+                            fallback: Center(
+                              child: Text(initials,
+                                  style: const TextStyle(color: _C.ink, fontWeight: FontWeight.w600, fontSize: 13.5)),
                             ),
                           ),
                         ),
-                ),
-              ],
-            ),
+                      ),
+              ),
+            ],
           ),
-          // Greeting.
-          Positioned(
-            left: 24,
-            top: top + 112,
-            width: width * 0.58,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(greeting, style: _serif(17, color: _C.body, weight: FontWeight.w400)),
-                const SizedBox(height: 2),
-                Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: _serif(30, height: 1.08)),
-                const SizedBox(height: 10),
-                Container(width: 30, height: 2, color: _C.red),
-                const SizedBox(height: 10),
-                Text('Together for a Progressive Kerala',
-                    maxLines: 2,
-                    style: _serif(12.5, color: _C.body, weight: FontWeight.w400, style: FontStyle.italic)),
-              ],
-            ),
-          ),
+          const SizedBox(height: 26),
+          Text(greeting, style: const TextStyle(color: _C.muted, fontSize: 15, height: 1.3)),
+          const SizedBox(height: 2),
+          Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: _serif(29, weight: FontWeight.w600, height: 1.12)),
         ],
       ),
     );
@@ -914,7 +854,7 @@ class _WhiteCard extends StatelessWidget {
   }
 }
 
-/// The Party module: a red banner with the emblem and the rally.
+/// The Party module: a red banner with the emblem.
 class _PartyBanner extends StatelessWidget {
   const _PartyBanner({required this.onTap});
 
@@ -947,24 +887,6 @@ class _PartyBanner extends StatelessWidget {
               height: 96,
               child: Stack(
                 children: [
-                  // The rally with flags, dark red, fading in from the left.
-                  Positioned(
-                    right: -6,
-                    bottom: -4,
-                    width: 190,
-                    child: ShaderMask(
-                      blendMode: BlendMode.dstIn,
-                      shaderCallback: (b) => const LinearGradient(
-                        colors: [Color(0x00000000), Color(0xCC000000)],
-                        stops: [0.0, 0.5],
-                      ).createShader(b),
-                      child: Image.asset(
-                        'assets/images/home/rally_sketch.webp',
-                        color: const Color(0xFF8E0A10),
-                        colorBlendMode: BlendMode.multiply,
-                      ),
-                    ),
-                  ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 14, 0),
                     child: Row(
@@ -1041,61 +963,46 @@ class _WideWhiteCard extends StatelessWidget {
   }
 }
 
-/// Study or Media: icon, title, a line, and a faint red sketch.
-class _SketchTile extends StatelessWidget {
-  const _SketchTile({
+/// Study or Media: icon, title and a line.
+class _ModuleCard extends StatelessWidget {
+  const _ModuleCard({
     required this.icon,
     required this.title,
     required this.subtitle,
-    required this.sketch,
     required this.onTap,
   });
 
-  final Widget icon;
+  final IconData icon;
   final String title;
   final String subtitle;
-  final String sketch;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return _WhiteCard(
       onTap: onTap,
-      padding: EdgeInsets.zero,
+      padding: const EdgeInsets.fromLTRB(14, 14, 12, 16),
       radius: 20,
-      child: Stack(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Positioned(
-            right: -4,
-            bottom: -2,
-            width: 104,
-            child: Opacity(opacity: 0.42, child: Image.asset(sketch)),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _IconBox(icon: icon),
+              const Spacer(),
+              const _ChevronDot(),
+            ],
           ),
+          const SizedBox(height: 12),
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _serif(20, weight: FontWeight.w600)),
+          const SizedBox(height: 2),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 10, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(height: 38, child: Align(alignment: Alignment.centerLeft, child: icon)),
-                    const Spacer(),
-                    const _ChevronDot(),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _serif(20, weight: FontWeight.w600)),
-                const SizedBox(height: 2),
-                Padding(
-                  padding: const EdgeInsets.only(right: 18),
-                  child: Text(subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: _C.body, fontSize: 12.5, height: 1.3)),
-                ),
-              ],
-            ),
+            padding: const EdgeInsets.only(right: 18),
+            child: Text(subtitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: _C.body, fontSize: 12.5, height: 1.3)),
           ),
         ],
       ),
@@ -1167,41 +1074,3 @@ class _NewsCard extends StatelessWidget {
   }
 }
 
-/// A soft red wave along the bottom of the screen, behind the bottom bar.
-class _RedWave extends StatelessWidget {
-  const _RedWave();
-
-  @override
-  Widget build(BuildContext context) => const CustomPaint(painter: _WavePainter());
-}
-
-class _WavePainter extends CustomPainter {
-  const _WavePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final back = Path()
-      ..moveTo(0, h * 0.62)
-      ..cubicTo(w * 0.30, h * 0.30, w * 0.62, h * 0.95, w, h * 0.18)
-      ..lineTo(w, h)
-      ..lineTo(0, h)
-      ..close();
-    canvas.drawPath(back, Paint()..color = _C.red.withValues(alpha: 0.18));
-    final front = Path()
-      ..moveTo(0, h * 0.82)
-      ..cubicTo(w * 0.35, h * 0.55, w * 0.70, h * 1.05, w, h * 0.45)
-      ..lineTo(w, h)
-      ..lineTo(0, h)
-      ..close();
-    canvas.drawPath(
-      front,
-      Paint()
-        ..shader = const LinearGradient(colors: [Color(0xFFC8232A), _C.redDeep]).createShader(Offset.zero & size),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_WavePainter oldDelegate) => false;
-}

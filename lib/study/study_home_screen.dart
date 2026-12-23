@@ -7,7 +7,7 @@ import '../l10n/l10n.dart';
 import '../organisation/data/org_session.dart';
 import '../organisation/widgets/skeleton.dart';
 import '../access/access_hub_screen.dart' show AccessJob, AccessService;
-import '../mass_org/mass_org_look.dart' show MoLogo, sfiRed;
+import '../mass_org/mass_org_look.dart' show MoLogo;
 import '../mass_org/mass_org_study.dart' show openMoStudyAdmins;
 import 'study_assistant_screen.dart';
 import 'study_form_screen.dart';
@@ -202,103 +202,31 @@ class _IconBox extends StatelessWidget {
 
 // ------------------------------------------------------------------ hero
 
-/// The emblem and "CPI(M) KERALA", "Study" in serif with a short red rule
-/// and a line in italics, over the study centre illustration; the search
-/// field across the bottom.
+/// The name of the tab, the DYFI / SFI logo in their space, and the search
+/// field.
 class _StudyHero extends StatelessWidget {
   const _StudyHero({required this.onSearch, this.orgId});
 
   final VoidCallback onSearch;
 
-  /// DYFI / SFI: their logo and motto, and no party flag.
+  /// DYFI / SFI: their logo and motto.
   final String? orgId;
 
   @override
-  Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top;
-    final width = MediaQuery.sizeOf(context).width;
-    final canPop = Navigator.of(context).canPop();
-    return SizedBox(
-      height: top + 206,
-      child: Stack(
-        clipBehavior: Clip.none,
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // The flag over the study centre; its left and lower edges are
-          // already faded into the page colour.
-          if (orgId != null)
-            Positioned(
-              right: _g,
-              top: top + 30,
-              child: IgnorePointer(
-                child: orgId == 'sfi'
-                    ? Opacity(opacity: 0.16, child: Icon(Icons.star_rounded, size: 150, color: sfiRed))
-                    : Opacity(opacity: 0.13, child: Icon(Icons.menu_book_rounded, size: 140, color: Pal.red)),
-              ),
-            )
-          else
-          Positioned(
-            right: -width * 0.04,
-            top: top + 4,
-            width: width * 0.60,
-            child: IgnorePointer(
-              child: Opacity(
-                opacity: 0.92,
-                child: Image.asset('assets/images/study/study_hero.webp', fit: BoxFit.contain, cacheWidth: 800),
-              ),
-            ),
+          LightHeader(
+            title: 'Study',
+            subtitle: orgId == 'sfi' ? 'Study · Struggle' : 'Books, class notes and party history',
+            trailing: orgId == null ? null : MoLogo(orgId: orgId!, height: orgId == 'sfi' ? 34 : 22),
           ),
-          Positioned(
-            left: canPop ? 10 : _g + 2,
-            top: top + 12,
-            right: width * 0.40,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    if (canPop) ...[
-                      HairlineButton(icon: Icons.arrow_back_rounded, size: 34, onTap: () => Navigator.of(context).maybePop()),
-                      const SizedBox(width: 10),
-                    ],
-                    if (orgId != null)
-                      MoLogo(orgId: orgId!, height: orgId == 'sfi' ? 30 : 20)
-                    else ...[
-                      const PartyEmblem(size: 28),
-                      const SizedBox(width: 10),
-                      Container(width: 1.2, height: 24, color: Pal.red.withValues(alpha: 0.8)),
-                      const SizedBox(width: 10),
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text('CPI(M) KERALA', maxLines: 1, style: Pal.eyebrow(color: Pal.inkSoft, size: 10)),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 22),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text('Study', maxLines: 1, style: Pal.serif(size: 32, height: 1.05)),
-                ),
-                const SizedBox(height: 10),
-                Container(width: 30, height: 2, color: Pal.red),
-                const SizedBox(height: 10),
-                Text(orgId == 'sfi' ? 'Study · Struggle' : 'Learn · Understand · Organise',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Pal.serif(size: 12.5, color: Pal.inkSoft, weight: FontWeight.w400)
-                        .copyWith(fontStyle: FontStyle.italic, letterSpacing: 0)),
-              ],
-            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(_g, 4, _g, 0),
+            child: _SearchBar(onTap: onSearch),
           ),
-          Positioned(left: _g, right: _g, bottom: 0, child: _SearchBar(onTap: onSearch)),
         ],
-      ),
-    );
-  }
+      );
 }
 
 /// A white pill: the magnifier and the hint. Opens the one search.
@@ -356,29 +284,24 @@ class _Categories extends StatelessWidget {
       children: [
         _CategoryTile(
           icon: Icons.menu_book_rounded,
-          sketch: 'assets/images/study/study_tile_books.webp',
           title: 'Books',
           subtitle: 'Books and documents',
           onTap: () => openStudySection(context, StudySection.books),
         ),
         _CategoryTile(
           icon: Icons.newspaper_rounded,
-          sketch: 'assets/images/study/study_tile_news.webp',
           title: 'News & Media',
           subtitle: 'News and videos',
           onTap: () => openStudySection(context, StudySection.news),
         ),
         _CategoryTile(
           icon: Icons.description_rounded,
-          sketch: 'assets/images/study/study_tile_learning.webp',
           title: 'Learning Docs',
           subtitle: 'Class notes',
           onTap: () => openStudySection(context, StudySection.learning),
         ),
         _CategoryTile(
           icon: Icons.inventory_2_rounded,
-          iconSize: 28,
-          sketch: 'assets/images/study/study_tile_history.webp',
           title: 'History',
           subtitle: 'Timeline and lives',
           onTap: () => openStudySection(context, StudySection.history),
@@ -388,26 +311,21 @@ class _Categories extends StatelessWidget {
   }
 }
 
-/// A white tile as in the Study design: a red icon, a round arrow, the
-/// name in serif and one line under it, with a soft drawing of what is
-/// inside tucked into the lower right corner.
+/// A white tile: a red icon, a round arrow, the name in serif and one line
+/// under it.
 class _CategoryTile extends StatelessWidget {
   const _CategoryTile({
     required this.icon,
-    required this.sketch,
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.iconSize = 30,
     this.count = 0,
   });
 
   final IconData icon;
-  final String sketch;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
-  final double iconSize;
 
   /// Not shown on the tile; kept so the caller can pass it.
   final int count;
@@ -418,51 +336,28 @@ class _CategoryTile extends StatelessWidget {
       onTap: onTap,
       padding: EdgeInsets.zero,
       radius: 20,
-      child: Stack(
-        children: [
-          Positioned(
-            right: -10,
-            bottom: -12,
-            width: 92,
-            height: 74,
-            child: IgnorePointer(
-              child: Opacity(
-                opacity: 0.62,
-                child: Image.asset(sketch, fit: BoxFit.contain, alignment: Alignment.bottomRight, cacheWidth: 280),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 12, 16),
-            child: Column(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 12, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      height: 34,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        widthFactor: 1,
-                        child: Icon(icon, color: Pal.red, size: iconSize),
-                      ),
-                    ),
-                    const Spacer(),
-                    const _Chevron(),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 18)),
-                const SizedBox(height: 2),
-                Text(subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Pal.inkSoft, fontSize: 12.5, height: 1.3)),
+                _IconBox(icon: icon, size: 40),
+                const Spacer(),
+                const _Chevron(),
               ],
             ),
-          ),
-        ],
+            const SizedBox(height: 14),
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 18)),
+            const SizedBox(height: 2),
+            Text(subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Pal.inkSoft, fontSize: 12.5, height: 1.3)),
+          ],
+        ),
       ),
     );
   }
@@ -651,33 +546,20 @@ class _TodayCard extends StatelessWidget {
           children: [
             SizedBox(
               width: 100,
-              // The party picture carries the party flag: DYFI / SFI get
-              // their own colour and a book instead.
-              child: StudyStore.instance.isMassOrg
-                  ? DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: StudyStore.instance.orgId == 'sfi'
-                              ? const [Color(0xFF1A1A1A), Color(0xFF3A1414)]
-                              : const [Color(0xFF5A0909), Color(0xFF8E1212)],
-                        ),
-                      ),
-                      child: Center(
-                        child: Stack(alignment: Alignment.center, children: [
-                          Icon(Icons.auto_stories_rounded, size: 44, color: Colors.white.withValues(alpha: 0.92)),
-                          if (StudyStore.instance.orgId == 'sfi')
-                            const Positioned(top: 0, right: 0, child: Icon(Icons.star_rounded, size: 18, color: sfiRed)),
-                        ]),
-                      ),
-                    )
-                  : Image.asset(
-                      'assets/images/study/study_featured.webp',
-                      fit: BoxFit.cover,
-                      alignment: const Alignment(0.45, -0.2),
-                      cacheWidth: 400,
-                    ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: StudyStore.instance.orgId == 'sfi'
+                        ? const [Color(0xFF1A1A1A), Color(0xFF3A1414)]
+                        : const [Pal.redDeep, Pal.red],
+                  ),
+                ),
+                child: Center(
+                  child: Icon(Icons.auto_stories_rounded, size: 42, color: Colors.white.withValues(alpha: 0.92)),
+                ),
+              ),
             ),
             Expanded(
               child: Padding(

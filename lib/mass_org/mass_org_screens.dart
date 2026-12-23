@@ -115,7 +115,7 @@ class _Scroll extends StatelessWidget {
     final top = MediaQuery.paddingOf(context).top;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
-      child: RedWavePage(
+      child: TabPage(
         child: PullToRefreshList(
           onRefresh: () => MassOrgStore.instance.load(),
           padding: EdgeInsets.fromLTRB(18, top + 10, 18, 120),
@@ -155,7 +155,7 @@ class _Scroll extends StatelessWidget {
             const SizedBox(height: 6),
             Container(width: 34, height: 3, color: accent),
             const SizedBox(height: 8),
-            Text(subtitle, style: const TextStyle(color: Pal.muted, fontStyle: FontStyle.italic, fontSize: 14)),
+            Text(subtitle, style: const TextStyle(color: Pal.muted, fontSize: 13.5)),
             const SizedBox(height: 18),
             ...children,
           ],
@@ -218,7 +218,6 @@ class _UnitBody extends StatelessWidget {
     final pages = <ModuleTile>[
       ModuleTile(
         icon: Icons.calendar_month_rounded,
-        sketch: 'assets/images/home/tile_meetings.webp',
         title: 'Meetings & programmes',
         subtitle: () {
           final mine = [for (final p in store.upcomingFor(unitId)) if (p.unitId == unitId || u.isUnit) p];
@@ -230,7 +229,6 @@ class _UnitBody extends StatelessWidget {
       if (seesBelow)
         ModuleTile(
           icon: Icons.contacts_rounded,
-          sketch: 'assets/images/home/tile_committees.webp',
           title: u.isUnit ? 'Members' : 'People',
           subtitle: u.isUnit
               ? '${memberTotal ?? members.length} ${tr('members')}'
@@ -241,7 +239,6 @@ class _UnitBody extends StatelessWidget {
       if (seesBelow)
         ModuleTile(
           icon: Icons.insights_rounded,
-          sketch: 'assets/images/home/tile_reports.webp',
           title: 'Reports',
           subtitle: () {
             final attention = store.helpFromBelow(unitId).length + store.seriousBelow(unitId).length;
@@ -255,7 +252,6 @@ class _UnitBody extends StatelessWidget {
       if (store.campaignsFor(unitId).isNotEmpty || store.canStartCampaign(unitId))
         ModuleTile(
           icon: Icons.campaign_rounded,
-          sketch: 'assets/images/home/tile_polls.webp',
           title: 'Campaigns',
           subtitle: '${store.campaignsFor(unitId).where((c) => c.isRunning).length} ${tr('running')}',
           onTap: () => pushMoPage(context, 'Campaigns', CampaignSection(unitId: unitId)),
@@ -263,7 +259,6 @@ class _UnitBody extends StatelessWidget {
       if (children.isNotEmpty && seesBelow)
         ModuleTile(
           icon: Icons.account_tree_rounded,
-          sketch: 'assets/images/home/tile_analysis.webp',
           title: 'Committee tree',
           subtitle: '${children.length} ${tr(childLevel?.plural ?? 'below')}',
           onTap: () => openMoTree(context, unitId),

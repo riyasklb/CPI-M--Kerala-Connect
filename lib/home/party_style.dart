@@ -6,8 +6,8 @@ import '../l10n/l10n.dart';
 
 // The app's look, shared by Home and the module tabs (Party, Voters, Study,
 // Media): white pages, white cards with a fine edge and a soft shadow, serif headings,
-// party red for the emblem, headers, section marks and what needs attention,
-// and a red wave along the bottom.
+// party red for the emblem, section marks and what needs attention. No flag,
+// no pictures behind words: the pages stay plain.
 
 class Pal {
   Pal._();
@@ -273,7 +273,7 @@ class ChevronDot extends StatelessWidget {
 }
 
 /// A tile for one module or action: icon, chevron, serif title, one line,
-/// a count when something waits, and an optional faint sketch.
+/// and a count when something waits.
 class ModuleTile extends StatelessWidget {
   const ModuleTile({
     super.key,
@@ -284,7 +284,6 @@ class ModuleTile extends StatelessWidget {
     required this.onTap,
     this.count = 0,
     this.alert = false,
-    this.sketch,
     this.wide = false,
   });
 
@@ -297,9 +296,6 @@ class ModuleTile extends StatelessWidget {
 
   /// Show the subtitle in red (something waits).
   final bool alert;
-
-  /// A soft drawing tucked into the lower right corner (an asset path).
-  final String? sketch;
 
   /// One tile on a row of its own: the icon beside the words, as the Voters
   /// card on Home. [TileGrid] does this for a tile left over.
@@ -314,7 +310,6 @@ class ModuleTile extends StatelessWidget {
         onTap: onTap,
         count: count,
         alert: alert,
-        sketch: sketch,
         wide: true,
       );
 
@@ -348,26 +343,6 @@ class ModuleTile extends StatelessWidget {
         fontWeight: alert ? FontWeight.w600 : FontWeight.w400,
       ));
 
-  Widget _drawing({required double right, required double bottom, required double width, required double height}) =>
-      Positioned(
-        right: right,
-        bottom: bottom,
-        width: width,
-        height: height,
-        child: IgnorePointer(
-          child: Opacity(
-            opacity: 0.62,
-            child: Image.asset(
-              sketch!,
-              fit: BoxFit.contain,
-              alignment: Alignment.bottomRight,
-              cacheWidth: 280,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-            ),
-          ),
-        ),
-      );
-
   @override
   Widget build(BuildContext context) {
     final badge = ModuleBadge(icon: icon, emblem: emblem, color: Pal.red, size: 42);
@@ -375,45 +350,36 @@ class ModuleTile extends StatelessWidget {
       onTap: onTap,
       padding: EdgeInsets.zero,
       radius: 20,
-      child: Stack(
-        children: [
-          if (sketch != null)
-            wide
-                ? _drawing(right: 50, bottom: -8, width: 74, height: 62)
-                : _drawing(right: 0, bottom: -8, width: 74, height: 62),
-          Padding(
-            padding: EdgeInsets.fromLTRB(14, 14, 12, wide ? 14 : 16),
-            child: wide
-                ? Row(
-                    children: [
-                      badge,
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [_name, const SizedBox(height: 2), _line],
-                        ),
-                      ),
-                      SizedBox(width: sketch == null ? 10 : 80),
-                      _corner,
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [badge, const Spacer(), _corner],
-                      ),
-                      const SizedBox(height: 14),
-                      _name,
-                      const SizedBox(height: 2),
-                      // Clear of the drawing.
-                      Padding(padding: EdgeInsets.only(right: sketch == null ? 0 : 44), child: _line),
-                    ],
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(14, 14, 12, wide ? 14 : 16),
+        child: wide
+            ? Row(
+                children: [
+                  badge,
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [_name, const SizedBox(height: 2), _line],
+                    ),
                   ),
-          ),
-        ],
+                  const SizedBox(width: 10),
+                  _corner,
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [badge, const Spacer(), _corner],
+                  ),
+                  const SizedBox(height: 14),
+                  _name,
+                  const SizedBox(height: 2),
+                  _line,
+                ],
+              ),
       ),
     );
   }
@@ -456,7 +422,7 @@ class TileGrid extends StatelessWidget {
 class ModuleList extends StatelessWidget {
   const ModuleList({super.key, required this.items});
 
-  /// The same data as the tiles; the drawings are not shown.
+  /// The same data as the tiles.
   final List<ModuleTile> items;
 
   @override
@@ -505,108 +471,51 @@ class ModuleList extends StatelessWidget {
   }
 }
 
-/// Page header for the module tabs, the same as on Study: the emblem and
-/// "CPI(M) KERALA", a serif title, a short red rule and a line in italics, with the party flag fading in on the
-/// right and an optional round action (search) over it.
+/// The top of a module tab (Party, Voters, Study, Media): the name of the tab,
+/// one plain line under it, and an optional round action on the right.
 class LightHeader extends StatelessWidget {
-  const LightHeader({
-    super.key,
-    required this.title,
-    this.subtitle,
-    this.icon,
-    this.color = Pal.red,
-    this.trailing,
-    this.illustration = 'assets/images/home/hero_flag.webp',
-  });
+  const LightHeader({super.key, required this.title, this.subtitle, this.trailing});
 
   final String title;
   final String? subtitle;
-
-  /// Kept for older callers; the header always shows the emblem.
-  final IconData? icon;
-  final Color color;
   final Widget? trailing;
-  final String? illustration;
 
   @override
   Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top;
-    final width = MediaQuery.sizeOf(context).width;
     final canPop = Navigator.of(context).canPop();
-    return SizedBox(
-      height: top + 196,
-      child: Stack(
-        clipBehavior: Clip.none,
+    return Padding(
+      padding: EdgeInsets.fromLTRB(canPop ? 12 : 20, MediaQuery.paddingOf(context).top + 14, 16, 12),
+      child: Row(
         children: [
-          if (illustration != null)
-            Positioned(
-              right: -width * 0.12,
-              top: top - 6,
-              width: width * 0.70,
-              child: ShaderMask(
-                blendMode: BlendMode.dstIn,
-                shaderCallback: (r) => const LinearGradient(
-                  colors: [Color(0x00000000), Color(0xAA000000), Color(0xFF000000)],
-                  stops: [0.0, 0.35, 0.6],
-                ).createShader(r),
-                child: ShaderMask(
-                  blendMode: BlendMode.dstIn,
-                  shaderCallback: (r) => const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
-                    stops: [0.0, 0.70, 1.0],
-                  ).createShader(r),
-                  child: Opacity(opacity: 0.9, child: Image.asset(illustration!, fit: BoxFit.contain)),
-                ),
-              ),
+          if (canPop) ...[
+            HairlineButton(
+              icon: Icons.arrow_back_rounded,
+              size: 40,
+              tooltip: tr('Back'),
+              onTap: () => Navigator.of(context).maybePop(),
             ),
-          Positioned(
-            left: canPop ? 10 : 20,
-            top: top + 12,
-            right: width * 0.36,
+            const SizedBox(width: 12),
+          ],
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    if (canPop) ...[
-                      HairlineButton(icon: Icons.arrow_back_rounded, size: 36, onTap: () => Navigator.of(context).maybePop()),
-                      const SizedBox(width: 10),
-                    ],
-                    const PartyEmblem(size: 28),
-                    const SizedBox(width: 10),
-                    Container(width: 1.2, height: 24, color: Pal.red.withValues(alpha: 0.8)),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text('CPI(M) KERALA', maxLines: 1, style: Pal.eyebrow(color: Pal.inkSoft, size: 10)),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 22),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(title, maxLines: 1, style: Pal.serif(size: 32, height: 1.05)),
+                  child: Text(title, maxLines: 1, style: Pal.serif(size: 32, height: 1.1)),
                 ),
-                const SizedBox(height: 10),
-                Container(width: 30, height: 2, color: Pal.red),
                 if (subtitle != null) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 4),
                   Text(subtitle!,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: Pal.serif(size: 12.5, color: Pal.inkSoft, weight: FontWeight.w400)
-                          .copyWith(fontStyle: FontStyle.italic, letterSpacing: 0)),
+                      style: const TextStyle(color: Pal.muted, fontSize: 13.5, height: 1.35)),
                 ],
               ],
             ),
           ),
-          if (trailing != null) Positioned(right: 18, top: top + 130, child: trailing!),
+          if (trailing != null) ...[const SizedBox(width: 12), trailing!],
         ],
       ),
     );
@@ -652,20 +561,19 @@ class HairlineButton extends StatelessWidget {
   }
 }
 
-/// The page behind a module tab: white, a red wave along the bottom
-/// (behind the bottom bar) and a band that keeps the status bar readable.
-class RedWavePage extends StatelessWidget {
-  const RedWavePage({super.key, required this.child});
+/// The page behind a module tab: white, with a band that keeps the clock and
+/// battery readable over the page.
+class TabPage extends StatelessWidget {
+  const TabPage({super.key, required this.child});
 
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(color: Pal.page),
+    return ColoredBox(
+      color: Pal.page,
       child: Stack(
         children: [
-          const Positioned(left: 0, right: 0, bottom: 0, height: 70, child: RedWave()),
           Positioned.fill(child: child),
           Positioned(
             left: 0,
@@ -678,44 +586,6 @@ class RedWavePage extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A soft red wave along the bottom of the screen.
-class RedWave extends StatelessWidget {
-  const RedWave({super.key});
-
-  @override
-  Widget build(BuildContext context) => const CustomPaint(painter: _WavePainter());
-}
-
-class _WavePainter extends CustomPainter {
-  const _WavePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final back = Path()
-      ..moveTo(0, h * 0.62)
-      ..cubicTo(w * 0.30, h * 0.30, w * 0.62, h * 0.95, w, h * 0.18)
-      ..lineTo(w, h)
-      ..lineTo(0, h)
-      ..close();
-    canvas.drawPath(back, Paint()..color = Pal.red.withValues(alpha: 0.18));
-    final front = Path()
-      ..moveTo(0, h * 0.82)
-      ..cubicTo(w * 0.35, h * 0.55, w * 0.70, h * 1.05, w, h * 0.45)
-      ..lineTo(w, h)
-      ..lineTo(0, h)
-      ..close();
-    canvas.drawPath(
-      front,
-      Paint()..shader = const LinearGradient(colors: [Color(0xFFC8232A), Pal.redDeep]).createShader(Offset.zero & size),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_WavePainter oldDelegate) => false;
 }
 
 /// Opens a tab-style screen (one that draws its own header) as a page,

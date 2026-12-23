@@ -161,12 +161,6 @@ class _Progress extends StatelessWidget {
       padding: EdgeInsets.zero,
       child: Stack(
         children: [
-          Positioned(
-            right: 4,
-            bottom: 0,
-            width: 96,
-            child: Opacity(opacity: 0.28, child: Image.asset('assets/images/home/tile_tasks.webp')),
-          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
             child: Row(

@@ -137,7 +137,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
             if (AppFeatures.meetings)
               ModuleTile(
                 icon: Icons.calendar_month_rounded,
-                sketch: 'assets/images/home/tile_meetings.webp',
                 title: 'Meetings',
                 subtitle: upcomingMine == 0 ? 'Calendar and minutes' : '$upcomingMine ${tr('coming up')}',
                 onTap: () => openAsPage(context, const OrgMeetingsScreen()),
@@ -145,7 +144,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
             if (AppFeatures.tasks)
               ModuleTile(
                 icon: Icons.assignment_turned_in_rounded,
-                sketch: 'assets/images/home/tile_tasks.webp',
                 title: 'Tasks',
                 subtitle: lateBelow > 0
                     ? '$lateBelow ${tr('overdue')}'
@@ -156,7 +154,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
             if (session.receivesCirculars)
               ModuleTile(
                 icon: Icons.mail_rounded,
-                sketch: 'assets/images/home/tile_circulars.webp',
                 title: 'Circulars',
                 subtitle: office
                     ? '$current ${tr('current')}'
@@ -172,7 +169,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
             if (runsIt)
               ModuleTile(
                 icon: Icons.summarize_rounded,
-                sketch: 'assets/images/home/tile_reports.webp',
                 title: 'Reports',
                 subtitle: 'Work and attendance',
                 onTap: () => openReports(context, unit.id),
@@ -183,7 +179,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
             if (unit.level == OrgLevel.state)
               ModuleTile(
                 icon: Icons.account_tree_rounded,
-                sketch: 'assets/images/home/tile_committees.webp',
                 title: 'Committees',
                 subtitle: 'And their members',
                 onTap: () => openCommittee(context, unit.id),
@@ -191,7 +186,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
             else
               ModuleTile(
                 icon: Icons.contacts_rounded,
-                sketch: 'assets/images/home/tile_committees.webp',
                 title: 'Members',
                 subtitle: unit.level == OrgLevel.branch
                     ? '${unit.seats.length} ${tr('in this branch')}'
@@ -201,7 +195,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
             if (AppFeatures.chat)
               ModuleTile(
                 icon: Icons.forum_rounded,
-                sketch: 'assets/images/home/tile_chats.webp',
                 title: 'Chats',
                 subtitle: chats == 0 ? 'Your groups' : '$chats ${tr('unread')}',
                 count: chats,
@@ -210,7 +203,6 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
             if (session.isSecretary && unit.level == OrgLevel.district)
               ModuleTile(
                 icon: Icons.mark_email_unread_rounded,
-                sketch: 'assets/images/home/tile_complaints.webp',
                 title: 'Complaints',
                 subtitle: 'From members of the district',
                 onTap: () => openComplaints(context),
@@ -218,14 +210,12 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
             else if (canSendComplaint())
               ModuleTile(
                 icon: Icons.outgoing_mail,
-                sketch: 'assets/images/home/tile_complaints.webp',
                 title: 'Complaint',
                 subtitle: 'Straight to the district secretary',
                 onTap: () => openComplaints(context),
               ),
             ModuleTile(
               icon: Icons.how_to_vote_rounded,
-              sketch: 'assets/images/home/tile_polls.webp',
               title: 'Quick polls',
               subtitle: polls.waiting > 0
                   ? '${polls.waiting} ${tr('waiting for your vote')}'
@@ -261,14 +251,13 @@ class _OrganisationHubScreenState extends State<OrganisationHubScreen> {
             if (AccessService.canGive.value)
               ModuleTile(
                 icon: Icons.key_rounded,
-                sketch: 'assets/images/home/tile_access.webp',
                 title: 'Access',
                 subtitle: 'Who can do what',
                 count: AccessService.review.value,
                 onTap: () => AccessService.open(context),
               ),
           ];
-          return RedWavePage(
+          return TabPage(
             child: PullToRefreshList(
               key: ValueKey(unit.id),
               padding: const EdgeInsets.only(bottom: 130),
@@ -1402,14 +1391,6 @@ class _NextMeetingCard extends StatelessWidget {
       padding: EdgeInsets.zero,
       child: Stack(
         children: [
-          // A faint drawing of a party building, and a red sweep in the corner.
-          Positioned(
-            right: 6,
-            bottom: 0,
-            width: 104,
-            child: Opacity(opacity: 0.30, child: Image.asset('assets/images/home/study_sketch.webp')),
-          ),
-          const Positioned(right: 0, bottom: 0, width: 90, height: 16, child: CustomPaint(painter: _CornerSweep())),
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 14, 14, 18),
             child: Column(
@@ -1494,29 +1475,6 @@ class _NextMeetingCard extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A short red sweep along the bottom-right corner of a card.
-class _CornerSweep extends CustomPainter {
-  const _CornerSweep();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final path = Path()
-      ..moveTo(0, h)
-      ..cubicTo(w * 0.45, h * 0.9, w * 0.75, h * 0.55, w, 0)
-      ..lineTo(w, h)
-      ..close();
-    canvas.drawPath(
-      path,
-      Paint()..shader = const LinearGradient(colors: [Color(0x00B3121B), Pal.red]).createShader(Offset.zero & size),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_CornerSweep oldDelegate) => false;
 }
 
 /// The signed-in level and every level below it, with unit counts.

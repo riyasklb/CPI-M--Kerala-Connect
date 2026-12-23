@@ -63,7 +63,6 @@ class MemberHomeScreen extends StatelessWidget {
             if (AppFeatures.meetings)
               ModuleTile(
                 icon: Icons.calendar_month_rounded,
-                sketch: 'assets/images/home/tile_meetings.webp',
                 title: 'Meetings',
                 subtitle: next == null ? 'No date yet' : '${tr('Next')}: ${relativeDay(next.startsAt)}',
                 onTap: () => openAsPage(context, const OrgMeetingsScreen()),
@@ -71,7 +70,6 @@ class MemberHomeScreen extends StatelessWidget {
             if (AppFeatures.tasks)
               ModuleTile(
                 icon: Icons.assignment_turned_in_rounded,
-                sketch: 'assets/images/home/tile_tasks.webp',
                 title: 'My tasks',
                 subtitle: late > 0
                     ? '$late ${tr('overdue')}'
@@ -84,7 +82,6 @@ class MemberHomeScreen extends StatelessWidget {
             if (session.receivesCirculars)
               ModuleTile(
                 icon: Icons.mail_rounded,
-                sketch: 'assets/images/home/tile_circulars.webp',
                 title: 'Circulars',
                 subtitle: circulars == 0 ? 'From the State' : '$circulars ${tr('to act on')}',
                 count: circulars,
@@ -94,7 +91,6 @@ class MemberHomeScreen extends StatelessWidget {
             if (AppFeatures.chat)
               ModuleTile(
                 icon: Icons.forum_rounded,
-                sketch: 'assets/images/home/tile_chats.webp',
                 title: 'Chats',
                 subtitle: chats == 0 ? 'Your branch group' : '$chats ${tr('unread')}',
                 count: chats,
@@ -105,7 +101,6 @@ class MemberHomeScreen extends StatelessWidget {
           final more = <ModuleTile>[
             ModuleTile(
               icon: Icons.contacts_rounded,
-              sketch: 'assets/images/home/tile_committees.webp',
               title: 'Branch members',
               subtitle: '${branch.seats.length} ${tr('in this branch')}',
               onTap: () => openCommittee(context, branch.id, tab: CommitteeTab.members),
@@ -113,7 +108,6 @@ class MemberHomeScreen extends StatelessWidget {
             if (pollOpen)
               ModuleTile(
                 icon: Icons.how_to_vote_rounded,
-                sketch: 'assets/images/home/tile_polls.webp',
                 title: 'Quick polls',
                 subtitle: polls.waiting > 0 ? '${polls.waiting} ${tr('waiting for your vote')}' : 'Vote on questions',
                 count: polls.waiting,
@@ -122,7 +116,6 @@ class MemberHomeScreen extends StatelessWidget {
             if (canSendComplaint())
               ModuleTile(
                 icon: Icons.outgoing_mail,
-                sketch: 'assets/images/home/tile_complaints.webp',
                 title: 'Complaint',
                 subtitle: 'Straight to the district secretary',
                 onTap: () => openComplaints(context),
@@ -130,7 +123,7 @@ class MemberHomeScreen extends StatelessWidget {
             if (Birthdays.instance.thisWeek.isNotEmpty) birthdaysTile(context),
           ];
 
-          return RedWavePage(
+          return TabPage(
             child: PullToRefreshList(
               key: ValueKey(me.id),
               padding: const EdgeInsets.only(bottom: 130),

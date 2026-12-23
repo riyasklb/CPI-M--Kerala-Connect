@@ -96,87 +96,26 @@ class GoldRule extends StatelessWidget {
   }
 }
 
-/// The header backdrop: a rally photo under a deep crimson veil, the party
-/// emblem as a watermark, and a gold line along the rounded bottom edge.
+/// The header backdrop: plain party red with a rounded bottom edge.
 class LuxHeroBackdrop extends StatelessWidget {
-  const LuxHeroBackdrop({
-    super.key,
-    required this.child,
-    this.image = 'assets/images/hero_rally_sunrise.jpg',
-    this.radius = 32,
-  });
+  const LuxHeroBackdrop({super.key, required this.child, this.radius = 28});
 
   final Widget child;
-  final String image;
   final double radius;
 
   @override
   Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top;
-    final shape = BorderRadius.vertical(bottom: Radius.circular(radius));
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: shape,
-        boxShadow: [
-          BoxShadow(color: Lux.wine.withValues(alpha: 0.35), blurRadius: 24, offset: const Offset(0, 10)),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: shape,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: Image.asset(
-                image,
-                fit: BoxFit.cover,
-                alignment: Alignment.topCenter,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-              ),
-            ),
-            // Crimson veil: darker at the top for the status bar, warmer
-            // towards the bottom.
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Lux.wine.withValues(alpha: 0.94),
-                      Lux.maroon.withValues(alpha: 0.86),
-                      Lux.crimson.withValues(alpha: 0.90),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            // A warm glow in the top right.
-            Positioned(
-              right: -80,
-              top: -60,
-              child: Container(
-                width: 260,
-                height: 260,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [const Color(0xFFE0A84A).withValues(alpha: 0.22), const Color(0x00E0A84A)],
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              right: -30,
-              top: top + 8,
-              child: Opacity(
-                opacity: 0.08,
-                child: Image.asset('assets/images/cpim_emblem.png', width: 200, height: 200),
-              ),
-            ),
-            child,
-            const Positioned(left: 40, right: 40, bottom: 0, child: GoldRule(height: 1.4)),
-          ],
+    return ClipRRect(
+      borderRadius: BorderRadius.vertical(bottom: Radius.circular(radius)),
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Lux.maroon, Lux.crimson],
+          ),
         ),
+        child: child,
       ),
     );
   }

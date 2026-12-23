@@ -249,7 +249,7 @@ class _Frame extends StatelessWidget {
     final top = MediaQuery.paddingOf(context).top;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
-      child: RedWavePage(
+      child: TabPage(
         child: PullToRefreshList(
           onRefresh: () => MassOrgStore.instance.load(),
           padding: EdgeInsets.fromLTRB(18, top + 10, 18, 120),
@@ -297,7 +297,7 @@ class _Frame extends StatelessWidget {
                 children: [
                   Flexible(
                     child: Text(subtitle,
-                        style: const TextStyle(color: Pal.muted, fontStyle: FontStyle.italic, fontSize: 14)),
+                        style: const TextStyle(color: Pal.muted, fontSize: 13.5)),
                   ),
                   if (onSubtitleTap != null) ...[
                     const SizedBox(width: 6),
@@ -391,7 +391,7 @@ class _HomeTab extends StatelessWidget {
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
-      child: RedWavePage(
+      child: TabPage(
         child: PullToRefreshList(
           onRefresh: () => MassOrgStore.instance.load(),
           padding: EdgeInsets.fromLTRB(18, top + 8, 18, 120),
@@ -654,7 +654,7 @@ class _Hero extends StatelessWidget {
                       Flexible(
                         child: Text(
                           '${[for (final k in mine) tr(k.label)].join(', ')} · ${unit.label}',
-                          style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontStyle: FontStyle.italic, fontSize: 13.5),
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 13.5),
                         ),
                       ),
                       if (onSwitch != null) ...[

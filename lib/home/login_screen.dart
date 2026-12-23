@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kDebugMode;
 
@@ -17,10 +16,9 @@ import '../organisation/widgets/top_toast.dart';
 import 'party_style.dart';
 import 'visitor/visitor_welcome.dart';
 
-/// Login with a mobile number and an OTP, no password. The same white page,
-/// header and red wave as Party, Voters, Study and Media, with one thing to
-/// do at a time: first the number, then the OTP. "Explore without login"
-/// opens the app as a visitor.
+/// Login with a mobile number and an OTP, no password. The party's name on a
+/// plain red panel, and one thing to do at a time: first the number, then the
+/// OTP. "Explore without login" opens the app as a visitor.
 ///
 /// OTPs are sent and checked by Supabase Auth. Only numbers that belong to a
 /// party member in the database can log in. For testing, the numbers
@@ -198,7 +196,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final safe = MediaQuery.paddingOf(context);
     final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: SystemUiOverlayStyle.light,
       // Back from the OTP goes to the number first.
       child: PopScope(
         canPop: !_otpStep,
@@ -209,24 +207,19 @@ class _LoginScreenState extends State<LoginScreen> {
           backgroundColor: Pal.page,
           body: Stack(
             children: [
-              if (!typing) const Positioned(left: 0, right: 0, bottom: 0, height: 72, child: RedWave()),
               CustomScrollView(
                 physics: const ClampingScrollPhysics(),
                 slivers: [
-                  // As tall as the screen: the picture takes whatever the
+                  // As tall as the screen: the red panel takes whatever the
                   // form leaves, so no phone shows an empty gap.
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Expanded(child: _BrandPanel(back: widget.onSkip == null)),
                         Padding(
-                          padding: EdgeInsets.fromLTRB(_side, safe.top + 12, _side, 0),
-                          child: _TopBar(back: widget.onSkip == null),
-                        ),
-                        const Expanded(child: _FlagPicture()),
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(_side, 4, _side, typing ? 16 : 74 + safe.bottom),
+                          padding: EdgeInsets.fromLTRB(_side, typing ? 20 : 30, _side, typing ? 16 : 24 + safe.bottom),
                           child: AnimatedSwitcher(
                             duration: const Duration(milliseconds: 220),
                             layoutBuilder: (now, before) => Stack(
@@ -424,103 +417,67 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 }
 
-/// The party's name as on Home, and the language.
-class _TopBar extends StatelessWidget {
-  const _TopBar({required this.back});
+/// The emblem and the party's name on red, with the language on top. It takes
+/// the height the form leaves; with the keyboard open the name gets smaller.
+class _BrandPanel extends StatelessWidget {
+  const _BrandPanel({required this.back});
 
   final bool back;
 
   @override
-  Widget build(BuildContext context) => Row(
-        children: [
-          if (back) ...[
-            HairlineButton(
-              icon: Icons.arrow_back_rounded,
-              size: 40,
-              tooltip: tr('Back'),
-              onTap: () => Navigator.of(context).maybePop(),
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: top + 132),
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          color: Pal.red,
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              left: 24,
+              right: 24,
+              top: top + 60,
+              bottom: 20,
+              child: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  children: [
+                    PartyEmblem(size: 92, color: Colors.white),
+                    SizedBox(height: 20),
+                    Text('CPI(M)',
+                        style: TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w700, height: 1.05)),
+                    SizedBox(height: 6),
+                    Text('Kerala Connect',
+                        style: TextStyle(color: Color(0xE6FFFFFF), fontSize: 17, fontWeight: FontWeight.w500)),
+                  ],
+                ),
+              ),
             ),
-            const SizedBox(width: 12),
-          ],
-          const PartyEmblem(size: 40),
-          const SizedBox(width: 10),
-          Container(width: 1.2, height: 32, color: Pal.red.withValues(alpha: 0.8)),
-          const SizedBox(width: 10),
-          const Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            Positioned(
+              left: 16,
+              right: 20,
+              top: top + 10,
+              child: Row(
                 children: [
-                  Text('CPI(M)',
-                      style: TextStyle(color: Pal.red, fontSize: 21, fontWeight: FontWeight.w800, height: 1.05)),
-                  SizedBox(height: 2),
-                  Text('KERALA CONNECT',
-                      style: TextStyle(color: Pal.inkSoft, fontSize: 9.5, fontWeight: FontWeight.w600, letterSpacing: 1.4)),
+                  if (back)
+                    IconButton(
+                      tooltip: tr('Back'),
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                    ),
+                  const Spacer(),
+                  const LanguageChip(fontSize: 12.5),
                 ],
               ),
             ),
-          ),
-          const SizedBox(width: 10),
-          const LanguageChip(fontSize: 12.5, onLight: true),
-        ],
-      );
-}
-
-/// The flag over the rally, from edge to edge, fading into the page below.
-/// It takes the height that is left: less of the crowd on a short screen, but
-/// the flag itself is never cut. With no room for it, it is not shown.
-class _FlagPicture extends StatelessWidget {
-  const _FlagPicture();
-
-  /// Width to height of the picture, and how far down it the flag reaches.
-  static const double _shape = 1100 / 747;
-  static const double _flagEnd = 0.64;
-
-  @override
-  Widget build(BuildContext context) => Stack(
-        fit: StackFit.expand,
-        children: [
-          // Positioned, so the picture asks for no height of its own.
-          Positioned.fill(
-            top: 6,
-            child: LayoutBuilder(
-              builder: (context, box) {
-                final w = box.maxWidth, h = box.maxHeight;
-                if (h < 96) return const SizedBox.shrink();
-                final full = w / _shape;
-                final height = h >= full ? h : math.min(full, h * 0.80 / _flagEnd);
-                final width = height * _shape;
-                return ShaderMask(
-                  blendMode: BlendMode.dstIn,
-                  shaderCallback: (r) => const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
-                    stops: [0.0, 0.78, 1.0],
-                  ).createShader(r),
-                  child: ClipRect(
-                    child: OverflowBox(
-                      minWidth: width,
-                      maxWidth: width,
-                      minHeight: height,
-                      maxHeight: height,
-                      // Wider than the screen: the flag side stays in view.
-                      alignment: width > w ? const Alignment(0.72, -1) : Alignment.topRight,
-                      child: Image.asset(
-                        'assets/images/home/hero_flag.webp',
-                        fit: BoxFit.fill,
-                        excludeFromSemantics: true,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      );
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _Title extends StatelessWidget {
@@ -535,7 +492,7 @@ class _Title extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: Pal.serif(size: 34, weight: FontWeight.w700, height: 1.15)),
+            Text(title, style: Pal.serif(size: 28, height: 1.15)),
             const SizedBox(height: 4),
             Text(line, style: const TextStyle(color: Pal.muted, fontSize: 14.5, height: 1.35)),
           ],
