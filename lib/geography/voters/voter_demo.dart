@@ -74,6 +74,8 @@ class VoterDemo {
         return _bigPicture();
       case 'voter_dashboard':
         return _dashboard(p);
+      case 'voter_report':
+        return _report(p);
       case 'voter_summary':
         return [_summary(_scope(p))];
       case 'voter_list':
@@ -419,7 +421,9 @@ class VoterDemo {
   (String, String, Set<int>?)? _neighbour(_Booth b) {
     if (_picks.values.any((l) => l.any((x) => x.first && x.booth == b.id))) return null;
     if (b.number % 3 == 0) return null;
-    return ('demo-branch-${b.id}', '${_places[b.number % _places.length]} Branch', b.number % 3 == 1 ? null : {1, 2});
+    // In the full Kochi demo a booth has the branch named after its place.
+    final name = b.spot?.branchName(b.nth) ?? _places[b.number % _places.length];
+    return ('demo-branch-${b.id}', '$name Branch', b.number % 3 == 1 ? null : {1, 2});
   }
 
   /// Everyone who asked for a street, who came first first.
@@ -552,7 +556,7 @@ class VoterDemo {
       'can_settle': access.booths.any((x) => _byId[x.id]?.id == b.id) ||
           OrgRepository.instance.isStateOffice(OrgSession.instance.memberId),
       'can_link': false,
-      'secretary': b.number % 4 == 0 ? null : _workerNames[b.number % _workerNames.length],
+      'secretary': _secretaryName(b),
       'voters': b.total, 'houses': b.households,
       'no_branch': sum('houses', (s) => _ownerOf(b, s) == null),
       'no_branch_voters': sum('voters', (s) => _ownerOf(b, s) == null),
@@ -609,6 +613,23 @@ class VoterDemo {
     ];
   }
 
+  /// P. Shaji (9000000006), who can sign in as the booth secretary of booth 28
+  /// of 80 Kochi. Chosen on the dev database too.
+  static const _kochiSecretary = '6637d843-ed73-12ce-117f-ee5e9a29b1c5';
+
+  static bool _hasKochiSecretary(_Booth b) =>
+      b.ac.number == 80 && b.number == 28 && OrgRepository.instance.knowsMember(_kochiSecretary);
+
+  String? _secretaryName(_Booth b) {
+    final repo = OrgRepository.instance;
+    if (_secretaries.containsKey(b.id)) {
+      final id = _secretaries[b.id];
+      return id != null && repo.knowsMember(id) ? repo.member(id).name : null;
+    }
+    if (_hasKochiSecretary(b)) return repo.member(_kochiSecretary).name;
+    return b.number % 4 == 0 ? null : _workerNames[b.number % _workerNames.length];
+  }
+
   /// The booths a branch picked, about two in three with a secretary.
   List<Map<String, dynamic>> _secretaryList() {
     final home = _home;
@@ -619,13 +640,13 @@ class VoterDemo {
     for (final n in [home]) {
       for (final b in n.booths) {
         if (!_secretaries.containsKey(b.id)) {
-          _secretaries[b.id] = people.isEmpty || out.length % 3 == 2 ? null : people[out.length % people.length].id;
+          _secretaries[b.id] = _hasKochiSecretary(b) ? _kochiSecretary : people.isEmpty || out.length % 3 == 2 ? null : people[out.length % people.length].id;
         }
         final id = _secretaries[b.id];
         final has = id != null && repo.knowsMember(id);
         out.add({
           'part_id': b.id, 'ac_number': b.ac.number, 'ac_name': b.ac.name, 'part_number': b.number, 'station': b.station,
-          'local_id': home.id, 'voters': b.total, 'visited': b.updated, 'branches': n.name,
+          'local_id': home.id, 'voters': b.total, 'visited': _overviewOf(b)['updated'], 'branches': n.name,
           'member_id': has ? id : null, 'member_name': has ? repo.member(id).name : null, 'member_branch': n.name,
         });
       }
@@ -938,10 +959,14 @@ class VoterDemo {
     return out;
   }
 
-  static Map<String, dynamic> _summary(List<_Booth> booths) {
+  /// With what was noted on this phone, so a visit moves the list's top too.
+  Map<String, dynamic> _summary(List<_Booth> booths) {
     final out = <String, dynamic>{};
     for (final b in booths) {
-      b.counts.forEach((k, v) => out[k] = ((out[k] as int?) ?? 0) + v);
+      final o = _overviewOf(b);
+      for (final k in b.counts.keys) {
+        out[k] = ((out[k] as int?) ?? 0) + (o[k] as int);
+      }
     }
     return out;
   }
@@ -1192,6 +1217,86 @@ class VoterDemo {
     return {
       'voters': voters, 'houses': houses, 'visited': visited, 'side': side, 'gender': gender, 'age': age,
       'community': community, 'job': job, 'polling': polling, 'booths': booths,
+    };
+  }
+
+  /// The graphs of the full report, from the same made-up people.
+  Map<String, dynamic> _report(Map<String, dynamic> p) {
+    const sides = ['ours', 'can_win', 'neutral', 'udf', 'bjp', 'other'];
+    Map<String, dynamic> cut([Map<String, dynamic> more = const {}]) =>
+        {...more, 'voters': 0, 'visited': 0, for (final s in sides) s: 0};
+    final all = cut(), streets = <String, Map<String, dynamic>>{};
+    final age = {for (final k in const ['18-25', '26-40', '41-55', '56-70', '71+']) k: cut({'key': k})};
+    final gender = <String, Map<String, dynamic>>{}, job = <String, Map<String, dynamic>>{};
+    final homes = {for (final k in const ['ours', 'mixed', 'neutral', 'against', 'none']) k: 0};
+    final groups = {
+      for (final k in const ['first_time', 'seniors', 'away', 'transport', 'home_vote', 'visit_again', 'died']) k: 0,
+    };
+    final now = DateTime.now();
+    final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
+    final weeks = List.filled(8, 0);
+    for (final b in _scope(p)) {
+      final people = _people(b);
+      for (final e in people.houses.entries) {
+        final said = <String>{};
+        var left = false;
+        Map<String, dynamic>? street;
+        for (final raw in e.value) {
+          final v = _noted(raw);
+          final side = v['side'] as String?, at = v['updated_at'] as String?;
+          final a = v['age'] as int, n = v['section_number'] as int;
+          final j = v['employment'] as String?;
+          street = streets.putIfAbsent(
+              '${b.id}/$n',
+              () => cut({
+                    'key': n, 'name_en': _streetNames[(n - 1) % _streetNames.length], 'part_number': b.number,
+                    'houses': 0, 'houses_left': 0,
+                  }));
+          for (final c in [
+            all,
+            street,
+            age[a <= 25 ? '18-25' : a <= 40 ? '26-40' : a <= 55 ? '41-55' : a <= 70 ? '56-70' : '71+']!,
+            gender.putIfAbsent(v['gender'] as String, () => cut({'key': v['gender']})),
+            if (j != null)
+              job.putIfAbsent(VoterJob.values.any((x) => x.db == j) ? j : 'other',
+                  () => cut({'key': VoterJob.values.any((x) => x.db == j) ? j : 'other'})),
+          ]) {
+            c['voters'] = (c['voters'] as int) + 1;
+            if (at != null) c['visited'] = (c['visited'] as int) + 1;
+            if (side != null) c[side] = (c[side] as int) + 1;
+          }
+          if (at == null) {
+            left = true;
+          } else {
+            final d = DateTime.parse(at);
+            final w = 7 - (monday.difference(DateTime(d.year, d.month, d.day)).inHours / 168).ceil();
+            if (w >= 0) weeks[math.min(7, w)]++;
+          }
+          if (side != null) said.add(side);
+          final needs = v['needs'] as List? ?? const [];
+          for (final (k, yes) in [
+            ('first_time', a <= 21), ('seniors', a >= 71), ('away', v['status'] == 'abroad' || v['status'] == 'away'),
+            ('transport', needs.contains('transport')), ('home_vote', needs.contains('home_vote')),
+            ('visit_again', needs.contains('follow_up')), ('died', v['status'] == 'died'),
+          ]) {
+            if (yes) groups[k] = groups[k]! + 1;
+          }
+        }
+        street!['houses'] = (street['houses'] as int) + 1;
+        if (left) street['houses_left'] = (street['houses_left'] as int) + 1;
+        final us = said.contains('ours') || said.contains('can_win');
+        final not = said.any((s) => s == 'udf' || s == 'bjp' || s == 'other');
+        final k = said.isEmpty ? 'none' : us ? (not || said.contains('neutral') ? 'mixed' : 'ours') : not ? 'against' : 'neutral';
+        homes[k] = homes[k]! + 1;
+      }
+    }
+    return {
+      'all': all, 'age': age.values.toList(), 'gender': gender.values.toList(), 'job': job.values.toList(),
+      'streets': streets.values.toList(), 'homes': homes, 'groups': groups,
+      'weeks': [
+        for (final (i, n) in weeks.indexed)
+          {'start': DateTime(monday.year, monday.month, monday.day - 7 * (7 - i)).toIso8601String().substring(0, 10), 'visits': n},
+      ],
     };
   }
 

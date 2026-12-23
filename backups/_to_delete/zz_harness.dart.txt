@@ -1,0 +1,183 @@
+import 'dart:async';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'geography/geo_repository.dart';
+import 'geography/voters/voter_data.dart';
+import 'geography/voters/voter_demo.dart';
+import 'geography/voters/voter_dashboard_screen.dart';
+import 'geography/voters/voter_report_screen.dart';
+import 'organisation/data/org_repository.dart';
+import 'organisation/data/org_session.dart';
+
+final _log = <String>[];
+void _say(String s) => _log.add(s);
+
+List<(String, Offset, bool)> _texts() {
+  final out = <(String, Offset, bool)>[];
+  final size = WidgetsBinding.instance.platformDispatcher.views.first.physicalSize /
+      WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio;
+  void walk(Element e) {
+    final w = e.widget;
+    if (w is Offstage && w.offstage) return;
+    if (w is RichText) {
+      final r = e.renderObject;
+      if (r is RenderBox && r.attached && r.hasSize) {
+        try {
+          final c = r.localToGlobal(r.size.center(Offset.zero));
+          out.add((w.text.toPlainText(), c, c.dy > 60 && c.dy < size.height - 10 && c.dx > 0 && c.dx < size.width));
+        } catch (_) {}
+      }
+    }
+    e.visitChildren(walk);
+  }
+  Element? top;
+  void find(Element e) {
+    if (e.widget.runtimeType.toString() == '_ModalScope<dynamic>' || e.widget.runtimeType.toString().startsWith('_ModalScope<')) top = e;
+    e.visitChildren(find);
+  }
+  WidgetsBinding.instance.rootElement!.visitChildren(find);
+  (top ?? WidgetsBinding.instance.rootElement!).visitChildren(walk);
+  _top = top;
+  return out;
+}
+
+Element? _top;
+Future<bool> _show(String t, {int nth = 0}) async {
+  _texts();
+  final hits = <Element>[];
+  void walk(Element e) {
+    if (e.widget is RichText && (e.widget as RichText).text.toPlainText() == t) hits.add(e);
+    e.visitChildren(walk);
+  }
+  _top!.visitChildren(walk);
+  if (hits.length <= nth) return false;
+  await Scrollable.ensureVisible(hits[nth], alignment: 0.5, duration: const Duration(milliseconds: 150));
+  await Future<void>.delayed(const Duration(milliseconds: 300));
+  final r = hits[nth].renderObject as RenderBox;
+  await _tapAt(r.localToGlobal(r.size.center(Offset.zero)));
+  return true;
+}
+
+int _p = 900;
+Future<void> _tapAt(Offset o) async {
+  final id = ++_p;
+  final b = GestureBinding.instance;
+  b.handlePointerEvent(PointerAddedEvent(pointer: id, position: o));
+  b.handlePointerEvent(PointerDownEvent(pointer: id, position: o));
+  await Future<void>.delayed(const Duration(milliseconds: 60));
+  b.handlePointerEvent(PointerUpEvent(pointer: id, position: o));
+  b.handlePointerEvent(PointerRemovedEvent(pointer: id, position: o));
+  await Future<void>.delayed(Duration(milliseconds: _wait));
+}
+int _wait = 1500;
+
+Future<bool> _tap(String t, {int nth = 0, bool starts = false}) async {
+  final m = [for (final x in _texts()) if (x.$3 && (starts ? x.$1.startsWith(t) : x.$1 == t)) x];
+  if (m.length <= nth) {
+    _say('  !! no "$t" to tap');
+    return false;
+  }
+  await _tapAt(m[nth].$2);
+  return true;
+}
+
+String _screen([int from = 0, int n = 40]) => _texts().where((x) => x.$3).map((x) => x.$1).skip(from).take(n).join(' | ');
+
+Future<Map<String, int>> _counts(VoterScope s) async {
+  final d = await VoterDashboard.load(s);
+  final r = await VoterReport.load(s);
+  final sum = s.partId == null ? null : await VoterData.summary(s);
+  final h = await VoterData.households(s);
+  final o = (await VoterOverviewData.booths()).where((b) => s.partId == null || b.partId == s.partId || true).toList();
+  Future<int> list(VoterFilter f) async {
+    final l = await VoterData.list(s, f);
+    return l.isEmpty ? 0 : l.first.total;
+  }
+  final t = await voterRpc('voter_today') as Map?;
+  int g(Map m, String k) => (m[k] as num?)?.toInt() ?? 0;
+  void same(String what, Map<String, int> v) {
+    if (v.values.toSet().length > 1) _say('  MISMATCH $what $v');
+  }
+  final a = r.all;
+  same('voters', {'dash': d.voters, 'report': a.voters, if (sum != null) 'summary': sum.total, 'houses': h.fold(0, (x, y) => x + y.members), 'overview': o.fold(0, (x, y) => x + y.total), 'list': await list(const VoterFilter())});
+  same('visited', {'dash': d.visited, 'report': a.visited, if (sum != null) 'summary': sum.updated, 'houses': h.fold(0, (x, y) => x + y.updated), 'overview': o.fold(0, (x, y) => x + y.updated), 'list': await list(const VoterFilter(updated: true))});
+  same('houses', {'dash': d.houses, 'houses': h.length, if (sum != null) 'summary': sum.households, 'overview': o.fold(0, (x, y) => x + y.households), 'report_homes': r.homes.values.fold(0, (x, y) => x + y), 'today': g(t ?? {}, 'families')});
+  same('houses_left', {'houses': h.where((x) => x.updated < x.members).length, 'report_streets': r.streets.fold(0, (x, y) => x + y.housesLeft), 'today': g(t ?? {}, 'visit')});
+  for (final sd in VoterSide.values) {
+    same(sd.db, {'dash': d.side[sd.db] ?? 0, 'report': a.side[sd]!, 'age': r.age.fold(0, (x, y) => x + y.side[sd]!), 'gender': r.gender.fold(0, (x, y) => x + y.side[sd]!), 'streets': r.streets.fold(0, (x, y) => x + y.side[sd]!), 'list': await list(VoterFilter(side: sd.db))});
+  }
+  same('with_us', {'dash': (d.side['ours'] ?? 0) + (d.side['can_win'] ?? 0), 'houses': h.fold(0, (x, y) => x + y.withUs), 'overview': o.fold(0, (x, y) => x + y.withUs), if (sum != null) 'summary': (sum.leanings[VoterLeaning.supporter] ?? 0) + (sum.leanings[VoterLeaning.leaningUs] ?? 0)});
+  same('transport', {'dash': d.polling['transport'] ?? 0, 'report': r.groups['transport'] ?? 0, 'list': await list(const VoterFilter(need: 'transport')), if (sum != null) 'summary': sum.needs[VoterNeed.transport] ?? 0, 'overview': o.fold(0, (x, y) => x + (y.needs[VoterNeed.transport] ?? 0))});
+  same('again', {'dash': d.polling['visit_again'] ?? 0, 'report': r.groups['visit_again'] ?? 0, 'list': await list(const VoterFilter(need: 'follow_up')), if (sum != null) 'summary': sum.needs[VoterNeed.followUp] ?? 0});
+  same('away', {'report': r.groups['away'] ?? 0, 'list': await list(const VoterFilter(status: 'not_here'))});
+  same('died', {'report': r.groups['died'] ?? 0, 'dash': d.polling['died'] ?? 0, 'list': await list(const VoterFilter(status: 'died'))});
+  same('first', {'report': r.groups['first_time'] ?? 0, 'list': await list(const VoterFilter(ageMin: 18, ageMax: 21)), if (sum != null) 'summary': sum.firstTime, 'overview': o.fold(0, (x, y) => x + y.firstTime)});
+  same('seniors71', {'report': r.groups['seniors'] ?? 0, 'list': await list(const VoterFilter(ageMin: 71)), 'dash': d.age['71+'] ?? 0});
+  same('weeks<=visited', {'ok': r.weeks.fold(0, (x, y) => x + y.visits) <= a.visited ? 1 : 0, 'want': 1});
+  return {'visited': a.visited, 'ours': a.ours, 'noted': a.noted, 'can_win': a.side[VoterSide.canWin]!, 'transport': r.groups['transport'] ?? 0, 'left': h.where((x) => x.updated < x.members).length, 'thisweek': r.weeks.last.visits, 'homes_ours': r.homes['ours'] ?? 0, 'homes_none': r.homes['none'] ?? 0};
+}
+
+Future<int> zzRun() async {
+  try {
+    await Future<void>.delayed(const Duration(seconds: 9));
+    final acc = GeoRepository.instance.voterAccess;
+    final me = OrgSession.instance.memberId;
+    _say('user ${me != null && OrgRepository.instance.knowsMember(me) ? OrgRepository.instance.member(me).name : me} level=${acc.level} booths=${acc.booths.length} admin=${acc.adminBranches.length} update=${acc.canUpdate}');
+    await Future<void>.delayed(const Duration(seconds: 2));
+    final u = GeoRepository.instance.voterAccess;
+    final slices = await voterRpc('voter_branch_overview', params: {'p_local_body_id': null}) as List;
+    final s = u.booths.isNotEmpty && !u.byBranch ? VoterScope.booth(u.booths.first.id) : VoterScope.branch(null, (slices.first as Map)['branch_id'] as String);
+    final before = await _counts(s);
+    _say('before $before');
+    _say('TAB: ${_screen(0, 30)}');
+    Future<void> check(String what) async => _say('$what ${await _counts(s)}');
+    await _tap('Go to the next house');
+    _say('VISIT: ${_screen()}');
+    await _tap('UDF');
+    _say('all UDF: ${_screen(0, 4)}');
+    await _tap('Ours');
+    await _show('Job, where now, needs');
+    _say('job line opened');
+    _say('home voting ${await _show('Home voting')} abroad ${await _show('Abroad')} yes ${await _show('Yes')} farmer ${await _show('Farmer')}');
+    _say('CARD: ${_screen(0, 60)}');
+    await check('unsaved (must be as before)');
+    // leave with something unsaved
+    NavigatorState? n;
+    void f(Element e) { if (e is StatefulElement && e.state is NavigatorState) n ??= e.state as NavigatorState; if (n == null) e.visitChildren(f); }
+    WidgetsBinding.instance.rootElement!.visitChildren(f);
+    unawaited(n!.maybePop());
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    _say('DIALOG: ${_screen(0, 8)}');
+    await _tap('Save');
+    await Future<void>.delayed(const Duration(seconds: 3));
+    _say('TAB: ${_screen(0, 26)}');
+    await check('saved');
+    // round to the end
+    await _tap('Go to the next house');
+    _wait = 260;
+    var k = 0;
+    while (k < 80 && await _tap('Nobody home')) { k++; }
+    _wait = 1500;
+    await Future<void>.delayed(const Duration(seconds: 1));
+    _say('after $k times Nobody home: ${_screen(0, 10)}');
+    await _tap('Back to Voters');
+    await Future<void>.delayed(const Duration(seconds: 3));
+    await check('after skipping all (no change)');
+    // the report
+    _say('report ${await _show('Full report')}');
+    await Future<void>.delayed(const Duration(seconds: 3));
+    _say('REPORT: ${_screen(0, 45)}');
+    unawaited(n!.maybePop());
+    await Future<void>.delayed(const Duration(seconds: 2));
+    // remove every note made
+    final h0 = (await VoterData.households(s)).firstWhere((h) => h.label.startsWith('8/279'));
+    for (final v in await VoterData.list(VoterScope.booth(h0.partId), VoterFilter(householdId: h0.id))) {
+      await VoterData.save(v.id, const VoterUpdate());
+    }
+    await check('house cleared');
+  } catch (e, st) {
+    _say('FAILED $e ${st.toString().split('\n').take(6).join(' / ')}');
+  }
+  FlutterError.reportError(FlutterErrorDetails(exception: Exception('HARNESS\n${_log.join('\n')}')));
+  return 0;
+}

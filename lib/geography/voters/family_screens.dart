@@ -11,6 +11,7 @@ import '../geo_ui.dart';
 import 'branch_data.dart';
 import 'family_circle.dart';
 import 'family_people.dart';
+import 'house_visit_screen.dart';
 import 'voter_data.dart';
 import 'voter_update_screen.dart';
 import 'voter_widgets.dart';
@@ -61,15 +62,18 @@ class FamilyCheckPill extends StatelessWidget {
 
 /// One family: its members, house visits, and the grouping tools.
 class FamilyScreen extends StatefulWidget {
-  const FamilyScreen({super.key, required this.scope, required this.house});
+  const FamilyScreen({super.key, required this.scope, required this.house, this.visiting = false});
 
   final VoterScope scope;
   final VoterHousehold house;
 
+  /// Opened from the visit page: only the grouping, no way back into a visit.
+  final bool visiting;
+
   /// Opens a family. True when anything changed (visits or grouping).
-  static Future<bool> open(BuildContext context, VoterScope scope, VoterHousehold house) async {
+  static Future<bool> open(BuildContext context, VoterScope scope, VoterHousehold house, {bool visiting = false}) async {
     final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
-      builder: (_) => FamilyScreen(scope: scope, house: house),
+      builder: (_) => FamilyScreen(scope: scope, house: house, visiting: visiting),
     ));
     return changed ?? false;
   }
@@ -139,6 +143,13 @@ class _FamilyScreenState extends State<FamilyScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Everyone on one page, as on a round of visits.
+  Future<void> _visit() async {
+    if (!await HouseVisitScreen.open(context, _booth, houseId: widget.house.id) || !mounted) return;
+    _changed = true;
+    await _load();
   }
 
   Future<void> _openVoter(int i) async {
@@ -336,9 +347,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
                     if (!noVoters) ...[
                       const SizedBox(height: 12),
                       UpdateProgress(done: done, total: m?.length ?? widget.house.members, compact: true),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                        onPressed: m == null || m.isEmpty ? null : () => _openVoter(firstOpen < 0 || !_canChange ? 0 : firstOpen),
+                      if (!widget.visiting) const SizedBox(height: 12),
+                      if (!widget.visiting) FilledButton.icon(
+                        onPressed: m == null || m.isEmpty ? null : _canChange ? _visit : () => _openVoter(0),
                         style: orgFilledButton,
                         icon: const Icon(Icons.how_to_reg_rounded),
                         label: Text(!_canChange

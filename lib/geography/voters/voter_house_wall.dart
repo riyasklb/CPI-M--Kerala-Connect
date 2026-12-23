@@ -6,7 +6,9 @@ import 'package:flutter/services.dart';
 
 import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
+import '../geo_repository.dart';
 import 'family_screens.dart' show FamilyScreen;
+import 'house_visit_screen.dart';
 import 'voter_atlas.dart';
 import 'voter_data.dart';
 import 'voter_widgets.dart';
@@ -97,7 +99,9 @@ class _HouseWallState extends State<HouseWall> {
 
   Future<void> _open(VoterHousehold h) async {
     setState(() => _id = h.id);
-    final changed = await FamilyScreen.open(context, VoterScope.booth(h.partId), h);
+    final changed = GeoRepository.instance.canUpdateVoters
+        ? await HouseVisitScreen.open(context, widget.scope, houseId: h.id)
+        : await FamilyScreen.open(context, VoterScope.booth(h.partId), h);
     if (!mounted || !changed) return;
     // Back to "Next house", so the round goes on.
     setState(() => _id = null);

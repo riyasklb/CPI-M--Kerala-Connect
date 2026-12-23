@@ -6,8 +6,10 @@ import '../../organisation/org_ui.dart';
 import '../geo_ui.dart';
 import 'duplicate_voters_screen.dart';
 import 'family_screens.dart' show openFamilyById;
+import 'house_visit_screen.dart';
 import 'life_events_screen.dart';
 import 'suspicious_votes.dart';
+import 'voter_data.dart' show VoterScope;
 import 'voter_widgets.dart';
 import 'voter_demo.dart';
 
@@ -313,9 +315,15 @@ class _WorkHousesScreenState extends State<WorkHousesScreen> {
   }
 
   Future<void> _open(WorkHouse h) async {
-    final ok = await openFamilyById(context, partId: h.partId, familyId: h.id);
-    if (!mounted) return;
-    if (!ok) showOrgSnack(context, 'Could not open this family.');
+    // People added by hand are joined with the roll on the family's own page.
+    if (widget.list == WorkList.match) {
+      final ok = await openFamilyById(context, partId: h.partId, familyId: h.id);
+      if (!mounted) return;
+      if (!ok) showOrgSnack(context, 'Could not open this family.');
+    } else {
+      await HouseVisitScreen.open(context, VoterScope.booth(h.partId), houseId: h.id);
+      if (!mounted) return;
+    }
     await _load();
   }
 

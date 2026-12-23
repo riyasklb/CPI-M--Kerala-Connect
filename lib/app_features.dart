@@ -29,6 +29,11 @@ class AppFeatures {
   /// upload code and database functions stay in place.
   static const bool rollUpload = false;
 
+  /// Ticking who has voted on polling day ("Mark who voted") and the counts for
+  /// that day on a booth's page. Hidden for now: the screen, table and database
+  /// functions stay in place.
+  static const bool pollingDay = false;
+
   /// Voters are made up on the phone for everyone, each with their own part;
   /// the real voter lists are neither read nor written, and nothing on screen
   /// says so. Follows the one switch in app_environment.dart: made up on dev,
