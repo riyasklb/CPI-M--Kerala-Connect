@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
-import '../../access/access_hub_screen.dart';
+import '../../app_features.dart';
+import '../../access/access_hub_screen.dart' show AccessPlace;
 import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
@@ -51,11 +52,13 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
 
   /// A long list starts with the first few booths.
   bool _allBooths = false;
+
+  /// The place whose booths are open, in a city.
+  String? _openPlace;
   static const _firstBooths = 6;
 
   /// The signed-in person can give access here (State office, or a
   /// coordinator whose area contains this panchayat).
-  bool _canManage = false;
 
   @override
   void initState() {
@@ -70,11 +73,9 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
       final r = await Future.wait([
         VoterOverviewData.booths(),
         if (id != null && AccessPlace.isReal(id)) BranchLinks.overview(id) else Future.value(const <BranchSlice>[]),
-        if (id != null && AccessPlace.isReal(id)) canManageAccessAt(AccessPlace.localBody(id, widget.name)),
       ]);
       if (!mounted) return;
       setState(() {
-        _canManage = r.length > 2 && r[2] == true;
         _booths = [
           for (final b in r[0] as List<BoothOverview>)
             if (b.localBodyId == widget.localBodyId) b,
@@ -152,14 +153,6 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
           backgroundColor: Pal.page,
           surfaceTintColor: Colors.transparent,
           title: Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 21)),
-          actions: [
-            if (id != null && _canManage)
-              IconButton(
-                tooltip: tr('Access'),
-                onPressed: () => AccessService.open(context, place: AccessPlace.localBody(id, widget.name)),
-                icon: const Icon(Icons.key_rounded, color: Pal.red),
-              ),
-          ],
         ),
         body: RefreshIndicator(
           color: Pal.red,
@@ -179,7 +172,7 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
                       const SkeletonList(),
                   ]
                 : booths.isEmpty
-                    ? [reveal(_NoListsYet(onAdd: () => _push(const RollUploadScreen())))]
+                    ? [reveal(_NoListsYet(onAdd: AppFeatures.rollUpload ? () => _push(const RollUploadScreen()) : null))]
                     : [
                         if (_allScope != null && names) ...[
                           reveal(VotersSearch(hint: 'Name, house, voter ID or phone', onTap: _openAll)),
@@ -247,6 +240,7 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
                           )),
                         ],
                         const SizedBox(height: 24),
+                        if ((id != null && names) || (canLink && !electoral) || AppFeatures.rollUpload) ...[
                         reveal(const StarTitle('More')),
                         const SizedBox(height: 12),
                         reveal(TileGrid(children: [
@@ -266,13 +260,15 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
                               subtitle: 'Which house is in which branch',
                               onTap: () => _push(BranchLinksScreen(localBodyId: id, name: widget.name)),
                             ),
-                          ModuleTile(
-                            icon: Icons.upload_file_rounded,
-                            title: 'Add voters',
-                            subtitle: 'Upload roll PDFs',
-                            onTap: () => _push(const RollUploadScreen()),
-                          ),
+                          if (AppFeatures.rollUpload)
+                            ModuleTile(
+                              icon: Icons.upload_file_rounded,
+                              title: 'Add voters',
+                              subtitle: 'Upload roll PDFs',
+                              onTap: () => _push(const RollUploadScreen()),
+                            ),
                         ])),
+                        ],
                       ],
           ),
         ),
@@ -295,6 +291,7 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
     final shown = booths
         .where((b) => q.isEmpty || '${b.partNumber}' == q || (b.stationName ?? '').toLowerCase().contains(q))
         .toList();
+    if (q.isEmpty && groupByPlace(booths)) return _placeList(booths, reveal);
     final long = booths.length > 8;
     final cut = long && q.isEmpty && !_allBooths;
     return [
@@ -318,6 +315,45 @@ class _PanchayatVotersScreenState extends State<PanchayatVotersScreen> {
           style: orgOutlinedButton,
           child: Text('Show all ${booths.length} booths'),
         ),
+    ];
+  }
+
+  /// A corporation or town: its places, each opening to its booths.
+  List<Widget> _placeList(List<BoothOverview> booths, Widget Function(Widget) reveal) {
+    final by = <String, List<BoothOverview>>{};
+    for (final b in booths) {
+      by.putIfAbsent(b.place?.id ?? '-', () => []).add(b);
+    }
+    final places = by.entries.toList()
+      ..sort((a, b) => a.key == '-'
+          ? 1
+          : b.key == '-'
+              ? -1
+              : a.value.first.place!.name.compareTo(b.value.first.place!.name));
+    return [
+      _search('Find a booth by number or school'),
+      Padding(
+        padding: const EdgeInsets.only(left: 4, bottom: 8),
+        child: Text('${places.length} places. Tap one to see its booths.',
+            style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
+      ),
+      for (final p in places) ...[
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: reveal(_PlaceCard(
+            name: p.value.first.place?.name ?? tr('Other booths'),
+            booths: p.value,
+            open: _openPlace == p.key,
+            onTap: () => setState(() => _openPlace = _openPlace == p.key ? null : p.key),
+          )),
+        ),
+        if (_openPlace == p.key)
+          for (final b in [...p.value]..sort((a, b) => a.partNumber.compareTo(b.partNumber)))
+            Padding(
+              padding: const EdgeInsets.only(left: 14, bottom: 10),
+              child: _BoothCard(booth: b, onTap: () => _openBooth(b)),
+            ),
+      ],
     ];
   }
 
@@ -490,6 +526,53 @@ class _WorkLists extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// One place of a city, with the numbers of all its booths.
+class _PlaceCard extends StatelessWidget {
+  const _PlaceCard({required this.name, required this.booths, required this.open, required this.onTap});
+
+  final String name;
+  final List<BoothOverview> booths;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = OverviewTotals(booths);
+    return OrgCard(
+      onTap: onTap,
+      borderColor: open ? OrgColors.brandRed.withValues(alpha: 0.35) : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.place_rounded, color: OrgColors.brandRed, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name,
+                        style: const TextStyle(color: OrgColors.text, fontSize: 15, fontWeight: FontWeight.w600)),
+                    Text('${t.booths == 1 ? '1 booth' : '${t.booths} booths'} · ${boothNumbers(booths)}',
+                        style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text('${voterNum(t.total)} voters',
+                  style: const TextStyle(color: OrgColors.brandRed, fontSize: 13, fontWeight: FontWeight.w700)),
+              Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: OrgColors.muted),
+            ],
+          ),
+          const SizedBox(height: 10),
+          UpdateProgress(done: t.updated, total: t.total, compact: true),
+        ],
+      ),
     );
   }
 }
@@ -691,7 +774,8 @@ class BranchVotersCard extends StatelessWidget {
 class _NoListsYet extends StatelessWidget {
   const _NoListsYet({required this.onAdd});
 
-  final VoidCallback onAdd;
+  /// Null while lists are not loaded from the app.
+  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -703,24 +787,29 @@ class _NoListsYet extends StatelessWidget {
             width: 64,
             height: 64,
             decoration: BoxDecoration(shape: BoxShape.circle, color: OrgColors.brandRed.withValues(alpha: 0.08)),
-            child: const Icon(Icons.upload_file_rounded, color: OrgColors.brandRed, size: 30),
+            child: Icon(onAdd == null ? Icons.how_to_vote_outlined : Icons.upload_file_rounded,
+                color: OrgColors.brandRed, size: 30),
           ),
           const SizedBox(height: 12),
           const Text('No voter lists here yet',
               style: TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, color: OrgColors.text, fontSize: 17, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
-          const Text(
-            'Upload the roll PDFs for this panchayat\'s booths. Voters load automatically.',
+          Text(
+            onAdd == null
+                ? 'They will show here once the lists are added.'
+                : 'Upload the roll PDFs for this panchayat\'s booths. Voters load automatically.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: OrgColors.muted, fontSize: 13, height: 1.4),
+            style: const TextStyle(color: OrgColors.muted, fontSize: 13, height: 1.4),
           ),
-          const SizedBox(height: 14),
-          FilledButton.icon(
-            onPressed: onAdd,
-            style: orgFilledButton,
-            icon: const Icon(Icons.upload_file_rounded),
-            label: const Text('Add voters'),
-          ),
+          if (onAdd != null) ...[
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              onPressed: onAdd,
+              style: orgFilledButton,
+              icon: const Icon(Icons.upload_file_rounded),
+              label: const Text('Add voters'),
+            ),
+          ],
         ],
       ),
     );

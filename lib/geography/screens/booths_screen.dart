@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
+import '../../app_features.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../../organisation/widgets/form_widgets.dart';
@@ -64,13 +65,16 @@ class _BoothsScreenState extends State<BoothsScreen> {
                       GeoFact('Constituency', ac.label),
                       GeoFact('Lok Sabha', ac.pcName == null ? null : '${ac.pcNumber} – ${ac.pcName}'),
                       GeoFact('Booths added', '${repo.boothsIn(ac.id).length}'),
-                      const GeoNote('Booth numbers come from the Election Commission roll. '
-                          'Add a booth when you have its official roll PDF.'),
+                      const GeoNote(AppFeatures.rollUpload
+                          ? 'Booth numbers come from the Election Commission roll. '
+                              'Add a booth when you have its official roll PDF.'
+                          : 'Booth numbers come from the Election Commission roll.'),
                     ],
                   ),
                 ),
               ),
-            Padding(
+            if (AppFeatures.rollUpload)
+              Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: OutlinedButton.icon(
                 onPressed: () => Navigator.of(context).push(
@@ -186,7 +190,7 @@ class BoothDetailScreen extends StatelessWidget {
         final latest = rolls.firstOrNull;
         return GeoPage(
           title: 'Booth ${b.partNumber}',
-          action: canEdit
+          action: canEdit && AppFeatures.rollUpload
               ? FloatingActionButton.extended(
                   backgroundColor: OrgColors.brandRed,
                   foregroundColor: Colors.white,

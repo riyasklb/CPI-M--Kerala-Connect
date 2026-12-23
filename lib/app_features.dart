@@ -24,6 +24,11 @@ class AppFeatures {
   /// links). Hidden for now: the screen stays in place.
   static const bool voterHelp = false;
 
+  /// Loading voter lists from the app: "Add voters", "Upload roll PDFs" and
+  /// "Add roll PDF". Hidden for now, our team loads the lists: the screens,
+  /// upload code and database functions stay in place.
+  static const bool rollUpload = false;
+
   /// Voters are made up on the phone for everyone, each with their own part;
   /// the real voter lists are neither read nor written, and nothing on screen
   /// says so. Follows the one switch in app_environment.dart: made up on dev,

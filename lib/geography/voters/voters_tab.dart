@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
+import '../../app_features.dart';
 import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/data/org_repository.dart';
@@ -129,12 +130,12 @@ class _VotersTabState extends State<VotersTab> {
       _access.unitName ??
       [
         for (final b in _access.adminBranches) tr(b.name),
-        for (final b in _access.booths) '${tr('Booth')} ${b.partNumber}',
+        for (final b in _access.allBooths) '${tr('Booth')} ${b.partNumber}',
       ].join(' · ');
 
   /// Booth secretary and nothing else: the booths are the whole of it.
   bool get _boothOnly =>
-      _access.booths.isNotEmpty && !_access.byBranch && GeoRepository.instance.roles.isEmpty;
+      _access.allBooths.isNotEmpty && !_access.byBranch && GeoRepository.instance.roles.isEmpty;
 
   void _openBooth(BoothJob b) => _push(VoterDashboardScreen(
         scope: VoterScope.booth(b.id),
@@ -143,7 +144,7 @@ class _VotersTabState extends State<VotersTab> {
 
   /// The booths of a booth secretary: every voter in them.
   List<Widget> _boothCards(Widget Function(Widget) reveal) => [
-        for (final b in _access.booths)
+        for (final b in _access.allBooths)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: reveal(PaperCard(
@@ -169,7 +170,7 @@ class _VotersTabState extends State<VotersTab> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
-                        Text('${tr('Booth secretary')} · ${tr('every voter of the booth')}',
+                        Text('${tr(_access.adminBooths.contains(b) ? 'Voter admin' : 'Booth secretary')} · ${tr('every voter of the booth')}',
                             style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
                         if (b.toSettle > 0 || b.shared)
                           Text(
@@ -261,7 +262,9 @@ class _VotersTabState extends State<VotersTab> {
           child: EmptyHint(
             icon: Icons.how_to_vote_outlined,
             message: _access.canLink
-                ? 'No voter list for your area yet. Tap "Add voters" below to upload the roll PDFs of your booths.'
+                ? AppFeatures.rollUpload
+                    ? 'No voter list for your area yet. Tap "Add voters" below to upload the roll PDFs of your booths.'
+                    : 'No voter list for your area yet.'
                 : _access.pickBranches.isNotEmpty
                     ? 'Pick your branch\'s booths in "Our booths" below. Their voters will show here.'
                     : 'Your branch secretary picks the booths your branch works in. Their voters will show here.',
@@ -359,18 +362,25 @@ class _VotersTabState extends State<VotersTab> {
             subtitle: 'One member works with you',
             onTap: () => openVoterAdmin(context),
           ),
+        if (_access.booths.isNotEmpty)
+          ModuleTile(
+            icon: Icons.manage_accounts_rounded,
+            title: _access.level == 'branch' ? 'Booth voter admin' : 'Voter admin',
+            subtitle: 'One member for the whole booth',
+            onTap: () => _pushAsync(openBoothVoterAdmin),
+          ),
         if (_access.boothLead)
           ModuleTile(
             icon: Icons.how_to_vote_rounded,
             title: 'Booth secretaries',
-            subtitle: 'One for each booth',
+            subtitle: 'Choose one for each booth',
             onTap: () => _push(const BoothSecretariesScreen()),
           ),
         // Branches pick their booths and the booth secretary splits a shared
         // one ("Our booths", "Booth branches"); the electoral admin links
         // from the red card.
         // Uploading a real roll waits for the live version.
-        if (!_branchOnly && !_demo)
+        if (AppFeatures.rollUpload && !_branchOnly && !_demo)
           ModuleTile(
             icon: Icons.upload_file_rounded,
             title: 'Add voters',
@@ -449,15 +459,18 @@ class _VotersTabState extends State<VotersTab> {
     final byPlace = !_branchOnly && areas.isNotEmpty;
     final both = _access.byBranch && byPlace;
     final showPlace = !_access.byBranch || (both && _place);
-    final givers = {for (final b in _access.adminBranches) if (b.givenBy != null) b.givenBy!}.join(', ');
+    final givers = {
+      for (final b in _access.adminBranches) if (b.givenBy != null) b.givenBy!,
+      for (final b in _access.adminBooths) if (b.givenBy != null) b.givenBy!,
+    }.join(', ');
     final electoral = GeoRepository.instance.isElectoralAdmin && _slices.isNotEmpty;
     final linked = _slices.fold(0, (a, s) => s.branchId == null ? a : a + s.voters);
     final tools = _tools(booths);
     // One branch or one booth: its dashboard is the page, nothing to open.
     final alone = single?.branchId != null
         ? VoterScope.branch(null, single!.branchId!)
-        : _boothOnly && _access.booths.length == 1
-            ? VoterScope.booth(_access.booths.first.id)
+        : _boothOnly && _access.allBooths.length == 1
+            ? VoterScope.booth(_access.allBooths.first.id)
             : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -475,7 +488,7 @@ class _VotersTabState extends State<VotersTab> {
                     ? 'Voter admin'
                     : _access.booths.isNotEmpty
                         ? 'Booth secretary'
-                        : 'Electoral admin',
+                        : 'Voter admin',
             name: _heroName,
             stats: [
               (voterNum(t.total), 'Voters'),
@@ -524,8 +537,8 @@ class _VotersTabState extends State<VotersTab> {
           reveal(TodaysWorkCard(work: _today!, name: _areaName, onOpen: _push)),
           const SizedBox(height: 24),
         ],
-        if (_access.booths.isNotEmpty && !(_boothOnly && _access.booths.length == 1)) ...[
-          reveal(StarTitle(_access.booths.length == 1 ? 'Your booth' : 'Your booths')),
+        if (_access.allBooths.isNotEmpty && !(_boothOnly && _access.allBooths.length == 1)) ...[
+          reveal(StarTitle(_access.allBooths.length == 1 ? 'Your booth' : 'Your booths')),
           const SizedBox(height: 12),
           ..._boothCards(reveal),
           const SizedBox(height: 14),
@@ -597,7 +610,7 @@ class _VotersTabState extends State<VotersTab> {
               icon: Icons.bar_chart_rounded)
         else if (_access.secretary && !GeoRepository.instance.canUpdateVoters)
           const GeoNote(
-              'You can see the voters. The branch secretary, the voter admin and the booth secretary update them.',
+              'You can see the voters. Only the branch secretary and the booth secretary update them, each with one voter admin.',
               icon: Icons.visibility_outlined),
         const GeoNote('Keep what you see private. Every voter list opened is recorded.',
             icon: Icons.lock_outline_rounded),

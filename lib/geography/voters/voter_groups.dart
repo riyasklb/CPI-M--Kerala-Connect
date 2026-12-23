@@ -328,7 +328,15 @@ class _VoterGroupScreenState extends State<VoterGroupScreen> {
           },
           tr(e.value.length == 1 ? 'In 1 booth' : 'In ${e.value.length} booths'),
           _g.total(e.value),
-          _group(e.value, levels.sublist(1), key),
+          _group(
+            e.value,
+            [
+              ...levels.sublist(1),
+              // A city beside panchayats: its own booths by place.
+              if (level == _PlaceLevel.localBody && groupByPlace(e.value)) _PlaceLevel.place,
+            ],
+            key,
+          ),
         ));
       }
     }

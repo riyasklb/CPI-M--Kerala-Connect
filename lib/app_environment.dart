@@ -5,7 +5,7 @@
 ///
 /// Change this one word, then stop the app and start it again (a hot reload
 /// is not enough). Everything else follows from it.
-const AppEnv appEnv = AppEnv.prod;
+const AppEnv appEnv = AppEnv.dev;
 
 enum AppEnv { dev, prod }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
+import '../../app_features.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../../organisation/widgets/org_visuals.dart';
@@ -150,9 +151,11 @@ class _GeographyHomeScreenState extends State<GeographyHomeScreen> {
                             icon: Icons.map_outlined,
                             message: 'No areas are assigned to you yet. The State office assigns them.',
                           ),
-                        reveal(_UploadCard(onTap: () => _push(const RollUploadScreen()))),
-                        const SizedBox(height: 10),
-                        reveal(const _RollPortalCard()),
+                        if (AppFeatures.rollUpload) ...[
+                          reveal(_UploadCard(onTap: () => _push(const RollUploadScreen()))),
+                          const SizedBox(height: 10),
+                          reveal(const _RollPortalCard()),
+                        ],
                       ],
                     ],
                   ),

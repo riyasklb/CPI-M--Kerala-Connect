@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart' hide Text;
 
+import '../../app_features.dart';
 import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
@@ -948,8 +949,10 @@ class _WardNotLoaded extends StatelessWidget {
       children: [
         const EmptyHint(
           icon: Icons.how_to_vote_outlined,
-          message: 'The exact ward-wise list comes from the State Election Commission ward roll. '
-              'Upload that roll to see this ward\'s voters.',
+          message: AppFeatures.rollUpload
+              ? 'The exact ward-wise list comes from the State Election Commission ward roll. '
+                  'Upload that roll to see this ward\'s voters.'
+              : 'The exact ward-wise list comes from the State Election Commission ward roll. It is not added yet.',
         ),
         if (links.isNotEmpty) ...[
           const OrgSectionTitle('Booths linked to this ward'),

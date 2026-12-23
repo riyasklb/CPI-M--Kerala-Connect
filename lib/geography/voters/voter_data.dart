@@ -850,11 +850,33 @@ class BoothPlace {
 }
 
 /// Whether these booths are better listed place by place: all in one
-/// corporation or town, with at least two booths to a place.
+/// corporation or town, with at least two booths to a place. A long list is
+/// split even when some places have only one booth. Panchayat booths have no
+/// place, so they stay one list.
 bool groupByPlace(List<BoothOverview> booths) {
   if (booths.map((b) => b.localBodyId).toSet().length > 1) return false;
   final places = {for (final b in booths) if (b.place case final p?) p.id};
-  return places.length > 1 && places.length * 2 <= booths.length;
+  if (places.length < 2) return false;
+  return places.length * 2 <= booths.length || (booths.length > 30 && places.length * 4 <= booths.length * 3);
+}
+
+/// Booth numbers, runs written short: 91–102, 108, 109, 117.
+String boothNumbers(List<BoothOverview> booths) {
+  final n = [for (final b in booths) b.partNumber]..sort();
+  final out = <String>[];
+  for (var i = 0; i < n.length;) {
+    var j = i;
+    while (j + 1 < n.length && n[j + 1] == n[j] + 1) {
+      j++;
+    }
+    if (j - i >= 2) {
+      out.add('${n[i]}–${n[j]}');
+    } else {
+      out.addAll([for (var k = i; k <= j; k++) '${n[k]}']);
+    }
+    i = j + 1;
+  }
+  return out.join(', ');
 }
 
 class BoothOverview {

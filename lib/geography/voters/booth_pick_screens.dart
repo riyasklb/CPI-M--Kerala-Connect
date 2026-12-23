@@ -411,7 +411,7 @@ class _OurBoothsScreenState extends State<OurBoothsScreen> {
         context,
         b.hasSecretary
             ? 'The booth secretary will decide who takes the shared street.'
-            : 'Ask your local secretary to choose a booth secretary. They decide who takes the shared street.',
+            : 'The booth needs a booth secretary, who decides who takes the shared street. The branch that picked the booth first chooses one.',
         title: '${tr('Booth')} ${b.partNumber} ${tr('is shared')}',
       );
     }
@@ -882,7 +882,7 @@ class _BoothSplitScreenState extends State<BoothSplitScreen> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: b.secretary == null
-                      ? const Text('No booth secretary yet. The local secretary chooses one.',
+                      ? const Text('No booth secretary yet. The branch secretary chooses one.',
                           style: TextStyle(color: Pal.red, fontSize: 13, fontWeight: FontWeight.w600))
                       : m.Text('${tr('Booth secretary')}: ${b.secretary}',
                           style: const TextStyle(color: Pal.ink, fontSize: 13, fontWeight: FontWeight.w600)),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+import '../../backend/backend.dart';
 import '../../home/page_bar.dart';
 import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
@@ -20,7 +21,10 @@ import 'voter_demo.dart' show voterRpc;
 
 // The few people who work on voters (voters plan, step 1):
 // * the branch secretary chooses ONE voter admin from the branch;
-// * the local secretary chooses one booth secretary for each booth.
+// * the branch secretary chooses one booth secretary for each booth the branch
+//   picked (a shared booth: the branch that picked it first);
+// * the booth secretary chooses ONE voter admin for the booth.
+// Nobody else gives voter access.
 // The database checks the same rules.
 
 /// Runs a change with a "Saving…" wait; shows the database's own message
@@ -296,9 +300,19 @@ class _VoterAdminScreenState extends State<VoterAdminScreen> {
 }
 
 class _AdminCard extends StatelessWidget {
-  const _AdminCard({required this.row, required this.onChoose, required this.onRemove});
+  const _AdminCard({
+    required this.row,
+    required this.onChoose,
+    required this.onRemove,
+    this.hint,
+    this.empty = 'Choose one member of your branch',
+  });
 
   final _AdminRow row;
+
+  /// Said under the name instead of since when and how much.
+  final String? hint;
+  final String empty;
   final VoidCallback onChoose;
   final VoidCallback onRemove;
 
@@ -335,11 +349,13 @@ class _AdminCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       has
-                          ? [
+                          ? hint != null
+                              ? tr(hint!)
+                              : [
                               if (row.since != null) '${tr('Since')} ${formatDate(row.since!)}',
                               '${row.updated} ${tr('voters updated')}',
                             ].join(' · ')
-                          : tr('Choose one member of your branch'),
+                          : tr(empty),
                       style: const TextStyle(color: Pal.muted, fontSize: 12.5),
                     ),
                   ],
@@ -405,7 +421,145 @@ class _Rule extends StatelessWidget {
 }
 
 // ======================================================================
-// Booth secretaries: the local secretary chooses one for each booth.
+// The booth's voter admin: chosen by the booth secretary, works on every
+// voter of the booth.
+
+Future<void> openBoothVoterAdmin(BuildContext context) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BoothVoterAdminScreen()));
+
+class BoothVoterAdminScreen extends StatefulWidget {
+  const BoothVoterAdminScreen({super.key});
+
+  @override
+  State<BoothVoterAdminScreen> createState() => _BoothVoterAdminScreenState();
+}
+
+class _BoothVoterAdminScreenState extends State<BoothVoterAdminScreen> {
+  List<BoothJob> _booths = GeoRepository.instance.voterAccess.booths;
+
+  Future<void> _reload() async {
+    try {
+      await GeoRepository.instance.load();
+    } catch (_) {
+      // What is on the page stays.
+    }
+    if (mounted) setState(() => _booths = GeoRepository.instance.voterAccess.booths);
+  }
+
+  Future<void> _choose(BoothJob b) async {
+    final List<Member> people;
+    try {
+      final rows = await Backend.db.rpc('booth_voter_admin_people', params: {'p_part': b.id}) as List;
+      people = [
+        for (final r in rows)
+          if ((r as Map)['member_id'] != b.adminId)
+            OrgRepository.instance.knowsMember(r['member_id'] as String)
+                ? OrgRepository.instance.member(r['member_id'] as String)
+                : Member(
+                    id: r['member_id'] as String,
+                    name: r['member_name'] as String? ?? '',
+                    occupation: '',
+                    memberSince: 0,
+                    phoneSuffix: '••'),
+      ];
+    } catch (_) {
+      if (mounted) showOrgSnack(context, 'Could not load. Tap to try again.', kind: ToastKind.error);
+      return;
+    }
+    if (!mounted) return;
+    final p = await _pickMember(
+      context,
+      '${tr('Voter admin for booth')} ${b.partNumber}',
+      b.adminName == null ? tr('A member of your local committee') : '${tr('This ends the access of')} ${b.adminName}',
+      people,
+    );
+    if (p == null || !mounted) return;
+    final ok = await _save(
+      context,
+      () => Backend.db.rpc('booth_voter_admin_set', params: {'p_part': b.id, 'p_member': p.id}),
+      '${p.name} ${tr('is now the voter admin')}',
+    );
+    if (ok) await _reload();
+  }
+
+  Future<void> _remove(BoothJob b) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${tr('Remove')} ${b.adminName}?'),
+        content: const Text('Their updates stay. They can no longer open your booth\'s voters.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Pal.red),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    final ok = await _save(
+      context,
+      () => Backend.db.rpc('booth_voter_admin_remove', params: {'p_part': b.id}),
+      'Voter admin removed',
+    );
+    if (ok) await _reload();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Pal.page,
+        appBar: palAppBar('Voter admin', subtitle: tr('One member works on the booth with you')),
+        body: RefreshIndicator(
+          color: Pal.red,
+          onRefresh: _reload,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(18, 8, 18, 40 + MediaQuery.paddingOf(context).bottom),
+            children: [
+              if (_booths.isEmpty)
+                const PaperCard(
+                  child: EmptyHint(
+                    icon: Icons.manage_accounts_rounded,
+                    message: 'The booth secretary chooses the voter admin of the booth.',
+                  ),
+                ),
+              for (final b in _booths) ...[
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, bottom: 8, top: 4),
+                  child: Text('${tr('Booth')} ${b.partNumber}', style: Pal.serif(size: 16, weight: FontWeight.w600)),
+                ),
+                _AdminCard(
+                  row: _AdminRow({
+                    'branch_id': b.id,
+                    'member_id': b.adminId,
+                    'member_name': b.adminName,
+                  }),
+                  hint: 'Every voter of the booth',
+                  empty: 'Choose one member of your local committee',
+                  onChoose: () => _choose(b),
+                  onRemove: () => _remove(b),
+                ),
+                const SizedBox(height: 16),
+              ],
+              const SizedBox(height: 4),
+              const _Rule(
+                icon: Icons.info_outline_rounded,
+                text: 'A booth has one voter admin. Choosing someone new ends the earlier one\'s access; their updates stay.',
+              ),
+              const _Rule(
+                icon: Icons.lock_outline_rounded,
+                text: 'The voter admin sees and updates every voter of this booth. It ends when the booth secretary changes.',
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+// ======================================================================
+// Booth secretaries: the branch secretary chooses one for each booth.
 
 void openBoothSecretaries(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BoothSecretariesScreen()));
@@ -560,7 +714,7 @@ class _BoothSecretariesScreenState extends State<BoothSecretariesScreen> {
               const PaperCard(
                 child: EmptyHint(
                   icon: Icons.how_to_vote_outlined,
-                  message: 'Your booths show here once your branches pick them.',
+                  message: 'Your booths show here once you pick them in Our booths.',
                 ),
               )
             else
@@ -582,7 +736,7 @@ class _BoothSecretariesScreenState extends State<BoothSecretariesScreen> {
             ),
             const _Rule(
               icon: Icons.groups_rounded,
-              text: 'Choose a member of your local committee, from a branch that has houses in the booth.',
+              text: 'Choose a member of your branch. For a booth two branches picked, the branch that picked it first chooses.',
             ),
           ],
         ),

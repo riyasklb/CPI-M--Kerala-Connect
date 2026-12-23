@@ -11,9 +11,10 @@ import '../study/study_store.dart';
 import 'access_hub_screen.dart';
 
 // Access, in one place. A committee position gives its own access; on top of
-// that there are four jobs a person can be given: Voter admin (branches),
-// Electoral admin (constituency or panchayat), Media admin and Study admin
-// (committees). The database decides who may give what, and where.
+// that a person can be made Media admin or Study admin (committees).
+// Voters are not given here (owner, 23 December 2026): the branch secretary and
+// the booth secretary each choose one voter admin on the Voters tab, and there
+// are no electoral admins. The database decides who may give what, and where.
 
 /// One of the four jobs.
 class AccessJob {
@@ -31,6 +32,9 @@ class AccessJob {
   /// Party member who follows up DYFI / SFI for a party Area Committee.
   static const dyfi = 'dyfi_incharge';
   static const sfi = 'sfi_incharge';
+
+  /// Not given, counted or listed on the Access screen.
+  static const notHere = {voter, electoral};
 
   final String code;
   final String name;
@@ -67,7 +71,10 @@ class AccessService {
   static Future<void> refresh() async {
     try {
       final r = (await Backend.db.rpc('access_me') as Map).cast<String, dynamic>();
-      jobs = [for (final j in r['jobs'] as List? ?? const []) AccessJob.fromRow((j as Map).cast<String, dynamic>())];
+      jobs = [
+        for (final j in r['jobs'] as List? ?? const [])
+          if (!AccessJob.notHere.contains((j as Map)['code'])) AccessJob.fromRow(j.cast<String, dynamic>()),
+      ];
       review.value = (r['review'] as num?)?.toInt() ?? 0;
       canGive.value = givable.isNotEmpty;
     } catch (_) {

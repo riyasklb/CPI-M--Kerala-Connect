@@ -289,7 +289,7 @@ class VoterDemo {
     final me = OrgSession.instance.memberId;
     final geo = GeoRepository.instance;
     final access = geo.voterAccess;
-    final key = '$me|${access.level}|${access.adminBranches.length}|${access.booths.length}|${geo.roles.length}';
+    final key = '$me|${access.level}|${access.adminBranches.length}|${access.allBooths.length}|${geo.roles.length}';
     if (_mineFor == key || _all.isEmpty) return;
     _mineFor = key;
     for (final m in [_notes, _nodes, _cache, _picks, _settled, _admins, _secretaries, _voted]) {
@@ -312,7 +312,7 @@ class VoterDemo {
         _mine = home?.booths ?? const [];
       } else {
         // A real booth stands for the demo booth with its number.
-        for (final b in access.booths) {
+        for (final b in access.allBooths) {
           final d = _byId['demo-${b.acNumber}-${b.partNumber}'] ??
               _all.where((x) => x.ac.number == b.acNumber).firstOrNull;
           if (d != null) _byId[b.id] = d;
@@ -321,7 +321,7 @@ class VoterDemo {
         final bodies = {for (final x in geo.roles) if (x.localBodyId != null) x.localBodyId!};
         _mine = {
           for (final a in access.adminBranches) ...?_nodeOf(a.id)?.booths,
-          for (final b in access.booths) if (_byId[b.id] case final d?) d,
+          for (final b in access.allBooths) if (_byId[b.id] case final d?) d,
           if (acs.isNotEmpty || bodies.isNotEmpty)
             for (final b in _all) if (acs.contains(b.ac.id) || bodies.contains(b.body?.id)) b,
         }.toList();
@@ -609,14 +609,14 @@ class VoterDemo {
     ];
   }
 
-  /// The booths of a local committee, about two in three with a secretary.
+  /// The booths a branch picked, about two in three with a secretary.
   List<Map<String, dynamic>> _secretaryList() {
     final home = _home;
-    if (home == null || home.level != OrgLevel.local) return const [];
+    if (home == null || home.level != OrgLevel.branch) return const [];
     final repo = OrgRepository.instance;
     final people = repo.hasUnit(home.id) ? [for (final m in repo.peopleWithin(home.id)) if (m.isActive) m] : const <Member>[];
     final out = <Map<String, dynamic>>[];
-    for (final n in _open(home)) {
+    for (final n in [home]) {
       for (final b in n.booths) {
         if (!_secretaries.containsKey(b.id)) {
           _secretaries[b.id] = people.isEmpty || out.length % 3 == 2 ? null : people[out.length % people.length].id;
@@ -826,6 +826,29 @@ class VoterDemo {
       final acPace = (districtPace + (r.nextDouble() - 0.5) * 0.22).clamp(0.02, 0.92);
       final here = bodies[ac.id] ?? const <GeoLocalBody>[];
       final count = 150 + r.nextInt(42);
+      if (ac.number == 80 && here.length > 1) {
+        // Kochi in full: its wards, both panchayats and their committees.
+        var n = 0;
+        for (final s in _kochi) {
+          final body = here.where((x) => s.ward == null ? x.name == s.local : x.name.contains('Corporation')).firstOrNull;
+          for (var k = 0; k < s.booths; k++) {
+            out.add(_Booth(
+              ac: ac,
+              districtName: district,
+              body: body,
+              number: ++n,
+              pace: (s.pace + (r.nextDouble() - 0.5) * 0.22).clamp(0.0, 0.97),
+              withUs: s.withUs,
+              abroadRate: abroad,
+              r: r,
+              now: now,
+              spot: s,
+              nth: k,
+            ));
+          }
+        }
+        continue;
+      }
       for (var n = 1; n <= count; n++) {
         out.add(_Booth(
           ac: ac,
@@ -878,6 +901,9 @@ class VoterDemo {
     final booths = [for (final b in _all) if (b.ac.number == 133) b];
     final mine = {for (final b in _mine) b.id};
     return [
+      for (final b in _mine)
+        if (b.spot case final s? when s.ward != null)
+          {'part_id': b.id, 'place_id': 'demo-place-80-${s.en}', 'name_en': s.en, 'name_ml': s.ml, 'also': const []},
       for (var i = 0; i < booths.length; i++)
         if (mine.contains(booths[i].id))
           if (_placeNames[i * _placeNames.length ~/ booths.length] case (final en, final ml))
@@ -966,17 +992,22 @@ class VoterDemo {
     final groups = <(String, List<_Booth>)>[];
     if (level == OrgLevel.branch) {
       for (final (i, b) in n.booths.indexed) {
+        if (b.spot case final s?) {
+          groups.add((s.branchName(b.nth), [b]));
+          continue;
+        }
         final again = i ~/ _places.length;
         groups.add(('${_places[i % _places.length]}${again == 0 ? '' : ' ${again + 1}'}', [b]));
       }
     } else {
       final by = <String, List<_Booth>>{};
       for (final b in n.booths) {
-        by.putIfAbsent(level == OrgLevel.area ? b.ac.name : (b.body?.name ?? b.ac.name), () => []).add(b);
+        by.putIfAbsent(level == OrgLevel.area ? b.ac.name : (b.spot?.local ?? b.body?.name ?? b.ac.name), () => [])
+            .add(b);
       }
       for (final e in by.entries) {
         // A city is too much for one local committee.
-        final size = level == OrgLevel.local && e.value.length > 24 ? 16 : e.value.length;
+        final size = level == OrgLevel.local && e.value.length > 24 && e.value.first.spot == null ? 16 : e.value.length;
         for (var i = 0; i < e.value.length; i += size) {
           groups.add((
             size == e.value.length ? e.key : '${e.key} ${i ~/ size + 1}',
@@ -1306,8 +1337,10 @@ class _Booth {
     required double abroadRate,
     required math.Random r,
     required DateTime now,
+    this.spot,
+    this.nth = 0,
   })  : id = 'demo-${ac.number}-$number',
-        total = 720 + r.nextInt(640) {
+        total = spot == null ? 720 + r.nextInt(640) : 700 + r.nextInt(480) {
     women = (total * (0.505 + r.nextDouble() * 0.035)).round();
     updated = (total * pace).round();
     firstTime = (total * (0.022 + r.nextDouble() * 0.018)).round();
@@ -1335,7 +1368,7 @@ class _Booth {
     lastUpdate = updated == 0
         ? null
         : now.subtract(week > 0 ? Duration(minutes: 10 + r.nextInt(60 * 72)) : Duration(days: 8 + r.nextInt(30)));
-    if (ac.number % 3 == 0 && number == 7 + ac.number % 20) {
+    if (spot != null ? number % 23 == 5 : ac.number % 3 == 0 && number == 7 + ac.number % 20) {
       dups = 1 + r.nextInt(3);
       flags = 1 + r.nextInt(2);
     }
@@ -1354,13 +1387,20 @@ class _Booth {
   late final int adults, children, turning18, week;
   late final DateTime? lastUpdate;
 
+  /// Its ward or part of the panchayat, where the demo knows it, and which
+  /// booth of that place this is.
+  final _Spot? spot;
+  final int nth;
+
   /// Only these streets belong to the branch signed in; null: the whole booth.
   Set<int>? only;
   int dups = 0;
   int flags = 0;
 
   static const _schools = ['Govt. LP School', 'Govt. UP School', 'Govt. High School', 'AMLP School', 'Anganwadi', 'Community Hall'];
-  String get station => '${_schools[number % _schools.length]}, ${body?.name ?? ac.name}';
+  String get station => spot == null
+      ? '${_schools[number % _schools.length]}, ${body?.name ?? ac.name}'
+      : '${const ['Govt. LP School', 'Govt. High School', 'Community Hall', 'Anganwadi'][nth ~/ 2 % 4]}, ${spot!.en}, Room ${nth % 2 + 1}';
 
   Map<String, int> get counts => {
         'total': total, 'men': total - women, 'women': women, 'first_time': firstTime, 'seniors': seniors,
@@ -1380,6 +1420,61 @@ class _Booth {
   Map<String, dynamic> get offRoll =>
       {'part_id': id, 'adults': adults, 'turning18': turning18, 'children': children};
 }
+
+/// One ward of the city, or one part of a panchayat, in the full Kochi demo.
+/// The place names are real; every number is made up.
+class _Spot {
+  const _Spot(this.local, this.ward, this.en, this.ml, this.booths, this.pace, this.withUs, [this.branch]);
+
+  /// The local committee, without "Local Committee".
+  final String local;
+
+  /// Null in a panchayat.
+  final int? ward;
+  final String en;
+  final String ml;
+  final int booths;
+  final double pace;
+  final double withUs;
+
+  /// The first branch, where it is not named after the place.
+  final String? branch;
+
+  static const _more = ['Junction', 'Library', 'School', 'Market', 'Post Office', 'Health Centre', 'Canal'];
+
+  /// One branch to a booth: the place's own first, then by a landmark.
+  String branchName(int nth) => nth == 0 ? branch ?? en : '$en ${_more[(nth - 1) % _more.length]}';
+}
+
+const _kochi = [
+  _Spot('Fort Kochi', 1, 'Fort Kochi', 'ഫോർട്ട് കൊച്ചി', 7, 0.64, 0.41, 'Beach Road'),
+  _Spot('Fort Kochi', 2, 'Kalvathy', 'കൽവത്തി', 7, 0.71, 0.46),
+  _Spot('Fort Kochi', 3, 'Earavely', 'ഈരവേലി', 7, 0.48, 0.38),
+  _Spot('Fort Kochi', 27, 'Fort Kochi Veli', 'ഫോർട്ട് കൊച്ചി വെളി', 6, 0.82, 0.49, 'Veli'),
+  _Spot('Fort Kochi', 28, 'Amaravathy', 'അമരാവതി', 7, 0.77, 0.44, 'Amaravathi'),
+  _Spot('Mattancherry', 4, 'Karippalam', 'കരിപ്പാലം', 6, 0.36, 0.35),
+  _Spot('Mattancherry', 5, 'Mattancherry', 'മട്ടാഞ്ചേരി', 7, 0.55, 0.40, 'Bazaar Road'),
+  _Spot('Mattancherry', 6, 'Kochangadi', 'കൊച്ചങ്ങാടി', 7, 0.42, 0.37),
+  _Spot('Mattancherry', 7, 'Cheralayi', 'ചെറളായി', 6, 0.29, 0.31),
+  _Spot('Mattancherry', 8, 'Panayapilly', 'പനയപ്പിള്ളി', 7, 0.51, 0.43),
+  _Spot('Mattancherry', 9, 'Chakkamadom', 'ചക്കാമാടം', 7, 0.68, 0.45, 'Chakkamadam'),
+  _Spot('Thoppumpady', 10, 'Karuvelippady', 'കരുവേലിപ്പടി', 7, 0.58, 0.44),
+  _Spot('Thoppumpady', 11, 'Thoppumpady', 'തോപ്പുംപടി', 7, 0.73, 0.47),
+  _Spot('Thoppumpady', 12, 'Tharebhagam', 'തറേഭാഗം', 6, 0.33, 0.39),
+  _Spot('Thoppumpady', 25, 'Chullikkal', 'ചുള്ളിക്കൽ', 7, 0.61, 0.42),
+  _Spot('Thoppumpady', 26, 'Nazareth', 'നസ്രത്ത്', 6, 0.45, 0.36),
+  _Spot('Palluruthy', 21, 'Pullardesam', 'പുല്ലാർദേശം', 6, 0.39, 0.41),
+  _Spot('Palluruthy', 22, 'Mundamveli', 'മുണ്ടംവേലി', 7, 0.66, 0.48),
+  _Spot('Palluruthy', 23, 'Manassery', 'മാനാശ്ശേരി', 7, 0.52, 0.43),
+  _Spot('Palluruthy', 24, 'Mulamkuzhi', 'മൂലംകുഴി', 6, 0.24, 0.37),
+  _Spot('Kumbalangi', null, 'Kumbalangi North', 'കുമ്പളങ്ങി വടക്ക്', 7, 0.70, 0.46),
+  _Spot('Kumbalangi', null, 'Kallancherry', 'കല്ലഞ്ചേരി', 7, 0.57, 0.42),
+  _Spot('Kumbalangi', null, 'Kumbalangi South', 'കുമ്പളങ്ങി തെക്ക്', 7, 0.41, 0.40),
+  _Spot('Chellanam', null, 'Cheriyakadavu', 'ചെറിയകടവ്', 7, 0.47, 0.39),
+  _Spot('Chellanam', null, 'Kannamaly', 'കണ്ണമാലി', 7, 0.62, 0.45),
+  _Spot('Chellanam', null, 'Kandakkadavu', 'കണ്ടക്കടവ്', 7, 0.35, 0.38),
+  _Spot('Chellanam', null, 'Chellanam', 'ചെല്ലാനം', 7, 0.54, 0.43),
+];
 
 /// A booth a branch picked, whole or only some of its streets.
 class _Pick {

@@ -459,7 +459,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
               if (!_showTree) const SizedBox(height: 4),
               if (!_showTree)
                 GeoNote(!_canChange
-                  ? 'You can look, not change. The branch or local secretary, or a voter admin, looks after the families.'
+                  ? 'You can look, not change. The branch secretary, the booth secretary and their voter admins look after the families.'
                   : _checked
                   ? 'Grouped by our side. It stays like this when a newer roll is loaded.'
                   : 'Guessed from the house number and name on the roll. Add or move people with ⋯ and "Add people"; '
