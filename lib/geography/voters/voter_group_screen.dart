@@ -33,6 +33,7 @@ class _VoterGroupScreenState extends State<VoterGroupScreen> {
   bool _failed = false;
   String? _kind;
   bool _mine = false;
+  final _search = TextEditingController();
 
   static final Map<VoterGroup, List<_Kind>> _kinds = {
     VoterGroup.meet: [
@@ -67,6 +68,12 @@ class _VoterGroupScreenState extends State<VoterGroupScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -160,9 +167,18 @@ class _VoterGroupScreenState extends State<VoterGroupScreen> {
   Widget _page(VoterWalk w) {
     final g = widget.group;
     final split = w.shared && w.houses.any((h) => h.owner?.isMe ?? false);
-    final here = [for (final h in w.houses) if (h.has(g) && (!split || !_mine || w.mine(h))) h];
-    List<WalkPerson> who(WalkHouse h, [_Kind? k]) =>
-        [for (final p in h.people) if (p.group == g && (k == null || k.has(h, p))) p];
+    final find = WalkSearch(_search.text);
+    // Who is found, worked out once; null when nothing is typed.
+    final found = find.isEmpty
+        ? null
+        : {
+            for (final h in w.houses)
+              for (final p in h.people)
+                if (p.group == g && find.finds(h, p)) p.id,
+          };
+    bool shows(WalkPerson p) => p.group == g && (found == null || found.contains(p.id));
+    final here = [for (final h in w.houses) if (h.people.any(shows) && (!split || !_mine || w.mine(h))) h];
+    List<WalkPerson> who(WalkHouse h, [_Kind? k]) => [for (final p in h.people) if (shows(p) && (k == null || k.has(h, p))) p];
     int total([_Kind? k]) => here.fold(0, (a, h) => a + who(h, k).length);
     final kinds = [for (final k in _kinds[g]!) if (total(k) > 0) k];
     final kind = kinds.where((k) => k.label == _kind).firstOrNull;
@@ -172,13 +188,46 @@ class _VoterGroupScreenState extends State<VoterGroupScreen> {
         ? [for (final h in shown) if (!h.goneToday(now) && (g == VoterGroup.meet || h.second)) h]
         : const <WalkHouse>[];
     final voters = total(kind);
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    OutlineInputBorder edge(Color c) =>
+        OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: c));
     return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+        child: TextField(
+          controller: _search,
+          onChanged: (_) => setState(() {}),
+          autocorrect: false,
+          enableSuggestions: false,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: tr('Name, house or serial number'),
+            hintStyle: const TextStyle(color: Pal.muted, fontSize: 15),
+            prefixIcon: const Icon(Icons.search_rounded, color: Pal.muted),
+            suffixIcon: _search.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: tr('Clear'),
+                    onPressed: () => setState(_search.clear),
+                    icon: const Icon(Icons.close_rounded, color: Pal.muted, size: 20),
+                  ),
+            filled: true,
+            fillColor: Colors.white,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(vertical: 14),
+            border: edge(Pal.edge),
+            enabledBorder: edge(Pal.edge),
+            focusedBorder: edge(Pal.red),
+          ),
+        ),
+      ),
       Expanded(
         child: RefreshIndicator(
           color: Pal.red,
           onRefresh: _load,
           child: ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + (walk.isEmpty ? MediaQuery.paddingOf(context).bottom : 0)),
             itemCount: shown.length + 1,
             itemBuilder: (context, i) {
@@ -241,13 +290,20 @@ class _VoterGroupScreenState extends State<VoterGroupScreen> {
                 ],
                 const SizedBox(height: 16),
                 if (shown.isEmpty)
-                  const PaperCard(child: EmptyHint(icon: Icons.verified_rounded, message: 'Nobody here now.')),
+                  PaperCard(
+                    child: found == null
+                        ? const EmptyHint(icon: Icons.verified_rounded, message: 'Nobody here now.')
+                        : const EmptyHint(
+                            icon: Icons.person_search_rounded,
+                            message: 'Not found in this group. Try part of the name, or the house number.'),
+                  ),
               ]);
             },
           ),
         ),
       ),
-      if (walk.isNotEmpty)
+      // Out of the way while typing.
+      if (walk.isNotEmpty && !typing)
         Container(
           padding: EdgeInsets.fromLTRB(20, 10, 20, 10 + MediaQuery.paddingOf(context).bottom),
           decoration: const BoxDecoration(color: Pal.paper, border: Border(top: BorderSide(color: Pal.edge))),

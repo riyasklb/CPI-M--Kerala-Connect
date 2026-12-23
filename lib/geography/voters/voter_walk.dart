@@ -49,10 +49,66 @@ enum VoterHold {
 int _int(Object? v) => (v as num?)?.toInt() ?? 0;
 DateTime? _date(Object? v) => DateTime.tryParse(v as String? ?? '')?.toLocal();
 
+/// One spelling for the many ways a Malayalam name is written in English:
+/// Shaji and Saji, Jessy and Jesi. The same steps as private.lat_key in the
+/// database, which makes the keys that come with the walk.
+String latKey(String t) {
+  var s = t.toLowerCase().replaceAll(RegExp('[^a-z]+'), ' ');
+  for (final (a, b) in const [
+    ('zh', 'l'), ('sh', 's'), ('ch', 'c'), ('th', 't'), ('dh', 'd'), ('ph', 'f'), ('kh', 'k'), ('gh', 'g'), ('bh', 'b'),
+    ('jh', 'j'), ('ck', 'k'), ('x', 'ks'), ('q', 'k'), ('w', 'v'), ('z', 's'), ('ee', 'i'), ('oo', 'u'), ('ou', 'u'), ('y', 'i'),
+  ]) {
+    s = s.replaceAll(a, b);
+  }
+  s = s
+      .replaceAllMapped(RegExp(r'([a-z])\1+'), (m) => m[1]!)
+      .replaceAllMapped(RegExp(r'h([^aeiou ]|$)'), (m) => m[1]!)
+      .replaceAll(RegExp(' +'), ' ')
+      .trim();
+  return s.replaceAllMapped(RegExp(r'\b([a-z])\b (?=[a-z]\b)'), (m) => m[1]!);
+}
+
+/// What was typed, against names and houses: every word has to be found in the
+/// person or in the house. English or Malayalam, house or serial number.
+class WalkSearch {
+  WalkSearch(String text) : _words = [for (final w in text.trim().toLowerCase().split(RegExp(r'\s+'))) if (w.isNotEmpty) _Word(w)];
+
+  final List<_Word> _words;
+
+  bool get isEmpty => _words.isEmpty;
+
+  bool finds(WalkHouse h, WalkPerson p) => _words.every((w) => w.inHouse(h) || w.inPerson(p));
+}
+
+class _Word {
+  _Word(this.text)
+      : key = latKey(text),
+        number = int.tryParse(text),
+        latin = RegExp('[a-z]').hasMatch(text);
+
+  final String text;
+  final String key;
+  final int? number;
+  final bool latin;
+
+  /// 104 finds 7/104, not 7/1104.
+  late final RegExp _houseNumber = RegExp('(^|[^0-9])$text');
+
+  bool inHouse(WalkHouse h) => number != null
+      ? _houseNumber.hasMatch(h.label)
+      : h.label.toLowerCase().contains(text) || (latin && h.key.contains(key));
+
+  bool inPerson(WalkPerson p) => number != null
+      ? p.serial == number
+      : p.name.toLowerCase().contains(text) || (latin && p.key.contains(key));
+}
+
 class WalkPerson {
   WalkPerson.fromJson(Map<String, dynamic> r)
       : id = r['id'] as String,
         name = r['name'] as String? ?? '',
+        key = r['key'] as String? ?? '',
+        serial = _int(r['sn']),
         side = VoterSide.parse(r['side']),
         status = VoterStatus.parse(r['status']),
         visited = r['visited'] as bool? ?? false,
@@ -62,6 +118,8 @@ class WalkPerson {
   WalkPerson.of(Voter v)
       : id = v.id,
         name = v.name,
+        key = '',
+        serial = v.serial,
         side = v.side,
         status = v.status,
         visited = v.isUpdated,
@@ -70,6 +128,10 @@ class WalkPerson {
 
   final String id;
   final String name;
+
+  /// The name in English letters, as [latKey] writes it; for searching.
+  final String key;
+  final int serial;
   final VoterSide? side;
   final VoterStatus? status;
   final bool visited;
@@ -97,6 +159,7 @@ class WalkHouse {
   WalkHouse.fromJson(Map<String, dynamic> r)
       : id = r['id'] as String,
         label = r['label'] as String? ?? '–',
+        key = r['key'] as String? ?? '',
         partId = r['part_id'] as String,
         partNumber = _int(r['part_number']),
         branchId = r['branch_id'] as String?,
@@ -108,6 +171,7 @@ class WalkHouse {
 
   WalkHouse.of(this.id, List<Voter> voters)
       : label = voters.first.householdLabel ?? voters.first.house ?? '–',
+        key = '',
         partId = voters.first.partId,
         partNumber = voters.first.partNumber,
         branchId = null,
@@ -120,6 +184,9 @@ class WalkHouse {
 
   final String id;
   final String label;
+
+  /// The house name in English letters.
+  final String key;
   final String partId;
   final int partNumber;
   final String? branchId;

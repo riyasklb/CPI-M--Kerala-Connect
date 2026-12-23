@@ -15,6 +15,7 @@ import '../geo_models.dart';
 import '../geo_repository.dart';
 import 'voter_data.dart' show VoterJob;
 import 'voter_field_map.dart' show fieldMapKey;
+import 'voter_walk.dart' show latKey;
 
 // Demo data for showing the Voters pages to others.
 //
@@ -1504,14 +1505,16 @@ class VoterDemo {
         // Met since then: the tries before no longer count.
         final tries = tried != null && last.isNotEmpty && last.last.isAfter(tried) ? 0 : missed;
         houses.add({
-          'id': e.key, 'label': v.first['household_label'], 'part_id': b.id, 'part_number': b.number, 'branch_id': branch,
+          'id': e.key, 'label': v.first['household_label'],
+          'key': latKey('${v.first['house_en']} ${_houseNames[e.key] ?? ''}'), 'part_id': b.id, 'part_number': b.number, 'branch_id': branch,
           'tries': tries, 'last_try': tried?.toIso8601String(),
           'last_at': last.lastOrNull?.toIso8601String(),
           'last_by': met != null ? 'You' : v.map((x) => x['updated_by_name']).whereType<String>().firstOrNull,
           'people': [
             for (final x in v)
               {
-                'id': x['id'], 'name': x['name_ml'], 'side': x['side'], 'status': x['status'],
+                'id': x['id'], 'name': x['name_ml'], 'key': latKey('${x['name_en']}'), 'sn': x['serial_no'],
+                'side': x['side'], 'status': x['status'],
                 'visited': x['updated_at'] != null, 'needs': x['needs'],
                 'hold': _holds.containsKey(x['id'])
                     ? _holds[x['id']]
@@ -2152,7 +2155,7 @@ class _People {
 
     for (final (i, p) in all.indexed) {
       final (ml, en) = p.male ? _men[p.name] : _women[p.name];
-      final (houseMl, _) = _houses[(p.house * 7 + b.number) % _houses.length];
+      final (houseMl, houseEn) = _houses[(p.house * 7 + b.number) % _houses.length];
       final no = '${1 + (b.number + p.house ~/ 90) % 22}/${101 + p.house}';
       final head = members[p.house]!.first;
       final id = 'dh:$key:${p.house}';
@@ -2169,6 +2172,7 @@ class _People {
         'relation_type': p.role == 1 ? 'husband' : (p.role == 3 ? 'husband' : 'father'),
         'relation_name_ml': p.role == 1 || p.role == 2 ? _men[head.name].$1 : _men[(p.house * 5 + 3) % _men.length].$1,
         'house_raw': '$no $houseMl',
+        'house_en': houseEn,
         'house_no': no,
         'age': p.age,
         'gender': p.male ? 'male' : 'female',
