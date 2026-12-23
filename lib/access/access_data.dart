@@ -12,9 +12,9 @@ import 'access_hub_screen.dart';
 
 // Access, in one place. A committee position gives its own access; on top of
 // that a person can be made Media admin or Study admin (committees).
-// Voters are not given here (owner, 23 December 2026): the branch secretary and
-// the booth secretary each choose one voter admin on the Voters tab, and there
-// are no electoral admins. The database decides who may give what, and where.
+// Voters are not given here (owner, 23 December 2026): the branch secretary
+// chooses the branch's one voter admin on the Voters tab, and there are no
+// electoral admins. The database decides who may give what, and where.
 
 /// One of the four jobs.
 class AccessJob {

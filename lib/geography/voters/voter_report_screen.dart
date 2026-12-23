@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
@@ -10,16 +11,21 @@ import '../../organisation/org_ui.dart';
 import '../../organisation/utils/org_format.dart' show formatDate;
 import '../geo_repository.dart';
 import 'voter_atlas.dart';
+import 'voter_dashboard_screen.dart' show VoterDashboard;
 import 'voter_data.dart';
 import 'voter_demo.dart' show voterRpc;
 import 'voter_list_screen.dart';
+import 'voter_walk.dart';
+import 'voter_who.dart';
 import 'voter_widgets.dart' show voterNum;
 import 'voter_work_cards.dart';
+import 'voters_ui.dart' show WordTabs;
 
-// The full report of a branch or a booth, in graphs. Each part answers one
-// question a secretary has, in one sentence with its picture:
-//   Who is ahead?  What next?  How many more do we need?  When will we
-//   finish?  Which street?  Who is with us?  What about whole houses?
+// The report of a branch or a booth, in graphs, on three pages:
+//   Where we stand  who is ahead, what next, how many more we need
+//   The work        when we finish, which street
+//   The people      who is with us, what holds others back, whole houses
+// Each part answers one question in one sentence with its picture.
 // Numbers only, all from `voter_report`. Shares are given from 50 noted
 // voters (20 for a group), so a few visits don't mislead. Side is never
 // crossed with community.
@@ -90,8 +96,15 @@ class VoterReport {
 
 /// The way in, on the page of a branch or booth.
 class VoterReportCard extends StatelessWidget {
-  const VoterReportCard({super.key, required this.onTap});
+  const VoterReportCard({
+    super.key,
+    this.title = 'Full report',
+    this.line = 'Who is ahead, what to do next, when we finish',
+    required this.onTap,
+  });
 
+  final String title;
+  final String line;
   final VoidCallback onTap;
 
   @override
@@ -108,10 +121,10 @@ class VoterReportCard extends StatelessWidget {
               const SizedBox(width: 16),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Full report', style: Pal.serif(size: 19, color: Colors.white)),
+                  Text(title, style: Pal.serif(size: 19, color: Colors.white)),
                   const SizedBox(height: 2),
-                  const Text('Who is ahead, what to do next, when we finish',
-                      style: TextStyle(color: _Cover.pale, fontSize: 12.5, height: 1.3)),
+                  Text(line,
+                      style: const TextStyle(color: _Cover.pale, fontSize: 12.5, height: 1.3)),
                 ]),
               ),
               const SizedBox(width: 8),
@@ -151,6 +164,15 @@ enum _By {
   final String label;
 }
 
+enum _Page {
+  stand('Where we stand'),
+  work('The work'),
+  people('The people');
+
+  const _Page(this.label);
+  final String label;
+}
+
 class VoterReportScreen extends StatefulWidget {
   const VoterReportScreen({super.key, required this.scope, required this.title});
 
@@ -165,6 +187,12 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
   VoterReport? _r;
   bool _failed = false;
   _By _by = _By.age;
+  _Page _page = _Page.stand;
+
+  /// For "The people"; the report works without them.
+  VoterDashboard? _d;
+  VoterWalk? _w;
+  final _scroll = ScrollController();
   int? _won;
   int? _finish;
   bool _allStreets = false;
@@ -180,8 +208,28 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _extras() async {
+    try {
+      final d = await VoterDashboard.load(widget.scope);
+      if (mounted) setState(() => _d = d);
+      // What holds people back is with their names: only for those who see them.
+      if (!_names) return;
+      final w = await VoterWalk.load(widget.scope);
+      if (mounted) setState(() => _w = w);
+    } catch (e) {
+      debugPrint('voter report, people: $e');
+    }
+  }
+
   Future<void> _load() async {
     if (_failed) setState(() => _failed = false);
+    unawaited(_extras());
     try {
       final r = await VoterReport.load(widget.scope);
       if (mounted) setState(() => _r = r);
@@ -212,13 +260,24 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
     final r = _r;
     return Scaffold(
       backgroundColor: Pal.page,
-      appBar: palAppBar('Full report', subtitle: widget.title),
-      body: RefreshIndicator(
+      appBar: palAppBar('Report', subtitle: widget.title),
+      body: Column(children: [
+        if (r != null && r.all.voters > 0)
+          WordTabs<_Page>(
+            values: [for (final x in _Page.values) (x, x.label)],
+            selected: _page,
+            onChanged: (x) {
+              setState(() => _page = x);
+              if (_scroll.hasClients) _scroll.jumpTo(0);
+            },
+          ),
+        Expanded(child: RefreshIndicator(
         color: Pal.red,
         onRefresh: _load,
         child: ListView(
+          controller: _scroll,
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(16, 6, 16, 40 + MediaQuery.paddingOf(context).bottom),
+          padding: EdgeInsets.fromLTRB(16, 18, 16, 40 + MediaQuery.paddingOf(context).bottom),
           children: r == null
               ? [
                   if (_failed)
@@ -241,7 +300,8 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
                     ]
                   : _content(r),
         ),
-      ),
+      )),
+      ]),
     );
   }
 
@@ -250,23 +310,32 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
     Widget inset(Widget child) => Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: child);
     final groups = _groups(r);
     final next = _next(r);
+    final parts = switch (_page) {
+      _Page.stand => [
+          _Cover(all: r.all, enough: _enough),
+          if (next.isNotEmpty) inset(VoterSection(title: 'Do this next', child: _Steps(steps: next))),
+          if (r.all.noted >= _enough) inset(_half(r.all)),
+        ],
+      _Page.work => [
+          inset(_visits(r)),
+          if (r.streets.length > 1) inset(_streets(r.streets)),
+        ],
+      _Page.people => [
+          if (r.all.noted >= _enough) inset(_whoIsWithUs(r)),
+          if (_w case final w? when w.people.any((p) => p.hold != null)) inset(_holds(w)),
+          if (r.homes.values.fold(0, (a, b) => a + b) - (r.homes['none'] ?? 0) > 0) inset(_homes(r.homes)),
+          if (_d case final d?)
+            inset(VoterSection(title: 'All our voters', child: VotersWho(d: d, onList: _names ? _list : null))),
+          if (groups.isNotEmpty)
+            inset(VoterSection(
+              title: 'People to remember',
+              line: _names ? tr('Tap a group for its list') : null,
+              child: VoterTaskGrid(tasks: groups),
+            )),
+        ],
+    };
     return [
-      _Cover(all: r.all, enough: _enough),
-      if (next.isNotEmpty) ...[gap, inset(VoterSection(title: 'Do this next', child: _Steps(steps: next)))],
-      if (r.all.noted >= _enough) ...[gap, inset(_half(r.all))],
-      gap,
-      inset(_visits(r)),
-      if (r.streets.length > 1) ...[gap, inset(_streets(r.streets))],
-      if (r.all.noted >= _enough) ...[gap, inset(_whoIsWithUs(r))],
-      if (r.homes.values.fold(0, (a, b) => a + b) - (r.homes['none'] ?? 0) > 0) ...[gap, inset(_homes(r.homes))],
-      if (groups.isNotEmpty) ...[
-        gap,
-        inset(VoterSection(
-          title: 'People to remember',
-          line: _names ? tr('Tap a group for its list') : null,
-          child: VoterTaskGrid(tasks: groups),
-        )),
-      ],
+      for (final (i, x) in parts.indexed) ...[if (i > 0) gap, x],
       const SizedBox(height: 30),
       const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(Icons.lock_outline_rounded, size: 15, color: Pal.muted),
@@ -293,7 +362,7 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
     return [
       if (canWin > 0)
         _Step(
-          '${tr('Meet the')} ${voterNum(canWin)} ${tr('voters we can win')}',
+          '${tr('Talk to the')} ${voterNum(canWin)} ${tr('voters we can win')}',
           a.noted >= _enough
               ? '${tr('With them, ours goes from')} ${_pct(a.share)} ${tr('to')} ${_pct((a.ours + canWin) / a.noted)}'
               : tr('They lean to us and need one more talk'),
@@ -682,6 +751,51 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
     );
   }
 
+  // ------------------------------------------------- what holds them back
+
+  Widget _holds(VoterWalk w) {
+    final n = {
+      for (final h in VoterHold.values)
+        h: w.people.where((p) => p.hold == h && (p.side == VoterSide.canWin || p.side == VoterSide.neutral)).length,
+    };
+    final rows = n.entries.where((e) => e.value > 0).toList()..sort((a, b) => b.value.compareTo(a.value));
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return VoterSection(
+      title: 'What is holding others back',
+      line: '${tr(rows.first.key.label)} ${tr('is the most common reason, for')} ${voterNum(rows.first.value)} ${tr('voters we can still win')}',
+      child: Column(children: [
+        for (final e in rows)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            child: Row(children: [
+              SizedBox(
+                width: 116,
+                child: Text(e.key.label,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Pal.ink, fontSize: 14)),
+              ),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: e.value / rows.first.value,
+                    child: Container(
+                        height: 16,
+                        decoration: BoxDecoration(color: VoterGroup.talk.color, borderRadius: BorderRadius.circular(5))),
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 44,
+                child: m.Text(voterNum(e.value),
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(color: Pal.ink, fontSize: 15, fontWeight: FontWeight.w700)),
+              ),
+            ]),
+          ),
+      ]),
+    );
+  }
+
   // --------------------------------------------------------- whole houses
 
   Widget _homes(Map<String, int> h) {
@@ -749,17 +863,17 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
   List<VoterTask> _groups(VoterReport r) {
     int n(String k) => r.groups[k] ?? 0;
     return [
-      VoterTask(Icons.how_to_reg_rounded, Pal.red, 'First-time, 18–21', n('first_time'),
+      VoterTask(Icons.how_to_reg_rounded, Pal.red, 'First-time voters', n('first_time'),
           () => _list('First-time, 18–21', const VoterFilter(ageMin: 18, ageMax: 21))),
-      VoterTask(Icons.elderly_rounded, Pal.study, 'Aged 71 and over', n('seniors'),
+      VoterTask(Icons.elderly_rounded, Pal.study, 'Aged 71+', n('seniors'),
           () => _list('Aged 71 and over', const VoterFilter(ageMin: 71))),
-      VoterTask(Icons.flight_takeoff_rounded, Pal.voters, 'Away from home', n('away'),
+      VoterTask(Icons.flight_takeoff_rounded, Pal.voters, 'Away', n('away'),
           () => _list('Away from home', const VoterFilter(status: 'not_here'))),
       VoterTask(Icons.directions_car_rounded, Pal.gold, 'Need transport', n('transport'),
           () => _list('Need transport', const VoterFilter(need: 'transport'))),
       VoterTask(Icons.home_rounded, atlasGreen, 'Home voting', n('home_vote'),
           () => _list('Home voting', const VoterFilter(need: 'home_vote'))),
-      VoterTask(Icons.person_off_rounded, Pal.muted, 'Died, still on roll', n('died'),
+      VoterTask(Icons.person_off_rounded, Pal.muted, 'Died, on roll', n('died'),
           () => _list('Died, still on roll', const VoterFilter(status: 'died'))),
     ].where((t) => t.count > 0).toList();
   }

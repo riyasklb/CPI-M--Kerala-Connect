@@ -719,23 +719,33 @@ class BranchHousesScreen extends StatefulWidget {
     super.key,
     required this.partId,
     required this.partNumber,
-    required this.options,
+    this.options,
     required this.canLink,
     this.show = BranchHouseShow.all,
+    this.holder,
+    this.given = false,
   });
 
   final String partId;
   final int partNumber;
-  final List<BranchOption> options;
+
+  /// Null: the branches of the district, read when a house is given.
+  final List<BranchOption>? options;
   final bool canLink;
   final BranchHouseShow show;
+
+  /// The branch that has the booth: the page then only gives houses to another
+  /// branch and takes them back. [given]: starts with those given already.
+  final ({String id, String name, int voters, int houses})? holder;
+  final bool given;
 
   @override
   State<BranchHousesScreen> createState() => _BranchHousesScreenState();
 }
 
 class _BranchHousesScreenState extends State<BranchHousesScreen> {
-  late BranchHouseShow _show = widget.show;
+  late BranchHouseShow _show = widget.given ? BranchHouseShow.given : widget.show;
+  late List<BranchOption>? _options = widget.options;
   final _search = TextEditingController();
   final List<BranchHouse> _houses = [];
   final Set<String> _picked = {};
@@ -796,18 +806,34 @@ class _BranchHousesScreenState extends State<BranchHousesScreen> {
 
   Future<void> _move() async {
     final ids = _picked.toList();
+    final holder = widget.holder;
+    if (_options == null) {
+      setState(() => _saving = true);
+      try {
+        final all = await BranchLinks.options(null);
+        _options = [for (final o in all) if (o.id != holder?.id) o];
+      } catch (e) {
+        if (mounted) showOrgSnack(context, _errorText(e));
+      }
+      if (!mounted) return;
+      setState(() => _saving = false);
+      if (_options == null) return;
+    }
     final pick = await pickBranch(
       context,
-      widget.options,
-      title: 'Move to which branch?',
+      _options!,
+      title: holder == null ? 'Move to which branch?' : 'Which branch are they in?',
       undo: _houses.any((h) => h.byHand && _picked.contains(h.familyId)),
+      undoTo: holder?.name,
     );
     if (pick == null || !mounted) return;
     setState(() => _saving = true);
     try {
       await BranchLinks.setHouses(ids, pick.branch?.id);
       if (!mounted) return;
-      showOrgSnack(context, 'Saved.');
+      final to = pick.branch?.name ?? holder?.name;
+      showOrgSnack(
+          context, holder == null ? 'Saved.' : '${ids.length} ${tr(ids.length == 1 ? 'house is now with' : 'houses are now with')} ${tr(to!)}');
       setState(() => _saving = false);
       await _reload();
     } catch (e) {
@@ -820,14 +846,17 @@ class _BranchHousesScreenState extends State<BranchHousesScreen> {
   @override
   Widget build(BuildContext context) {
     final all = _houses.isNotEmpty && _picked.length == _houses.length;
+    final giving = widget.holder != null;
+    final people = _houses.where((h) => _picked.contains(h.familyId)).fold(0, (a, h) => a + h.members);
     return Scaffold(
       backgroundColor: OrgColors.background,
       appBar: AppBar(
         backgroundColor: OrgColors.background,
         surfaceTintColor: Colors.transparent,
-        title: Text('Booth ${widget.partNumber} houses', style: Pal.serif(size: 21)),
+        title: Text(giving ? 'Houses of another branch' : 'Booth ${widget.partNumber} houses', style: Pal.serif(size: 21)),
         actions: [
-          if (widget.canLink && _houses.isNotEmpty)
+          // The whole booth is never given house by house.
+          if (widget.canLink && _houses.isNotEmpty && !giving)
             TextButton(
               onPressed: () => setState(() {
                 if (all) {
@@ -849,7 +878,13 @@ class _BranchHousesScreenState extends State<BranchHousesScreen> {
                 onPressed: _saving ? null : _move,
                 style: orgFilledButton,
                 icon: const Icon(Icons.account_tree_rounded),
-                label: Text(_saving ? 'Saving…' : _picked.length == 1 ? 'Move 1 house to…' : 'Move ${_picked.length} houses to…'),
+                label: Text(_saving
+                    ? 'Please wait…'
+                    : giving
+                        ? '${_picked.length} ${tr(_picked.length == 1 ? 'house' : 'houses')}, $people ${tr(people == 1 ? 'voter' : 'voters')}: ${tr('choose branch')}'
+                        : _picked.length == 1
+                            ? 'Move 1 house to…'
+                            : 'Move ${_picked.length} houses to…'),
               ),
             ),
       body: ListView.builder(
@@ -864,6 +899,7 @@ class _BranchHousesScreenState extends State<BranchHousesScreen> {
             child: _HouseRow(
               house: h,
               picked: widget.canLink ? _picked.contains(h.familyId) : null,
+              holder: widget.holder?.id,
               onTap: !widget.canLink || _saving
                   ? null
                   : () => setState(() {
@@ -879,6 +915,12 @@ class _BranchHousesScreenState extends State<BranchHousesScreen> {
   Widget _header() => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (widget.holder != null)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text('Find the people who belong to another branch, tick their houses, then choose that branch.',
+                  style: TextStyle(color: OrgColors.muted, fontSize: 13.5, height: 1.4)),
+            ),
           TextField(
             controller: _search,
             onChanged: (_) {
@@ -894,7 +936,9 @@ class _BranchHousesScreenState extends State<BranchHousesScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final s in BranchHouseShow.values)
+              for (final s in widget.holder != null
+                  ? const [BranchHouseShow.all, BranchHouseShow.given]
+                  : const [BranchHouseShow.all, BranchHouseShow.check, BranchHouseShow.none])
                 SoftChip(
                   label: s.label,
                   selected: _show == s,
@@ -910,7 +954,7 @@ class _BranchHousesScreenState extends State<BranchHousesScreen> {
           if (_total > 0)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text('${voterNum(_total)} families',
+              child: Text('${voterNum(_total)} ${tr(_total == 1 ? 'house' : 'houses')}',
                   style: const TextStyle(color: OrgColors.muted, fontSize: 13, fontWeight: FontWeight.w600)),
             ),
         ],
@@ -927,7 +971,11 @@ class _BranchHousesScreenState extends State<BranchHousesScreen> {
     if (_houses.isEmpty) {
       return EmptyHint(
         icon: Icons.task_alt_rounded,
-        message: _search.text.trim().isNotEmpty ? 'No houses match.' : 'Nothing left to check here.',
+        message: _search.text.trim().isNotEmpty
+            ? 'No houses match.'
+            : _show == BranchHouseShow.given
+                ? 'Every house is with the branch that has the booth.'
+                : 'Nothing left to check here.',
       );
     }
     if (_houses.length >= _total) return const SizedBox.shrink();
@@ -939,9 +987,12 @@ class _BranchHousesScreenState extends State<BranchHousesScreen> {
 }
 
 class _HouseRow extends StatelessWidget {
-  const _HouseRow({required this.house, required this.picked, required this.onTap});
+  const _HouseRow({required this.house, required this.picked, required this.onTap, this.holder});
 
   final BranchHouse house;
+
+  /// With this branch nothing is said: it is what one expects.
+  final String? holder;
 
   /// Null: the person can look but not move houses.
   final bool? picked;
@@ -972,16 +1023,16 @@ class _HouseRow extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: OrgColors.muted, fontSize: 12.5, height: 1.35)),
-                const SizedBox(height: 8),
-                Wrap(
+                if (holder == null || h.branchId != holder) const SizedBox(height: 8),
+                if (holder == null || h.branchId != holder) Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   children: [
                     TextPill(
                         text: h.branchName ?? 'No branch yet',
                         color: h.branchName == null ? OrgColors.brandRed : branchBlue),
-                    if (h.byHand) const TextPill(text: 'Chosen by hand', color: OrgColors.success),
-                    if (!h.numbered) const TextPill(text: 'No house number', color: OrgColors.warning),
+                    if (h.byHand && holder == null) const TextPill(text: 'Chosen by hand', color: OrgColors.success),
+                    if (!h.numbered && holder == null) const TextPill(text: 'No house number', color: OrgColors.warning),
                   ],
                 ),
               ],
@@ -1005,17 +1056,21 @@ Future<BranchPick?> pickBranch(
   required String title,
   String? selected,
   bool undo = false,
+  String? undoTo,
 }) =>
     showOrgSheet<BranchPick>(
-        context, _BranchPicker(options: options, title: title, selected: selected, undo: undo));
+        context, _BranchPicker(options: options, title: title, selected: selected, undo: undo, undoTo: undoTo));
 
 class _BranchPicker extends StatefulWidget {
-  const _BranchPicker({required this.options, required this.title, required this.selected, required this.undo});
+  const _BranchPicker({required this.options, required this.title, required this.selected, required this.undo, this.undoTo});
 
   final List<BranchOption> options;
   final String title;
   final String? selected;
   final bool undo;
+
+  /// The branch an undo goes back to.
+  final String? undoTo;
 
   @override
   State<_BranchPicker> createState() => _BranchPickerState();
@@ -1052,8 +1107,9 @@ class _BranchPickerState extends State<_BranchPicker> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.undo_rounded, color: OrgColors.muted),
-            title: const Text('Undo the hand choice', style: TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: const Text('Back to the branch its house number gives'),
+            title: Text(widget.undoTo == null ? 'Undo the hand choice' : 'Bring back to ${widget.undoTo}',
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: widget.undoTo == null ? const Text('Back to the branch its house number gives') : null,
             onTap: () => Navigator.of(context).pop((branch: null)),
           ),
         for (final (i, o) in shown.indexed) ...[

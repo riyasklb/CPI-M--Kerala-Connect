@@ -10,6 +10,7 @@ import '../geo_repository.dart';
 import '../geo_ui.dart';
 import 'branch_data.dart';
 import 'family_circle.dart';
+import 'family_circle_data.dart';
 import 'family_people.dart';
 import 'house_visit_screen.dart';
 import 'voter_data.dart';
@@ -92,6 +93,14 @@ class _FamilyScreenState extends State<FamilyScreen> {
 
   /// Members list (update, grouping) or the influence tree.
   bool _showTree = false;
+  /// Picking members to move or take out. The visit page opens it like this.
+  late bool _editing = widget.visiting && _canChange;
+  final Set<String> _ticked = {};
+
+  /// The other houses of the same family name.
+  late String? _kin = widget.house.tharavadId;
+  List<FamilyBrief> _kinHouses = const [];
+
   late String _label = widget.house.label;
   late bool _checked = widget.house.isChecked;
   late String? _checkedBy = widget.house.checkedBy;
@@ -117,9 +126,20 @@ class _FamilyScreenState extends State<FamilyScreen> {
       setState(() {
         _members = r[0] as List<Voter>;
         _others = r[1] as List<FamilyPerson>;
+        _ticked.removeWhere((id) => !_members!.any((v) => v.id == id));
       });
+      if (_kin != null) await _loadKin();
     } catch (_) {
       if (mounted) setState(() => _members = const []);
+    }
+  }
+
+  Future<void> _loadKin() async {
+    try {
+      final t = await FamilyCircleData.tharavad(_kin!);
+      if (mounted) setState(() => _kinHouses = [for (final f in t.families) if (f.id != widget.house.id) f]);
+    } catch (e) {
+      debugPrint('same family: $e');
     }
   }
 
@@ -237,60 +257,232 @@ class _FamilyScreenState extends State<FamilyScreen> {
         same ? 'Joined with the voter on the roll.' : 'Saved.',
       );
 
-  Future<void> _memberActions(Voter v) async {
-    final action = await showOrgSheet<String>(
+  /// Where the people who do not belong in this house live.
+  Future<void> _moveOut(List<Voter> people) async {
+    if (people.isEmpty) return;
+    final everyone = people.length == (_members?.length ?? 0);
+    final who = people.length == 1 ? people.first.name : '${people.length} people';
+    final ids = [for (final v in people) v.id];
+    final to = await showOrgSheet<String>(
       context,
-      SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(v.name, style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, fontSize: 17, fontWeight: FontWeight.w600)),
-              if (v.house != null)
-                Text(v.house!, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
-              const SizedBox(height: 10),
-              _ActionRow(
-                icon: Icons.drive_file_move_outline,
-                title: 'Move to another family',
-                subtitle: 'Pick the family in this booth they live with',
-                onTap: () => Navigator.of(context).pop('move'),
-              ),
-              _ActionRow(
-                icon: Icons.add_home_outlined,
-                title: 'Start a new family with this person',
-                subtitle: 'For someone who lives in a different house',
-                onTap: () => Navigator.of(context).pop('new'),
-              ),
-              _ActionRow(
-                icon: Icons.how_to_reg_outlined,
-                title: 'Open voter',
-                subtitle: 'Leaning, status, needs and phone',
-                onTap: () => Navigator.of(context).pop('open'),
-              ),
-            ],
+      OrgSheet(
+        title: people.length == 1 ? 'Where does $who live?' : 'Where do these ${people.length} people live?',
+        subtitle: everyone ? 'Everyone in this house is ticked' : null,
+        children: [
+          _ActionRow(
+            icon: Icons.groups_rounded,
+            title: 'With another family',
+            subtitle: 'Choose their house in this booth',
+            onTap: () => Navigator.of(context).pop('move'),
           ),
-        ),
+          if (!everyone) ...[
+            _ActionRow(
+              icon: Icons.holiday_village_outlined,
+              title: 'Same family, another house',
+              subtitle: 'A new house with the same family name. The houses stay linked',
+              onTap: () => Navigator.of(context).pop('kin'),
+            ),
+            _ActionRow(
+              icon: Icons.add_home_outlined,
+              title: 'In a house of their own',
+              subtitle: 'Not related to this family',
+              onTap: () => Navigator.of(context).pop('new'),
+            ),
+          ],
+          if (people.length == 1)
+            _ActionRow(
+              icon: Icons.event_busy_outlined,
+              title: 'Died, moved away or married',
+              subtitle: 'Note it on their page. They stay on the list until the roll is corrected',
+              onTap: () => Navigator.of(context).pop('open'),
+            ),
+        ],
       ),
     );
-    if (!mounted || action == null) return;
-    switch (action) {
+    if (to == null || !mounted) return;
+    switch (to) {
       case 'open':
-        final i = _members?.indexWhere((x) => x.id == v.id) ?? -1;
+        final i = _members?.indexWhere((x) => x.id == people.first.id) ?? -1;
         if (i >= 0) await _openVoter(i);
-      case 'new':
-        await _run(() => VoterData.familyNew([v.id]), 'Moved to a new family.');
+        return;
       case 'move':
         final target = await showOrgSheet<VoterHousehold>(
           context,
-          _FamilyPickerSheet(partId: widget.house.partId, excludeId: widget.house.id, person: v.name),
+          _FamilyPickerSheet(partId: widget.house.partId, excludeId: widget.house.id, title: 'Move $who to…', near: _nameOnly(_label), linked: {for (final f in _kinHouses) f.id}),
         );
-        if (target != null) {
-          await _run(() => VoterData.familyMove([v.id], target.id), 'Moved to ${target.label}.');
-        }
+        if (target == null) return;
+        await _run(() => VoterData.familyMove(ids, target.id), '${tr('Moved to')} ${target.label}');
+      case 'kin' || 'new':
+        final kin = to == 'kin';
+        final label = await showOrgSheet<String>(
+          context,
+          _HouseNameSheet(
+            title: kin ? 'Their other house' : 'Their house',
+            name: kin ? _nameOnly(_label) : '',
+            note: kin ? 'Same family name, a different house. Both houses show on each other\'s page.' : null,
+          ),
+        );
+        if (label == null) return;
+        await _run(() async {
+          final id = await VoterData.familyNew(ids, label: label);
+          if (kin) _kin = await FamilyCircleData.link([widget.house.id, id]);
+        }, '${tr('Moved to')} $label');
     }
+    if (!mounted) return;
+    setState(_ticked.clear);
+    // Everyone moved out: this house is gone.
+    if (_members?.isEmpty ?? false) Navigator.of(context).pop(true);
   }
+
+  /// The family name without the house number in front of it.
+  static String _nameOnly(String label) =>
+      label.split(RegExp(r'\s+')).where((w) => !RegExp(r'\d').hasMatch(w)).join(' ');
+
+  /// A house already on the list that is the same family.
+  Future<void> _linkHouse() async {
+    final h = await showOrgSheet<VoterHousehold>(
+      context,
+      _FamilyPickerSheet(
+          partId: widget.house.partId, excludeId: widget.house.id, title: 'Which house is the same family?', search: _nameOnly(_label)),
+    );
+    if (h == null) return;
+    await _run(() async => _kin = await FamilyCircleData.link([widget.house.id, h.id]), 'The two houses are linked.');
+  }
+
+  Future<void> _unlink() async {
+    await _run(() => FamilyCircleData.unlink(widget.house.id), 'Not linked any more.');
+    if (!mounted) return;
+    setState(() {
+      _kin = null;
+      _kinHouses = const [];
+    });
+  }
+
+  Widget _editBar() {
+    final m = _members ?? const <Voter>[];
+    final picked = [for (final v in m) if (_ticked.contains(v.id)) v];
+    return Container(
+      padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + MediaQuery.paddingOf(context).bottom),
+      decoration: const BoxDecoration(color: OrgColors.fill, border: Border(top: BorderSide(color: OrgColors.line))),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FilledButton.icon(
+            onPressed: _busy || picked.isEmpty ? null : () => _moveOut(picked),
+            style: orgFilledButton,
+            icon: const Icon(Icons.logout_rounded),
+            label: Text(picked.isEmpty
+                ? 'Tick who does not live here'
+                : picked.length == 1
+                    ? 'Take 1 person out of this house'
+                    : 'Take ${picked.length} people out of this house'),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (final (i, (icon, label, tap)) in [
+                (Icons.person_add_alt_1_rounded, 'Add voter', _addPeople),
+                (Icons.edit_outlined, 'Rename', _rename),
+                (Icons.holiday_village_outlined, 'Link house', _linkHouse),
+              ].indexed) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _busy || _members == null ? null : tap,
+                    style: orgOutlinedButton.copyWith(padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 6, vertical: 8))),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(icon, size: 20),
+                      const SizedBox(height: 2),
+                      FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 12.5))),
+                    ]),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tickRow(Voter v) {
+    final on = _ticked.contains(v.id);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: OrgCard(
+        padding: const EdgeInsets.fromLTRB(6, 10, 14, 10),
+        borderColor: on ? OrgColors.brandRed : null,
+        onTap: _busy ? null : () => setState(() => on ? _ticked.remove(v.id) : _ticked.add(v.id)),
+        child: Row(
+          children: [
+            Checkbox(
+              value: on,
+              activeColor: OrgColors.brandRed,
+              onChanged: _busy ? null : (_) => setState(() => on ? _ticked.remove(v.id) : _ticked.add(v.id)),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(v.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                  if (v.relationName != null)
+                    Text('${tr(v.relationLabel)}: ${v.relationName}', style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+                ],
+              ),
+            ),
+            Text('${v.age ?? '–'} ${v.genderShort}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The other houses of this family, each opening its own page.
+  List<Widget> _kinSection() => [
+        if (_kinHouses.isNotEmpty) ...[
+          SmallHeading(
+            'Same family, other houses (${_kinHouses.length})',
+            trailing: !_editing
+                ? null
+                : TextButton(
+                    onPressed: _busy ? null : _unlink,
+                    style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
+                    child: const Text('Unlink'),
+                  ),
+          ),
+          for (final f in _kinHouses)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: OrgCard(
+                onTap: () async {
+                  if (!await FamilyScreen.open(context, widget.scope, f.asHousehold, visiting: widget.visiting) || !mounted) return;
+                  _changed = true;
+                  await _load();
+                },
+                child: Row(
+                  children: [
+                    const Icon(Icons.home_outlined, color: OrgColors.brandRed, size: 22),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(f.label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                          Text('${f.members} · ${f.names}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right_rounded, color: OrgColors.muted),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -310,11 +502,18 @@ class _FamilyScreenState extends State<FamilyScreen> {
           surfaceTintColor: Colors.transparent,
           title: Text(_label, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 21)),
           actions: [
-            if (_canChange)
-              IconButton(
-                tooltip: tr('Rename family'),
-                onPressed: _busy ? null : _rename,
-                icon: const Icon(Icons.edit_outlined),
+            if (_canChange && _members != null)
+              TextButton.icon(
+                onPressed: _busy
+                    ? null
+                    : () => setState(() {
+                          _editing = !_editing;
+                          _showTree = false;
+                          _ticked.clear();
+                        }),
+                style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
+                icon: Icon(_editing ? Icons.check_rounded : Icons.edit_outlined, size: 19),
+                label: Text(_editing ? 'Done' : 'Edit'),
               ),
           ],
           bottom: _busy
@@ -324,13 +523,14 @@ class _FamilyScreenState extends State<FamilyScreen> {
                 )
               : null,
         ),
+        bottomNavigationBar: _editing ? _editBar() : null,
         body: RefreshIndicator(
           color: OrgColors.brandRed,
           onRefresh: _load,
           child: ListView(
             padding: EdgeInsets.fromLTRB(16, 4, 16, 32 + MediaQuery.paddingOf(context).bottom),
             children: [
-              OrgCard(
+              if (!_editing) OrgCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -371,7 +571,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   ],
                 ),
               ),
-              if (!noVoters) ...[
+              if (!noVoters && !_editing) ...[
                 const SizedBox(height: 14),
                 _Segments(
                   showTree: _showTree,
@@ -404,7 +604,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
               ] else ...[
                 SmallHeading(
                   m == null ? 'On the roll' : 'On the roll (${m.length})',
-                  trailing: !_canChange ? null : TextButton.icon(
+                  trailing: !_canChange || _editing ? null : TextButton.icon(
                     onPressed: _busy || m == null ? null : _addPeople,
                     icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
                     label: const Text('Add people'),
@@ -425,7 +625,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   )
                 else
                   for (var i = 0; i < m.length; i++)
-                    Padding(
+                    if (_editing) _tickRow(m[i]) else Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Stack(
                         children: [
@@ -435,15 +635,16 @@ class _FamilyScreenState extends State<FamilyScreen> {
                               right: 0,
                               bottom: 0,
                               child: IconButton(
-                                tooltip: tr('Move or split'),
+                                tooltip: tr('Move or take out'),
                                 visualDensity: VisualDensity.compact,
-                                onPressed: _busy ? null : () => _memberActions(m[i]),
+                                onPressed: _busy ? null : () => _moveOut([m[i]]),
                                 icon: const Icon(Icons.more_horiz_rounded, color: OrgColors.muted),
                               ),
                             ),
                         ],
                       ),
                     ),
+                ..._kinSection(),
                 SmallHeading(
                   _others.isEmpty ? 'Not on the roll' : 'Not on the roll (${_others.length})',
                   trailing: !_canChange ? null : TextButton.icon(
@@ -470,10 +671,10 @@ class _FamilyScreenState extends State<FamilyScreen> {
               if (!_showTree) const SizedBox(height: 4),
               if (!_showTree)
                 GeoNote(!_canChange
-                  ? 'You can look, not change. The branch secretary, the booth secretary and their voter admins look after the families.'
+                  ? 'You can look, not change. The branch secretary, the voter admin and the booth secretary look after the families.'
                   : _checked
                   ? 'Grouped by our side. It stays like this when a newer roll is loaded.'
-                  : 'Guessed from the house number and name on the roll. Add or move people with ⋯ and "Add people"; '
+                  : 'Guessed from the house number and name on the roll. Tap Edit if someone does not belong here; '
                       'any change marks the family as checked.'),
             ],
           ),
@@ -909,17 +1110,25 @@ class _NewHouseSheetState extends State<_NewHouseSheet> {
 
 /// Choose another family of the same booth to move someone into.
 class _FamilyPickerSheet extends StatefulWidget {
-  const _FamilyPickerSheet({required this.partId, required this.excludeId, required this.person});
+  const _FamilyPickerSheet({required this.partId, required this.excludeId, required this.title, this.search = '', this.near = '', this.linked = const {}});
 
   final String partId;
   final String excludeId;
-  final String person;
+  final String title;
+
+  /// What the list starts with.
+  final String search;
+
+  /// Shown first: the houses linked to this one, then those with this name.
+  final String near;
+  final Set<String> linked;
 
   @override
   State<_FamilyPickerSheet> createState() => _FamilyPickerSheetState();
 }
 
 class _FamilyPickerSheetState extends State<_FamilyPickerSheet> {
+  late final _query = TextEditingController(text: widget.search);
   List<VoterHousehold>? _families;
   Timer? _debounce;
   int _request = 0;
@@ -927,12 +1136,13 @@ class _FamilyPickerSheetState extends State<_FamilyPickerSheet> {
   @override
   void initState() {
     super.initState();
-    _load('');
+    _load(widget.search);
   }
 
   @override
   void dispose() {
     _debounce?.cancel();
+    _query.dispose();
     super.dispose();
   }
 
@@ -941,7 +1151,13 @@ class _FamilyPickerSheetState extends State<_FamilyPickerSheet> {
     try {
       final f = await VoterData.households(VoterScope.booth(widget.partId), search: q);
       if (mounted && req == _request) {
-        setState(() => _families = f.where((h) => h.id != widget.excludeId).toList());
+        final all = f.where((h) => h.id != widget.excludeId).toList();
+        bool same(VoterHousehold h) => widget.near.isNotEmpty && _FamilyScreenState._nameOnly(h.label) == widget.near;
+        setState(() => _families = [
+              ...all.where((h) => widget.linked.contains(h.id)),
+              ...all.where((h) => !widget.linked.contains(h.id) && same(h)),
+              ...all.where((h) => !widget.linked.contains(h.id) && !same(h)),
+            ]);
       }
     } catch (_) {
       if (mounted && req == _request) setState(() => _families = const []);
@@ -960,11 +1176,11 @@ class _FamilyPickerSheetState extends State<_FamilyPickerSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Move ${widget.person} to…',
+                Text(widget.title,
                     style: const TextStyle(fontFamily: Pal.serifFont, fontFamilyFallback: Pal.serifFallback, letterSpacing: -0.3, fontSize: 18, fontWeight: FontWeight.w600, color: OrgColors.text)),
                 const SizedBox(height: 12),
                 TextField(
-                  autofocus: false,
+                  controller: _query,
                   onChanged: (v) {
                     _debounce?.cancel();
                     _debounce = Timer(const Duration(milliseconds: 350), () => _load(v.trim()));
@@ -1022,6 +1238,60 @@ class _FamilyPickerSheetState extends State<_FamilyPickerSheet> {
       ),
     );
   }
+}
+
+/// The number and name of a house being added. Returns them as one label.
+class _HouseNameSheet extends StatefulWidget {
+  const _HouseNameSheet({required this.title, required this.name, this.note});
+
+  final String title;
+  final String name;
+  final String? note;
+
+  @override
+  State<_HouseNameSheet> createState() => _HouseNameSheetState();
+}
+
+class _HouseNameSheetState extends State<_HouseNameSheet> {
+  final _number = TextEditingController();
+  late final _name = TextEditingController(text: widget.name);
+
+  @override
+  void dispose() {
+    _number.dispose();
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => OrgSheet(
+        title: widget.title,
+        subtitle: widget.note,
+        children: [
+          TextField(
+            controller: _number,
+            autofocus: true,
+            onChanged: (_) => setState(() {}),
+            decoration: orgInput('House number, if known', hint: 'e.g. 12/342', icon: Icons.tag_rounded),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _name,
+            onChanged: (_) => setState(() {}),
+            textCapitalization: TextCapitalization.words,
+            decoration: orgInput('Family or house name', icon: Icons.home_outlined),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: _name.text.trim().isEmpty
+                ? null
+                : () => Navigator.of(context)
+                    .pop([_number.text.trim(), _name.text.trim()].where((x) => x.isNotEmpty).join(' ')),
+            style: orgFilledButton,
+            child: const Text('Make this house'),
+          ),
+        ],
+      );
 }
 
 /// "Members" or "Who influences whom" on a family's page.

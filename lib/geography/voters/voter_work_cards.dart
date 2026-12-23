@@ -5,175 +5,23 @@ import 'package:flutter/material.dart' as m show Text;
 
 import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
-import 'todays_work.dart' show WorkHouse;
-import 'voter_widgets.dart' show voterNum, voterPct;
+import 'voter_widgets.dart' show voterNum;
 
-// The page of a branch or booth secretary: where the visits stand and the
-// next house to go to, then the voters who still need something from us.
+// Small pieces of the branch and booth pages: the ring of visits, and groups
+// of voters as tiles.
 
-/// Whose voters, how many are visited, and one button: the next house.
-class VoterWorkHero extends StatelessWidget {
-  const VoterWorkHero({
-    super.key,
-    required this.eyebrow,
-    required this.name,
-    this.line = '',
-    required this.visited,
-    required this.total,
-    required this.stats,
-    this.canVisit = false,
-    this.next,
-    this.housesLeft = 0,
-    this.doneToday = 0,
-    this.onNext,
-  });
-
-  final String eyebrow;
-  final String name;
-
-  /// The polling station, under the name.
-  final String line;
-  final int visited;
-  final int total;
-
-  /// Value and label, at most three.
-  final List<(String, String)> stats;
-
-  /// This person notes visits: the button, or that all is done.
-  final bool canVisit;
-  final WorkHouse? next;
-  final int housesLeft;
-  final int doneToday;
-  final VoidCallback? onNext;
-
-  static const _soft = Color(0xFFF6D9D6);
-
-  @override
-  Widget build(BuildContext context) {
-    final under = [
-      if (housesLeft > 0) '${voterNum(housesLeft)} ${tr(housesLeft == 1 ? 'house left' : 'houses left')}',
-      if (doneToday > 0) '${voterNum(doneToday)} ${tr('visited today')}',
-    ].join(' · ');
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(color: Pal.redDeep.withValues(alpha: 0.26), blurRadius: 30, offset: const Offset(0, 14)),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: DecoratedBox(
-          decoration: const BoxDecoration(gradient: Pal.hero),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    if (eyebrow.isNotEmpty && !name.contains(eyebrow)) ...[
-                      Text(eyebrow, style: const TextStyle(color: _soft, fontSize: 13, fontWeight: FontWeight.w500)),
-                      const SizedBox(height: 4),
-                    ],
-                    Text(name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Pal.serif(size: 28, color: Colors.white, height: 1.12)),
-                    if (line.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      m.Text(line,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: _soft, fontSize: 13, height: 1.35)),
-                    ],
-                  ]),
-                ),
-                const SizedBox(width: 14),
-                _Ring(share: total == 0 ? 0 : visited / total, label: '${voterPct(visited, total)}%'),
-              ]),
-              const SizedBox(height: 18),
-              Container(height: 1, color: Colors.white.withValues(alpha: 0.16)),
-              const SizedBox(height: 14),
-              Row(children: [
-                for (final (value, label) in stats)
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: m.Text(value,
-                            style: const TextStyle(
-                                color: Colors.white, fontSize: 21, fontWeight: FontWeight.w700, height: 1.15)),
-                      ),
-                      Text(label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: _soft, fontSize: 12.5)),
-                    ]),
-                  ),
-              ]),
-              if (canVisit) ...[
-                const SizedBox(height: 18),
-                if (next case final h?)
-                  FilledButton(
-                    onPressed: onNext,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: Pal.red,
-                      minimumSize: const Size.fromHeight(58),
-                      padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                    ),
-                    child: Row(children: [
-                      const Icon(Icons.directions_walk_rounded, size: 24),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          const Text('Go to the next house',
-                              style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
-                          m.Text(h.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Pal.inkSoft, fontSize: 13, fontWeight: FontWeight.w500)),
-                        ]),
-                      ),
-                      const Icon(Icons.arrow_forward_rounded, size: 22),
-                    ]),
-                  )
-                else
-                  const Row(children: [
-                    Icon(Icons.verified_rounded, color: Colors.white, size: 20),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text('Every house is visited',
-                          style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
-                    ),
-                  ]),
-                if (under.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  m.Text(under,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: _soft, fontSize: 12.5, fontWeight: FontWeight.w500)),
-                ],
-              ],
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Ring extends StatelessWidget {
-  const _Ring({required this.share, required this.label});
+/// How many are visited, white on the red card.
+class VisitRing extends StatelessWidget {
+  const VisitRing({super.key, required this.share, required this.label, this.size = 92});
 
   final double share;
   final String label;
+  final double size;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 92,
-        height: 92,
+        width: size,
+        height: size,
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: share.clamp(0.0, 1.0)),
           duration: const Duration(milliseconds: 900),
@@ -181,13 +29,13 @@ class _Ring extends StatelessWidget {
           builder: (context, v, child) => CustomPaint(painter: _RingPainter(v), child: child),
           child: Center(
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: EdgeInsets.all(size * 0.15),
               child: FittedBox(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   m.Text(label,
                       style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700, height: 1.1)),
                   m.Text(tr('visited'),
-                      style: const TextStyle(color: VoterWorkHero._soft, fontSize: 11.5, fontWeight: FontWeight.w500)),
+                      style: const TextStyle(color: Color(0xFFF6D9D6), fontSize: 11.5, fontWeight: FontWeight.w500)),
                 ]),
               ),
             ),
@@ -274,9 +122,9 @@ class _TaskTile extends StatelessWidget {
                       color: Pal.ink, fontSize: 21, fontWeight: FontWeight.w700, height: 1.1, letterSpacing: -0.4)),
               const SizedBox(height: 2),
               Text(task.label,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
+                  style: const TextStyle(color: Pal.muted, fontSize: 12.5, height: 1.2)),
             ]),
           ),
         ]),

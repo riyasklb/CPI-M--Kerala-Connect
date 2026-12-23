@@ -15,11 +15,11 @@ import 'polling_day_screen.dart';
 import 'voter_atlas.dart';
 import 'voter_data.dart';
 import 'voter_demo.dart' show voterRpc;
-import 'voter_house_wall.dart';
+import 'voter_home.dart';
 import 'voter_list_screen.dart';
 import 'voter_report_screen.dart';
+import 'voter_who.dart';
 import 'voter_widgets.dart' show voterNum, voterPct;
-import 'voter_work_cards.dart';
 
 // The branch dashboard (voters plan, step 3): one page that tells a branch,
 // or a booth, where it stands. Every bar opens the list of those voters.
@@ -94,47 +94,11 @@ class DashBooth {
 Future<void> openVoterDashboard(BuildContext context, VoterScope scope, String title) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VoterDashboardScreen(scope: scope, title: title)));
 
-enum _Who {
-  age('Age'),
-  gender('Gender'),
-  job('Job'),
-  community('Community');
-
-  const _Who(this.label);
-  final String label;
-}
-
 class VoterDashboardScreen extends StatefulWidget {
-  const VoterDashboardScreen({super.key, required this.scope, required this.title})
-      : embedded = false,
-        reload = 0,
-        nextAbove = false,
-        onChanged = null;
-
-  /// On the Voters tab of someone with one branch or one booth: only what is
-  /// under the top, without a page of its own.
-  const VoterDashboardScreen.embedded({
-    super.key,
-    required this.scope,
-    required this.title,
-    required this.reload,
-    this.nextAbove = false,
-    required VoidCallback this.onChanged,
-  }) : embedded = true;
+  const VoterDashboardScreen({super.key, required this.scope, required this.title});
 
   final VoterScope scope;
   final String title;
-  final bool embedded;
-
-  /// Changes when the tab is refreshed.
-  final int reload;
-
-  /// The top of the tab already has the button for the next house.
-  final bool nextAbove;
-
-  /// Something was noted: the tab loads again, and this with it.
-  final VoidCallback? onChanged;
-
   @override
   State<VoterDashboardScreen> createState() => _VoterDashboardScreenState();
 }
@@ -146,10 +110,6 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
   // A booth's page also shows its branches, booth secretary and polling day.
   BoothSplit? _split;
   BoothPoll? _poll;
-  _Who _who = _Who.age;
-
-  /// Age, job and community: folded for those who work from the lists.
-  bool _whoOpen = !GeoRepository.instance.seesVoterNames;
   int _loads = 0;
 
   /// "Ours" as a share only from this many noted voters, so a few visits
@@ -193,19 +153,9 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
     }
   }
 
-  @override
-  void didUpdateWidget(VoterDashboardScreen old) {
-    super.didUpdateWidget(old);
-    if (old.reload != widget.reload || old.scope.partId != widget.scope.partId || old.scope.branchId != widget.scope.branchId) {
-      _load();
-    }
-  }
-
-  void _again() => widget.onChanged == null ? _load() : widget.onChanged!();
-
   Future<void> _go(Widget page) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
-    if (mounted) _again();
+    if (mounted) _load();
   }
 
   /// The booth page's own cards: who works the booth, and polling day.
@@ -213,12 +163,8 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
     final s = _split;
     final p = _poll;
     final part = widget.scope.partId!;
-    final settle = s?.streets.where((x) => x.settle).toList() ?? const [];
-    // On someone's own booth with one branch there is nothing to look at.
-    final team = s != null &&
-        (!widget.embedded || settle.isNotEmpty || s.noBranchVoters > 0 || s.branches.length != 1);
     return [
-      if (team) ...[
+      if (s != null) ...[
         const SizedBox(height: 14),
         PaperCard(
           onTap: () => _go(BoothSplitScreen(partId: part)),
@@ -248,17 +194,10 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
                 ],
               ),
               const SizedBox(height: 6),
-              for (final b in s.branches)
-                _Row(
-                  label: s.streets.length > 1 && b.sections != null
-                      ? '${tr(b.name)} · ${b.sections!.length == 1 ? '${tr('Street')} ${b.sections!.first}' : '${tr('Streets')} ${b.sections!.join(', ')}'}'
-                      : tr(b.name),
-                  count: b.voters,
-                ),
-              for (final x in settle)
-                _Row(label: '${tr('To settle')} · ${tr('Street')} ${x.number}', count: x.voters, color: Pal.red),
+              if (s.holder case final h?) _Row(label: tr(h.name), count: h.voters),
+              for (final b in s.given) _Row(label: tr(b.name), count: b.voters),
               if (s.noBranchVoters > 0) _Row(label: 'No branch yet', count: s.noBranchVoters, color: Pal.red),
-              if (s.branches.isEmpty)
+              if (s.holder == null)
                 const Text('No branch has picked this booth yet.', style: TextStyle(color: Pal.muted, fontSize: 13)),
             ],
           ),
@@ -313,91 +252,11 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => VoterListScreen(scope: widget.scope, title: '${tr(label)} · ${widget.title}', filter: filter),
     ));
-    if (mounted) _again();
-  }
-
-  /// One way of looking at the voters at a time, as bars; those not noted
-  /// yet are last and pale.
-  List<Widget> _people(VoterDashboard d) {
-    final rows = <(String, int, VoterFilter)>[];
-    var none = 0;
-    VoterFilter? noneFilter;
-    switch (_who) {
-      case _Who.age:
-        for (final (key, min, max) in const [
-          ('18-25', 18, 25), ('26-40', 26, 40), ('41-55', 41, 55), ('56-70', 56, 70), ('71+', 71, null),
-        ]) {
-          rows.add((key, d.age[key] ?? 0, VoterFilter(ageMin: min, ageMax: max)));
-        }
-      case _Who.gender:
-        for (final (key, label) in const [('female', 'Women'), ('male', 'Men'), ('third_gender', 'Third gender')]) {
-          rows.add((label, d.gender[key] ?? 0, VoterFilter(gender: key)));
-        }
-      case _Who.job:
-        for (final j in VoterJob.values) {
-          rows.add((j.label, d.job[j.db] ?? 0, VoterFilter(job: j.db)));
-        }
-        rows.sort((a, b) => b.$2.compareTo(a.$2));
-        rows.add(('Other', d.job['other'] ?? 0, const VoterFilter(job: 'other')));
-        none = d.job['none'] ?? 0;
-        noneFilter = const VoterFilter(job: 'none');
-      case _Who.community:
-        for (final c in VoterCommunity.values) {
-          rows.add((c.label, d.community[c.db] ?? 0, VoterFilter(community: c.db)));
-        }
-        none = d.community['none'] ?? 0;
-        noneFilter = const VoterFilter(community: 'none');
-    }
-    rows.removeWhere((x) => x.$2 == 0);
-    final top = rows.fold(none, (a, x) => x.$2 > a ? x.$2 : a);
-    return [
-      for (final (label, n, f) in rows)
-        _Bar(label: label, count: n, top: top, total: d.voters, onTap: () => _list(label, f)),
-      if (none > 0)
-        _Bar(
-            label: 'Not noted yet',
-            count: none,
-            top: top,
-            total: d.voters,
-            muted: true,
-            onTap: () => _list('${_who.label} not noted', noneFilter!)),
-      if (_who == _Who.community)
-        const Padding(
-          padding: EdgeInsets.only(top: 6),
-          child: Text('Only as people told us, never guessed.', style: TextStyle(color: Pal.muted, fontSize: 12.5)),
-        ),
-    ];
+    if (mounted) _load();
   }
 
   Widget _report() => VoterReportCard(
       onTap: () => _go(VoterReportScreen(scope: widget.scope, title: widget.title)));
-
-  /// Voters who still need something from us, each with its list.
-  Widget _toMeet(VoterDashboard d) => VoterSection(
-        title: 'Voters to meet',
-        action: TextButton(
-          onPressed: () => _list('All voters', const VoterFilter()),
-          style: TextButton.styleFrom(foregroundColor: Pal.red, visualDensity: VisualDensity.compact),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text('All ${voterNum(d.voters)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-            const Icon(Icons.chevron_right_rounded, size: 20),
-          ]),
-        ),
-        child: VoterTaskGrid(tasks: [
-          VoterTask(Icons.door_front_door_outlined, Pal.red, 'Not visited', d.voters - d.visited,
-              () => _list('Not visited', const VoterFilter(updated: false))),
-          VoterTask(Icons.replay_rounded, Pal.gold, 'Visit again', d.polling['visit_again'] ?? 0,
-              () => _list('Visit again', const VoterFilter(need: 'follow_up'))),
-          VoterTask(Icons.trending_up_rounded, VoterSide.canWin.color, 'Can win', d.side['can_win'] ?? 0,
-              () => _list('Can win', const VoterFilter(side: 'can_win'))),
-          VoterTask(Icons.balance_rounded, VoterSide.neutral.color, 'Neutral', d.side['neutral'] ?? 0,
-              () => _list('Neutral', const VoterFilter(side: 'neutral'))),
-          VoterTask(Icons.directions_car_rounded, Pal.voters, 'Need transport', d.polling['transport'] ?? 0,
-              () => _list('Need transport', const VoterFilter(need: 'transport'))),
-          VoterTask(Icons.home_rounded, Pal.study, 'Home voting', d.polling['home_vote'] ?? 0,
-              () => _list('Home voting', const VoterFilter(need: 'home_vote'))),
-        ]),
-      );
 
   /// One bar, then each side as a small tile with its list.
   Widget _sides(VoterDashboard d) {
@@ -458,12 +317,6 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
   Widget build(BuildContext context) {
     _names = GeoRepository.instance.seesVoterNames;
     final d = _d;
-    if (widget.embedded) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: d == null ? _waiting() : _content(d),
-      );
-    }
     return Scaffold(
       backgroundColor: Pal.page,
       appBar: palAppBar(widget.title,
@@ -495,6 +348,25 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
           ),
       ];
 
+  List<Widget> _byBooth(VoterDashboard d, Widget gap) => [
+      if (d.booths.length > 1) ...[
+        gap,
+        VoterSection(
+          title: 'By booth',
+          child: Column(
+            children: [
+              for (final b in d.booths)
+                _BoothRow(
+                  booth: b,
+                  enough: _enough,
+                  onTap: () => openVoterDashboard(context, VoterScope.booth(b.partId), '${tr('Booth')} ${b.partNumber}'),
+                ),
+            ],
+          ),
+        ),
+      ],
+      ];
+
   List<Widget> _content(VoterDashboard d) {
     if (d.voters == 0) {
       return const [
@@ -516,60 +388,20 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
       ('Died, still on roll', d.polling['died'] ?? 0, const VoterFilter(status: 'died')),
     ].where((x) => x.$2 > 0).toList();
     return [
-      if (!widget.embedded) ...[_Top(d: d, enough: _enough), if (_names) const SizedBox(height: 32)],
       if (_names) ...[
-        _toMeet(d),
-        const SizedBox(height: 20),
-        _report(),
-        gap,
-        HouseWall(
-          key: ValueKey('wall-${widget.scope.partId}-${widget.scope.branchId}'),
-          scope: widget.scope,
-          canVisit: GeoRepository.instance.canUpdateVoters && !widget.nextAbove,
-          version: _loads,
-          onChanged: _again,
-        ),
-      ],
-      if (!_names) ...[const SizedBox(height: 24), _report()],
+        // The same page as its own secretary has; only looking, without a walk.
+        VoterHome(scope: widget.scope, name: widget.title, line: _split?.station ?? '', reload: _loads, onChanged: _load),
+        if (widget.scope.partId != null) ..._boothCards(),
+        ..._byBooth(d, gap),
+        const SizedBox(height: 40),
+      ] else ...[
+      _Top(d: d, enough: _enough),
+      const SizedBox(height: 24),
+      _report(),
       gap,
       _sides(d),
       gap,
-      PaperCard(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Semantics(
-            button: true,
-            expanded: _whoOpen,
-            child: InkWell(
-              onTap: () => setState(() => _whoOpen = !_whoOpen),
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Row(children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Who the voters are', style: Pal.serif(size: 18)),
-                      const SizedBox(height: 2),
-                      const Text('Age, gender, job and community', style: TextStyle(color: Pal.muted, fontSize: 12.5)),
-                    ]),
-                  ),
-                  Icon(_whoOpen ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: Pal.muted),
-                ]),
-              ),
-            ),
-          ),
-          if (_whoOpen) ...[
-            const SizedBox(height: 8),
-            AtlasSwitch<_Who>(
-              values: [for (final w in _Who.values) (w, w.label)],
-              selected: _who,
-              onChanged: (w) => setState(() => _who = w),
-            ),
-            const SizedBox(height: 10),
-            ..._people(d),
-          ],
-        ]),
-      ),
+      VoterSection(title: 'Who the voters are', child: VotersWho(d: d)),
       if (widget.scope.partId != null) ..._boothCards(),
       if (AppFeatures.pollingDay && polling.isNotEmpty) ...[
         gap,
@@ -581,25 +413,10 @@ class _VoterDashboardScreenState extends State<VoterDashboardScreen> {
           ]),
         ),
       ],
-      if (d.booths.length > 1) ...[
-        gap,
-        VoterSection(
-          title: 'By booth',
-          child: Column(
-            children: [
-              for (final b in d.booths)
-                _BoothRow(
-                  booth: b,
-                  enough: _enough,
-                  onTap: () => openVoterDashboard(context, VoterScope.booth(b.partId), '${tr('Booth')} ${b.partNumber}'),
-                ),
-            ],
-          ),
-        ),
+      ..._byBooth(d, gap),
       ],
-      // The tab has its own note at the end.
-      if (!widget.embedded) const SizedBox(height: 20),
-      if (!widget.embedded) Padding(
+      const SizedBox(height: 20),
+      Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -667,62 +484,6 @@ class _Top extends StatelessWidget {
       ),
     ]);
   }
-}
-
-/// A bar that opens the voters it counts.
-class _Bar extends StatelessWidget {
-  const _Bar({required this.label, required this.count, required this.top, required this.total, this.muted = false, required this.onTap});
-
-  final String label;
-  final int count;
-  final int top;
-  final int total;
-  final bool muted;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: count == 0 || !_VoterDashboardScreenState._names ? null : onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 11),
-          child: Row(children: [
-            SizedBox(
-              width: 104,
-              child: Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: muted ? Pal.muted : Pal.ink, fontSize: 14)),
-            ),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FractionallySizedBox(
-                  widthFactor: top == 0 ? 0.006 : (count / top).clamp(0.006, 1.0),
-                  child: Container(
-                    height: 14,
-                    decoration: BoxDecoration(
-                      color: muted ? const Color(0xFFDDD5D0) : const Color(0xFF3F6B8C),
-                      borderRadius: const BorderRadius.horizontal(right: Radius.circular(4)),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            SizedBox(
-              width: 92,
-              child: m.Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: voterNum(count), style: const TextStyle(color: Pal.ink, fontWeight: FontWeight.w600)),
-                  TextSpan(text: '  ${voterPct(count, total)}%', style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
-                ]),
-                textAlign: TextAlign.right,
-                style: const TextStyle(fontSize: 14),
-              ),
-            ),
-          ]),
-        ),
-      );
 }
 
 /// A side with its number and share, on a wash of its own colour.

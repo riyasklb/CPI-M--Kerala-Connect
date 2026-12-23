@@ -1,7 +1,9 @@
 import 'dart:collection';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../app_features.dart';
@@ -54,13 +56,18 @@ class VoterDemo {
     await Future<void>.delayed(const Duration(milliseconds: 60));
     await _ensureBooths();
     _findMine();
+    await _readPicks();
     switch (name) {
       case 'voter_overview':
         return _Rows(_mine.length, (i) => _overviewOf(_mine[i]));
       case 'voter_places':
         return _cityPlaces();
       case 'voter_off_roll_counts':
-        return _Rows(_mine.length, (i) => _mine[i].offRoll);
+        return _Rows(
+            _mine.length,
+            (i) => _held(_mine[i])
+                ? _mine[i].offRoll
+                : {'part_id': _mine[i].id, 'adults': 0, 'turning18': 0, 'children': 0});
       case 'voter_workers':
         return _workers();
       case 'voter_check_counts':
@@ -86,20 +93,27 @@ class VoterDemo {
         final id = p['p_household_id'] as String;
         return _peopleOf(id)?.others[id] ?? const <Map<String, dynamic>>[];
       case 'voter_family_circle':
-        final h = _householdRow(p['p_household_id'] as String);
-        return {
-          'family': {
-            'id': h['id'], 'part_id': h['ac_part_id'], 'part_number': h['part_number'], 'label': h['label_ml'],
-            'is_checked': h['is_guess'] != true, 'members': h['members'], 'names': h['member_names'],
-            'with_us': h['with_us'], 'undecided': h['undecided'], 'against': h['against'], 'updated': h['updated'],
-          },
-        };
+        return {'family': _brief(p['p_household_id'] as String)};
       case 'voter_duplicate_list':
         return _duplicates(p);
       case 'voter_flag_list':
         return _flagList(p);
       case 'voter_set_note':
         _notes[p['p_voter_id'] as String] = p;
+        return null;
+      case 'voter_walk':
+        return _walk(p);
+      case 'voter_house_went':
+        final id = p['p_household_id'] as String;
+        final (tries, _, met) = _went[id] ?? (_firstTries(id), null, null);
+        final now = DateTime.now();
+        _went[id] = p['p_home'] == true ? (0, null, now) : (tries + 1, now, met);
+        return null;
+      case 'voter_set_hold':
+        _holds[p['p_voter_id'] as String] = p['p_hold'] as String?;
+        return null;
+      case 'voter_walk_share':
+        _shares['${p['p_branch_id']}/${p['p_part_id']}'] = (p['p_shares'] as Map?)?.cast<String, int>();
         return null;
       case 'voter_family_apply':
         final id = p['p_voter_id'] as String;
@@ -131,18 +145,38 @@ class VoterDemo {
       case 'branch_booth_choices':
         return _choices(p['p_branch'] as String, p['p_search'] as String?);
       case 'branch_booth_pick':
-        return _pick(p['p_branch'] as String, p['p_part'] as String, (p['p_sections'] as List?)?.cast<int>());
+        return _pick(p['p_branch'] as String, p['p_part'] as String);
       case 'branch_booth_drop':
         return _drop(p['p_branch'] as String, p['p_part'] as String);
       case 'booth_split':
         return _split(p['p_part'] as String);
-      case 'booth_section_set':
-        final b = _byId[p['p_part']];
-        if (b != null) {
-          _settled['${b.id}/${p['p_section']}'] = p['p_branch'] as String;
-          _applyPicks();
-        }
+      case 'voter_branch_options':
+        return _branchOptions();
+      case 'voter_branch_houses':
+        return _branchHouses(p);
+      case 'voter_branch_set_houses':
+        return _giveHouses((p['p_family_ids'] as List).cast<String>(), p['p_branch_id'] as String?);
+      case 'voter_family_move':
+        return _familyMove((p['p_voter_ids'] as List).cast<String>(), p['p_household_id'] as String);
+      case 'voter_family_new':
+        return _familyNew((p['p_voter_ids'] as List).cast<String>(), p['p_label'] as String?);
+      case 'voter_family_update':
+        final id = p['p_household_id'] as String;
+        final label = (p['p_label'] as String? ?? '').trim();
+        if (label.isNotEmpty) _houseNames[id] = label;
+        _houseChecked.add(id);
+        _rearrange(id);
         return null;
+      case 'voter_family_suggestions':
+        return _familySuggestions(p['p_household_id'] as String);
+      case 'voter_tharavad_link':
+        return _linkHouses((p['p_household_ids'] as List).cast<String>());
+      case 'voter_tharavad_unlink':
+        _kin.remove(p['p_household_id']);
+        _keepPicks();
+        return null;
+      case 'voter_tharavad':
+        return _tharavad(p['p_tharavad_id'] as String);
       case 'branch_voter_admin_list':
         return _adminList();
       case 'access_give':
@@ -167,10 +201,7 @@ class VoterDemo {
         final id = p['p_voter_id'] as String;
         p['p_voted'] == true ? _voted[id] = DateTime.now() : _voted.remove(id);
         return null;
-      case 'voter_overview_wards' ||
-            'voter_family_suggestions' ||
-            'voter_crowded_houses' ||
-            'voter_branch_options':
+      case 'voter_overview_wards' || 'voter_crowded_houses':
         return const <Map<String, dynamic>>[];
     }
     // Everything else would change something.
@@ -208,13 +239,12 @@ class VoterDemo {
       'business': 0.06, 'homemaker': 0.15, 'student': 0.07, 'retired': 0.05, 'no_job': 0.03,
     };
     final job = {for (final e in jobShares.entries) e.key: of(jobsNoted, e.value)};
-    final week = sum((b) => b.week * (b.only?.length ?? 4) ~/ 4);
+    final week = sum((b) => b.week);
     final now = DateTime.now();
     final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
     const ramp = [0.34, 0.41, 0.47, 0.58, 0.66, 0.74, 0.88, 1.0];
     final booths = _mine.length;
     final picked = of(booths, 0.83);
-    final shared = of(booths, 0.07);
 
     final byDistrict = <String, List<_Booth>>{};
     for (final b in _mine) {
@@ -251,7 +281,7 @@ class VoterDemo {
           },
       ],
       'booths': {
-        'total': booths, 'picked': picked, 'shared': shared, 'to_settle': of(shared, 0.46),
+        'total': booths, 'picked': picked, 'shared': 0, 'to_settle': 0,
         'with_secretary': of(booths, 0.58), 'no_branch_voters': of(total, 0.12),
       },
       'branches': {
@@ -291,15 +321,15 @@ class VoterDemo {
     final me = OrgSession.instance.memberId;
     final geo = GeoRepository.instance;
     final access = geo.voterAccess;
-    final key = '$me|${access.level}|${access.adminBranches.length}|${access.allBooths.length}|${geo.roles.length}';
+    final key = '$me|${access.level}|${access.adminBranches.length}|${access.booths.length}|${geo.roles.length}';
     if (_mineFor == key || _all.isEmpty) return;
     _mineFor = key;
-    for (final m in [_notes, _nodes, _cache, _picks, _settled, _admins, _secretaries, _voted]) {
+    for (final m in [
+      _notes, _nodes, _cache, _picks, _given, _movedTo, _houseNames, _kin, _admins, _secretaries, _voted, _went, _holds, _shares,
+    ]) {
       m.clear();
     }
-    for (final b in _all) {
-      b.only = null;
-    }
+    _houseChecked.clear();
     _home = null;
     final repo = OrgRepository.instance;
     if (repo.isStateOffice(me)) {
@@ -314,7 +344,7 @@ class VoterDemo {
         _mine = home?.booths ?? const [];
       } else {
         // A real booth stands for the demo booth with its number.
-        for (final b in access.allBooths) {
+        for (final b in access.booths) {
           final d = _byId['demo-${b.acNumber}-${b.partNumber}'] ??
               _all.where((x) => x.ac.number == b.acNumber).firstOrNull;
           if (d != null) _byId[b.id] = d;
@@ -323,7 +353,7 @@ class VoterDemo {
         final bodies = {for (final x in geo.roles) if (x.localBodyId != null) x.localBodyId!};
         _mine = {
           for (final a in access.adminBranches) ...?_nodeOf(a.id)?.booths,
-          for (final b in access.allBooths) if (_byId[b.id] case final d?) d,
+          for (final b in access.booths) if (_byId[b.id] case final d?) d,
           if (acs.isNotEmpty || bodies.isNotEmpty)
             for (final b in _all) if (acs.contains(b.ac.id) || bodies.contains(b.body?.id)) b,
         }.toList();
@@ -336,7 +366,7 @@ class VoterDemo {
         ..flags = 1;
       _cache.remove(_mine.first.id);
     }
-    _checked = [for (final b in _mine) if (b.dups > 0) b];
+    _checked = [for (final b in _mine) if (b.dups > 0 && _held(b)) b];
   }
 
   /// A committee in the demo tree, by going down to it from the State. One the
@@ -373,10 +403,15 @@ class VoterDemo {
 
   bool _touched(_Booth b) => _notes.keys.any((k) => k.startsWith('dv:${b.ac.number}-${b.number}:'));
 
-  /// A booth's numbers with what was noted in the demo, so a visit moves them;
-  /// only the branch's streets where it has not the whole booth.
+  /// Houses given away or people moved to another house in this booth.
+  bool _edited(_Booth b) {
+    final key = '${b.ac.number}-${b.number}:';
+    return _given.keys.any((k) => k.startsWith('dh:$key')) || _movedTo.keys.any((k) => k.startsWith('dv:$key'));
+  }
+
+  /// A booth's numbers with what was noted and changed in the demo.
   Map<String, dynamic> _overviewOf(_Booth b) {
-    if (b.only == null && (_notes.isEmpty || !_touched(b))) return b.overview;
+    if (!_edited(b) && (_notes.isEmpty || !_touched(b))) return b.overview;
     final people = _people(b);
     final v = [for (final raw in people.voters) _noted(raw)];
     int n(bool Function(Map<String, dynamic>) f) => v.where(f).length;
@@ -399,67 +434,139 @@ class VoterDemo {
 
   // ------------------------------------------------- booths, admins, polling
 
-  /// The booths a branch picked, as long as the app is open.
+  /// The booths a branch picked, each with everyone in it. This and the changes
+  /// below are kept on this phone, so that a restart does not lose them.
   final Map<String, List<_Pick>> _picks = {};
 
-  /// 'booth/street' -> the branch the booth secretary gave it to.
-  final Map<String, String> _settled = {};
+  /// House -> the other branch it was given to.
+  final Map<String, String> _given = {};
+
+  /// Voter -> the house someone moved them to, and the names given to houses.
+  final Map<String, String> _movedTo = {};
+  final Map<String, String> _houseNames = {};
+  final Set<String> _houseChecked = {};
+
+  /// House -> its family, for houses of one family name.
+  final Map<String, String> _kin = {};
   final Map<String, (String?, DateTime)> _admins = {};
   final Map<String, String?> _secretaries = {};
   final Map<String, DateTime> _voted = {};
 
   static const _streetNames = ['School Road', 'Library Road', 'Market Road', 'Canal Road'];
-  static const _streets = [1, 2, 3, 4];
 
   /// What a branch has: at first the booths of its place in the tree.
   List<_Pick> _picksOf(String branch) => _picks.putIfAbsent(
-      branch, () => [for (final b in _nodeOf(branch)?.booths ?? const <_Booth>[]) _Pick(b.id, null, first: true)]);
+      branch, () => [for (final b in _nodeOf(branch)?.booths ?? const <_Booth>[]) _Pick(b.id, first: true)]);
 
-  String _branchName(String id) => _nodes[id]?.name ?? '';
+  String get _picksKey => 'demo_booth_picks/${OrgSession.instance.memberId}';
+  String? _picksRead;
 
-  /// Another, made-up branch that has the booth already; some have none yet.
-  (String, String, Set<int>?)? _neighbour(_Booth b) {
-    if (_picks.values.any((l) => l.any((x) => x.first && x.booth == b.id))) return null;
-    if (b.number % 3 == 0) return null;
+  /// Once for each person signed in, before the first answer.
+  Future<void> _readPicks() async {
+    if (_picksRead == _mineFor || OrgSession.instance.memberId == null) return;
+    _picksRead = _mineFor;
+    try {
+      await _readKept();
+    } catch (e) {
+      debugPrint('demo picks: $e');
+    }
+    if (_home?.level == OrgLevel.branch) {
+      _picksOf(_home!.id);
+      _giveSample();
+      _applyPicks();
+    }
+  }
+
+  Future<void> _readKept() async {
+    final raw = (await SharedPreferences.getInstance()).getString(_picksKey);
+    if (raw == null) return;
+    final j = jsonDecode(raw) as Map;
+    for (final (name, into) in [('given', _given), ('moved', _movedTo), ('names', _houseNames), ('kin', _kin)]) {
+      into.addAll((j[name] as Map? ?? const {}).cast<String, String>());
+    }
+    _houseChecked.addAll((j['checked'] as List? ?? const []).cast<String>());
+    _cache.clear();
+    final branch = _home?.level == OrgLevel.branch ? _home!.id : null;
+    if (branch == null || j['branch'] != branch) return;
+    _picks[branch] = [
+      for (final x in j['picks'] as List)
+        // Not the booths of other branches that an older build could share.
+        if (_byId[(x as Map)['booth']] case final b? when x['first'] == true || !_taken(b))
+          _Pick(b.id, first: x['first'] == true),
+    ];
+  }
+
+  /// A made-up example: another branch gave one house of three voters in its
+  /// booth to the branch signed in.
+  void _giveSample() {
+    final home = _home!;
+    if (_given.values.contains(home.id) || home.booths.isEmpty) return;
+    final at = home.booths.first;
+    final repo = OrgRepository.instance;
+    final names = {for (final u in repo.unitsAt(OrgLevel.branch)) if (u.id != home.id) u.name};
+    final near = [for (final b in _all) if (b.ac.number == at.ac.number && _taken(b) && !_held(b)) b]
+      ..sort((a, b) {
+        // A branch that is in the app first, then the nearest booth.
+        final x = names.contains(_holder(a)?.$2), y = names.contains(_holder(b)?.$2);
+        return x != y ? (x ? -1 : 1) : (a.number - at.number).abs().compareTo((b.number - at.number).abs());
+      });
+    for (final b in near.take(5)) {
+      final house = _arranged(b).houses.entries.where((e) => e.value.length == 3).firstOrNull;
+      if (house == null) continue;
+      _given[house.key] = home.id;
+      _cache.remove(b.id);
+      return;
+    }
+  }
+
+  /// The branch signed in has this booth, not only a few people in it. True
+  /// for everyone who is not of one branch.
+  bool _held(_Booth b) =>
+      _home?.level != OrgLevel.branch || (_picks[_home!.id] ?? const <_Pick>[]).any((x) => x.booth == b.id);
+
+  void _keepPicks() {
+    final branch = _home?.level == OrgLevel.branch ? _home!.id : null;
+    final text = jsonEncode({
+      'branch': branch,
+      'picks': [
+        for (final x in _picks[branch] ?? const <_Pick>[]) {'booth': x.booth, 'first': x.first},
+      ],
+      'given': _given, 'moved': _movedTo, 'names': _houseNames, 'kin': _kin, 'checked': _houseChecked.toList(),
+    });
+    SharedPreferences.getInstance().then((p) => p.setString(_picksKey, text)).ignore();
+  }
+
+  String _branchName(String id) {
+    final repo = OrgRepository.instance;
+    return _nodes[id]?.name ?? (repo.hasUnit(id) ? repo.unit(id).name : '');
+  }
+
+  /// Two booths in three have another, made-up branch already.
+  static bool _taken(_Booth b) => b.number % 3 != 0;
+
+  /// The one branch that has the booth.
+  (String, String)? _holder(_Booth b) {
+    for (final e in _picks.entries) {
+      if (e.value.any((x) => x.booth == b.id)) return (e.key, _branchName(e.key));
+    }
+    if (!_taken(b)) return null;
     // In the full Kochi demo a booth has the branch named after its place.
     final name = b.spot?.branchName(b.nth) ?? _places[b.number % _places.length];
-    return ('demo-branch-${b.id}', '$name Branch', b.number % 3 == 1 ? null : {1, 2});
+    return ('demo-branch-${b.id}', '$name Branch');
   }
 
-  /// Everyone who asked for a street, who came first first.
-  List<(String, String)> _claims(_Booth b, int street) {
-    final mine = [
-      for (final e in _picks.entries)
-        for (final x in e.value)
-          if (x.booth == b.id && (x.streets?.contains(street) ?? true)) (x.first, e.key),
-    ];
-    final other = _neighbour(b);
-    return [
-      for (final m in mine) if (m.$1) (m.$2, _branchName(m.$2)),
-      if (other != null && (other.$3?.contains(street) ?? true)) (other.$1, other.$2),
-      for (final m in mine) if (!m.$1) (m.$2, _branchName(m.$2)),
-    ];
-  }
-
-  String? _ownerOf(_Booth b, int street) => _settled['${b.id}/$street'] ?? _claims(b, street).firstOrNull?.$1;
-
-  bool _toSettle(_Booth b, int street) => _claims(b, street).length > 1 && !_settled.containsKey('${b.id}/$street');
-
-  /// After a pick: the branch's voters are those of the streets it has now.
+  /// After a pick: the branch's voters are those of its booths.
   void _applyPicks() {
     for (final e in _picks.entries) {
       final old = _nodes[e.key];
       if (old == null) continue;
-      final booths = <_Booth>[];
-      for (final x in e.value) {
-        final b = _byId[x.booth];
-        if (b == null) continue;
-        final own = {for (final s in _streets) if (_ownerOf(b, s) == e.key) s};
-        final only = own.length == _streets.length ? null : own;
-        _cache.remove(b.id);
-        b.only = only;
-        if (own.isNotEmpty) booths.add(b);
-      }
+      final booths = {
+        for (final x in e.value) if (_byId[x.booth] case final b?) b,
+        // And those where another branch gave it a few people.
+        for (final g in _given.entries)
+          if (g.value == e.key)
+            if (_byId['demo-${g.key.split(':')[1]}'] case final b?) b,
+      }.toList();
       final node = _Node(old.id, old.name, old.level, booths);
       _nodes[old.id] = node;
       if (_home?.id == old.id) {
@@ -469,22 +576,7 @@ class VoterDemo {
         _home!.under = [for (final n in under) n.id == node.id ? node : n];
       }
     }
-    _checked = [for (final b in _mine) if (b.dups > 0) b];
-  }
-
-  /// Street by street, over the whole booth.
-  List<Map<String, dynamic>> _streetsOf(_Booth b) {
-    final whole = b.only == null ? _people(b) : _People(b);
-    final voters = <int, int>{}, houses = <int, Set<String>>{};
-    for (final v in whole.voters) {
-      final s = v['section_number'] as int;
-      voters[s] = (voters[s] ?? 0) + 1;
-      houses.putIfAbsent(s, () => {}).add(v['household_id'] as String);
-    }
-    return [
-      for (final s in _streets)
-        {'number': s, 'name': _streetNames[s - 1], 'voters': voters[s] ?? 0, 'houses': houses[s]?.length ?? 0},
-    ];
+    _checked = [for (final b in _mine) if (b.dups > 0 && _held(b)) b];
   }
 
   Future<List<Map<String, dynamic>>> _choices(String branch, String? search) async {
@@ -496,95 +588,242 @@ class VoterDemo {
         ? ([for (final b in _all) if (b.ac.number == at.ac.number) b]
               ..sort((a, b) => (a.number - at.number).abs().compareTo((b.number - at.number).abs())))
             .take(16)
+            .followedBy([for (final b in _mine) if (!_held(b)) b])
+            .toSet()
         : [
             for (final b in _all)
               if (b.districtName == at.districtName && ('${b.number}' == q || b.station.toLowerCase().contains(q))) b,
           ].take(16);
     final list = [...mine, for (final b in near.toList()..sort((a, b) => a.number.compareTo(b.number))) if (!mine.contains(b)) b];
-    final out = <Map<String, dynamic>>[];
-    for (final (i, b) in list.indexed) {
-      if (i % 3 == 2) await Future<void>.delayed(Duration.zero);
-      final own = picks.where((x) => x.booth == b.id).firstOrNull;
-      final other = _neighbour(b);
-      out.add({
-        'part_id': b.id, 'part_number': b.number, 'ac_number': b.ac.number, 'station': b.station,
-        'local_body': b.body?.name, 'mine': own != null, 'my_sections': own?.streets?.toList(),
-        'voters': b.total, 'houses': b.households, 'sections': _streetsOf(b),
-        'others': [if (other != null) {'id': other.$1, 'name': other.$2, 'sections': other.$3?.toList()}],
-        'to_settle': own == null ? 0 : _streets.where((s) => _toSettle(b, s)).length,
-        'has_secretary': b.number % 4 != 0,
-      });
-    }
-    return out;
+    return [
+      for (final b in list)
+        () {
+          final own = mine.contains(b);
+          final holder = _holder(b);
+          return {
+            'part_id': b.id, 'part_number': b.number, 'ac_number': b.ac.number, 'station': b.station,
+            'local_body': b.body?.name, 'mine': own, 'voters': b.total, 'houses': b.households,
+            'my_voters': own ? b.total - _givenIn(b).values.fold(0, (a, h) => a + h.voters) : _givenIn(b)[branch]?.voters ?? 0,
+            'others': [if (!own && holder != null) {'id': holder.$1, 'name': holder.$2}],
+          };
+        }(),
+    ];
   }
 
-  Map<String, dynamic> _pick(String branch, String part, List<int>? streets) {
+  Map<String, dynamic> _pick(String branch, String part) {
     final b = _byId[part];
     if (b == null) throw _noChange;
     final l = _picksOf(branch);
-    final i = l.indexWhere((x) => x.booth == b.id);
-    final now = _Pick(b.id, streets?.toSet(), first: i >= 0 && l[i].first);
-    i >= 0 ? l[i] = now : l.add(now);
+    if (!l.any((x) => x.booth == b.id)) {
+      if (_holder(b) case final h?) {
+        throw PostgrestException(
+            message: 'This booth is already with ${h.$2}. Its secretary can give you the houses that are yours.');
+      }
+      l.add(_Pick(b.id, first: false));
+    }
     _applyPicks();
-    return {'to_settle': _streets.where((s) => _toSettle(b, s)).length, 'shared': _neighbour(b) != null};
+    _keepPicks();
+    return {'to_settle': 0, 'shared': false};
   }
 
   void _drop(String branch, String part) {
     final id = _byId[part]?.id;
     _picksOf(branch).removeWhere((x) => x.booth == id);
-    if (_byId[part] case final b?) {
-      _cache.remove(b.id);
-      b.only = null;
-    }
     _applyPicks();
+    _keepPicks();
+  }
+
+  // --------------------------------------- houses of another branch, families
+
+  /// Everyone in the booth, also those in houses given to another branch.
+  _People _everyone(_Booth b) => _givenIn(b).isEmpty && _held(b) ? _people(b) : _arranged(b);
+
+  /// The houses of a booth given away: branch -> how many.
+  Map<String, ({int voters, int houses})> _givenIn(_Booth b) {
+    final key = 'dh:${b.ac.number}-${b.number}:';
+    final ids = [for (final id in _given.keys) if (id.startsWith(key)) id];
+    if (ids.isEmpty) return const {};
+    final houses = _arranged(b).houses;
+    final out = <String, ({int voters, int houses})>{};
+    for (final id in ids) {
+      final n = houses[id]?.length ?? 0;
+      if (n == 0) continue;
+      final was = out[_given[id]!] ?? (voters: 0, houses: 0);
+      out[_given[id]!] = (voters: was.voters + n, houses: was.houses + 1);
+    }
+    return out;
+  }
+
+  /// The made-up people with the changes made by hand.
+  _People _arranged(_Booth b) => _People(b)..rearrange(_movedTo, _houseNames);
+
+  void _rearrange(String id) {
+    if (_byId['demo-${id.split(':').elementAtOrNull(1)}'] case final b?) _cache.remove(b.id);
+    _keepPicks();
+  }
+
+  bool _leads(_Booth b) {
+    final access = GeoRepository.instance.voterAccess;
+    return access.pickBranches.any((x) => _picksOf(x.id).any((k) => k.booth == b.id)) ||
+        access.booths.any((x) => _byId[x.id]?.id == b.id) ||
+        OrgRepository.instance.isStateOffice(OrgSession.instance.memberId);
+  }
+
+  /// The branches of the same area, the same local committee first.
+  List<Map<String, dynamic>> _branchOptions() {
+    final repo = OrgRepository.instance;
+    final all = repo.unitsAt(OrgLevel.branch);
+    final home = _home != null && repo.hasUnit(_home!.id) ? repo.unit(_home!.id) : null;
+    String local(OrgUnit u) => u.parentId != null && repo.hasUnit(u.parentId!) ? repo.unit(u.parentId!).name : '';
+    final rows = [
+      for (final u in all)
+        if (home == null || repo.pathTo(u.id).any((x) => x.level == OrgLevel.district && repo.pathTo(home.id).any((y) => y.id == x.id)))
+          (near: u.parentId == home?.parentId, local: local(u), unit: u),
+    ]..sort((a, b) => a.near != b.near
+        ? (a.near ? -1 : 1)
+        : a.local != b.local
+            ? a.local.compareTo(b.local)
+            : a.unit.name.compareTo(b.unit.name));
+    return [
+      for (final r in rows) {'id': r.unit.id, 'name': r.unit.name, 'local_name': r.local, 'voters': 0},
+    ];
+  }
+
+  List<Map<String, dynamic>> _branchHouses(Map<String, dynamic> p) {
+    final b = _byId[p['p_part_id']];
+    if (b == null) return const [];
+    final holder = _holder(b);
+    final q = (p['p_search'] as String? ?? '').trim().toLowerCase();
+    final show = p['p_show'] as String?;
+    final rows = <Map<String, dynamic>>[];
+    for (final e in _everyone(b).houses.entries) {
+      final given = _given[e.key];
+      if (show == 'given' && given == null || show == 'check' || show == 'none' && holder != null) continue;
+      if (q.isNotEmpty &&
+          !e.value.any((v) =>
+              '${v['serial_no']}' == q ||
+              '${v['name_ml']} ${v['name_en']} ${v['household_label']}'.toLowerCase().contains(q))) {
+        continue;
+      }
+      rows.add({
+        'family_id': e.key, 'label_ml': e.value.first['household_label'],
+        'member_names': e.value.take(3).map((v) => v['name_ml']).join(', '), 'members': e.value.length, 'numbered': true,
+        'branch_id': given ?? holder?.$1, 'branch_name': given == null ? holder?.$2 : _branchName(given),
+        'source': given == null ? 'booth' : 'hand',
+      });
+    }
+    return [
+      for (final r in rows.skip(p['p_offset'] as int? ?? 0).take(p['p_limit'] as int? ?? 100)) {...r, 'total_count': rows.length},
+    ];
+  }
+
+  int _giveHouses(List<String> ids, String? branch) {
+    for (final id in ids) {
+      final b = _byId['demo-${id.split(':').elementAtOrNull(1)}'];
+      if (b == null || !_leads(b)) throw _noChange;
+      branch == null || branch == _holder(b)?.$1 ? _given.remove(id) : _given[id] = branch;
+      _rearrange(id);
+    }
+    return ids.length;
+  }
+
+  String _familyMove(List<String> voters, String house) {
+    final people = _peopleOf(voters.first);
+    if (people == null || !people.houses.containsKey(house)) {
+      throw const PostgrestException(message: 'That family is in a different booth.');
+    }
+    final old = {for (final v in people.voters) if (voters.contains(v['id'])) v['household_id'] as String}..remove(house);
+    for (final id in voters) {
+      _movedTo[id] = house;
+    }
+    _houseChecked.addAll([house, ...old]);
+    _rearrange(house);
+    return house;
+  }
+
+  String _familyNew(List<String> voters, String? label) {
+    final people = _peopleOf(voters.first);
+    if (people == null) throw _noChange;
+    final id = 'dh:${voters.first.split(':')[1]}:n${DateTime.now().millisecondsSinceEpoch}';
+    final first = people.voters.firstWhere((v) => v['id'] == voters.first);
+    // A house given to another branch stays there with the people taken out of it.
+    if (_given[first['household_id']] case final g?) _given[id] = g;
+    _houseNames[id] = (label ?? '').trim().isEmpty ? first['house_raw'] as String : label!.trim();
+    _houseChecked.addAll([id, for (final v in people.voters) if (voters.contains(v['id'])) v['household_id'] as String]);
+    for (final v in voters) {
+      _movedTo[v] = id;
+    }
+    _rearrange(id);
+    return id;
+  }
+
+  /// People of other houses with the same house name.
+  List<Map<String, dynamic>> _familySuggestions(String house) {
+    final people = _peopleOf(house);
+    String name(Object? label) => '$label'.replaceFirst(RegExp(r'^[\d/ ]+'), '');
+    final mine = name(people?.houses[house]?.first['household_label']);
+    return [
+      for (final e in people?.houses.entries ?? const <MapEntry<String, List<Map<String, dynamic>>>>[])
+        if (e.key != house && name(e.value.first['household_label']) == mine)
+          for (final v in e.value)
+            {...v, 'household_members': e.value.length, 'household_is_guess': true, 'reason': 'house'},
+    ].take(12).toList();
+  }
+
+  String _linkHouses(List<String> ids) {
+    final id = ids.map((x) => _kin[x]).whereType<String>().firstOrNull ?? 'dk:${ids.first}';
+    final old = {for (final x in ids) if (_kin[x] case final k?) k};
+    _kin.updateAll((_, k) => old.contains(k) ? id : k);
+    for (final x in ids) {
+      _kin[x] = id;
+      _houseChecked.add(x);
+    }
+    _keepPicks();
+    return id;
+  }
+
+  Map<String, dynamic> _tharavad(String id) => {
+        'id': id, 'name': '', 'note': '',
+        'families': [
+          for (final e in _kin.entries)
+            if (e.value == id && (_peopleOf(e.key)?.houses.containsKey(e.key) ?? false)) _brief(e.key),
+        ],
+      };
+
+  /// One family in a line, for the pages that link families.
+  Map<String, dynamic> _brief(String id) {
+    final h = _householdRow(id);
+    return {
+      'id': h['id'], 'part_id': h['ac_part_id'], 'part_number': h['part_number'], 'label': h['label_ml'],
+      'is_checked': h['is_guess'] != true, 'members': h['members'], 'names': h['member_names'],
+      'with_us': h['with_us'], 'undecided': h['undecided'], 'against': h['against'], 'updated': h['updated'],
+      'tharavad_id': h['tharavad_id'],
+    };
   }
 
   Map<String, dynamic>? _split(String part) {
     final b = _byId[part];
     if (b == null) return null;
-    final access = GeoRepository.instance.voterAccess;
-    final canPick = {for (final x in access.pickBranches) x.id};
+    final canPick = {for (final x in GeoRepository.instance.voterAccess.pickBranches) x.id};
     for (final id in canPick) {
       _picksOf(id);
     }
-    final streets = _streetsOf(b);
-    int sum(String key, bool Function(int) f) =>
-        streets.where((s) => f(s['number'] as int)).fold(0, (a, s) => a + (s[key] as int));
-    final all = <String, String>{for (final s in _streets) for (final (id, name) in _claims(b, s)) id: name};
+    final holder = _holder(b);
+    final given = _givenIn(b);
+    final voters = b.total - given.values.fold(0, (a, g) => a + g.voters);
+    final houses = _everyone(b).houses.length;
+    final ours = houses - given.values.fold(0, (a, g) => a + g.houses);
     return {
       'part_id': b.id, 'part_number': b.number, 'station': b.station, 'local_body': b.body?.name,
-      'can_settle': access.booths.any((x) => _byId[x.id]?.id == b.id) ||
-          OrgRepository.instance.isStateOffice(OrgSession.instance.memberId),
-      'can_link': false,
-      'secretary': _secretaryName(b),
-      'voters': b.total, 'houses': b.households,
-      'no_branch': sum('houses', (s) => _ownerOf(b, s) == null),
-      'no_branch_voters': sum('voters', (s) => _ownerOf(b, s) == null),
-      'by_hand': 0, 'no_street': 0,
+      'can_give': _leads(b), 'can_link': false, 'secretary': _secretaryName(b), 'voters': b.total, 'houses': houses,
+      'no_branch': holder == null ? ours : 0, 'no_branch_voters': holder == null ? voters : 0,
       'branches': [
-        for (final e in all.entries)
-          {
-            'id': e.key, 'name': e.value, 'can_pick': canPick.contains(e.key),
-            'sections': () {
-              final own = [for (final s in _streets) if (_claims(b, s).any((c) => c.$1 == e.key)) s];
-              return own.length == _streets.length ? null : own;
-            }(),
-            'voters': sum('voters', (s) => _ownerOf(b, s) == e.key),
-            'houses': sum('houses', (s) => _ownerOf(b, s) == e.key),
-          },
+        if (holder != null)
+          {'id': holder.$1, 'name': holder.$2, 'can_pick': canPick.contains(holder.$1), 'voters': voters, 'houses': ours},
       ],
-      'sections': [
-        for (final s in streets)
-          () {
-            final n = s['number'] as int;
-            final owner = _ownerOf(b, n);
-            return {
-              ...s,
-              'claims': [for (final (id, name) in _claims(b, n)) {'id': id, 'name': name}],
-              'owner_id': owner, 'owner_name': all[owner],
-              'decided': _settled.containsKey('${b.id}/$n'), 'settle': _toSettle(b, n),
-            };
-          }(),
+      'given': [
+        for (final e in given.entries)
+          {'id': e.key, 'name': _branchName(e.key), 'voters': e.value.voters, 'houses': e.value.houses},
       ],
     };
   }
@@ -597,7 +836,7 @@ class VoterDemo {
     if (!_admins.containsKey(home.id)) {
       final me = OrgSession.instance.memberId;
       final first = repo.hasUnit(home.id)
-          ? repo.peopleWithin(home.id).where((m) => m.isActive && m.id != me).firstOrNull
+          ? repo.peopleWithin(home.id).where((m) => m.isActive && m.id != me && m.id != _kochiSecretary).firstOrNull
           : null;
       _admins[home.id] = (first?.id, DateTime.now().subtract(const Duration(days: 24)));
     }
@@ -608,7 +847,7 @@ class VoterDemo {
         'branch_id': home.id, 'branch_name': home.name, 'grant_id': known ? 'demo-grant:${home.id}' : null,
         'member_id': known ? id : null, 'member_name': known ? repo.member(id).name : null,
         'since': known ? since.toIso8601String() : null,
-        'updated': known && DateTime.now().difference(since).inDays > 1 ? _mine.fold(0, (a, b) => a + b.updated) ~/ 3 : 0,
+        'updated': known && DateTime.now().difference(since).inDays > 1 ? _mine.where(_held).fold(0, (a, b) => a + b.updated) ~/ 3 : 0,
       },
     ];
   }
@@ -638,7 +877,7 @@ class VoterDemo {
     final people = repo.hasUnit(home.id) ? [for (final m in repo.peopleWithin(home.id)) if (m.isActive) m] : const <Member>[];
     final out = <Map<String, dynamic>>[];
     for (final n in [home]) {
-      for (final b in n.booths) {
+      for (final b in n.booths.where(_held)) {
         if (!_secretaries.containsKey(b.id)) {
           _secretaries[b.id] = _hasKochiSecretary(b) ? _kochiSecretary : people.isEmpty || out.length % 3 == 2 ? null : people[out.length % people.length].id;
         }
@@ -753,7 +992,7 @@ class VoterDemo {
   List<Map<String, dynamic>> _events() {
     final now = DateTime.now();
     final out = <Map<String, dynamic>>[];
-    for (final b in _near) {
+    for (final b in _near.where(_held)) {
       final people = _people(b);
       final all = people.voters;
       if (all.isEmpty) continue;
@@ -936,7 +1175,7 @@ class VoterDemo {
     final out = <Map<String, dynamic>>[];
     final now = DateTime.now();
     final byAc = <int, List<_Booth>>{};
-    for (final b in _mine) {
+    for (final b in _mine.where(_held)) {
       byAc.putIfAbsent(b.ac.number, () => []).add(b);
     }
     for (final e in byAc.entries) {
@@ -1073,7 +1312,19 @@ class VoterDemo {
   final Map<String, Map<String, dynamic>> _notes = {};
 
   _People _people(_Booth b) {
-    final p = _cache.remove(b.id) ?? (_People(b)..keep(b.only));
+    var p = _cache.remove(b.id);
+    if (p == null) {
+      p = _arranged(b);
+      // The branch that gave houses away no longer has them; the booth
+      // secretary still has the whole booth.
+      if (_home?.level == OrgLevel.branch) {
+        final ours = {for (final e in _given.entries) if (e.value == _home!.id) e.key};
+        final guest = !_held(b) && p.houses.keys.any(ours.contains);
+        p.without(guest
+            ? {for (final id in p.houses.keys) if (!ours.contains(id)) id}
+            : {for (final e in _given.entries) if (e.value != _home!.id) e.key});
+      }
+    }
     _cache[b.id] = p;
     if (_cache.length > 30) _cache.remove(_cache.keys.first);
     return p;
@@ -1220,6 +1471,107 @@ class VoterDemo {
     };
   }
 
+  // --------------------------------------------------- the evening's walk
+
+  /// House -> times nobody was home, the last of them, and when somebody was.
+  final Map<String, (int, DateTime?, DateTime?)> _went = {};
+  final Map<String, String?> _holds = {};
+  final Map<String, Map<String, int>?> _shares = {};
+
+  /// A few houses where nobody was home before.
+  static int _firstTries(String house) {
+    final n = int.tryParse(house.split(':').last);
+    if (n == null) return 0; // A house added by hand.
+    return n % 17 == 4 ? 2 : (n % 7 == 3 ? 1 : 0);
+  }
+
+  Map<String, dynamic> _walk(Map<String, dynamic> p) {
+    const holds = ['local', 'thinking', 'family', 'upset', 'silent', 'local', 'thinking'];
+    final houses = <Map<String, dynamic>>[], teams = <String, Map<String, dynamic>>{};
+    for (final b in _scope(p)) {
+      final people = _people(b);
+      for (final e in people.houses.entries) {
+        final v = [for (final raw in e.value) _noted(raw)];
+        final asked = p['p_branch_id'] as String? ?? (_home?.level == OrgLevel.branch ? _home!.id : null);
+        final to = asked ?? _given[e.key];
+        final (branch, name) = to != null ? (to, _branchName(to)) : _branchAt(b);
+        teams.putIfAbsent('$branch/${b.id}', () => _teamOf(b, branch, name));
+        final seen = [for (final x in v) if (x['updated_at'] != null) DateTime.parse(x['updated_at'] as String)]..sort();
+        final before = seen.isEmpty ? _firstTries(e.key) : 0;
+        final (missed, tried, met) = _went[e.key] ??
+            (before, before == 0 ? null : DateTime.now().subtract(Duration(days: 3 + e.key.length % 5)), null);
+        final last = [if (seen.isNotEmpty) seen.last, if (met != null) met]..sort();
+        // Met since then: the tries before no longer count.
+        final tries = tried != null && last.isNotEmpty && last.last.isAfter(tried) ? 0 : missed;
+        houses.add({
+          'id': e.key, 'label': v.first['household_label'], 'part_id': b.id, 'part_number': b.number, 'branch_id': branch,
+          'tries': tries, 'last_try': tried?.toIso8601String(),
+          'last_at': last.lastOrNull?.toIso8601String(),
+          'last_by': met != null ? 'You' : v.map((x) => x['updated_by_name']).whereType<String>().firstOrNull,
+          'people': [
+            for (final x in v)
+              {
+                'id': x['id'], 'name': x['name_ml'], 'side': x['side'], 'status': x['status'],
+                'visited': x['updated_at'] != null, 'needs': x['needs'],
+                'hold': _holds.containsKey(x['id'])
+                    ? _holds[x['id']]
+                    : (x['side'] == 'can_win' || x['side'] == 'neutral') && !_notes.containsKey(x['id']) && (x['serial_no'] as int) % 6 != 0
+                        ? holds[(x['serial_no'] as int) % holds.length]
+                        : null,
+              },
+          ],
+        });
+      }
+    }
+    return {'houses': houses, 'teams': teams.values.toList()};
+  }
+
+  /// The branch that has this booth; its real committee where there is one.
+  (String, String) _branchAt(_Booth b) {
+    final (id, name) = _holder(b) ?? ('demo-branch-${b.id}', b.spot?.branchName(b.nth) ?? 'Branch');
+    final repo = OrgRepository.instance;
+    if (repo.hasUnit(id)) return (id, name);
+    final real = repo.unitsAt(OrgLevel.branch).where((u) => u.name == name).firstOrNull;
+    return real == null ? (id, name) : (real.id, name);
+  }
+
+  /// The branch secretary, the branch's voter admin and the booth secretary.
+  Map<String, dynamic> _teamOf(_Booth b, String branch, String name) {
+    final repo = OrgRepository.instance;
+    final me = OrgSession.instance.memberId;
+    final access = GeoRepository.instance.voterAccess;
+    final team = <String, (String, String)>{};
+    void add(String? id, String role) {
+      if (id != null && repo.knowsMember(id)) team.putIfAbsent(id, () => (repo.member(id).name, role));
+    }
+
+    if (repo.hasUnit(branch)) {
+      final sec = repo.secretaryOf(branch)?.id;
+      add(sec, 'Branch secretary');
+      if (access.adminBranches.any((x) => x.id == branch)) add(me, 'Branch voter admin');
+      if (!_admins.containsKey(branch)) {
+        _admins[branch] = (
+          repo.peopleWithin(branch).where((m) => m.isActive && m.id != sec && m.id != _kochiSecretary).firstOrNull?.id,
+          DateTime.now().subtract(const Duration(days: 24)),
+        );
+      }
+      add(_admins[branch]!.$1, 'Branch voter admin');
+    }
+    if (access.booths.any((x) => _byId[x.id] == b)) {
+      add(me, 'Booth secretary');
+    } else {
+      add(_secretaries.containsKey(b.id) ? _secretaries[b.id] : (_hasKochiSecretary(b) ? _kochiSecretary : null), 'Booth secretary');
+    }
+    final chosen = _shares['$branch/${b.id}'];
+    return {
+      'branch_id': branch, 'branch_name': name, 'part_id': b.id, 'part_number': b.number,
+      'can_share': access.secretary && access.level == 'branch' && _home?.id == branch,
+      'members': [
+        for (final e in team.entries) {'id': e.key, 'name': e.value.$1, 'role': e.value.$2, 'weight': chosen?[e.key]},
+      ],
+    };
+  }
+
   /// The graphs of the full report, from the same made-up people.
   Map<String, dynamic> _report(Map<String, dynamic> p) {
     const sides = ['ours', 'can_win', 'neutral', 'udf', 'bjp', 'other'];
@@ -1326,9 +1678,10 @@ class VoterDemo {
       'id': id,
       'ac_part_id': people.booth.id,
       'part_number': people.booth.number,
-      'label_ml': m.first['house_raw'],
+      'label_ml': m.first['household_label'],
       'house_no': m.first['house_no'],
-      'is_guess': done == 0,
+      'is_guess': done == 0 && !_houseChecked.contains(id),
+      'tharavad_id': _kin[id],
       'members': m.length,
       'men': n((v) => v['gender'] == 'male'),
       'women': n((v) => v['gender'] == 'female'),
@@ -1497,8 +1850,6 @@ class _Booth {
   final _Spot? spot;
   final int nth;
 
-  /// Only these streets belong to the branch signed in; null: the whole booth.
-  Set<int>? only;
   int dups = 0;
   int flags = 0;
 
@@ -1581,14 +1932,13 @@ const _kochi = [
   _Spot('Chellanam', null, 'Chellanam', 'ചെല്ലാനം', 7, 0.54, 0.43),
 ];
 
-/// A booth a branch picked, whole or only some of its streets.
+/// A booth a branch picked, with everyone in it.
 class _Pick {
-  const _Pick(this.booth, this.streets, {required this.first});
+  const _Pick(this.booth, {required this.first});
 
   final String booth;
-  final Set<int>? streets;
 
-  /// Its own from the start: before anyone else asked.
+  /// Its own from the start.
   final bool first;
 }
 
@@ -1657,15 +2007,38 @@ class _People {
   final List<List<Map<String, dynamic>>> dups = [];
   final List<Map<String, dynamic>> flagged = [];
 
-  /// Leaves only the voters of these streets.
-  void keep(Set<int>? streets) {
-    if (streets == null) return;
-    voters.removeWhere((v) => !streets.contains(v['section_number']));
-    final here = {for (final v in voters) v['household_id']};
-    houses.removeWhere((id, _) => !here.contains(id));
-    others.removeWhere((id, _) => !here.contains(id));
-    dups.removeWhere((pair) => pair.any((v) => !here.contains(v['household_id'])));
-    flagged.removeWhere((v) => !here.contains(v['household_id']));
+  /// Leaves out the houses that belong to another branch.
+  void without(Set<String> away) {
+    if (!houses.keys.any(away.contains)) return;
+    voters.removeWhere((v) => away.contains(v['household_id']));
+    houses.removeWhere((id, _) => away.contains(id));
+    others.removeWhere((id, _) => away.contains(id));
+    dups.removeWhere((pair) => pair.any((v) => away.contains(v['household_id'])));
+    flagged.removeWhere((v) => away.contains(v['household_id']));
+  }
+
+  /// Puts people in the houses they were moved to, and gives houses their new
+  /// names. An empty house goes; those not on the roll go with its people.
+  void rearrange(Map<String, String> movedTo, Map<String, String> names) {
+    final from = <String, String>{};
+    for (final v in voters) {
+      if (movedTo[v['id']] case final to? when to != v['household_id']) {
+        from[v['household_id'] as String] = to;
+        v['household_id'] = to;
+      }
+    }
+    if (from.isEmpty && !houses.keys.any(names.containsKey)) return;
+    final label = {for (final e in houses.entries) e.key: e.value.first['house_raw'] as String};
+    houses.clear();
+    for (final v in voters) {
+      final id = v['household_id'] as String;
+      v['household_label'] = names[id] ?? label[id] ?? v['house_raw'];
+      houses.putIfAbsent(id, () => []).add(v);
+    }
+    for (final e in from.entries) {
+      if (houses.containsKey(e.key)) continue;
+      if (others.remove(e.key) case final l?) others.putIfAbsent(e.value, () => []).addAll(l);
+    }
   }
 
   void _make() {

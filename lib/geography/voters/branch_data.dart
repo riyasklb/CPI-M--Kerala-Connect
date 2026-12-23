@@ -191,7 +191,8 @@ class BranchHouse {
 enum BranchHouseShow {
   all(null, 'All houses'),
   check('check', 'No house number'),
-  none('none', 'No branch yet');
+  none('none', 'No branch yet'),
+  given('given', 'With another branch');
 
   const BranchHouseShow(this.db, this.label);
 
@@ -257,7 +258,7 @@ class BranchLinks {
           BranchHouse.fromRow(r),
       ];
 
-  /// Null branch: undo the hand pick, back to the booth's own rules.
+  /// Null branch: undo the hand pick, back to the branch that has the booth.
   static Future<void> setHouses(List<String> familyIds, String? branchId) =>
       voterRpc('voter_branch_set_houses', params: {'p_family_ids': familyIds, 'p_branch_id': branchId});
 }

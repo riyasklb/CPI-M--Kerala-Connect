@@ -11,20 +11,17 @@ import '../../organisation/org_ui.dart';
 import '../../organisation/utils/org_format.dart' show formatIndian;
 import '../../organisation/widgets/top_toast.dart' show ToastKind;
 import '../geo_repository.dart';
-import 'branch_data.dart';
-import 'branch_links_screen.dart' show BoothBranchesScreen, BranchHousesScreen;
+import 'branch_links_screen.dart' show BranchHousesScreen;
 import 'voter_dashboard_screen.dart' show VoterDashboardScreen;
-import 'voter_data.dart' show VoterScope;
+import 'house_visit_screen.dart' show HouseVisitScreen;
+import 'voter_data.dart' show Voter, VoterData, VoterFilter, VoterScope;
 import 'voter_demo.dart' show voterRpc;
 
-// Booths for branches (voters plan, step 4).
-// * The branch secretary picks the booths the branch works in: the whole
-//   booth, or only some of its streets (the roll's sections).
-// * A booth picked by two branches is shared. A street both asked for is
-//   "to settle": it stays with the branch that picked the booth first until
-//   the booth secretary gives it to one of them.
-// * The booth secretary can also send house numbers, or single houses, to
-//   another branch. Houses nobody took are listed as "No branch yet".
+// Booths for branches.
+// * The branch secretary picks the booths the branch works in. A booth belongs
+//   to one branch, and everyone in it comes with it.
+// * A few people of a booth may belong to another branch: the branch secretary
+//   or the booth secretary gives their houses to that branch, by hand.
 // The database checks the same rules.
 
 const Color _green = Color(0xFF1E6B3E);
@@ -33,13 +30,9 @@ const Color _amber = Color(0xFF8A5A00);
 const Color _amberSoft = Color(0xFFFFF1DA);
 
 int _n(Object? v) => v == null ? 0 : (v as num).toInt();
-List<int>? _ints(Object? v) => v == null ? null : [for (final x in v as List) (x as num).toInt()];
 
-String _streets(List<int>? s) => s == null
-    ? tr('All streets')
-    : s.length == 1
-        ? '${tr('Street')} ${s.first}'
-        : '${tr('Streets')} ${s.join(', ')}';
+String _people(int voters, int houses) =>
+    '${formatIndian(voters)} ${tr(voters == 1 ? 'voter' : 'voters')} · ${formatIndian(houses)} ${tr(houses == 1 ? 'house' : 'houses')}';
 
 /// Runs a change with a short wait; shows the database's own message when
 /// it says no. True when saved.
@@ -85,116 +78,80 @@ Future<bool> _save(BuildContext context, Future<void> Function() action, String 
 // ======================================================================
 // Data
 
-class BoothStreet {
-  BoothStreet(Map<String, dynamic> r)
-      : number = _n(r['number']),
-        name = r['name'] as String? ?? '',
-        voters = _n(r['voters']),
-        houses = _n(r['houses']),
-        claims = [
-          for (final c in (r['claims'] as List? ?? const []))
-            (id: (c as Map)['id'] as String, name: c['name'] as String? ?? ''),
-        ],
-        ownerId = r['owner_id'] as String?,
-        ownerName = r['owner_name'] as String?,
-        decided = r['decided'] as bool? ?? false,
-        settle = r['settle'] as bool? ?? false;
-
-  final int number;
-  final String name;
-  final int voters;
-  final int houses;
-  final List<({String id, String name})> claims;
-  final String? ownerId;
-  final String? ownerName;
-  final bool decided;
-  final bool settle;
-}
-
-/// A booth a branch could pick, from `branch_booth_choices`.
+/// A booth a branch has or could pick, from `branch_booth_choices`.
 class BoothChoice {
   BoothChoice(Map<String, dynamic> r)
       : partId = r['part_id'] as String,
         partNumber = _n(r['part_number']),
         station = r['station'] as String? ?? '',
-        localBody = r['local_body'] as String?,
         mine = r['mine'] as bool? ?? false,
-        mySections = _ints(r['my_sections']),
         voters = _n(r['voters']),
         houses = _n(r['houses']),
-        streets = [for (final s in (r['sections'] as List? ?? const [])) BoothStreet((s as Map).cast<String, dynamic>())],
-        others = [
-          for (final o in (r['others'] as List? ?? const []))
-            (id: (o as Map)['id'] as String, name: o['name'] as String? ?? '', sections: _ints(o['sections'])),
-        ],
-        toSettle = _n(r['to_settle']),
-        hasSecretary = r['has_secretary'] as bool? ?? false;
+        ours = (r['my_voters'] as num?)?.toInt() ?? (r['mine'] == true ? _n(r['voters']) : 0),
+        holder = ((r['others'] as List? ?? const []).firstOrNull as Map?)?['name'] as String?;
 
   final String partId;
   final int partNumber;
   final String station;
-  final String? localBody;
   final bool mine;
-  final List<int>? mySections;
   final int voters;
   final int houses;
-  final List<BoothStreet> streets;
-  final List<({String id, String name, List<int>? sections})> others;
-  final int toSettle;
-  final bool hasSecretary;
+
+  /// The branch's voters here: all but those given to another branch; in
+  /// another branch's booth, those given to this one.
+  final int ours;
+
+  /// The other branch that has this booth.
+  final String? holder;
 }
 
-/// One booth: its branches and who has each street, from `booth_split`.
+typedef BranchShare = ({String id, String name, int voters, int houses});
+
+/// One booth: the branch that has it, and the people of other branches in it,
+/// from `booth_split`.
 class BoothSplit {
   BoothSplit(Map<String, dynamic> r)
       : partId = r['part_id'] as String,
         partNumber = _n(r['part_number']),
         station = r['station'] as String? ?? '',
         localBody = r['local_body'] as String?,
-        canSettle = r['can_settle'] as bool? ?? false,
-        canLink = r['can_link'] as bool? ?? false,
+        canGive = r['can_give'] as bool? ?? false,
+        canLeave = ((r['branches'] as List? ?? const []).firstOrNull as Map?)?['can_pick'] as bool? ?? false,
         secretary = r['secretary'] as String?,
         voters = _n(r['voters']),
         houses = _n(r['houses']),
-        noBranch = _n(r['no_branch']),
         noBranchVoters = _n(r['no_branch_voters']),
-        byHand = _n(r['by_hand']),
-        noStreet = _n(r['no_street']),
-        branches = [
-          for (final b in (r['branches'] as List? ?? const []))
-            (
-              id: (b as Map)['id'] as String,
-              name: b['name'] as String? ?? '',
-              sections: _ints(b['sections']),
-              canPick: b['can_pick'] as bool? ?? false,
-              voters: _n(b['voters']),
-              houses: _n(b['houses']),
-            ),
-        ],
-        streets = [for (final s in (r['sections'] as List? ?? const [])) BoothStreet((s as Map).cast<String, dynamic>())];
+        holder = _shares(r['branches']).firstOrNull,
+        given = _shares(r['given']);
+
+  static List<BranchShare> _shares(Object? l) => [
+        for (final b in (l as List? ?? const []))
+          (
+            id: (b as Map)['id'] as String,
+            name: b['name'] as String? ?? '',
+            voters: _n(b['voters']),
+            houses: _n(b['houses']),
+          ),
+      ];
 
   final String partId;
   final int partNumber;
   final String station;
   final String? localBody;
-  final bool canSettle;
-  final bool canLink;
+
+  /// May give houses to another branch, and take them back.
+  final bool canGive;
+  final bool canLeave;
   final String? secretary;
   final int voters;
   final int houses;
-  final int noBranch;
   final int noBranchVoters;
-  final int byHand;
-  final int noStreet;
-  final List<({String id, String name, List<int>? sections, bool canPick, int voters, int houses})> branches;
-  final List<BoothStreet> streets;
 
-  int get toSettle => streets.where((s) => s.settle).length;
+  /// The branch that has the booth.
+  final BranchShare? holder;
 
-  /// The branches of this booth, for the house-number and single-house pages.
-  List<BranchOption> get options => [
-        for (final b in branches) BranchOption.fromRow({'id': b.id, 'name': b.name, 'voters': b.voters}),
-      ];
+  /// Other branches with a few people here.
+  final List<BranchShare> given;
 }
 
 class BoothPicks {
@@ -208,22 +165,14 @@ class BoothPicks {
           BoothChoice((r as Map).cast<String, dynamic>()),
       ];
 
-  static Future<Map<String, dynamic>> pick(String branchId, String partId, List<int>? sections) async =>
-      ((await voterRpc('branch_booth_pick', params: {
-        'p_branch': branchId,
-        'p_part': partId,
-        'p_sections': sections,
-      })) as Map)
-          .cast<String, dynamic>();
+  static Future<void> pick(String branchId, String partId) =>
+      voterRpc('branch_booth_pick', params: {'p_branch': branchId, 'p_part': partId});
 
   static Future<void> drop(String branchId, String partId) =>
       voterRpc('branch_booth_drop', params: {'p_branch': branchId, 'p_part': partId});
 
   static Future<BoothSplit> split(String partId) async =>
       BoothSplit(((await voterRpc('booth_split', params: {'p_part': partId})) as Map).cast<String, dynamic>());
-
-  static Future<void> settle(String partId, int section, String branchId) => voterRpc('booth_section_set',
-      params: {'p_part': partId, 'p_section': section, 'p_branch': branchId});
 }
 
 // ======================================================================
@@ -374,48 +323,14 @@ class _OurBoothsScreenState extends State<OurBoothsScreen> {
   }
 
   Future<void> _pick(BoothChoice b) async {
-    final streets = b.streets;
-    List<int>? sections;
-    if (streets.length > 1) {
-      // Streets the other branches already asked for start unticked.
-      final taken = <int>{
-        for (final o in b.others) ...(o.sections ?? [for (final s in streets) s.number]),
-      };
-      final start = {
-        for (final s in streets)
-          if (!taken.contains(s.number)) s.number,
-      };
-      final picked = await showOrgSheet<Set<int>>(
-        context,
-        _StreetsSheet(
-          booth: b,
-          start: b.mine ? (b.mySections?.toSet() ?? {for (final s in streets) s.number}) : (start.isEmpty ? {for (final s in streets) s.number} : start),
-        ),
-      );
-      if (picked == null || picked.isEmpty || !mounted) return;
-      sections = picked.length == streets.length ? null : (picked.toList()..sort());
-    } else {
-      final ok = await showOrgSheet<bool>(context, _PickSheet(booth: b));
-      if (ok != true || !mounted) return;
-    }
-    Map<String, dynamic>? result;
+    final ok = await showOrgSheet<bool>(context, _PickSheet(booth: b));
+    if (ok != true || !mounted) return;
     final saved = await _save(
       context,
-      () async => result = await BoothPicks.pick(widget.branchId, b.partId, sections),
-      '${tr('Booth')} ${b.partNumber} ${tr('picked')}',
+      () => BoothPicks.pick(widget.branchId, b.partId),
+      '${tr('Booth')} ${b.partNumber} ${tr('is yours')}',
     );
-    if (!saved || !mounted) return;
-    final settle = _n(result?['to_settle']);
-    if (settle > 0) {
-      showOrgSnack(
-        context,
-        b.hasSecretary
-            ? 'The booth secretary will decide who takes the shared street.'
-            : 'The booth needs a booth secretary, who decides who takes the shared street. The branch that picked the booth first chooses one.',
-        title: '${tr('Booth')} ${b.partNumber} ${tr('is shared')}',
-      );
-    }
-    _load();
+    if (saved && mounted) _load();
   }
 
   Future<void> _openBooth(BoothChoice b) async {
@@ -427,16 +342,10 @@ class _OurBoothsScreenState extends State<OurBoothsScreen> {
   Widget build(BuildContext context) {
     final rows = _rows;
     final mine = rows?.where((r) => r.mine).toList() ?? const <BoothChoice>[];
-    final rest = rows?.where((r) => !r.mine).toList() ?? const <BoothChoice>[];
+    final given = rows?.where((r) => !r.mine && r.ours > 0).toList() ?? const <BoothChoice>[];
+    final rest = rows?.where((r) => !r.mine && r.ours == 0).toList() ?? const <BoothChoice>[];
     final searching = _search.text.trim().isNotEmpty;
-    // Only the streets picked, where it is not the whole booth.
-    final voters = mine.fold(
-        0,
-        (a, b) =>
-            a +
-            (b.mySections == null
-                ? b.voters
-                : b.streets.where((s) => b.mySections!.contains(s.number)).fold(0, (x, s) => x + s.voters)));
+    final voters = mine.fold(0, (a, b) => a + b.ours);
     return Scaffold(
       backgroundColor: Pal.page,
       appBar: palAppBar('Our booths', subtitle: tr(widget.branchName)),
@@ -482,6 +391,14 @@ class _OurBoothsScreenState extends State<OurBoothsScreen> {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: _ChoiceCard(booth: b, onTap: () => _openBooth(b), onPick: null),
                   ),
+              if (given.isNotEmpty) ...[
+                _Title(tr('Given to us from other booths')),
+                for (final b in given)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _ChoiceCard(booth: b, onTap: () => _openBooth(b), onPick: null),
+                  ),
+              ],
               _Title(searching ? tr('Search results') : tr('Booths near you')),
               if (rest.isEmpty)
                 PaperCard(
@@ -496,16 +413,17 @@ class _OurBoothsScreenState extends State<OurBoothsScreen> {
                 for (final b in rest)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
-                    child: _ChoiceCard(booth: b, onTap: () => _pick(b), onPick: () => _pick(b)),
+                    child: _ChoiceCard(
+                        booth: b, onTap: () => _pick(b), onPick: b.holder == null ? () => _pick(b) : null),
                   ),
               const SizedBox(height: 12),
               const _Rule(
-                icon: Icons.info_outline_rounded,
-                text: 'If only your branch picks a booth, the whole booth is yours.',
+                icon: Icons.how_to_vote_rounded,
+                text: 'Pick a booth and everyone in it is with your branch.',
               ),
               const _Rule(
-                icon: Icons.call_split_rounded,
-                text: 'If two branches pick the same booth, it is shared. The booth secretary gives each street to one branch.',
+                icon: Icons.swap_horiz_rounded,
+                text: 'A few people there belong to another branch? Open the booth and give their houses to that branch.',
               ),
               const _Rule(
                 icon: Icons.groups_rounded,
@@ -529,18 +447,16 @@ class _ChoiceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = booth;
-    final others = b.others.map((o) => tr(o.name)).join(', ');
+    final away = b.mine ? b.voters - b.ours : 0;
     final Widget pill;
-    if (b.mine && b.toSettle > 0) {
-      pill = _Pill(b.toSettle == 1 ? tr('1 street to settle') : '${b.toSettle} ${tr('streets to settle')}', Pal.red, Pal.redSoft);
-    } else if (b.mine && b.others.isNotEmpty) {
-      pill = _Pill(tr('Shared booth'), _amber, _amberSoft);
-    } else if (b.mine) {
-      pill = _Pill(b.mySections == null ? tr('Ours') : _streets(b.mySections), _green, _greenSoft);
-    } else if (b.others.isNotEmpty) {
-      pill = _Pill(tr('Picked by another branch'), _amber, _amberSoft);
+    if (b.mine) {
+      pill = _Pill(tr('Ours'), _green, _greenSoft);
+    } else if (b.ours > 0) {
+      pill = _Pill('${formatIndian(b.ours)} ${tr(b.ours == 1 ? 'voter is ours' : 'voters are ours')}', _green, _greenSoft);
+    } else if (b.holder != null) {
+      pill = _Pill(tr('Taken'), _amber, _amberSoft);
     } else {
-      pill = _Pill(tr('No branch yet'), Pal.muted, Pal.line);
+      pill = _Pill(tr('Free'), Pal.muted, Pal.line);
     }
     return PaperCard(
       onTap: onTap,
@@ -562,18 +478,17 @@ class _ChoiceCard extends StatelessWidget {
                 if (b.station.isNotEmpty)
                   m.Text(b.station,
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
-                Text(
-                  [
-                    '${formatIndian(b.voters)} ${tr('voters')}',
-                    '${formatIndian(b.houses)} ${tr('houses')}',
-                    if (b.streets.length > 1) '${b.streets.length} ${tr('streets')}',
-                  ].join(' · '),
-                  style: const TextStyle(color: Pal.muted, fontSize: 12.5),
-                ),
-                if (others.isNotEmpty)
+                Text(_people(b.voters, b.houses), style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
+                if (away > 0)
                   Padding(
                     padding: const EdgeInsets.only(top: 3),
-                    child: Text('${tr('Also')}: $others',
+                    child: Text('${formatIndian(away)} ${tr(away == 1 ? 'voter is with another branch' : 'voters are with another branch')}',
+                        style: const TextStyle(color: _amber, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  ),
+                if (b.holder != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text('${tr('With')} ${tr(b.holder!)}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: _amber, fontSize: 12.5, fontWeight: FontWeight.w600)),
@@ -600,7 +515,7 @@ class _ChoiceCard extends StatelessWidget {
   }
 }
 
-/// Confirms picking a booth with one street.
+/// Confirms picking a booth, or says who has it.
 class _PickSheet extends StatelessWidget {
   const _PickSheet({required this.booth});
 
@@ -609,88 +524,44 @@ class _PickSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = booth;
-    final others = b.others.map((o) => tr(o.name)).join(', ');
     return OrgSheet(
       title: '${tr('Booth')} ${b.partNumber}',
       subtitle: b.station.isEmpty ? null : b.station,
       children: [
-        Text('${formatIndian(b.voters)} ${tr('voters')} · ${formatIndian(b.houses)} ${tr('houses')}',
-            style: const TextStyle(color: Pal.ink, fontSize: 14, fontWeight: FontWeight.w600)),
+        Text(_people(b.voters, b.houses), style: const TextStyle(color: Pal.ink, fontSize: 14, fontWeight: FontWeight.w600)),
         const SizedBox(height: 10),
-        if (others.isNotEmpty)
+        if (b.holder != null) ...[
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: _amberSoft, borderRadius: BorderRadius.circular(12)),
             child: Text(
-              '${tr('Already picked by')} $others. ${tr('The booth becomes shared. Until the booth secretary decides, it stays with the branch that picked it first. The booth secretary can also move house numbers or single houses to your branch.')}',
-              style: const TextStyle(color: _amber, fontSize: 13, height: 1.4),
-            ),
-          )
-        else
-          const Text('Every house in this booth comes to your branch.',
-              style: TextStyle(color: Pal.muted, fontSize: 13, height: 1.4)),
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          style: FilledButton.styleFrom(backgroundColor: Pal.red, minimumSize: const Size.fromHeight(48)),
-          child: const Text('Pick booth'),
-        ),
-      ],
-    );
-  }
-}
-
-/// Ticks the streets of a booth with more than one.
-class _StreetsSheet extends StatefulWidget {
-  const _StreetsSheet({required this.booth, required this.start});
-
-  final BoothChoice booth;
-  final Set<int> start;
-
-  @override
-  State<_StreetsSheet> createState() => _StreetsSheetState();
-}
-
-class _StreetsSheetState extends State<_StreetsSheet> {
-  late final Set<int> _on = {...widget.start};
-
-  @override
-  Widget build(BuildContext context) {
-    final b = widget.booth;
-    return OrgSheet(
-      title: '${tr('Booth')} ${b.partNumber} · ${tr('which streets?')}',
-      subtitle: 'Tick the streets your branch works in',
-      children: [
-        for (final s in b.streets)
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            activeColor: Pal.red,
-            value: _on.contains(s.number),
-            onChanged: (v) => setState(() => v == true ? _on.add(s.number) : _on.remove(s.number)),
-            title: m.Text(s.name.isEmpty ? '${tr('Street')} ${s.number}' : '${s.number} · ${s.name}',
-                style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text(
-              [
-                '${formatIndian(s.voters)} ${tr('voters')}',
-                for (final o in b.others)
-                  if (o.sections == null || o.sections!.contains(s.number)) '${tr('also')} ${tr(o.name)}',
-              ].join(' · '),
+              'This booth is with ${b.holder}. If a few people there belong to your branch, ask its secretary or the booth secretary to give you their houses.',
+              style: const TextStyle(color: _amber, fontSize: 13.5, height: 1.4),
             ),
           ),
-        const SizedBox(height: 12),
-        FilledButton(
-          onPressed: _on.isEmpty ? null : () => Navigator.of(context).pop(_on),
-          style: FilledButton.styleFrom(backgroundColor: Pal.red, minimumSize: const Size.fromHeight(48)),
-          child: Text(_on.length == b.streets.length ? tr('Pick the whole booth') : tr('Pick these streets')),
-        ),
+          const SizedBox(height: 16),
+          OutlinedButton(
+            onPressed: () => Navigator.of(context).pop(),
+            style: OutlinedButton.styleFrom(foregroundColor: Pal.red, minimumSize: const Size.fromHeight(48)),
+            child: const Text('Close'),
+          ),
+        ] else ...[
+          const Text('Everyone in this booth comes to your branch.',
+              style: TextStyle(color: Pal.muted, fontSize: 13.5, height: 1.4)),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: Pal.red, minimumSize: const Size.fromHeight(48)),
+            child: const Text('Pick this booth'),
+          ),
+        ],
       ],
     );
   }
 }
 
 // ======================================================================
-// One booth: which branch has which street. The booth secretary settles.
+// One booth: whose it is, and the few people of another branch.
 
 class BoothSplitScreen extends StatefulWidget {
   const BoothSplitScreen({super.key, required this.partId});
@@ -703,6 +574,9 @@ class BoothSplitScreen extends StatefulWidget {
 
 class _BoothSplitScreenState extends State<BoothSplitScreen> {
   BoothSplit? _b;
+
+  /// In another branch's booth: the people it gave to this person's branch.
+  List<Voter>? _ours;
   bool _failedLoad = false;
 
   @override
@@ -714,9 +588,13 @@ class _BoothSplitScreenState extends State<BoothSplitScreen> {
   Future<void> _load() async {
     try {
       final b = await BoothPicks.split(widget.partId);
+      final mine = {for (final x in GeoRepository.instance.voterAccess.pickBranches) x.id};
+      final guest = !b.canGive && b.given.any((g) => mine.contains(g.id));
+      final ours = guest ? await VoterData.list(VoterScope.booth(b.partId), const VoterFilter()) : null;
       if (mounted) {
         setState(() {
           _b = b;
+          _ours = ours;
           _failedLoad = false;
         });
       }
@@ -726,101 +604,42 @@ class _BoothSplitScreenState extends State<BoothSplitScreen> {
     }
   }
 
-  Future<void> _settle(BoothStreet s) async {
-    final b = _b!;
-    final pick = await showOrgSheet<String>(
-      context,
-      OrgSheet(
-        title: '${tr('Street')} ${s.number} · ${tr('give to')}',
-        subtitle: s.name.isEmpty ? null : s.name,
-        children: [
-          Text('${formatIndian(s.voters)} ${tr('voters')} · ${formatIndian(s.houses)} ${tr('houses')}',
-              style: const TextStyle(color: Pal.muted, fontSize: 13)),
-          const SizedBox(height: 6),
-          for (final c in s.claims)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(c.id == s.ownerId ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                  color: Pal.red),
-              title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-              onTap: () => Navigator.of(context).pop(c.id),
-            ),
-          const SizedBox(height: 6),
-          const Text('Single houses can still be moved to the other branch afterwards.',
-              style: TextStyle(color: Pal.muted, fontSize: 12.5, height: 1.4)),
-        ],
-      ),
-    );
-    if (pick == null || !mounted) return;
-    final name = s.claims.firstWhere((c) => c.id == pick).name;
-    final ok = await _save(
-      context,
-      () => BoothPicks.settle(b.partId, s.number, pick),
-      '${tr('Street')} ${s.number} → ${tr(name)}',
-    );
-    if (ok) _load();
+  Future<void> _push(Widget page) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    if (!mounted) return;
+    _load();
+    unawaited(GeoRepository.instance.load().catchError((Object _) {}));
   }
 
-  Future<void> _branchMenu(({String id, String name, List<int>? sections, bool canPick, int voters, int houses}) x) async {
+  Future<void> _houses({bool given = false}) => _push(BranchHousesScreen(
+        partId: widget.partId,
+        partNumber: _b!.partNumber,
+        canLink: _b!.canGive,
+        holder: _b!.holder,
+        given: given,
+      ));
+
+  Future<void> _leave() async {
     final b = _b!;
-    final choice = await showOrgSheet<String>(
+    final ok = await showOrgSheet<bool>(
       context,
       OrgSheet(
-        title: x.name,
-        subtitle: '${tr('Booth')} ${b.partNumber} · ${_streets(x.sections)}',
+        title: '${tr('Leave booth')} ${b.partNumber}?',
         children: [
-          if (b.streets.length > 1)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.checklist_rounded, color: Pal.red),
-              title: const Text('Change streets', style: TextStyle(fontWeight: FontWeight.w600)),
-              onTap: () => Navigator.of(context).pop('streets'),
-            ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.remove_circle_outline_rounded, color: Pal.red),
-            title: const Text('Leave this booth', style: TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: const Text('Its houses go to the other branches, or to "No branch yet"'),
-            onTap: () => Navigator.of(context).pop('drop'),
+          const Text('Its voters leave your pages, and another branch can pick the booth. What was noted about them stays.',
+              style: TextStyle(color: Pal.muted, fontSize: 13.5, height: 1.4)),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: Pal.red, minimumSize: const Size.fromHeight(48)),
+            child: const Text('Leave this booth'),
           ),
         ],
       ),
     );
-    if (choice == null || !mounted) return;
-    if (choice == 'drop') {
-      final ok = await _save(context, () => BoothPicks.drop(x.id, b.partId), '${tr('Booth')} ${b.partNumber} · ${tr('Your branch left it')}');
-      if (ok && mounted) Navigator.of(context).pop();
-      return;
-    }
-    final choiceRow = BoothChoice({
-      'part_id': b.partId,
-      'part_number': b.partNumber,
-      'station': b.station,
-      'mine': true,
-      'my_sections': x.sections,
-      'voters': b.voters,
-      'houses': b.houses,
-      'sections': [
-        for (final s in b.streets) {'number': s.number, 'name': s.name, 'voters': s.voters, 'houses': s.houses},
-      ],
-      'others': [
-        for (final o in b.branches)
-          if (o.id != x.id) {'id': o.id, 'name': o.name, 'sections': o.sections},
-      ],
-    });
-    final picked = await showOrgSheet<Set<int>>(
-      context,
-      _StreetsSheet(booth: choiceRow, start: x.sections?.toSet() ?? {for (final s in b.streets) s.number}),
-    );
-    if (picked == null || picked.isEmpty || !mounted) return;
-    final secs = picked.length == b.streets.length ? null : (picked.toList()..sort());
-    final ok = await _save(context, () => BoothPicks.pick(x.id, b.partId, secs), 'Saved');
-    if (ok) _load();
-  }
-
-  Future<void> _push(Widget page) async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
-    if (mounted) _load();
+    if (ok != true || !mounted) return;
+    final saved = await _save(context, () => BoothPicks.drop(b.holder!.id, b.partId), '${tr('Your branch left booth')} ${b.partNumber}');
+    if (saved && mounted) Navigator.of(context).pop();
   }
 
   @override
@@ -830,7 +649,7 @@ class _BoothSplitScreenState extends State<BoothSplitScreen> {
       backgroundColor: Pal.page,
       appBar: palAppBar(
         b == null ? tr('Booth') : '${tr('Booth')} ${b.partNumber}',
-        subtitle: b == null ? null : tr('Branches and streets'),
+        subtitle: b == null || b.station.isEmpty ? null : b.station,
         actions: [
           if (b != null && b.voters > 0)
             TextButton.icon(
@@ -856,29 +675,66 @@ class _BoothSplitScreenState extends State<BoothSplitScreen> {
     );
   }
 
+  Future<void> _visit(Voter v) async {
+    if (await HouseVisitScreen.open(context, VoterScope.booth(widget.partId), houseId: v.householdId) && mounted) _load();
+  }
+
+  /// The people another branch gave to this one, by name.
+  List<Widget> _given(BoothSplit b, List<Voter> ours) => [
+        _Title('${formatIndian(ours.length)} ${tr(ours.length == 1 ? 'voter given to your branch' : 'voters given to your branch')}'),
+        PaperCard(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            children: [
+              for (final (i, v) in ours.indexed) ...[
+                if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16, color: Pal.line),
+                ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: _greenSoft,
+                    child: Icon(Icons.person_rounded, color: _green, size: 21),
+                  ),
+                  title: m.Text(v.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: m.Text(['${v.age ?? '–'} ${v.genderShort}', if (v.householdLabel != null) v.householdLabel!].join(' · ')),
+                  trailing: const Icon(Icons.chevron_right_rounded, color: Pal.muted),
+                  onTap: () => _visit(v),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _Rule(
+          icon: Icons.info_outline_rounded,
+          text: 'The rest of this booth is with ${b.holder?.name ?? tr('No branch yet')}. You see and visit only these people.',
+        ),
+      ];
+
   List<Widget> _body(BoothSplit b) {
-    final shared = b.branches.length > 1;
+    final h = b.holder;
+    final ours = _ours;
     return [
       PaperCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (b.station.isNotEmpty)
-              m.Text(b.station, style: const TextStyle(color: Pal.ink, fontSize: 14.5, fontWeight: FontWeight.w600, height: 1.35)),
+            Text(
+              h == null
+                  ? 'No branch has picked this booth yet'
+                  : b.given.isEmpty
+                      ? 'All ${formatIndian(b.voters)} voters are with ${h.name}'
+                      : '${formatIndian(h.voters)} of ${formatIndian(b.voters)} voters are with ${h.name}',
+              style: Pal.serif(size: 19, weight: FontWeight.w600),
+            ),
             const SizedBox(height: 4),
             Text(
-              [
-                '${formatIndian(b.voters)} ${tr('voters')}',
-                '${formatIndian(b.houses)} ${tr('houses')}',
-                if (b.localBody != null) tr(b.localBody!),
-              ].join(' · '),
-              style: const TextStyle(color: Pal.muted, fontSize: 12.5),
+              ['${formatIndian(b.houses)} ${tr('houses')}', if (b.localBody != null) tr(b.localBody!)].join(' · '),
+              style: const TextStyle(color: Pal.muted, fontSize: 13),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Icon(b.secretary == null ? Icons.person_outline_rounded : Icons.person_rounded,
-                    size: 17, color: b.secretary == null ? Pal.red : Pal.ink),
+                    size: 18, color: b.secretary == null ? Pal.red : Pal.ink),
                 const SizedBox(width: 6),
                 Expanded(
                   child: b.secretary == null
@@ -892,280 +748,67 @@ class _BoothSplitScreenState extends State<BoothSplitScreen> {
           ],
         ),
       ),
-      if (b.toSettle > 0)
-        Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: Pal.redSoft, borderRadius: BorderRadius.circular(14)),
-            child: Text(
-              b.canSettle
-                  ? (b.toSettle == 1
-                      ? tr('One street is asked for by more than one branch. Tap it to give it to one.')
-                      : '${b.toSettle} ${tr('streets are asked for by more than one branch. Tap each to give it to one.')}')
-                  : tr('Some streets are asked for by more than one branch. The booth secretary decides; until then they stay with the branch that picked the booth first.'),
-              style: const TextStyle(color: Pal.red, fontSize: 13, fontWeight: FontWeight.w600, height: 1.4),
-            ),
-          ),
-        ),
-      _Title(shared ? tr('Branches in this booth') : tr('Branch')),
-      if (b.branches.isEmpty)
-        const PaperCard(
-          child: EmptyHint(icon: Icons.account_tree_outlined, message: 'No branch has picked this booth yet.'),
-        )
-      else
+      if (ours != null) ..._given(b, ours),
+      if (h != null && ours == null && (b.canGive || b.given.isNotEmpty)) ...[
+        _Title(tr('People of another branch')),
         PaperCard(
-          padding: EdgeInsets.zero,
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (var i = 0; i < b.branches.length; i++) ...[
-                if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16, color: Pal.line),
-                _BranchRow(
-                  name: b.branches[i].name,
-                  streets: _streets(b.branches[i].sections),
-                  voters: b.branches[i].voters,
-                  houses: b.branches[i].houses,
-                  total: b.voters,
-                  first: i == 0 && shared,
-                  onTap: b.branches[i].canPick ? () => _branchMenu(b.branches[i]) : null,
-                ),
-              ],
-            ],
-          ),
-        ),
-      if (b.streets.isNotEmpty) ...[
-        _Title(tr('Streets on the roll')),
-        PaperCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              for (var i = 0; i < b.streets.length; i++) ...[
-                if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16, color: Pal.line),
-                _StreetRow(
-                  street: b.streets[i],
-                  onTap: b.canSettle && b.streets[i].claims.length > 1 ? () => _settle(b.streets[i]) : null,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
-      if (b.noBranch > 0)
-        Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: PaperCard(
-            onTap: b.canLink
-                ? () => _push(BranchHousesScreen(
-                      partId: b.partId,
-                      partNumber: b.partNumber,
-                      options: b.options,
-                      canLink: true,
-                      show: BranchHouseShow.none,
-                    ))
-                : null,
-            child: Row(
-              children: [
-                const Icon(Icons.report_gmailerrorred_rounded, color: Pal.red),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('${formatIndian(b.noBranch)} ${tr(b.noBranch == 1 ? 'house has no branch yet' : 'houses have no branch yet')}',
-                          style: const TextStyle(color: Pal.ink, fontSize: 14, fontWeight: FontWeight.w600)),
-                      Text('${formatIndian(b.noBranchVoters)} ${tr('voters')} · ${tr('nobody picked their street')}',
-                          style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
-                    ],
-                  ),
-                ),
-                if (b.canLink) const Icon(Icons.chevron_right_rounded, color: Pal.muted),
-              ],
-            ),
-          ),
-        ),
-      if (b.canLink && b.branches.isNotEmpty) ...[
-        _Title(tr('Fine tuning')),
-        PaperCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.pin_outlined, color: Pal.red),
-                title: const Text('House numbers to another branch', style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: const Text('For example 1 to 40 go to one branch'),
-                trailing: const Icon(Icons.chevron_right_rounded, color: Pal.muted),
-                onTap: () => _push(BoothBranchesScreen(
-                  partId: b.partId,
-                  partNumber: b.partNumber,
-                  stationName: b.station.isEmpty ? null : b.station,
-                  options: b.options,
-                  showMain: false,
-                )),
-              ),
-              const Divider(height: 1, indent: 16, endIndent: 16, color: Pal.line),
-              ListTile(
-                leading: const Icon(Icons.home_work_outlined, color: Pal.red),
-                title: const Text('Move single houses', style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: b.byHand > 0
-                    ? Text('${formatIndian(b.byHand)} ${tr('houses moved so far')}')
-                    : const Text('Tick houses and give them to a branch'),
-                trailing: const Icon(Icons.chevron_right_rounded, color: Pal.muted),
-                onTap: () => _push(BranchHousesScreen(
-                  partId: b.partId,
-                  partNumber: b.partNumber,
-                  options: b.options,
-                  canLink: true,
-                )),
-              ),
-            ],
-          ),
-        ),
-      ],
-      const SizedBox(height: 14),
-      if (b.noStreet > 0)
-        _Rule(
-          icon: Icons.info_outline_rounded,
-          text: '${formatIndian(b.noStreet)} ${tr('voters have no street on the roll (added later, or living abroad). They go with the branch that picked the booth first; move single houses if needed.')}',
-        ),
-      const _Rule(
-        icon: Icons.rule_rounded,
-        text: 'What decides a house: a house moved by hand, then house numbers, then its street, then the branch that picked the booth first.',
-      ),
-    ];
-  }
-}
-
-class _BranchRow extends StatelessWidget {
-  const _BranchRow({
-    required this.name,
-    required this.streets,
-    required this.voters,
-    required this.houses,
-    required this.total,
-    required this.first,
-    required this.onTap,
-  });
-
-  final String name;
-  final String streets;
-  final int voters;
-  final int houses;
-  final int total;
-  final bool first;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final share = total == 0 ? 0.0 : voters / total;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Pal.ink, fontSize: 15, fontWeight: FontWeight.w700)),
+              if (b.given.isEmpty)
+                const Text('Nobody now. If a few people in this booth belong to another branch, give their houses to it.',
+                    style: TextStyle(color: Pal.muted, fontSize: 13.5, height: 1.4))
+              else
+                for (final g in b.given)
+                  InkWell(
+                    onTap: b.canGive ? () => _houses(given: true) : null,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.account_tree_outlined, color: _amber, size: 20),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(g.name, style: const TextStyle(color: Pal.ink, fontSize: 15, fontWeight: FontWeight.w700)),
+                                Text(_people(g.voters, g.houses), style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
+                              ],
+                            ),
+                          ),
+                          if (b.canGive) const Text('Edit', style: TextStyle(color: Pal.red, fontWeight: FontWeight.w600)),
+                        ],
                       ),
-                      if (first) ...[
-                        const SizedBox(width: 8),
-                        _Pill(tr('Picked first'), Pal.muted, Pal.line),
-                      ],
-                    ],
-                  ),
-                  Text('$streets · ${formatIndian(voters)} ${tr('voters')} · ${formatIndian(houses)} ${tr('houses')}',
-                      style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
-                  const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(99),
-                    child: LinearProgressIndicator(
-                      value: share,
-                      minHeight: 6,
-                      color: Pal.red,
-                      backgroundColor: Pal.line,
                     ),
                   ),
-                ],
-              ),
-            ),
-            if (onTap != null) ...[
-              const SizedBox(width: 8),
-              const Icon(Icons.more_horiz_rounded, color: Pal.muted),
+              if (b.canGive) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _houses,
+                  style: OutlinedButton.styleFrom(
+                      foregroundColor: Pal.red, side: const BorderSide(color: Pal.red), minimumSize: const Size.fromHeight(48)),
+                  icon: const Icon(Icons.swap_horiz_rounded, size: 20),
+                  label: const Text('Give houses to another branch'),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
-      ),
-    );
-  }
-}
-
-class _StreetRow extends StatelessWidget {
-  const _StreetRow({required this.street, required this.onTap});
-
-  final BoothStreet street;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = street;
-    final Widget pill;
-    if (s.settle) {
-      pill = _Pill(tr('To settle'), Pal.red, Pal.redSoft);
-    } else if (s.ownerName == null) {
-      pill = _Pill(tr('No branch yet'), Pal.muted, Pal.line);
-    } else {
-      pill = _Pill(tr(s.ownerName!), _green, _greenSoft);
-    }
-    final asked = s.claims.length > 1 ? s.claims.map((c) => tr(c.name)).join(' · ') : null;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text('${tr('Street')} ${s.number}',
-                          style: const TextStyle(color: Pal.ink, fontSize: 15, fontWeight: FontWeight.w700)),
-                      const SizedBox(width: 8),
-                      Flexible(child: pill),
-                    ],
-                  ),
-                  if (s.name.isNotEmpty)
-                    m.Text(s.name,
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
-                  Text('${formatIndian(s.voters)} ${tr('voters')} · ${formatIndian(s.houses)} ${tr('houses')}',
-                      style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
-                  if (asked != null)
-                    Text(
-                      s.settle
-                          ? '${tr('Asked for by')} $asked · ${tr('Now with')} ${tr(s.ownerName ?? '')}'
-                          : s.decided
-                              ? '${tr('Asked for by')} $asked · ${tr('settled')}'
-                              : '${tr('Asked for by')} $asked',
-                      style: TextStyle(
-                          color: s.settle ? Pal.red : Pal.muted, fontSize: 12.5, fontWeight: s.settle ? FontWeight.w600 : null),
-                    ),
-                ],
-              ),
-            ),
-            if (onTap != null) const Icon(Icons.chevron_right_rounded, color: Pal.muted),
-          ],
+      ],
+      if (b.canLeave) ...[
+        const SizedBox(height: 18),
+        Center(
+          child: TextButton.icon(
+            onPressed: _leave,
+            style: TextButton.styleFrom(foregroundColor: Pal.muted),
+            icon: const Icon(Icons.logout_rounded, size: 18),
+            label: const Text('Leave this booth'),
+          ),
         ),
-      ),
-    );
+      ],
+    ];
   }
 }
 
@@ -1185,11 +828,7 @@ Future<void> openBoothBranches(BuildContext context) async {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.how_to_vote_rounded, color: Pal.red),
               title: Text('${tr('Booth')} ${x.partNumber}', style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: x.toSettle > 0
-                  ? Text('${x.toSettle} ${tr('to settle')}', style: const TextStyle(color: Pal.red))
-                  : x.station.isEmpty
-                      ? null
-                      : m.Text(x.station, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: x.station.isEmpty ? null : m.Text(x.station, maxLines: 1, overflow: TextOverflow.ellipsis),
               onTap: () => Navigator.of(context).pop(x),
             ),
         ],

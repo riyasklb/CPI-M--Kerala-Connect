@@ -199,7 +199,7 @@ class _HouseWallState extends State<HouseWall> {
         const SizedBox(height: 12),
         Wrap(spacing: 14, runSpacing: 6, children: [
           for (final (c, l) in _side
-              ? const [(Pal.red, 'With us'), (Color(0xFFB9ADA6), 'Undecided'), (atlasBlue, 'Against'), (_none, 'Not noted')]
+              ? const [(Pal.red, 'Ours or can win'), (Color(0xFFB9ADA6), 'Neutral or equal'), (atlasBlue, 'Against'), (_none, 'Not noted')]
               : const [(_none, 'Not visited'), (_begun, 'Half done'), (_done, 'Done')])
             _Key(colour: c, label: l),
           if (again > 0) const _Key(colour: Pal.ink, label: 'Visit again', dot: true),

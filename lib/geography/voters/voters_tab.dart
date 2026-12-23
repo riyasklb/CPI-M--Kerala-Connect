@@ -17,7 +17,6 @@ import 'booth_pick_screens.dart';
 import 'branch_links_screen.dart';
 import 'committee_picture.dart' show MyPicture;
 import 'committee_tree.dart';
-import 'house_visit_screen.dart';
 import 'life_events_screen.dart';
 import 'panchayat_voters_screen.dart' show BranchVotersCard, LinkHousesCard, PanchayatVotersScreen, VoterRing;
 import 'roll_checks.dart';
@@ -27,11 +26,11 @@ import 'todays_work.dart';
 import 'voter_dashboard_screen.dart';
 import 'voter_data.dart';
 import 'voter_demo.dart';
+import 'voter_home.dart';
 import 'voter_list_screen.dart';
 import 'voter_people_screens.dart';
 import 'voter_tools.dart';
 import 'voter_widgets.dart';
-import 'voter_work_cards.dart';
 import 'voters_ui.dart';
 
 /// The Voters tab, the same order for everyone (as Party, Study and Media):
@@ -124,8 +123,6 @@ class _VotersTabState extends State<VotersTab> {
 
   bool get _demo => VoterDemo.instance.active;
 
-  int get _toSettle => _access.booths.fold(0, (a, b) => a + b.toSettle);
-
   /// Area and district secretaries: numbers and charts, no voter names.
   bool get _names => GeoRepository.instance.seesVoterNames;
 
@@ -133,12 +130,12 @@ class _VotersTabState extends State<VotersTab> {
       _access.unitName ??
       [
         for (final b in _access.adminBranches) tr(b.name),
-        for (final b in _access.allBooths) '${tr('Booth')} ${b.partNumber}',
+        for (final b in _access.booths) '${tr('Booth')} ${b.partNumber}',
       ].join(' · ');
 
   /// Booth secretary and nothing else: the booths are the whole of it.
   bool get _boothOnly =>
-      _access.allBooths.isNotEmpty && !_access.byBranch && GeoRepository.instance.roles.isEmpty;
+      _access.booths.isNotEmpty && !_access.byBranch && GeoRepository.instance.roles.isEmpty;
 
   void _openBooth(BoothJob b) => _push(VoterDashboardScreen(
         scope: VoterScope.booth(b.id),
@@ -147,7 +144,7 @@ class _VotersTabState extends State<VotersTab> {
 
   /// The booths of a booth secretary: every voter in them.
   List<Widget> _boothCards(Widget Function(Widget) reveal) => [
-        for (final b in _access.allBooths)
+        for (final b in _access.booths)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: reveal(PaperCard(
@@ -173,16 +170,11 @@ class _VotersTabState extends State<VotersTab> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
-                        Text('${tr(_access.adminBooths.contains(b) ? 'Voter admin' : 'Booth secretary')} · ${tr('every voter of the booth')}',
+                        Text('${tr('Booth secretary')} · ${tr('every voter of the booth')}',
                             style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
-                        if (b.toSettle > 0 || b.shared)
-                          Text(
-                            b.toSettle > 0
-                                ? '${tr('Shared booth')} · ${b.toSettle} ${tr(b.toSettle == 1 ? 'street to settle' : 'streets to settle')}'
-                                : tr('Shared by branches'),
-                            style: TextStyle(
-                                color: b.toSettle > 0 ? Pal.red : Pal.muted, fontSize: 12.5, fontWeight: FontWeight.w600),
-                          ),
+                        if (b.shared)
+                          const Text('Some people are with another branch',
+                              style: TextStyle(color: Pal.muted, fontSize: 12.5, fontWeight: FontWeight.w600)),
                       ],
                     ),
                   ),
@@ -302,12 +294,6 @@ class _VotersTabState extends State<VotersTab> {
   void _openNoBranch() =>
       _push(const VoterListScreen(scope: VoterScope.branch(null, VoterScope.noBranch), title: 'No branch yet'));
 
-  /// The house to go to now: one half done, or the first not visited.
-  Future<void> _nextHouse(VoterScope scope) async {
-    await HouseVisitScreen.open(context, scope, houseId: _today?.of(WorkList.visit).firstOrNull?.id);
-    if (mounted) await _load();
-  }
-
   bool get _canLink => _slices.any((s) => s.canLink);
 
   void _link() => _push(BranchLinksScreen(localBodyId: null, name: _heroName));
@@ -346,13 +332,6 @@ class _VotersTabState extends State<VotersTab> {
             subtitle: 'One member works with you',
             onTap: () => openVoterAdmin(context),
           ),
-        if (_access.booths.isNotEmpty)
-          ModuleTile(
-            icon: Icons.manage_accounts_rounded,
-            title: _access.level == 'branch' ? 'Booth voter admin' : 'Voter admin',
-            subtitle: 'One member for the whole booth',
-            onTap: () => _pushAsync(openBoothVoterAdmin),
-          ),
         if (_access.boothLead)
           ModuleTile(
             icon: Icons.how_to_vote_rounded,
@@ -360,14 +339,12 @@ class _VotersTabState extends State<VotersTab> {
             subtitle: 'Choose one for each booth',
             onTap: () => _push(const BoothSecretariesScreen()),
           ),
-        // Only a booth that several branches share has streets to give out.
-        if (_access.booths.any((b) => b.shared || b.toSettle > 0))
+        // A branch secretary opens the booth from "Our booths" for this.
+        if (_access.booths.isNotEmpty && _access.pickBranches.isEmpty)
           ModuleTile(
-            icon: Icons.call_split_rounded,
-            title: 'Booth branches',
-            subtitle: _toSettle > 0
-                ? '$_toSettle ${tr(_toSettle == 1 ? 'street to settle' : 'streets to settle')}'
-                : 'Which branch has which street',
+            icon: Icons.swap_horiz_rounded,
+            title: 'People of another branch',
+            subtitle: 'Give their houses to that branch',
             onTap: () => _pushAsync(openBoothBranches),
           ),
       ];
@@ -485,15 +462,14 @@ class _VotersTabState extends State<VotersTab> {
     final showPlace = !_access.byBranch || (both && _place);
     final givers = {
       for (final b in _access.adminBranches) if (b.givenBy != null) b.givenBy!,
-      for (final b in _access.adminBooths) if (b.givenBy != null) b.givenBy!,
     }.join(', ');
     final electoral = GeoRepository.instance.isElectoralAdmin && _slices.isNotEmpty;
     final linked = _slices.fold(0, (a, s) => s.branchId == null ? a : a + s.voters);
     // One branch or one booth: its dashboard is the page, nothing to open.
     final alone = single?.branchId != null
         ? VoterScope.branch(null, single!.branchId!)
-        : _boothOnly && _access.allBooths.length == 1
-            ? VoterScope.booth(_access.allBooths.first.id)
+        : _boothOnly && _access.booths.length == 1
+            ? VoterScope.booth(_access.booths.first.id)
             : null;
     final team = _team();
     final checks = _checks(booths, alone: alone != null);
@@ -513,28 +489,24 @@ class _VotersTabState extends State<VotersTab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (booths.isNotEmpty && alone != null) ...[
-          reveal(VoterWorkHero(
+          // Their whole page: the walk, the groups, and the doors to the rest.
+          reveal(VoterHome(
+            key: ValueKey('home-${alone.branchId}-${alone.partId}'),
+            scope: alone,
             eyebrow: eyebrow,
             name: _heroName,
             line: alone.partId != null
-                ? _access.allBooths.first.station
+                ? _access.booths.first.station
                 : booths.length == 1
                     ? '${tr('Booth')} ${booths.first.partNumber} · ${booths.first.stationName ?? ''}'
                     : '${booths.length} ${tr('booths')}',
-            visited: t.updated,
-            total: t.total,
-            stats: [
-              (voterNum(t.total), 'Voters'),
-              (voterNum(t.households), 'Houses'),
-              (t.assessed == 0 ? '–' : voterNum(t.withUs), 'With us'),
-            ],
-            canVisit: _today != null,
-            next: _today?.of(WorkList.visit).firstOrNull,
-            housesLeft: _today?.counts[WorkList.visit] ?? 0,
-            doneToday: _today?.doneByMe ?? 0,
-            onNext: () => _nextHouse(alone),
+            reload: _loads,
+            team: team,
+            checks: checks,
+            checkCount: (_today?.duplicates ?? 0) + (_today?.suspicious ?? 0) + (_today?.counts[WorkList.match] ?? 0),
+            onChanged: _load,
           )),
-          const SizedBox(height: 34),
+          const SizedBox(height: 28),
         ] else if (booths.isNotEmpty) ...[
           reveal(VotersHero(
             eyebrow: eyebrow,
@@ -583,8 +555,10 @@ class _VotersTabState extends State<VotersTab> {
           reveal(TodaysWorkCard(work: _today!, name: _areaName, onOpen: _push)),
           const SizedBox(height: 24),
         ],
-        if (_access.allBooths.isNotEmpty && !(_boothOnly && _access.allBooths.length == 1)) ...[
-          reveal(StarTitle(_access.allBooths.length == 1 ? 'Your booth' : 'Your booths')),
+        // A branch secretary who is also a booth secretary: the booth shows only
+        // when some of its people are with another branch.
+        if (_access.booths.isNotEmpty && (alone == null || (!_boothOnly && _access.booths.any((b) => b.shared)))) ...[
+          reveal(StarTitle(_access.booths.length == 1 ? 'Your booth' : 'Your booths')),
           const SizedBox(height: 12),
           ..._boothCards(reveal),
           const SizedBox(height: 14),
@@ -610,20 +584,10 @@ class _VotersTabState extends State<VotersTab> {
               ),
           },
           const SizedBox(height: 32),
-        ] else if (booths.isNotEmpty && alone != null) ...[
-          VoterDashboardScreen.embedded(
-            key: const ValueKey('mine'),
-            scope: alone,
-            title: _heroName,
-            reload: _loads,
-            nextAbove: _today != null,
-            onChanged: _load,
-          ),
-          const SizedBox(height: 38),
-        ] else if (booths.isNotEmpty && _boothOnly) ...[
+        ] else if (booths.isNotEmpty && _boothOnly && alone == null) ...[
           MyPicture(booths: booths, reload: _loads, tree: false),
           const SizedBox(height: 32),
-        ] else if (single == null && !_boothOnly) ...[
+        ] else if (alone == null && !_boothOnly) ...[
           // The switch says it all; a single list gets its own title.
           if (!both) reveal(StarTitle(showPlace ? 'Your panchayats' : _seesTree ? 'Your committees' : 'Your branches')),
           if (both)
@@ -644,6 +608,8 @@ class _VotersTabState extends State<VotersTab> {
             ..._branchCards(reveal),
           const SizedBox(height: 24),
         ],
+        // One branch or booth has these behind its doors.
+        if (alone == null || booths.isEmpty)
         for (final (title, tiles) in [('Your team', team), ('Checks and dates', checks)])
           if (tiles.isNotEmpty) ...[
             reveal(StarTitle(title)),
@@ -657,7 +623,7 @@ class _VotersTabState extends State<VotersTab> {
               icon: Icons.bar_chart_rounded)
         else if (_access.secretary && !GeoRepository.instance.canUpdateVoters)
           const GeoNote(
-              'You can see the voters. Only the branch secretary and the booth secretary update them, each with one voter admin.',
+              'You can see the voters. Only the branch secretary, the branch\'s voter admin and the booth secretary update them.',
               icon: Icons.visibility_outlined),
         const GeoNote('Keep what you see private. Every voter list opened is recorded.',
             icon: Icons.lock_outline_rounded),
