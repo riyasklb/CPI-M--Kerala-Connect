@@ -438,7 +438,7 @@ final Map<String, String> geoExact = {
   'No wards are set up for this area yet.': 'ഈ പ്രദേശത്ത് ഇതുവരെ വാർഡുകൾ ചേർത്തിട്ടില്ല.',
   'No booth linked yet': 'ഇതുവരെ ബൂത്ത് ബന്ധിപ്പിച്ചിട്ടില്ല',
   'Booths:': 'ബൂത്തുകൾ:',
-  'Search district, constituency or local body': 'ജില്ല, മണ്ഡലം അല്ലെങ്കിൽ തദ്ദേശ സ്ഥാപനം തിരയുക',
+  'Search district, constituency or place': 'ജില്ല, മണ്ഡലം അല്ലെങ്കിൽ സ്ഥലം തിരയുക',
   'The whole state': 'സംസ്ഥാനം മുഴുവൻ',
   'Everything you can see': 'നിങ്ങൾക്ക് കാണാവുന്നതെല്ലാം',
   'voters': 'വോട്ടർമാർ',
@@ -1366,6 +1366,8 @@ final Map<String, String> geoPatterns = {
   'Today {#0}': 'ഇന്ന് {#0}',
   'This week {#0}': 'ഈ ആഴ്ച {#0}',
   '{#0} booths': '{#0} ബൂത്തുകൾ',
+  'Also {0}': '{0} കൂടി',
+  'Place · {0}': 'സ്ഥലം · {0}',
   'By {0} · {1}': '{0} ചെയ്തത് · {1}',
   'Voters ({#0})': 'വോട്ടർമാർ ({#0})',
   'Families ({#0})': 'കുടുംബങ്ങൾ ({#0})',
@@ -1438,7 +1440,7 @@ final Map<String, String> geoPatterns = {
   '{#0}% with us': '{#0}% നമ്മോടൊപ്പം',
   '{0} taluk': '{0} താലൂക്ക്',
   'Booth {#0} is sample data. Its voter list is not loaded.': 'ബൂത്ത് {#0} മാതൃകാ വിവരമാണ്. ഇതിന്റെ വോട്ടർ പട്ടിക ചേർത്തിട്ടില്ല.',
-  'Showing {#0} of {1} booths. Change the sort, or open a constituency or local body to see the rest.': '{1} ബൂത്തുകളിൽ {#0} എണ്ണം കാണിക്കുന്നു. ബാക്കി കാണാൻ ക്രമം മാറ്റുക, അല്ലെങ്കിൽ ഒരു മണ്ഡലമോ തദ്ദേശ സ്ഥാപനമോ തുറക്കുക.',
+  'Showing {#0} of {1} booths. Change the sort, or open a smaller area to see the rest.': '{1} ബൂത്തുകളിൽ {#0} എണ്ണം കാണിക്കുന്നു. ബാക്കി കാണാൻ ക്രമം മാറ്റുക, അല്ലെങ്കിൽ ഒരു ചെറിയ സ്ഥലം തുറക്കുക.',
 
   // Voters tab
   'See all {#0} booths': 'എല്ലാ {#0} ബൂത്തുകളും കാണുക',

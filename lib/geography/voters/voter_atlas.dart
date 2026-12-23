@@ -462,12 +462,17 @@ class _KeralaAtlasState extends State<KeralaAtlas> with TickerProviderStateMixin
                             builder: (context, _) => CustomPaint(
                               painter: _AtlasPainter(
                                 cam: _cam(),
+                                rest: _camTo ?? _target(size),
+                                free: _locked
+                                    ? Offset.zero & size
+                                    : Rect.fromLTRB(0, 34, size.width, size.height - _cardRoom),
                                 from: _from,
                                 to: _to,
                                 tint: Curves.easeOut.transform(_tint.value),
                                 district: _district,
                                 ac: _ac,
                                 names: _names,
+                                loaded: _by.keys.toSet(),
                                 labels: whole ? 0 : ((_move.value - 0.7) / 0.3).clamp(0.0, 1.0),
                                 pins: whole && _layer == AtlasLayer.goFirst
                                     ? {for (final e in _order.entries) if (e.value <= 5) e.key: e.value}
@@ -582,7 +587,7 @@ class _KeralaAtlasState extends State<KeralaAtlas> with TickerProviderStateMixin
                 : tr(acs.first.district),
         line: acs.isEmpty
             ? ''
-            : '${acs.length} ${tr('constituencies')} · ${voterCompact(t.total)} ${tr('voters')}${widget.district == null ? '' : ' · ${tr('tap one')}'}',
+            : '${acs.length} / ${AcShapes.byDistrict[d]?.length ?? acs.length} ${tr('constituencies')} · ${voterCompact(t.total)} ${tr('voters')}${widget.district == null ? '' : ' · ${tr('tap one')}'}',
         t: acs.isEmpty ? null : t,
         visitsOnly: widget.layers.length == 1,
         kerala: widget.district != null || !widget.compare ? null : all,
@@ -807,26 +812,40 @@ class AtlasSwitch<T> extends StatelessWidget {
       );
 }
 
+/// A name on the map: where its middle is from the constituency's middle, its
+/// size, and the end of the line when it stands beside the district.
+typedef _NameSpot = ({Offset at, double size, Offset? lead});
+
 class _AtlasPainter extends CustomPainter {
   _AtlasPainter({
     required this.cam,
+    required this.rest,
+    required this.free,
     required this.from,
     required this.to,
     required this.tint,
     required this.district,
     required this.ac,
     required this.names,
+    required this.loaded,
     required this.labels,
     required this.pins,
   });
 
   final Rect cam;
+
+  /// Where the map comes to rest, and the part of it nothing covers.
+  final Rect rest;
+  final Rect free;
   final Map<int, Color> from;
   final Map<int, Color> to;
   final double tint;
   final String? district;
   final int? ac;
   final Map<int, String> names;
+
+  /// Constituencies with voter lists.
+  final Set<int> loaded;
   final double labels;
   final Map<int, int> pins;
 
@@ -894,20 +913,23 @@ class _AtlasPainter extends CustomPainter {
 
     Offset at(int n) => (AcShapes.centre(n) - cam.topLeft) * s;
     if (labels > 0 && district != null) {
-      final used = <Rect>[];
-      final list = [...?AcShapes.byDistrict[district]];
-      // The chosen one first, so its name is always there.
-      list.sort((a, b) => a == ac ? -1 : b == ac ? 1 : a.compareTo(b));
-      for (final n in list) {
-        final name = names[n];
-        if (name == null) continue;
-        final dark = (to[n] ?? atlasNoData).computeLuminance() < 0.36;
-        final tp = _text(tr(name), 11, (dark ? Colors.white : Pal.ink).withValues(alpha: labels), FontWeight.w600, 112,
+      final spots = _spots(size);
+      // Lines first, so they pass behind the names.
+      for (final e in spots.entries) {
+        final lead = e.value.lead;
+        if (lead == null) continue;
+        final c = at(e.key);
+        canvas.drawLine(c, c + lead, Paint()
+          ..strokeWidth = 1
+          ..color = Pal.muted.withValues(alpha: labels));
+        canvas.drawCircle(c, 2.2, Paint()..color = Pal.ink.withValues(alpha: labels));
+      }
+      for (final e in spots.entries) {
+        final (n, spot) = (e.key, e.value);
+        final dark = spot.lead == null && (to[n] ?? atlasNoData).computeLuminance() < 0.36;
+        final tp = _text(tr(names[n]!), spot.size, (dark ? Colors.white : Pal.ink).withValues(alpha: labels), FontWeight.w600, 112,
             glow: (dark ? Color.lerp(to[n], Colors.black, 0.35)! : Colors.white).withValues(alpha: labels * 0.85));
-        final r = Rect.fromCenter(center: at(n), width: tp.width, height: tp.height);
-        if (used.any((u) => u.overlaps(r))) continue;
-        used.add(r.inflate(2));
-        tp.paint(canvas, r.topLeft);
+        tp.paint(canvas, at(n) + spot.at - Offset(tp.width / 2, tp.height / 2));
       }
     }
     for (final e in pins.entries) {
@@ -919,16 +941,108 @@ class _AtlasPainter extends CustomPainter {
     }
   }
 
+  static Object? _spotKey;
+  static Map<int, _NameSpot> _spotCache = const {};
+
+  /// Where each name of the district goes, worked out once for the resting
+  /// map: in the middle of its constituency, else moved a little inside it,
+  /// else a little smaller, else beside the district with a line to it.
+  Map<int, _NameSpot> _spots(Size size) {
+    final list = [
+      for (final n in AcShapes.byDistrict[district] ?? const <int>[])
+        if (names[n] != null) n,
+    ];
+    final key = Object.hash(rest, size, free, district, ac, Object.hashAllUnordered(loaded),
+        Object.hashAll([for (final n in list) tr(names[n]!)]));
+    if (key == _spotKey) return _spotCache;
+
+    final s = size.width / rest.width;
+    Offset at(int n) => (AcShapes.centre(n) - rest.topLeft) * s;
+    final spots = <int, _NameSpot>{};
+    // "All Kerala" sits in the top corner.
+    final used = <Rect>[if (free.top > 0) const Rect.fromLTWH(0, 0, 112, 46)];
+    bool taken(Rect r) => used.any((u) => u.overlaps(r));
+
+    // The chosen one first, then those with voter lists.
+    int rank(int n) => n == ac ? 0 : loaded.contains(n) ? 1 : 2;
+    list.sort((a, b) => rank(a) != rank(b) ? rank(a) - rank(b) : a.compareTo(b));
+    final outside = <int>[];
+    for (final n in list) {
+      final shape = AcShapes.paths[n]!;
+      _NameSpot? found;
+      for (final fs in const [11.0, 10.0, 9.0]) {
+        final tp = _text(tr(names[n]!), fs, Pal.ink, FontWeight.w600, 112);
+        for (final d in _nudges) {
+          if (d != Offset.zero && !shape.contains(AcShapes.centre(n) + d / s)) continue;
+          final r = Rect.fromCenter(center: at(n) + d, width: tp.width, height: tp.height);
+          if (taken(r)) continue;
+          used.add(r.inflate(1.5));
+          found = (at: d, size: fs, lead: null);
+          break;
+        }
+        if (found != null) break;
+      }
+      found == null ? outside.add(n) : spots[n] = found;
+    }
+
+    final whole = _edge(district!);
+    for (final n in outside) {
+      final tp = _text(tr(names[n]!), 10, Pal.ink, FontWeight.w600, 112);
+      final c = at(n);
+      var best = double.infinity;
+      Rect? place;
+      for (var dy = -84.0; dy <= 84; dy += 7) {
+        for (final side in const [-1, 1]) {
+          for (var q = 20.0; q < 250; q += 8) {
+            final x = c.dx + side * q;
+            final r = Rect.fromLTWH(side < 0 ? x - tp.width : x, c.dy + dy - tp.height / 2, tp.width, tp.height);
+            if (r.left < 6 || r.right > size.width - 6) break;
+            if (r.top < 4 || r.bottom > free.bottom - 2) break;
+            if (taken(r)) continue;
+            var over = false;
+            for (var i = 0; i <= 4 && !over; i++) {
+              for (final y in [r.top, r.bottom]) {
+                if (whole.contains(rest.topLeft + Offset(r.left + r.width * i / 4, y) / s)) over = true;
+              }
+            }
+            if (over) continue;
+            // The nearest place, going round the other names where it can.
+            final end = Offset(x, c.dy + dy);
+            var crossed = 0;
+            for (var i = 1; i < 30; i++) {
+              final o = Offset.lerp(c, end, i / 30)!;
+              if (used.any((u) => u.contains(o))) crossed++;
+            }
+            final cost = (end - c).distance + crossed * 12;
+            if (cost < best) {
+              best = cost;
+              place = r;
+            }
+            break;
+          }
+        }
+      }
+      if (place == null) continue;
+      used.add(place.inflate(2));
+      final left = place.center.dx < c.dx;
+      spots[n] = (
+        at: place.center - c,
+        size: 10,
+        lead: Offset(left ? place.right + 2 : place.left - 2, place.center.dy) - c,
+      );
+    }
+    _spotKey = key;
+    return _spotCache = spots;
+  }
+
+  static final List<Offset> _nudges = [
+    for (final y in const [0.0, -6.0, 6.0, -11.0, 11.0, -17.0, 17.0])
+      for (final x in const [0.0, -10.0, 10.0, -20.0, 20.0, -32.0, 32.0]) Offset(x, y),
+  ]..sort((a, b) => a.distance.compareTo(b.distance));
+
   /// District edges a little heavier than constituency ones.
   void _districtEdge(Canvas canvas, String d, double s, {Color colour = Colors.white, double width = 2}) {
-    final edge = _edges[d] ??= () {
-      var p = Path();
-      for (final n in AcShapes.byDistrict[d]!) {
-        p = Path.combine(PathOperation.union, p, AcShapes.paths[n]!);
-      }
-      return p;
-    }();
-    canvas.drawPath(edge, Paint()
+    canvas.drawPath(_edge(d), Paint()
       ..style = PaintingStyle.stroke
       ..strokeJoin = StrokeJoin.round
       ..strokeWidth = width / s
@@ -936,6 +1050,13 @@ class _AtlasPainter extends CustomPainter {
   }
 
   static final Map<String, Path> _edges = {};
+  static Path _edge(String d) => _edges[d] ??= () {
+        var p = Path();
+        for (final n in AcShapes.byDistrict[d]!) {
+          p = Path.combine(PathOperation.union, p, AcShapes.paths[n]!);
+        }
+        return p;
+      }();
 
   TextPainter _text(String s, double size, Color c, FontWeight w, double max, {Color? glow}) => TextPainter(
         text: TextSpan(
@@ -956,6 +1077,8 @@ class _AtlasPainter extends CustomPainter {
       old.district != district ||
       old.ac != ac ||
       old.labels != labels ||
+      old.rest != rest ||
+      old.loaded.length != loaded.length ||
       old.pins.length != pins.length;
 }
 

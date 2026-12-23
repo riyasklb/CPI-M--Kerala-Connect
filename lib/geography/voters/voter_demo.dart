@@ -57,6 +57,8 @@ class VoterDemo {
     switch (name) {
       case 'voter_overview':
         return _Rows(_mine.length, (i) => _overviewOf(_mine[i]));
+      case 'voter_places':
+        return _cityPlaces();
       case 'voter_off_roll_counts':
         return _Rows(_mine.length, (i) => _mine[i].offRoll);
       case 'voter_workers':
@@ -846,6 +848,41 @@ class VoterDemo {
     if (p['p_branch_id'] case final String id) return _nodes[id]?.booths ?? const [];
     if (p['p_local_body_id'] case final String id) return [for (final b in _all) if (b.body?.id == id) b];
     return const [];
+  }
+
+  /// Vattiyoorkavu shows how a city constituency is listed by place.
+  static const _placeNames = [
+    ('Kinavoor', 'കിണവൂർ'),
+    ('Pathirappally', 'പാതിരപ്പള്ളി'),
+    ('Thekkeveedu', 'തെക്കേവീട്'),
+    ('Kudappanakunnu', 'കുടപ്പനകുന്ന്'),
+    ('Nalanchira', 'നാലാഞ്ചിറ'),
+    ('Vazhayila', 'വഴയില'),
+    ('Kachani', 'കാച്ചാണി'),
+    ('Nettayam', 'നെട്ടയം'),
+    ('Kodunganoor', 'കൊടുങ്ങാനൂർ'),
+    ('Vattiyoorkavu', 'വട്ടിയൂർക്കാവ്'),
+    ('Thirumala', 'തിരുമല'),
+    ('Sasthamangalam', 'ശാസ്തമംഗലം'),
+    ('Pangode', 'പാങ്ങോട്'),
+    ('Kanjirampara', 'കാഞ്ഞിരംപാറ'),
+    ('Kowdiar', 'കവടിയാർ'),
+    ('Kesavadasapuram', 'കേശവദാസപുരം'),
+    ('Kuravankonam', 'കുറവൻകോണം'),
+    ('Nanthancode', 'നന്തൻകോട്'),
+    ('Pattom', 'പട്ടം'),
+    ('Kannammoola', 'കണ്ണമ്മൂല'),
+  ];
+
+  List<Map<String, dynamic>> _cityPlaces() {
+    final booths = [for (final b in _all) if (b.ac.number == 133) b];
+    final mine = {for (final b in _mine) b.id};
+    return [
+      for (var i = 0; i < booths.length; i++)
+        if (mine.contains(booths[i].id))
+          if (_placeNames[i * _placeNames.length ~/ booths.length] case (final en, final ml))
+            {'part_id': booths[i].id, 'place_id': 'demo-place-$en', 'name_en': en, 'name_ml': ml, 'also': const []},
+    ];
   }
 
   List<Map<String, dynamic>> _workers() {

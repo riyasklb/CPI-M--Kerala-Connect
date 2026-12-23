@@ -27,7 +27,7 @@ import 'voters_ui.dart';
 ///
 /// Start: everything the person can see (the State office sees Kerala).
 /// "Show" picks the level of the rows (districts, constituencies, local
-/// bodies, wards, booths); tapping a row narrows to it, the trail at the top
+/// bodies, wards, booths; in a city, places); tapping a row narrows to it, the trail at the top
 /// widens again. Every booth opens its voter list.
 class VoterOverviewScreen extends StatefulWidget {
   const VoterOverviewScreen({super.key, this.startDistrict, this.startAc});
@@ -48,6 +48,7 @@ enum _Level {
   taluk('Taluks'),
   ac('Constituencies'),
   localBody('Local bodies'),
+  place('Places'),
   ward('Wards'),
   booth('Booths');
 
@@ -121,8 +122,15 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
         if (ac != null) _Scope(_Level.ac, b.acId, '${b.acNumber} ${b.acName}'),
       ]);
     _show = null;
+    _showPlaces();
   }
 
+
+  /// In a city constituency or one of its places, the list of places or
+  /// booths comes first.
+  void _showPlaces() {
+    if (_scope.level == _Level.place || (_scope.level == _Level.ac && groupByPlace(_inScope(_source)))) _places = true;
+  }
 
   @override
   void initState() {
@@ -169,6 +177,7 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
       _Level.taluk => all.where((b) => b.taluk == s.id).toList(),
       _Level.ac => all.where((b) => b.acId == s.id).toList(),
       _Level.localBody => all.where((b) => b.localBodyId == s.id).toList(),
+      _Level.place => all.where((b) => b.place?.id == s.id).toList(),
       _ => all,
     };
   }
@@ -176,14 +185,18 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
   /// Levels that can be listed under the current scope (only those with
   /// something in them).
   List<_Level> get _levels {
+    final booths = _inScope(_source);
+    final city = (_scope.level == _Level.ac || _scope.level == _Level.localBody) && groupByPlace(booths);
     final under = switch (_scope.level) {
       _Level.state => const [_Level.district, _Level.taluk, _Level.ac, _Level.localBody, _Level.booth],
       _Level.district => const [_Level.taluk, _Level.ac, _Level.localBody, _Level.booth],
       _Level.taluk => const [_Level.ac, _Level.localBody, _Level.booth],
+      // One corporation above every booth says nothing: places first.
+      _Level.ac when city => const [_Level.place, _Level.booth, _Level.localBody],
       _Level.ac => const [_Level.localBody, _Level.booth],
+      _Level.localBody when city => const [_Level.place, _Level.booth],
       _ => const [_Level.booth],
     };
-    final booths = _inScope(_source);
     return [
       for (final l in under)
         if (switch (l) {
@@ -205,6 +218,7 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
   void _narrow(_Scope s) => setState(() {
         _trail.add(s);
         _show = null;
+        _showPlaces();
       });
 
   void _widen(int index) => setState(() {
@@ -218,6 +232,7 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
           _Level.district => b.districtId ?? '-',
           _Level.taluk => b.taluk ?? '-',
           _Level.ac => b.acId,
+          _Level.place => b.place?.id ?? '-',
           _ => b.localBodyId ?? '-',
         };
     for (final b in booths) {
@@ -234,6 +249,8 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
               g),
           _Level.ac => _Area(level, g.first.acId, '${g.first.acNumber} · ${g.first.acName}',
               [if (g.first.districtName != null) g.first.districtName!, _countText(g)].join(' · '), g),
+          _Level.place => _Area(level, g.first.place?.id, g.first.place?.name ?? tr('Other booths'),
+              '${_countText(g)} · ${_numbers(g)}', g),
           _ => _Area(level, g.first.localBodyId, g.first.localBodyName ?? tr('Local body not set'),
               ['${g.first.acNumber} ${g.first.acName}', _countText(g)].join(' · '), g),
         },
@@ -256,6 +273,25 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
     if (!constituencies) return booths;
     final acs = g.map((b) => b.acId).toSet().length;
     return '${acs == 1 ? '1 constituency' : '$acs constituencies'} · $booths';
+  }
+
+  /// Booth numbers, runs written short: 91–102, 108, 109, 117.
+  static String _numbers(List<BoothOverview> g) {
+    final n = [for (final b in g) b.partNumber]..sort();
+    final out = <String>[];
+    for (var i = 0; i < n.length;) {
+      var j = i;
+      while (j + 1 < n.length && n[j + 1] == n[j] + 1) {
+        j++;
+      }
+      if (j - i >= 2) {
+        out.add('${n[i]}–${n[j]}');
+      } else {
+        out.addAll([for (var k = i; k <= j; k++) '${n[k]}']);
+      }
+      i = j + 1;
+    }
+    return out.join(', ');
   }
 
   List<BoothOverview> _sortedBooths(List<BoothOverview> list) {
@@ -361,19 +397,22 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
     final partIds = {for (final b in booths) b.partId};
     final workers = VoterWorker.forBooths(_workers, partIds);
     final scope = _scope.level;
+    // Where places are the way in, their list comes before the wall of booths.
+    final city = scope == _Level.ac && groupByPlace(booths);
+    final wall = [
+      const SizedBox(height: 34),
+      BoothWall(
+        key: ValueKey('wall-${_scope.id}'),
+        booths: booths,
+        onOpen: (b) => _openBooth(b.partId, b.partNumber, sample: b.isSample),
+      ),
+      const SizedBox(height: 22),
+    ];
     final onMap = scope == _Level.state || scope == _Level.district || scope == _Level.ac;
     final below = [
         if (!onMap) ...[PlaceSummary(name: '', line: '', t: t), const SizedBox(height: 22)],
         PlaceFacts(t: t),
-        if (scope == _Level.ac || scope == _Level.localBody) ...[
-          const SizedBox(height: 34),
-          BoothWall(
-            key: ValueKey('wall-${_scope.id}'),
-            booths: booths,
-            onOpen: (b) => _openBooth(b.partId, b.partNumber, sample: b.isSample),
-          ),
-          const SizedBox(height: 22),
-        ],
+        if ((scope == _Level.ac && !city) || scope == _Level.localBody) ...wall,
         if (_scope.level == _Level.localBody && !(_scope.id ?? '').startsWith('lb-')) ...[
           const SizedBox(height: 10),
           OutlinedButton.icon(
@@ -482,6 +521,7 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
           ),
         ],
         ],
+        if (city) ...wall,
         const SizedBox(height: 8),
         const GeoNote('Counts cover every booth whose roll is loaded in your area.', icon: Icons.lock_outline_rounded),
     ];
@@ -526,13 +566,13 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
             padding: const EdgeInsets.only(bottom: 8),
             child: _BoothRow(
               booth: b,
-              showArea: _scope.level != _Level.localBody,
+              showArea: _scope.level != _Level.localBody && _scope.level != _Level.place,
               onTap: () => _openBooth(b.partId, b.partNumber, sample: b.isSample),
             ),
           ),
         if (sorted.length > shown.length)
           GeoNote('Showing ${shown.length} of ${_n(sorted.length)} booths. '
-              'Change the sort, or open a constituency or local body to see the rest.'),
+              'Change the sort, or open a smaller area to see the rest.'),
       ];
     }
     if (level == _Level.ward) {
@@ -599,6 +639,7 @@ class _VoterOverviewScreenState extends State<VoterOverviewScreen> {
           ..clear()
           ..addAll(picked);
         _show = null;
+        _showPlaces();
       });
     }
   }
@@ -823,7 +864,12 @@ class _AreaPickerState extends State<_AreaPicker> {
   Widget build(BuildContext context) {
     final kerala = widget.top;
     final items = <(String, String, List<_Scope>)>[];
-    final seenD = <String>{}, seenA = <String>{}, seenL = <String>{};
+    final seenD = <String>{}, seenA = <String>{}, seenL = <String>{}, seenP = <String>{};
+    final byAc = <String, List<BoothOverview>>{};
+    for (final b in widget.booths) {
+      byAc.putIfAbsent(b.acId, () => []).add(b);
+    }
+    final city = {for (final e in byAc.entries) if (groupByPlace(e.value)) e.key};
     for (final b in widget.booths) {
       final d = b.districtId == null ? null : _Scope(_Level.district, b.districtId, b.districtName ?? '');
       final a = _Scope(_Level.ac, b.acId, '${b.acNumber} ${b.acName}');
@@ -832,6 +878,9 @@ class _AreaPickerState extends State<_AreaPicker> {
       if (b.localBodyId != null && seenL.add(b.localBodyId!)) {
         final l = _Scope(_Level.localBody, b.localBodyId, b.localBodyName ?? '');
         items.add((l.name, 'Local body · ${a.name}', [kerala, if (d != null) d, a, l]));
+      }
+      if (b.place case final p? when city.contains(b.acId) && seenP.add(p.id)) {
+        items.add((p.name, 'Place · ${a.name}', [kerala, if (d != null) d, a, _Scope(_Level.place, p.id, p.name)]));
       }
     }
     final q = _q.trim().toLowerCase();
@@ -843,7 +892,7 @@ class _AreaPickerState extends State<_AreaPicker> {
           onChanged: (v) => setState(() => _q = v),
           autocorrect: false,
           enableSuggestions: false,
-          decoration: orgInput('Search district, constituency or local body', icon: Icons.search_rounded),
+          decoration: orgInput('Search district, constituency or place', icon: Icons.search_rounded),
         ),
         const SizedBox(height: 8),
         ListTile(
@@ -861,7 +910,9 @@ class _AreaPickerState extends State<_AreaPicker> {
                   ? Icons.map_outlined
                   : i.$2 == 'Constituency'
                       ? Icons.how_to_vote_outlined
-                      : Icons.location_city_rounded,
+                      : i.$2.startsWith('Place')
+                          ? Icons.place_outlined
+                          : Icons.location_city_rounded,
               color: OrgColors.muted,
             ),
             title: Text(i.$1, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -913,8 +964,10 @@ class _BoothRow extends StatelessWidget {
                         style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 2),
                     if (showArea)
-                      Text('${b.localBodyName ?? ''} · ${b.acNumber} ${b.acName}',
+                      Text('${b.place?.name ?? b.localBodyName ?? ''} · ${b.acNumber} ${b.acName}',
                           style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
+                    if (b.place?.also case final also? when also.isNotEmpty)
+                      Text('Also ${also.join(', ')}', style: const TextStyle(color: OrgColors.muted, fontSize: 11.5)),
                     Text(
                       '${_n(b.total)} voters · ${_n(b.households)} families'
                       '${b.lastUpdate == null ? '' : ' · ${tr(voterDay(b.lastUpdate!))}'}',

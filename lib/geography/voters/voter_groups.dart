@@ -238,6 +238,7 @@ enum _PlaceLevel {
   district(Icons.map_outlined),
   constituency(Icons.how_to_vote_outlined),
   localBody(Icons.location_city_rounded),
+  place(Icons.place_outlined),
   booth(Icons.door_front_door_outlined);
 
   const _PlaceLevel(this.icon);
@@ -290,6 +291,7 @@ class _VoterGroupScreenState extends State<VoterGroupScreen> {
       if (many((b) => b.districtId)) _PlaceLevel.district,
       if (many((b) => b.acId)) _PlaceLevel.constituency,
       if (many((b) => b.localBodyId)) _PlaceLevel.localBody,
+      if (groupByPlace(_booths)) _PlaceLevel.place,
     ], '');
   }
 
@@ -307,6 +309,7 @@ class _VoterGroupScreenState extends State<VoterGroupScreen> {
         final k = switch (level) {
           _PlaceLevel.district => b.districtId,
           _PlaceLevel.constituency => b.acId,
+          _PlaceLevel.place => b.place?.id,
           _ => b.localBodyId,
         };
         by.putIfAbsent(k ?? '-', () => []).add(b);
@@ -320,6 +323,7 @@ class _VoterGroupScreenState extends State<VoterGroupScreen> {
           switch (level) {
             _PlaceLevel.district => tr(b.districtName ?? 'District not set'),
             _PlaceLevel.constituency => '${b.acNumber} ${tr(b.acName)}',
+            _PlaceLevel.place => b.place?.name ?? tr('Other booths'),
             _ => tr(b.localBodyName ?? 'Booths not yet in a panchayat'),
           },
           tr(e.value.length == 1 ? 'In 1 booth' : 'In ${e.value.length} booths'),

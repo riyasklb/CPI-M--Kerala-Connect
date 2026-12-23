@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart' show Color, IconData, Icons;
+import 'package:flutter/material.dart' show Color, IconData, Icons, debugPrint;
+
+import '../../l10n/l10n.dart' show AppLanguage;
 import 'voter_demo.dart';
 
 
@@ -827,6 +829,34 @@ class OffRollCounts {
   final int children;
 }
 
+/// The place a city booth is in, from the streets printed on its roll
+/// ("Pattom part 1"). Not a ward: the roll does not say the ward.
+class BoothPlace {
+  BoothPlace.fromRow(Map<String, dynamic> r)
+      : id = r['place_id'] as String,
+        _en = r['name_en'] as String,
+        _ml = r['name_ml'] as String,
+        _also = [for (final x in r['also'] as List? ?? const []) (x as Map).cast<String, dynamic>()];
+
+  final String id;
+  final String _en;
+  final String _ml;
+  final List<Map<String, dynamic>> _also;
+
+  String get name => AppLanguage.instance.isMalayalam ? _ml : _en;
+
+  /// Other places some of the booth's voters live in.
+  List<String> get also => [for (final x in _also) x[AppLanguage.instance.isMalayalam ? 'ml' : 'en'] as String];
+}
+
+/// Whether these booths are better listed place by place: all in one
+/// corporation or town, with at least two booths to a place.
+bool groupByPlace(List<BoothOverview> booths) {
+  if (booths.map((b) => b.localBodyId).toSet().length > 1) return false;
+  final places = {for (final b in booths) if (b.place case final p?) p.id};
+  return places.length > 1 && places.length * 2 <= booths.length;
+}
+
 class BoothOverview {
   BoothOverview.fromRow(Map<String, dynamic> r)
       : partId = r['part_id'] as String,
@@ -915,7 +945,9 @@ class BoothOverview {
         lastUpdate: lastUpdate,
         taluk: taluk,
         isSample: false,
-      )..offRoll = offRoll;
+      )
+        ..offRoll = offRoll
+        ..place = place;
 
   final String partId;
   final String? districtId;
@@ -948,6 +980,9 @@ class BoothOverview {
 
   /// Only loaded where the page shows them.
   OffRollCounts offRoll = const OffRollCounts();
+
+  /// Null outside cities, and where the roll prints no place.
+  BoothPlace? place;
 
   double get progress => total == 0 ? 0 : updated / total;
   int get withUs => (leanings[VoterLeaning.supporter] ?? 0) + (leanings[VoterLeaning.leaningUs] ?? 0);
@@ -1168,17 +1203,33 @@ class VoterOverviewData {
   static Future<List<BoothOverview>> booths({bool people = false}) async {
     final r = await Future.wait([
       voterRpc('voter_overview').then((v) => v as List),
+      _places(),
       if (people) voterRpc('voter_off_roll_counts').then((v) => v as List),
     ]);
+    final places = {
+      for (final x in r[1]) (x as Map)['part_id'] as String: BoothPlace.fromRow(x.cast<String, dynamic>()),
+    };
     final off = {
       if (people)
-        for (final x in r[1]) (x as Map)['part_id'] as String: OffRollCounts.fromRow(x.cast<String, dynamic>()),
+        for (final x in r[2]) (x as Map)['part_id'] as String: OffRollCounts.fromRow(x.cast<String, dynamic>()),
     };
     return [
       for (final x in r[0])
         if (BoothOverview.fromRow((x as Map).cast<String, dynamic>()) case final b)
-          b..offRoll = off[b.partId] ?? const OffRollCounts(),
+          b
+            ..offRoll = off[b.partId] ?? const OffRollCounts()
+            ..place = places[b.partId],
     ];
+  }
+
+  /// Booths are still listed, only not by place, when this fails.
+  static Future<List> _places() async {
+    try {
+      return await voterRpc('voter_places') as List;
+    } catch (e) {
+      debugPrint('voter_places: $e');
+      return const [];
+    }
   }
 
   static Future<List<WorkerBooth>> workers() async {

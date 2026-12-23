@@ -1,4 +1,4 @@
--- On live since 22 December 2026; still to be run on dev.
+-- On live since 22 December 2026, on dev since 23 December 2026.
 -- A house line can hold a very long number (14 digits on booth 172 of
 -- constituency 133): it is not a house number and no longer stops the roll.
 create or replace function private.house_num(t text)
