@@ -5,7 +5,7 @@
 final Map<String, String> geoExact = {
   // Voters: the map, where to go first, the plan (22 Dec 2026)
   'Lead': 'മുൻതൂക്കം',
-  'Go first': 'ആദ്യം പോകാൻ',
+  'Go first': 'മുൻഗണന',
   'Even': 'ഒപ്പം',
   'First 5': 'ആദ്യ 5',
   'Next 10': 'അടുത്ത 10',
@@ -21,7 +21,7 @@ final Map<String, String> geoExact = {
   'booths are under 20% visited': 'ബൂത്തുകളിൽ സന്ദർശനം 20% ൽ താഴെ',
   'Tap a booth to see it': 'കാണാൻ ഒരു ബൂത്തിൽ അമർത്തുക',
   'Where to go first': 'ആദ്യം എവിടെ പോകണം',
-  'Close contests with the most people still to meet or undecided': 'ഒപ്പത്തിനൊപ്പമുള്ള, ഇനിയും കാണാനോ തീരുമാനിക്കാനോ ഏറെ പേരുള്ള മണ്ഡലങ്ങൾ',
+  'Close contests with the most people still to meet or undecided': 'കടുത്ത മത്സരമുള്ള, ഇനിയും കൂടുതൽ പേരെ കാണാനുള്ള മണ്ഡലങ്ങൾ',
   'Share this list': 'ഈ പട്ടിക ഷെയർ ചെയ്യുക',
   'House visits: go here first': 'ഭവന സന്ദർശനം: ആദ്യം ഇവിടെ',
   'Demo data, not real numbers': 'ഡെമോ വിവരം, യഥാർഥ കണക്കല്ല',
@@ -1450,6 +1450,15 @@ final Map<String, String> geoPatterns = {
 
   // Voter overview redesign
   '{0} not updated yet': '{0} ഇനിയും പുതുക്കിയിട്ടില്ല',
+  'Ahead by {#0} points': '{#0} പോയിന്റ് മുന്നിൽ',
+  'Ahead by {#0} point': '{#0} പോയിന്റ് മുന്നിൽ',
+  'Behind by {#0} points': '{#0} പോയിന്റ് പിന്നിൽ',
+  'Behind by {#0} point': '{#0} പോയിന്റ് പിന്നിൽ',
+  '{#0} more than last week': 'കഴിഞ്ഞ ആഴ്ചയെക്കാൾ {#0} കൂടുതൽ',
+  '{#0} less than last week': 'കഴിഞ്ഞ ആഴ്ചയെക്കാൾ {#0} കുറവ്',
+  '{#0} of {#1} voters visited': '{#1}-ൽ {#0} വോട്ടർമാരെ കണ്ടു',
+  'with us, among {#0} voters noted': 'നിലപാട് അറിഞ്ഞ {#0} പേരിൽ നമ്മോടൊപ്പമുള്ളവർ',
+  'of {#0} ahead': '{#0}-ൽ മുന്നിൽ',
   'Ahead by {0} among marked voters': 'അടയാളപ്പെടുത്തിയവരിൽ {0} മുന്നിൽ',
   'Behind by {0} among marked voters': 'അടയാളപ്പെടുത്തിയവരിൽ {0} പിന്നിൽ',
   '{0} undecided can still be won. Only what workers heard in person; {1} not marked yet.': 'തീരുമാനിക്കാത്ത {0} പേരെ ഇനിയും നേടാം. പ്രവർത്തകർ നേരിട്ട് കേട്ടത് മാത്രം; {1} പേരെ ഇനിയും അടയാളപ്പെടുത്തിയിട്ടില്ല.',

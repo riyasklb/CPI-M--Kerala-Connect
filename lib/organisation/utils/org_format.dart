@@ -96,6 +96,11 @@ String compactCount(int n) {
     return t.endsWith('.0') ? t.substring(0, t.length - 2) : t;
   }
   if (a < 1000) return '$sign$a';
+  if (AppLanguage.instance.isMalayalam) {
+    // 38,426 -> "38,426", 564895 -> "5.6 ലക്ഷം", 12000000 -> "1.2 കോടി".
+    if (a < 100000) return formatIndian(n);
+    return a < 9995000 ? '$sign${short(a / 100000)} ലക്ഷം' : '$sign${short(a / 10000000)} കോടി';
+  }
   if (a < 99950) return '$sign${short(a / 1000)}K';
   if (a < 9995000) return '$sign${short(a / 100000)}L';
   return '$sign${short(a / 10000000)}Cr';

@@ -8,6 +8,7 @@ import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart' show OrgSheet, showOrgSheet;
 import '../geo_repository.dart';
+import 'fit_words.dart';
 import 'ac_map_data.dart';
 import 'voter_data.dart';
 import 'voter_widgets.dart';
@@ -238,7 +239,7 @@ class KeralaAtlas extends StatefulWidget {
   final int? ac;
   final double height;
 
-  /// Shown in the empty corner over the hills, on the whole map only.
+  /// Shown in the empty corner over the sea, on the whole map only.
   final Widget? aside;
   final AtlasLayer layer;
 
@@ -337,7 +338,8 @@ class _KeralaAtlasState extends State<KeralaAtlas> with TickerProviderStateMixin
     if (d == null) {
       final scale = (s.height - 22) / acMapHeight;
       final w = s.width / scale;
-      return Rect.fromLTWH(acMapWidth + 14 / scale - w, -8 / scale, w, s.height / scale);
+      // The land ends where the page's text ends.
+      return Rect.fromLTWH(acMapWidth + 20 / scale - w, -8 / scale, w, s.height / scale);
     }
     final pad = widget.ac != null ? 46.0 : 24.0;
     // Room for "All Kerala" above and the place's card below.
@@ -498,9 +500,11 @@ class _KeralaAtlasState extends State<KeralaAtlas> with TickerProviderStateMixin
                   ),
                   if (widget.aside != null)
                     Positioned(
-                      right: 20,
-                      top: 6,
-                      width: size.width * 0.4,
+                      // Over the sea, clear of the land: on a narrow phone
+                      // lower down, where the coast has moved away.
+                      left: 20,
+                      top: size.width >= 455 ? 6 : 92,
+                      width: size.width >= 455 ? 184 : math.max(120.0, size.width - 225),
                       child: IgnorePointer(
                         child: AnimatedOpacity(
                           opacity: whole ? 1 : 0,
@@ -623,17 +627,17 @@ class _Headline extends StatelessWidget {
     final (big, line, colour) = switch (layer) {
       AtlasLayer.visits => (
           '${voterPct(all.updated, all.total)}%',
-          '${tr('visited')}\n${voterCompact(all.updated)} ${tr('of')} ${voterCompact(all.total)} ${tr('voters')}',
+          tr('${voterCompact(all.updated)} of ${voterCompact(all.total)} voters visited'),
           atlasGreen,
         ),
       AtlasLayer.withUs => (
           all.assessed < 50 ? voterNum(all.withUs) : '${voterPct(all.withUs, all.assessed)}%',
-          '${tr('with us')}\n${tr('of')} ${voterCompact(all.assessed)} ${tr('voters noted')}',
+          tr('with us, among ${voterCompact(all.assessed)} voters noted'),
           Pal.red,
         ),
       AtlasLayer.lead => (
           '$ahead',
-          '${tr('of')} ${stats.length} ${tr('ahead')}\n${margins.length - ahead - behind} ${tr('close')}, $behind ${tr('behind')}',
+          '${tr('of ${stats.length} ahead')}\n${margins.length - ahead - behind} ${tr('close')}, $behind ${tr('behind')}',
           Pal.red,
         ),
       AtlasLayer.goFirst => ('${math.min(15, AcStat.order(stats).length)}', tr('places where house visits count most now'), atlasGold),
@@ -775,9 +779,22 @@ class AtlasSwitch<T> extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(color: const Color(0xFFF3EFEC), borderRadius: BorderRadius.circular(13)),
-        child: Row(children: [
-          for (final (v, label) in values)
-            Expanded(
+        child: LayoutBuilder(builder: (context, box) {
+          // Each choice as wide as its word needs, all words in one size.
+          const side = 5.0;
+          final fit = FitWords.of(
+            context,
+            [for (final (_, label) in values) tr(label)],
+            const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+            box.maxWidth - values.length * side * 2,
+          );
+          final spare = math.max(0.0, box.maxWidth - fit.total) / values.length;
+          final even = box.maxWidth / values.length;
+          final equal = fit.widths.every((w) => w + side * 2 <= even);
+          return Row(children: [
+          for (final (i, (v, label)) in values.indexed)
+            SizedBox(
+              width: equal ? even : fit.widths[i] + spare,
               child: Semantics(
                 button: true,
                 selected: v == selected,
@@ -788,7 +805,6 @@ class AtlasSwitch<T> extends StatelessWidget {
                     duration: const Duration(milliseconds: 180),
                     height: 40,
                     alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
                     decoration: BoxDecoration(
                       color: v == selected ? Colors.white : const Color(0x00FFFFFF),
                       borderRadius: BorderRadius.circular(10),
@@ -801,14 +817,15 @@ class AtlasSwitch<T> extends StatelessWidget {
                       child: Text(label,
                           style: TextStyle(
                               color: v == selected ? Pal.ink : Pal.muted,
-                              fontSize: 13.5,
+                              fontSize: 13.5 * fit.scale,
                               fontWeight: v == selected ? FontWeight.w600 : FontWeight.w500)),
                     ),
                   ),
                 ),
               ),
             ),
-        ]),
+          ]);
+        }),
       );
 }
 
@@ -865,6 +882,21 @@ class _AtlasPainter extends CustomPainter {
           ..strokeWidth = w
           ..strokeJoin = StrokeJoin.round
           ..color = c,
+      );
+    }
+    // The sea fades out above and below instead of ending in a straight cut.
+    for (final (y, dir) in [(cam.top, 1.0), (cam.top + size.height / s, -1.0)]) {
+      final end = y + dir * 46 / s;
+      final r = Rect.fromLTRB(cam.left - 1, math.min(y, end) - (dir > 0 ? 1 : 0), cam.left + size.width / s + 1,
+          math.max(y, end) + (dir > 0 ? 0 : 1));
+      canvas.drawRect(
+        r,
+        Paint()
+          ..shader = LinearGradient(
+            begin: dir > 0 ? Alignment.topCenter : Alignment.bottomCenter,
+            end: dir > 0 ? Alignment.bottomCenter : Alignment.topCenter,
+            colors: const [Pal.page, Color(0x00FFFFFF)],
+          ).createShader(r),
       );
     }
     // Kerala as a raised plate: a soft shadow and an edge under it.

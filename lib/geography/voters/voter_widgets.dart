@@ -23,7 +23,8 @@ String voterNum(int n) {
   return '${parts.join(',')},$last3';
 }
 
-/// Short form for tight spaces: 9,876 · 43.7K · 4.37 L · 1.2 Cr.
+/// Short form for tight spaces: 9,876 · 43.7K · 4.37 L · 1.2 Cr, in
+/// Malayalam 43,712 · 4.37 ലക്ഷം · 1.2 കോടി.
 String voterCompact(int n) {
   String trim(double v, int digits) {
     var s = v.toStringAsFixed(digits);
@@ -32,9 +33,10 @@ String voterCompact(int n) {
   }
 
   if (n < 10000) return voterNum(n);
-  if (n < 100000) return '${trim(n / 1000, 1)}K';
-  if (n < 10000000) return '${trim(n / 100000, 2)} L';
-  return '${trim(n / 10000000, 2)} Cr';
+  final ml = AppLanguage.instance.isMalayalam;
+  if (n < 100000) return ml ? voterNum(n) : '${trim(n / 1000, 1)}K';
+  if (n < 10000000) return '${trim(n / 100000, 2)} ${ml ? 'ലക്ഷം' : 'L'}';
+  return '${trim(n / 10000000, 2)} ${ml ? 'കോടി' : 'Cr'}';
 }
 
 /// Whole-number percent of [part] in [whole], or 0.

@@ -104,13 +104,16 @@ class _WeekPulse extends StatelessWidget {
     final last = weeks.last.visits;
     final before = weeks[weeks.length - 2].visits;
     final change = before == 0 ? null : ((last - before) * 100 / before).round();
-    return Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       m.Text(bigNum(last),
           style: const TextStyle(color: Pal.ink, fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5, height: 1.1)),
       const SizedBox(height: 2),
       m.Text(
-        '${tr('visited this week')}${change == null ? '' : '\n${signed(change)}% ${tr('on last week')}'}',
-        textAlign: TextAlign.right,
+        [
+          tr('visited this week'),
+          if (change != null)
+            tr(change == 0 ? 'same as last week' : '${change.abs()}% ${change > 0 ? 'more' : 'less'} than last week'),
+        ].join('\n'),
         style: const TextStyle(color: Pal.muted, fontSize: 12.5, height: 1.35),
       ),
       const SizedBox(height: 8),
@@ -166,7 +169,7 @@ class _GoFirstState extends State<_GoFirst> {
     final x = a.margin;
     if (x == null) return tr('Too few noted to compare');
     if (x == 0) return tr('Level');
-    return x > 0 ? '${tr('Ahead by')} $x' : '${tr('Behind by')} ${-x}';
+    return tr('${x > 0 ? 'Ahead' : 'Behind'} by ${x.abs()} ${x.abs() == 1 ? 'point' : 'points'}');
   }
 
   /// Places and visits only: how we stand never leaves the app.

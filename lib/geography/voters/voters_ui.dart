@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' as m show Text;
 import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
+import 'fit_words.dart';
 import 'voter_atlas.dart' show atlasGreen;
 import 'voter_data.dart';
 import 'voter_widgets.dart';
@@ -322,7 +323,7 @@ class WordTabs<T> extends StatelessWidget {
         decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Pal.edge))),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: inset),
-          child: Row(
+          child: values.length > 3 ? _byWord() : Row(
             children: [
               for (final (v, label) in values)
                 Expanded(
@@ -356,5 +357,51 @@ class WordTabs<T> extends StatelessWidget {
             ],
           ),
         ),
+      );
+
+  /// Four or more: each as wide as its word, the first and the last in line
+  /// with the text of the page, all in one size.
+  Widget _byWord() => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: LayoutBuilder(builder: (context, box) {
+          const gap = 12.0;
+          final fit = FitWords.of(
+            context,
+            [for (final (_, label) in values) tr(label)],
+            const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+            box.maxWidth - (values.length - 1) * gap,
+          );
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final (i, (v, label)) in values.indexed)
+                Semantics(
+                  button: true,
+                  selected: v == selected,
+                  child: InkWell(
+                    onTap: () => onChanged(v),
+                    child: Container(
+                      width: fit.widths[i],
+                      height: 46,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(color: v == selected ? Pal.red : const Color(0x00FFFFFF), width: 2.5),
+                        ),
+                      ),
+                      child: Text(label,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(
+                            color: v == selected ? Pal.ink : Pal.muted,
+                            fontSize: 14.5 * fit.scale,
+                            fontWeight: v == selected ? FontWeight.w600 : FontWeight.w500,
+                          )),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        }),
       );
 }

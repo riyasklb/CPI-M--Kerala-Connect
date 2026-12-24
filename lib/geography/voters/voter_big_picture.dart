@@ -1,3 +1,4 @@
+import '../../l10n/l10n.dart' show AppLanguage;
 import '../../organisation/utils/org_format.dart' show formatIndian;
 import 'voter_data.dart';
 import 'voter_demo.dart' show voterRpc;
@@ -14,8 +15,9 @@ Map<String, int> _map(Object? v) => {for (final e in ((v as Map?) ?? const {}).e
 /// 2.49 Cr, 1.92 L, or the number itself.
 String bigNum(int n) {
   String one(double v) => v >= 100 ? v.round().toString() : v.toStringAsFixed(v >= 10 ? 1 : 2);
-  if (n >= 10000000) return '${one(n / 10000000)} Cr';
-  if (n >= 100000) return '${one(n / 100000)} L';
+  final ml = AppLanguage.instance.isMalayalam;
+  if (n >= 10000000) return '${one(n / 10000000)} ${ml ? 'കോടി' : 'Cr'}';
+  if (n >= 100000) return '${one(n / 100000)} ${ml ? 'ലക്ഷം' : 'L'}';
   return formatIndian(n);
 }
 

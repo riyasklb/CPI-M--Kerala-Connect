@@ -196,7 +196,7 @@ _Pattern _compile(String source, String target) {
     buf.write(RegExp.escape(literal));
     final name = m.group(1)!;
     names.add(name);
-    buf.write(name.startsWith('#') ? r'([0-9][0-9,.]*(?:%|K|L|Cr)?)' : r'(.+?)');
+    buf.write(name.startsWith('#') ? r'([0-9][0-9,.]*(?:%|K| ?L| ?Cr| ലക്ഷം| കോടി)?)' : r'(.+?)');
     last = m.end;
   }
   final tail = source.substring(last);
@@ -1196,7 +1196,8 @@ final Map<String, String> _exact = {
   'Of every 100 voters': 'ഓരോ 100 വോട്ടർമാരിലും',
   'is the largest group': 'ആണ് ഏറ്റവും വലിയ വിഭാഗം',
   'No sides noted yet': 'ഇതുവരെ ഒന്നും രേഖപ്പെടുത്തിയിട്ടില്ല',
-  'visited this week': 'ഈ ആഴ്ച സന്ദർശിച്ചു',
+  'visited this week': 'പേരെ ഈ ആഴ്ച കണ്ടു',
+  'same as last week': 'കഴിഞ്ഞ ആഴ്ചയിലെ അത്ര തന്നെ',
   'of booths have a branch': 'ബൂത്തുകൾക്ക് ബ്രാഞ്ച് ഉണ്ട്',
   'largest age group': 'ഏറ്റവും കൂടുതൽ പ്രായം',
   'of those who told': 'പറഞ്ഞവരിൽ',
@@ -1215,8 +1216,8 @@ final Map<String, String> _exact = {
   'Visits fell': 'സന്ദർശനം കുറഞ്ഞു',
   'against': 'മുൻപ്',
   'last week': 'കഴിഞ്ഞ ആഴ്ച',
-  'close fight': 'ഒപ്പത്തിനൊപ്പം മണ്ഡലം',
-  'close fights': 'ഒപ്പത്തിനൊപ്പം മണ്ഡലങ്ങൾ',
+  'close fight': 'മണ്ഡലത്തിൽ കടുത്ത മത്സരം',
+  'close fights': 'മണ്ഡലങ്ങളിൽ കടുത്ത മത്സരം',
   'Constituencies within 3 points among voters noted': 'രേഖപ്പെടുത്തിയ വോട്ടർമാരിൽ 3 പോയിന്റിനുള്ളിലുള്ള മണ്ഡലങ്ങൾ',
   'Behind in': 'പിന്നിൽ:',
   'Where UDF and BJP are ahead among voters noted': 'രേഖപ്പെടുത്തിയ വോട്ടർമാരിൽ യുഡിഎഫും ബിജെപിയും മുന്നിലുള്ളിടം',
