@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../chat/chat_list_screen.dart';
 import '../chat/chat_service.dart';
 import '../geography/geo_repository.dart';
+import '../l10n/ml_endings.dart';
 import '../l10n/l10n.dart';
 import '../l10n/language_picker.dart';
 import '../organisation/data/org_models.dart';
@@ -222,6 +223,7 @@ class _Hero extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
               _TopButton(
                 tooltip: tr('Language'),
                 onTap: () => showLanguagePicker(context),
@@ -515,10 +517,11 @@ class _TodayCardState extends State<_TodayCard> {
 String _dueLine(ActionItem a) {
   final ml = AppLanguage.instance.isMalayalam;
   if (a.isOverdue) {
-    return ml ? '${formatDayMonth(a.due)}-ന് തീരേണ്ടതായിരുന്നു' : 'Was due ${formatDayMonth(a.due)}';
+    return ml ? '${joinEnding(formatDayMonth(a.due), 'ന്')} തീരേണ്ടതായിരുന്നു' : 'Was due ${formatDayMonth(a.due)}';
   }
   final day = relativeDay(a.due);
-  return ml ? '$day തീർക്കണം' : 'Due ${day.toLowerCase()}';
+  final left = daysFromToday(a.due);
+  return ml ? '${left > 1 ? '$left ദിവസത്തിനകം' : day} തീർക്കണം' : 'Due ${day.toLowerCase()}';
 }
 
 /// The next meeting, large, with "Will you come?" answered right here.
@@ -555,12 +558,13 @@ class _MeetingToday extends StatelessWidget {
     Widget line(IconData icon, String text) => Padding(
           padding: const EdgeInsets.only(top: 2),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 14, color: _C.body),
+              Padding(padding: const EdgeInsets.only(top: 2), child: Icon(icon, size: 14, color: _C.body)),
               const SizedBox(width: 7),
               Expanded(
                 child: Text(text,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _C.body, fontSize: 12.5)),
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _C.body, fontSize: 12.5)),
               ),
             ],
           ),
@@ -715,12 +719,12 @@ class _TodayRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: alert ? _C.red : _C.ink, fontWeight: FontWeight.w600, fontSize: 14)),
                 const SizedBox(height: 2),
                 Text(subtitle,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: alert ? _C.red : _C.muted, fontSize: 12.5)),
               ],

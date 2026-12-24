@@ -741,7 +741,7 @@ class _StrengthCard extends StatelessWidget {
                             children: [
                               Flexible(
                                 child: Text(
-                                  isState ? 'KERALA AT A GLANCE' : unit.name.toUpperCase(),
+                                  isState ? 'KERALA AT A GLANCE' : tr(unit.name).toUpperCase(),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -1438,7 +1438,7 @@ class _NextMeetingCard extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(meeting.title,
-                                maxLines: 1, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 18, weight: FontWeight.w600)),
+                                maxLines: 2, overflow: TextOverflow.ellipsis, style: Pal.serif(size: 18, weight: FontWeight.w600)),
                             const SizedBox(height: 6),
                             Row(
                               children: [
@@ -1455,7 +1455,7 @@ class _NextMeetingCard extends StatelessWidget {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(meeting.venue,
-                                        maxLines: 1,
+                                        maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(color: Pal.inkSoft, fontSize: 13)),
                                   ),

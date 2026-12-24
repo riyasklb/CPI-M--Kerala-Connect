@@ -181,8 +181,15 @@ void openPolls(BuildContext context) {
   ));
 }
 
+/// The ready-made answers, in the reader's language. Typed ones stay as typed.
+String _answer(String o) => switch (o) {
+      'Yes' || 'No' => trAs(o, 'poll'),
+      'Not sure' || 'Agree' || 'Disagree' => tr(o),
+      _ => o,
+    };
+
 String _closesText(Poll p) {
-  if (!p.isOpen) return tr('Closed');
+  if (!p.isOpen) return trAs('Closed', 'one');
   final left = p.closesAt.difference(DateTime.now());
   if (left.inHours < 1) return tr('Closes in ${left.inMinutes.clamp(1, 59)} min');
   if (left.inHours < 24) return tr('Closes in ${left.inHours} h');
@@ -297,7 +304,7 @@ class _PollsScreenState extends State<PollsScreen> {
                     if (otherOpen.isNotEmpty) ...[
                       Padding(
                         padding: EdgeInsets.fromLTRB(16, waitingList.isEmpty ? 0 : 8, 16, 8),
-                        child: const OrgSectionTitle('Open'),
+                        child: OrgSectionTitle(trAs('Open', 'poll')),
                       ),
                       for (final p in otherOpen)
                         Padding(
@@ -427,16 +434,16 @@ class _PollCardState extends State<PollCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    m.Text(from.isEmpty ? tr('Poll') : from,
-                        maxLines: 1,
+                    m.Text(from.isEmpty ? tr('Poll') : tr(from),
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: OrgColors.text, fontSize: 13, fontWeight: FontWeight.w600)),
                     m.Text(
                       [
                         relativeDay(p.createdAt),
-                        if (p.createdBy != null) p.createdBy!,
+                        if (p.createdBy != null) tr(p.createdBy!),
                       ].join(' · '),
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: OrgColors.muted, fontSize: 12),
                     ),
@@ -491,7 +498,7 @@ class _PollCardState extends State<PollCard> {
               padding: const EdgeInsets.only(bottom: 8),
               child: showResults
                   ? _ResultBar(
-                      label: o,
+                      label: _answer(o),
                       count: counts[i],
                       total: total,
                       mine: p.myChoice == i,
@@ -504,7 +511,7 @@ class _PollCardState extends State<PollCard> {
                       onTap: canTap && p.myChoice != i ? () => _vote(i) : null,
                     )
                   : _VoteOption(
-                      label: o,
+                      label: _answer(o),
                       busy: _voting == i,
                       onTap: canTap ? () => _vote(i) : null,
                     ),
@@ -523,7 +530,7 @@ class _PollCardState extends State<PollCard> {
                 child: m.Text(
                   [
                     if (p.myChoice != null && p.myChoice! < p.options.length)
-                      '${tr('Your vote')}: ${p.options[p.myChoice!]}',
+                      '${tr('Your vote')}: ${_answer(p.options[p.myChoice!])}',
                     if (counts != null && (p.eligible == null || p.eligible == 0))
                       total == 1 ? tr('1 vote') : tr('$total votes'),
                     if (counts == null && p.canVote) tr('Vote to see the result'),
@@ -998,7 +1005,7 @@ class _NewPollFormState extends State<NewPollForm> {
     _options
       ..clear()
       ..addAll([
-        for (final a in answers) TextEditingController(text: tr(a))..addListener(_refresh),
+        for (final a in answers) TextEditingController(text: _answer(a))..addListener(_refresh),
       ]);
     setState(() => _optionsError = null);
   }
@@ -1489,10 +1496,10 @@ class _ResultBanner extends StatelessWidget {
       text = tr('No one voted');
       color = OrgColors.muted;
     } else if (winners.length > 1) {
-      text = tr('Tie between ${[for (final i in winners) poll.options[i]].join(' and ')}');
+      text = tr('Tie between ${[for (final i in winners) _answer(poll.options[i])].join(' and ')}');
       color = OrgColors.warning;
     } else {
-      text = tr('Decided: ${poll.options[winners.first]} ($top of $total votes)');
+      text = tr('Decided: ${_answer(poll.options[winners.first])} ($top of $total votes)');
       color = OrgColors.success;
     }
     return Container(

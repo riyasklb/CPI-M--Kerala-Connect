@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
 
 import '../backend/backend.dart';
+import '../l10n/ml_endings.dart';
 import '../l10n/l10n.dart';
 import '../organisation/org_ui.dart';
 import '../organisation/utils/org_format.dart';
@@ -370,6 +371,7 @@ class AccessGrantChip extends StatelessWidget {
           Flexible(
             child: m.Text(
               '${tr(grant.jobName)} · ${tr(grant.place)}',
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: look.color, fontSize: 11.5, fontWeight: FontWeight.w600),
             ),
@@ -416,7 +418,7 @@ class _PersonCard extends StatelessWidget {
                 ),
                 if (seat.isNotEmpty)
                   m.Text(seat,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
                 const SizedBox(height: 8),
@@ -977,13 +979,22 @@ class _HistoryTabState extends State<_HistoryTab> {
     final name = r['name'] as String? ?? '';
     final job = tr(r['job'] as String? ?? '');
     final place = tr(r['place'] as String? ?? '');
-    if (r['what'] == 'given') return tr('$by gave $name $job at $place');
+    final ml = AppLanguage.instance.isMalayalam;
+    // Built here: from the sentence alone the app cannot tell where the
+    // member's name ends and the job begins.
+    if (r['what'] == 'given') {
+      return ml
+          ? '${tr(by)}, ${joinEnding(tr(name), 'ന്')} ${joinEnding(place, 'ൽ')} $job അനുമതി നൽകി'
+          : '$by gave $name $job at $place';
+    }
     return switch (r['reason']) {
       'ended' => tr('$name: $job at $place reached its end date'),
       'transferred' => tr('$name moved to another area. $job at $place stopped.'),
       'membership' => tr('$name is not an active member now. $job at $place stopped.'),
       'replaced' => tr('$name: $job at $place was changed'),
-      _ => tr('$by removed $name\'s $job at $place'),
+      _ => ml
+          ? '${tr(by)}, ${joinEnding(place, 'ൽ')} ${joinEnding(tr(name), 'ന്റെ')} $job അനുമതി നീക്കി'
+          : '$by removed $name\'s $job at $place',
     };
   }
 

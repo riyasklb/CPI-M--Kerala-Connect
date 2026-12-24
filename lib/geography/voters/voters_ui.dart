@@ -121,6 +121,7 @@ class VotersHero extends StatelessWidget {
         ],
         const SizedBox(height: 18),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (final (value, label) in stats)
               Expanded(
@@ -135,7 +136,7 @@ class VotersHero extends StatelessWidget {
                               color: tone(label), fontSize: 21, fontWeight: FontWeight.w700, height: 1.15, letterSpacing: -0.4)),
                     ),
                     Text(label,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
                   ],

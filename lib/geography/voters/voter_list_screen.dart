@@ -747,7 +747,7 @@ class _FamiliesTabState extends State<_FamiliesTab> with AutomaticKeepAliveClien
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: SoftChip(
-                        label: '${tr(label)} · ${voterNum(n)}',
+                        label: '${view == _FamilyView.done ? trAs(label, 'list') : tr(label)} · ${voterNum(n)}',
                         selected: _view == view,
                         onTap: () => setState(() => _view = view),
                       ),

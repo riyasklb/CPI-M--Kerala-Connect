@@ -187,7 +187,8 @@ class _StudyNewsScreenState extends State<StudyNewsScreen> {
             if (feed.channels.isNotEmpty) ...[
               const SizedBox(height: 18),
               SizedBox(
-                height: 92,
+                // Room for a name on two lines.
+                height: 104,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: g - 6),
@@ -322,7 +323,7 @@ class _ChannelChip extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: SizedBox(
-        width: 74,
+        width: 88,
         child: Column(
           children: [
             Stack(
@@ -350,7 +351,7 @@ class _ChannelChip extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             m.Text(label,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: TextStyle(

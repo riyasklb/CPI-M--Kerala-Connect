@@ -811,7 +811,7 @@ class FormSuccessScreen extends StatelessWidget {
             ],
             const SizedBox(height: 12),
             SendButton(
-              label: 'Done',
+              label: trAs('Done', 'button'),
               icon: Icons.check_rounded,
               onPressed: () => Navigator.of(context).pop(),
             ),

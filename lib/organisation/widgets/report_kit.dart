@@ -274,7 +274,7 @@ class _ReportSheetState extends State<_ReportSheet> {
               else if (o == null)
                 const EmptyHint(icon: Icons.description_outlined, message: 'No report for this meeting.')
               else ...[
-                Text(o.unitName.toUpperCase(),
+                Text(tr(o.unitName).toUpperCase(),
                     style: const TextStyle(
                         color: Color(0xFFB07A2A), fontSize: 11.5, fontWeight: FontWeight.w600, letterSpacing: 1.2)),
                 const SizedBox(height: 4),

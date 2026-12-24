@@ -638,7 +638,7 @@ class _BoothTile extends StatelessWidget {
                   ),
                   if (b.station.isNotEmpty)
                     m.Text(b.station,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
                   Text(
@@ -646,7 +646,7 @@ class _BoothTile extends StatelessWidget {
                       '${formatIndian(b.voters)} ${tr('voters')}',
                       if (b.branches.isNotEmpty) b.branches,
                     ].join(' · '),
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Pal.muted, fontSize: 12.5),
                   ),
@@ -660,7 +660,7 @@ class _BoothTile extends StatelessWidget {
                         child: has
                             ? m.Text(
                                 [b.memberName ?? '', if (b.memberBranch != null) tr(b.memberBranch!)].join(' · '),
-                                maxLines: 1,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(color: Pal.ink, fontSize: 13, fontWeight: FontWeight.w600),
                               )

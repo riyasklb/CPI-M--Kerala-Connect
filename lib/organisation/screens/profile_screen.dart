@@ -484,7 +484,10 @@ class _SettingRow extends StatelessWidget {
               ),
             ),
           ),
-          Text(value, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(value, textAlign: TextAlign.end, style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
+          ),
           if (onTap != null)
             const Icon(Icons.chevron_right_rounded, color: OrgColors.muted, size: 20),
         ],

@@ -1491,7 +1491,7 @@ class _StudyRequestsScreenState extends State<StudyRequestsScreen> {
     if (ok != true) return;
     try {
       await Backend.db.rpc('close_study_request', params: {'p_id': r['id'], 'p_done': done, 'p_note': note.text});
-      showTopToast('The member has been told.', title: done ? 'Answered' : 'Closed', kind: ToastKind.success);
+      showTopToast('The member has been told.', title: done ? 'Answered' : trAs('Closed', 'one'), kind: ToastKind.success);
       await _load();
     } on PostgrestException catch (e) {
       showTopToast(e.message, title: 'Not saved', kind: ToastKind.error);
@@ -1516,7 +1516,7 @@ class _StudyRequestsScreenState extends State<StudyRequestsScreen> {
               for (final open in [true, false])
                 SizedBox(
                   height: 40,
-                  child: StudyTab(label: tr(open ? 'Open' : 'Closed'), selected: _open == open, onTap: () => setState(() => _open = open)),
+                  child: StudyTab(label: open ? trAs('Open', 'requests') : tr('Closed'), selected: _open == open, onTap: () => setState(() => _open = open)),
                 ),
             ]),
             const SizedBox(height: 10),

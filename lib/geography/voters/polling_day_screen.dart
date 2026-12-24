@@ -482,7 +482,7 @@ class _VoterRow extends StatelessWidget {
                     if (v.age != null) '${v.age}${g.isEmpty ? '' : ' $g'}',
                     if (voted) '${tr('voted')} ${formatTime(v.votedAt!)}',
                   ].join(' · '),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Pal.muted, fontSize: 12.5),
                 ),

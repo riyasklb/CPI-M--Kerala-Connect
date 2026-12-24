@@ -380,7 +380,7 @@ class _HouseRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final h = house;
     final under = [
-      if (h.tries > 0) h.tries == 1 ? tr('Nobody home once') : '${tr('Nobody home')} ${h.tries} ${tr('times')}',
+      if (h.tries > 0) h.tries == 1 ? tr('Nobody home once') : tr('Nobody home ${h.tries} times'),
       if (h.lastAt != null) '${tr('Last visit')} ${tr(voterDay(h.lastAt!))}',
       if (owner != null) '${tr('On the list of')} $owner',
     ].join(' · ');
@@ -392,7 +392,7 @@ class _HouseRow extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             m.Text(h.label,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Pal.ink, fontSize: 15.5, fontWeight: FontWeight.w700)),
             const SizedBox(height: 5),
@@ -411,7 +411,7 @@ class _HouseRow extends StatelessWidget {
                         TextSpan(text: p.name, style: const TextStyle(color: Pal.ink, fontWeight: FontWeight.w500)),
                         if (why.isNotEmpty) TextSpan(text: '  $why', style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
                       ]),
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 13.5),
                     ),

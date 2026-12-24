@@ -452,7 +452,7 @@ class _AudienceLine extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       m.Text(
-                        tr('Goes to {0} and everything below it').replaceFirst('{0}', tr(a.unitName)),
+                        tr('Goes to ${a.unitName} and everything below it'),
                         style: const TextStyle(fontWeight: FontWeight.w600, color: Pal.ink, height: 1.35),
                       ),
                       const SizedBox(height: 4),
@@ -591,7 +591,7 @@ class _PostedScreenState extends State<_PostedScreen> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
-                child: const Text('Done'),
+                child: Text(trAs('Done', 'button')),
               ),
             ],
           ),

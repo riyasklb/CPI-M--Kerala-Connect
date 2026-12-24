@@ -266,7 +266,10 @@ class _OrgCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(n, style: Pal.number(size: 19, color: look.strong)),
-                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: look.ink, fontSize: 11.5)),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label, maxLines: 1, style: TextStyle(color: look.ink, fontSize: 11.5)),
+                ),
               ],
             ),
           ),

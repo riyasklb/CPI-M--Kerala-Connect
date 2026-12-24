@@ -229,7 +229,7 @@ class VoterTile extends StatelessWidget {
                                 style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
                           if (v.house != null)
                             Text(v.house!,
-                                maxLines: 1,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
                           if (badges.isNotEmpty) ...[

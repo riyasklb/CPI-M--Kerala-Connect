@@ -237,7 +237,7 @@ class MeetingTile extends StatelessWidget {
                 if (showCommittee)
                   Text(
                     unit.name,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: unit.level.color,
@@ -247,7 +247,7 @@ class MeetingTile extends StatelessWidget {
                   ),
                 Text(
                   meeting.title,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: OrgColors.text,
@@ -341,7 +341,7 @@ class ActionTile extends StatelessWidget {
                   if (showCommittee)
                     Text(
                       unit.name,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: unit.level.color,

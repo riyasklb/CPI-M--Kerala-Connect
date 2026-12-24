@@ -398,7 +398,7 @@ class _ReportVoteScreenState extends State<ReportVoteScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: _SaveBar(label: 'Report', saving: _saving, onPressed: _save),
+      bottomNavigationBar: _SaveBar(label: trAs('Report', 'tell'), saving: _saving, onPressed: _save),
     );
   }
 }

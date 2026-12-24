@@ -10,6 +10,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'ml_notices.dart';
 import 'ml_strings.dart';
 
 enum AppLang {
@@ -83,6 +84,17 @@ void _rebuildEverything() {
 /// Malayalam version of [text] when Malayalam is on, otherwise [text].
 String tr(String text) =>
     AppLanguage.instance.isMalayalam ? translateToMalayalam(text) : text;
+
+/// [tr] for a word that means different things on different screens: "Open"
+/// is a button on a house, but a poll that is still running on the polls
+/// page. [meaning] picks the Malayalam from [mlByMeaning]; English is the
+/// same everywhere.
+String trAs(String text, String meaning) =>
+    AppLanguage.instance.isMalayalam ? (mlByMeaning['$text|$meaning'] ?? translateToMalayalam(text)) : text;
+
+/// A line of a notification, which the server writes in English. What a
+/// person typed in it stays as typed.
+String trNotice(String text) => AppLanguage.instance.isMalayalam ? noticeInMalayalam(text) : text;
 
 /// [tr] for optional strings (error texts and the like).
 String? trn(String? text) => text == null ? null : tr(text);

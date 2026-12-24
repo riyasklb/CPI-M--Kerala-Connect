@@ -328,7 +328,7 @@ class _Row extends StatelessWidget {
                       children: [
                         Expanded(
                           child: m.Text(
-                            n.title,
+                            trNotice(n.title),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -352,7 +352,7 @@ class _Row extends StatelessWidget {
                     ),
                     if (n.body.isNotEmpty) ...[
                       const SizedBox(height: 3),
-                      m.Text(n.body,
+                      m.Text(trNotice(n.body),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: Pal.muted, fontSize: 13, height: 1.35)),

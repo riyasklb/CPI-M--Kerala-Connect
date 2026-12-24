@@ -84,7 +84,7 @@ class CommitteeDetailScreen extends StatelessWidget {
                   labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                   unselectedLabelStyle:
                       const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                  tabs: [for (final t in tabs) Tab(text: _label(t))],
+                  tabs: [for (final t in tabs) Tab(text: tr(_label(t)))],
                 ),
                 Expanded(
                   child: TabBarView(
@@ -302,7 +302,7 @@ class _CommitteeHeader extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 14),
-                Row(
+                _HeaderStats(
                   children: [
                     if (unit.level == OrgLevel.state) ...[
                       // The party's own figures for Kerala.
@@ -311,8 +311,7 @@ class _CommitteeHeader extends StatelessWidget {
                         label: 'Members',
                         icon: Icons.groups_rounded,
                       ),
-                      for (final l in const [OrgLevel.district, OrgLevel.local, OrgLevel.branch]) ...[
-                        const SizedBox(width: 8),
+                      for (final l in const [OrgLevel.district, OrgLevel.local, OrgLevel.branch])
                         _HeaderStat(
                           value: compactCount(PartyStrength.committeesAt(l)),
                           label: switch (l) {
@@ -322,32 +321,26 @@ class _CommitteeHeader extends StatelessWidget {
                           },
                           icon: l.icon,
                         ),
-                      ],
                     ] else ...[
                       _HeaderStat(
                         value: '${unit.seats.length}',
                         label: isBranch ? 'Members' : 'In committee',
                       ),
-                      const SizedBox(width: 8),
                       _HeaderStat(
                         value: compactCount(repo.membershipOf(unit.id)),
                         label: 'Members',
                       ),
                     ],
-                    if (AppFeatures.meetings) ...[
-                      const SizedBox(width: 8),
+                    if (AppFeatures.meetings)
                       _HeaderStat(
                         value: rate == null ? '–' : '${(rate * 100).round()}%',
                         label: 'Tasks done',
                       ),
-                    ],
-                    if (AppFeatures.tasks) ...[
-                      const SizedBox(width: 8),
+                    if (AppFeatures.tasks)
                       _HeaderStat(
                         value: '${repo.openActionCount(unit.id)}',
                         label: 'Open tasks',
                       ),
-                    ],
                   ],
                 ),
               ],
@@ -355,6 +348,42 @@ class _CommitteeHeader extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The numbers in the header: up to four in a row, more in rows of three, so
+/// that every label can be read.
+class _HeaderStats extends StatelessWidget {
+  const _HeaderStats({required this.children});
+
+  final List<_HeaderStat> children;
+
+  @override
+  Widget build(BuildContext context) {
+    // Malayalam words are longer: four stand two by two.
+    final perRow = switch (children.length) {
+      > 4 => 3,
+      4 when AppLanguage.instance.isMalayalam => 2,
+      final n => n,
+    };
+    return Column(
+      children: [
+        for (var i = 0; i < children.length; i += perRow) ...[
+          if (i > 0) const SizedBox(height: 8),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (n, stat) in children.skip(i).take(perRow).indexed) ...[
+                  if (n > 0) const SizedBox(width: 8),
+                  stat,
+                ],
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -395,10 +424,10 @@ class _HeaderStat extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               label,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 10.5),
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 11, height: 1.25),
             ),
           ],
         ),
@@ -478,7 +507,7 @@ class _WatchCard extends StatelessWidget {
                       () => Navigator.of(context).push(MaterialPageRoute<void>(
                         builder: (_) => TaskListScreen(
                           title: tr('Late tasks'),
-                          subtitle: '${unit.name} ${tr('and below')}',
+                          subtitle: '${unit.name} and below',
                           load: () => repo.actionsAll
                               .where((a) => a.isOverdue && repo.isWithin(a.unitId, unit.id))
                               .toList()
@@ -740,7 +769,7 @@ class _OfficeBearers extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            s.role.labelAt(unit.level).toUpperCase(),
+                            tr(s.role.labelAt(unit.level)).toUpperCase(),
                             style: TextStyle(
                               color: const Color(0xFFA98142),
                               fontSize: 9.5,
@@ -839,7 +868,7 @@ class _MemberTile extends StatelessWidget {
                             if (member.occupation.isNotEmpty) member.occupation,
                             if (member.memberSince > 0) 'since ${member.memberSince}',
                           ].join(' · '),
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: former ? OrgColors.warning : OrgColors.muted, fontSize: 12),
                   ),
@@ -975,7 +1004,7 @@ class _PollsTabState extends State<_PollsTab> {
                 const EmptyHint(icon: Icons.poll_outlined, message: 'No polls in this committee yet.')
               else ...[
                 if (open.isNotEmpty) ...[
-                  const OrgSectionTitle('Open'),
+                  OrgSectionTitle(trAs('Open', 'poll')),
                   const SizedBox(height: 10),
                   for (final p in open)
                     Padding(padding: const EdgeInsets.only(bottom: 12), child: PollCard(poll: p)),
@@ -1021,9 +1050,9 @@ class _TasksTabState extends State<_TasksTab> {
 
   static String _label(_TaskFilter f) => switch (f) {
         _TaskFilter.all => 'All',
-        _TaskFilter.open => 'Open',
+        _TaskFilter.open => trAs('Open', 'tasks'),
         _TaskFilter.overdue => 'Overdue',
-        _TaskFilter.done => 'Done',
+        _TaskFilter.done => trAs('Done', 'list'),
       };
 
   Future<void> _add() async {

@@ -231,14 +231,16 @@ class StatusSwitch extends StatelessWidget {
                       Icon(st.icon, size: 15, color: st == value ? Colors.white : OrgColors.muted),
                       const SizedBox(width: 5),
                       Flexible(
-                        child: Text(
-                          st.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: st == value ? Colors.white : OrgColors.muted,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            st.label,
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: st == value ? Colors.white : OrgColors.muted,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),

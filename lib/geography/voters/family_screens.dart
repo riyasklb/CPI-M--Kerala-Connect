@@ -311,7 +311,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
           _FamilyPickerSheet(partId: widget.house.partId, excludeId: widget.house.id, title: 'Move $who to…', near: _nameOnly(_label), linked: {for (final f in _kinHouses) f.id}),
         );
         if (target == null) return;
-        await _run(() => VoterData.familyMove(ids, target.id), '${tr('Moved to')} ${target.label}');
+        await _run(() => VoterData.familyMove(ids, target.id), tr('Moved to ${target.label}'));
       case 'kin' || 'new':
         final kin = to == 'kin';
         final label = await showOrgSheet<String>(
@@ -326,7 +326,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
         await _run(() async {
           final id = await VoterData.familyNew(ids, label: label);
           if (kin) _kin = await FamilyCircleData.link([widget.house.id, id]);
-        }, '${tr('Moved to')} $label');
+        }, tr('Moved to $label'));
     }
     if (!mounted) return;
     setState(_ticked.clear);
@@ -470,7 +470,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                         children: [
                           Text(f.label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                           Text('${f.members} · ${f.names}',
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
                         ],
@@ -513,7 +513,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                         }),
                 style: TextButton.styleFrom(foregroundColor: OrgColors.brandRed),
                 icon: Icon(_editing ? Icons.check_rounded : Icons.edit_outlined, size: 19),
-                label: Text(_editing ? 'Done' : 'Edit'),
+                label: Text(_editing ? trAs('Done', 'button') : 'Edit'),
               ),
           ],
           bottom: _busy
@@ -928,7 +928,7 @@ class _AddPeopleSheetState extends State<_AddPeopleSheet> {
                     Text(p.relation!, style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
                   if (p.house != null)
                     Text(p.house!,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: OrgColors.muted, fontSize: 12)),
                   if (p.familyLabel != null) ...[
@@ -937,7 +937,7 @@ class _AddPeopleSheetState extends State<_AddPeopleSheet> {
                       p.familyMembers == null || p.familyMembers! <= 1
                           ? 'Now: on their own'
                           : 'Now with: ${p.familyLabel} (${p.familyMembers})',
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: OrgColors.info, fontSize: 11.5, fontWeight: FontWeight.w600),
                     ),

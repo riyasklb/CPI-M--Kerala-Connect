@@ -8,6 +8,8 @@
 //       people, who log in without a party record)
 //       a message the database already worded (meeting reminders, complaints,
 //       tasks due). Only the database can send it: the call needs the secret.
+// The words arrive in English. A phone whose app is in Malayalam
+// (device_tokens.lang) gets them in Malayalam, see malayalam.ts.
 // The trigger proves it is the database by sending the Vault secret in the
 // x-push-secret header.
 //
@@ -16,6 +18,7 @@
 //   Project settings -> Service accounts -> Generate new private key.
 
 import { createClient } from "npm:@supabase/supabase-js@2.58.0";
+import { noticeInMalayalam } from "./malayalam.ts";
 
 const CHANNEL_ID = "cpim_updates"; // same as the app's notification channel
 
@@ -97,6 +100,8 @@ type Push = {
   body: string;
   data: Record<string, string>;
   tag?: string;
+  /** The body is a person's own message (chat): never translated. */
+  typed?: boolean;
 };
 
 async function chatPush(messageId: string): Promise<Push | null> {
@@ -131,6 +136,7 @@ async function chatPush(messageId: string): Promise<Push | null> {
 
   const { data: sender } = await db.from("members").select("full_name").eq("id", msg.sender_id).maybeSingle();
   const who = sender?.full_name ?? "New message";
+  const typed = !!(msg.body as string | null)?.trim();
   const text = (msg.body as string | null)?.trim() || (msg.image_path ? "📷 Photo" : "New message");
 
   return {
@@ -139,6 +145,7 @@ async function chatPush(messageId: string): Promise<Push | null> {
     body: text.length > 180 ? `${text.slice(0, 177)}…` : text,
     data: { type: "chat", thread_id: thread.id, message_id: msg.id },
     tag: thread.id,
+    typed,
   };
 }
 
@@ -195,6 +202,16 @@ function directPush(body: Record<string, unknown>): Push | null {
 
 // ------------------------------------------------------------------ sending
 
+/** Never the reason a notification is not sent: in doubt, English. */
+function inMalayalam(push: Push): { title: string; body: string } {
+  try {
+    return { title: noticeInMalayalam(push.title), body: push.typed ? push.body : noticeInMalayalam(push.body) };
+  } catch (error) {
+    console.error("Malayalam failed", error);
+    return { title: push.title, body: push.body };
+  }
+}
+
 async function deliver(push: Push, sa: ServiceAccount) {
   if (push.memberIds.length === 0 && !push.userIds?.length) return { sent: 0, failed: 0, removed: 0, phones: 0 };
 
@@ -207,9 +224,13 @@ async function deliver(push: Push, sa: ServiceAccount) {
   ])];
   if (userIds.length === 0) return { sent: 0, failed: 0, removed: 0, phones: 0 };
 
-  const { data: rows } = await db.from("device_tokens").select("token").in("user_id", userIds);
-  const tokens = (rows ?? []).map((r) => r.token as string);
+  const { data: rows, error } = await db.from("device_tokens").select("token, lang").in("user_id", userIds);
+  if (error) throw new Error(`Phones not read: ${error.message}`);
+  const tokens = (rows ?? []).map((r) => ({ token: r.token as string, lang: r.lang as string }));
   if (tokens.length === 0) return { sent: 0, failed: 0, removed: 0, phones: 0 };
+
+  const english = { title: push.title, body: push.body };
+  const words = { en: english, ml: tokens.some((t) => t.lang === "ml") ? inMalayalam(push) : english };
 
   const access = await fcmAccessToken(sa);
   const url = `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`;
@@ -220,14 +241,14 @@ async function deliver(push: Push, sa: ServiceAccount) {
   // 50 at a time keeps a big State-wide circular from opening too many connections.
   for (let i = 0; i < tokens.length; i += 50) {
     const batch = tokens.slice(i, i + 50);
-    await Promise.all(batch.map(async (token) => {
+    await Promise.all(batch.map(async ({ token, lang }) => {
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${access}` },
         body: JSON.stringify({
           message: {
             token,
-            notification: { title: push.title, body: push.body },
+            notification: lang === "ml" ? words.ml : words.en,
             data: push.data,
             android: {
               priority: "HIGH",

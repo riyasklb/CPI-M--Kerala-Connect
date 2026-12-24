@@ -714,7 +714,7 @@ class _CalledSheet extends StatelessWidget {
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
             style: TextButton.styleFrom(foregroundColor: OrgColors.muted),
-            child: const Text('Done', style: TextStyle(fontWeight: FontWeight.w600)),
+            child: Text(trAs('Done', 'button'), style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
         ],
       ),

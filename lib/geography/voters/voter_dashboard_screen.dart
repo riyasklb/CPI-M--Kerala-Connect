@@ -510,7 +510,7 @@ class _SideTile extends StatelessWidget {
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(side.label,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Pal.inkSoft, fontSize: 13, fontWeight: FontWeight.w500)),
                 ),

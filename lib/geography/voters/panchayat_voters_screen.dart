@@ -509,11 +509,14 @@ class _WorkLists extends StatelessWidget {
                                 Text(voterNum(w.count(t)),
                                     style: TextStyle(
                                         color: w.color, fontSize: 17, fontWeight: FontWeight.w700, height: 1.1)),
-                                Text(w.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                        color: OrgColors.text, fontSize: 12, fontWeight: FontWeight.w600)),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(w.title,
+                                      maxLines: 1,
+                                      style: const TextStyle(
+                                          color: OrgColors.text, fontSize: 12, fontWeight: FontWeight.w600)),
+                                ),
                               ],
                             ),
                           ),

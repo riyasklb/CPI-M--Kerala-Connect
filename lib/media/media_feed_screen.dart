@@ -564,7 +564,7 @@ Future<void> showPostOptions(BuildContext context, MediaPost post, {VoidCallback
             icon: Icons.campaign_rounded,
             color: Pal.red,
             title: 'Share to all Kerala',
-            subtitle: tr('Reaches members in every district, marked "from {0}"').replaceFirst('{0}', tr(post.unitName)),
+            subtitle: tr('Reaches members in every district, marked "from ${post.unitName}"'),
             onTap: (c) => Navigator.of(c).pop('kerala'),
           ),
         if (post.canManage)
@@ -587,8 +587,7 @@ Future<void> showPostOptions(BuildContext context, MediaPost post, {VoidCallback
         context: context,
         builder: (c) => AlertDialog(
           title: const Text('Share to all Kerala?'),
-          content: m.Text(tr('Members in every district will get it, marked "from {0}". They are notified now.')
-              .replaceFirst('{0}', tr(post.unitName))),
+          content: m.Text(tr('Members in every district will get it, marked "from ${post.unitName}". They are notified now.')),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
             FilledButton(

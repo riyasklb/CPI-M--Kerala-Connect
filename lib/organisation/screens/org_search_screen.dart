@@ -113,7 +113,7 @@ class _OrgSearchScreenState extends State<OrgSearchScreen> {
           children: [
             Text('Search', style: Pal.serif(size: 19, weight: FontWeight.w600)),
             Text(
-              repo.childrenOf(unit.id).isEmpty ? tr(unit.name) : '${tr(unit.name)} ${tr('and below')}',
+              repo.childrenOf(unit.id).isEmpty ? tr(unit.name) : tr('${unit.name} and below'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(

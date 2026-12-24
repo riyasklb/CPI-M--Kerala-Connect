@@ -166,8 +166,8 @@ class _TeamCard extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              m.Text(x.isMe ? '${x.name} (${tr('you')})' : x.name,
-                  maxLines: 1,
+              m.Text(x.isMe ? '${tr(x.name)} (${tr('you')})' : tr(x.name),
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Pal.ink, fontSize: 15, fontWeight: FontWeight.w600)),
               const SizedBox(height: 1),
@@ -199,9 +199,9 @@ class _TeamCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         m.Text(
             [
-              if (several) t.branchName,
+              if (several) tr(t.branchName),
               '${tr('Booth')} ${t.partNumber}',
-              '${voterNum(t.houses.length)} ${tr('houses in roll order')}',
+              tr('${voterNum(t.houses.length)} houses in roll order'),
             ].join(' · '),
             style: const TextStyle(color: Pal.inkSoft, fontSize: 13.5, fontWeight: FontWeight.w600)),
         const SizedBox(height: 11),
@@ -311,7 +311,7 @@ class _ShareSheetState extends State<_ShareSheet> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   m.Text(x.name,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Pal.ink, fontSize: 15, fontWeight: FontWeight.w600)),
                   Text(_n[i] == 0 ? 'Not walking' : x.role, style: const TextStyle(color: Pal.muted, fontSize: 12.5)),

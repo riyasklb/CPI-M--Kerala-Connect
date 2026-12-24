@@ -252,7 +252,7 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
   String _street(ReportCut s) {
     final ml = AppLanguage.instance.isMalayalam;
     final name = (ml ? s.nameMl ?? s.nameEn : s.nameEn ?? s.nameMl)?.trim() ?? '';
-    return name.isEmpty ? '${tr('Street')} ${s.key}' : name;
+    return name.isEmpty ? '${tr('Street')} ${s.key}' : tr(name);
   }
 
   @override
@@ -362,28 +362,28 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
     return [
       if (canWin > 0)
         _Step(
-          '${tr('Talk to the')} ${voterNum(canWin)} ${tr('voters we can win')}',
+          tr('Talk to the ${voterNum(canWin)} voters we can win'),
           a.noted >= _enough
-              ? '${tr('With them, ours goes from')} ${_pct(a.share)} ${tr('to')} ${_pct((a.ours + canWin) / a.noted)}'
+              ? tr('With them, ours goes from ${_pct(a.share)} to ${_pct((a.ours + canWin) / a.noted)}')
               : tr('They lean to us and need one more talk'),
           () => _list('Can win', const VoterFilter(side: 'can_win')),
         ),
       if (again > 0)
         _Step(
-          '${tr('Go back to')} ${voterNum(again)} ${tr(again == 1 ? 'voter' : 'voters')}',
+          tr('Go back to ${voterNum(again)} ${again == 1 ? 'voter' : 'voters'}'),
           tr('Marked "Visit again" on an earlier visit'),
           () => _list('Visit again', const VoterFilter(need: 'follow_up')),
         ),
       if (street != null && street.housesLeft > 0)
         _Step(
-          '${tr('Finish')} ${_street(street)}',
-          '${voterNum(street.housesLeft)} ${tr('of')} ${voterNum(street.houses)} ${tr('houses left, the most of any street')}',
+          tr('Finish ${_street(street)}'),
+          tr('${voterNum(street.housesLeft)} of ${voterNum(street.houses)} houses left, the most of any street'),
           null,
         ),
       if (weak != null)
         _Step(
-          '${tr('Talk to voters aged')} ${weak.key}',
-          '${tr('Only')} ${_pct(weak.share)} ${tr('ours, against')} ${_pct(a.share)} ${tr('for everyone')}',
+          tr('Talk to voters aged ${weak.key}'),
+          tr('Only ${_pct(weak.share)} ours, against ${_pct(a.share)} for everyone'),
           () => _list('Age ${weak.key}', _ageFilter(weak.key)),
         ),
     ];
@@ -408,8 +408,8 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
       line: need <= 0
           ? tr('Ours is already more than half of the voters noted')
           : pool < need
-              ? '${voterNum(need)} ${tr('more to pass half. Can win and Neutral together are only')} ${voterNum(pool)}, ${tr('so more visits are needed')}'
-              : '${voterNum(need)} ${tr('more to pass half.')} ${voterNum(pool)} ${tr('are Can win or Neutral')}',
+              ? tr('${voterNum(need)} more to pass half. Can win and Neutral together are only ${voterNum(pool)}, so more visits are needed')
+              : tr('${voterNum(need)} more to pass half. ${voterNum(pool)} are Can win or Neutral'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           m.Text(_pct(total / a.noted),
@@ -420,7 +420,7 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
             child: Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: m.Text(
-                '${voterNum(total)} ${tr('of')} ${voterNum(a.noted)}: ${voterNum(a.ours)} ${tr('ours')}${won > 0 ? ' + ${voterNum(won)} ${tr('won over')}' : ''}',
+                tr('${voterNum(total)} of ${voterNum(a.noted)}: ${voterNum(a.ours)} ours${won > 0 ? ' + ${voterNum(won)} won over' : ''}'),
                 style: const TextStyle(color: Pal.inkSoft, fontSize: 13.5, height: 1.35, fontWeight: FontWeight.w500),
               ),
             ),
@@ -479,10 +479,10 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
       line: left == 0
           ? tr('Every voter is visited')
           : atPace == null
-              ? '${voterNum(left)} ${tr('voters left. No full week of visits lately.')}'
+              ? tr('${voterNum(left)} voters left. No full week of visits lately.')
               : atPace > 52
-                  ? '${voterNum(left)} ${tr('voters left. At this pace it takes more than a year.')}'
-                  : '${voterNum(left)} ${tr('voters left. At this pace, done by')} ${formatDate(after(atPace))}',
+                  ? tr('${voterNum(left)} voters left. At this pace it takes more than a year.')
+                  : tr('${voterNum(left)} voters left. At this pace, done by ${formatDate(after(atPace))}'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (w.isNotEmpty)
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -539,10 +539,10 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
                   ]),
                 ),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  m.Text('${voterNum((left / weeks).ceil())} ${tr('voters a week')}',
+                  m.Text(tr('${voterNum((left / weeks).ceil())} voters a week'),
                       style: const TextStyle(color: atlasGreen, fontSize: 15, fontWeight: FontWeight.w700)),
                   if (homesLeft > 0)
-                    m.Text('${tr('about')} ${voterNum((homesLeft / weeks).ceil())} ${tr('houses')}',
+                    m.Text(tr('about ${voterNum((homesLeft / weeks).ceil())} houses'),
                         style: const TextStyle(color: Pal.inkSoft, fontSize: 12.5)),
                 ]),
               ]),
@@ -581,7 +581,7 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
       title: 'Street by street',
       line: first.housesLeft == 0
           ? tr('Every street is finished')
-          : '${_street(first)} ${tr('has the most work left:')} ${voterNum(first.housesLeft)} ${tr(first.housesLeft == 1 ? 'house' : 'houses')}',
+          : tr('${_street(first)} has the most work left: ${voterNum(first.housesLeft)} ${first.housesLeft == 1 ? 'house' : 'houses'}'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final s in shown)
           Padding(
@@ -590,7 +590,7 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
               Row(children: [
                 Expanded(
                   child: m.Text(booths > 1 ? '${_street(s)} · ${tr('Booth')} ${s.booth}' : _street(s),
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Pal.ink, fontSize: 14.5, fontWeight: FontWeight.w600)),
                 ),
@@ -614,7 +614,7 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
                   '${_pct(s.voters == 0 ? 0 : s.visited / s.voters)} ${tr('visited')}',
                   s.housesLeft == 0
                       ? tr('all houses done')
-                      : '${voterNum(s.housesLeft)} ${tr('of')} ${voterNum(s.houses)} ${tr('houses left')}',
+                      : tr('${voterNum(s.housesLeft)} of ${voterNum(s.houses)} houses left'),
                 ].join(', '),
                 style: const TextStyle(color: Pal.muted, fontSize: 12.5),
               ),
@@ -641,7 +641,7 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
     String label(ReportCut c) => switch (_by) {
           _By.age => c.key,
           _By.gender => switch (c.key) { 'female' => 'Women', 'male' => 'Men', _ => 'Third gender' },
-          _By.job => VoterJob.values.where((j) => j.db == c.key).firstOrNull?.label ?? 'Other',
+          _By.job => VoterJob.values.where((j) => j.db == c.key).firstOrNull?.label ?? trAs('Other', 'people'),
         };
     VoterFilter filter(ReportCut c) => switch (_by) {
           _By.age => _ageFilter(c.key),
@@ -670,9 +670,9 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(children: [
                   SizedBox(
-                    width: 104,
+                    width: AppLanguage.instance.isMalayalam ? 124 : 104,
                     child: Text(label(c),
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Pal.ink, fontSize: 13.5)),
                   ),
@@ -735,7 +735,7 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
                             style: const TextStyle(color: Pal.ink, fontSize: 13, fontWeight: FontWeight.w600)),
                       ),
                       FittedBox(
-                        child: m.Text('${voterNum(c.noted)} ${tr('noted')}',
+                        child: m.Text(tr('${voterNum(c.noted)} noted'),
                             style: const TextStyle(color: Pal.muted, fontSize: 11.5)),
                       ),
                     ]),
@@ -762,16 +762,17 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
     if (rows.isEmpty) return const SizedBox.shrink();
     return VoterSection(
       title: 'What is holding others back',
-      line: '${tr(rows.first.key.label)} ${tr('is the most common reason, for')} ${voterNum(rows.first.value)} ${tr('voters we can still win')}',
+      line: tr('${rows.first.key.label} is the most common reason, for ${voterNum(rows.first.value)} voters we can still win'),
       child: Column(children: [
         for (final e in rows)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 9),
             child: Row(children: [
               SizedBox(
-                width: 116,
+                // Malayalam words are longer.
+                width: AppLanguage.instance.isMalayalam ? 158 : 116,
                 child: Text(e.key.label,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Pal.ink, fontSize: 14)),
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Pal.ink, fontSize: 14)),
               ),
               Expanded(
                 child: Align(
@@ -811,7 +812,7 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
     return VoterSection(
       title: 'Inside the houses',
       line: mixed > 0
-          ? '${voterNum(mixed)} ${tr(mixed == 1 ? 'house has' : 'houses have')} ${tr('people with us and people who are not. Start there: our own people can help.')}'
+          ? tr('${voterNum(mixed)} ${mixed == 1 ? 'house has' : 'houses have'} people with us and people who are not. Start there: our own people can help.')
           : null,
       child: Row(children: [
         SizedBox(
@@ -846,7 +847,7 @@ class _VoterReportScreenState extends State<VoterReportScreen> {
                     const SizedBox(width: 9),
                     Expanded(
                       child: Text(l,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: Pal.ink, fontSize: 13.5)),
                     ),
@@ -928,13 +929,13 @@ class _Cover extends StatelessWidget {
     final title = !sure
         ? tr('Too early to say')
         : lead > 0
-            ? '${tr('We are ahead by')} ${voterNum(lead)}'
+            ? tr('We are ahead by ${voterNum(lead)}')
             : lead < 0
-                ? '${tr('We are behind by')} ${voterNum(-lead)}'
+                ? tr('We are behind by ${voterNum(-lead)}')
                 : tr('It is level');
     final line = !sure
-        ? '${tr('Note the side of')} ${voterNum(enough - a.noted)} ${tr('more voters to see who is ahead')}'
-        : '${tr('Ours')} ${voterNum(a.ours)}, ${tr(rival.label)} ${voterNum(a.side[rival]!)}, ${tr('of')} ${voterNum(a.noted)} ${tr('voters noted')}';
+        ? tr('Note the side of ${voterNum(enough - a.noted)} more voters to see who is ahead')
+        : tr('Ours ${voterNum(a.ours)}, ${rival.label} ${voterNum(a.side[rival]!)}, of ${voterNum(a.noted)} voters noted');
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
       decoration: BoxDecoration(
@@ -998,7 +999,7 @@ class _Cover extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 m.Text(v, style: const TextStyle(color: Pal.goldLight, fontSize: 21, fontWeight: FontWeight.w700, height: 1.15)),
                 Text(l,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: pale, fontSize: 12.5)),
               ]),

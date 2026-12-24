@@ -42,7 +42,7 @@ class GetInvolvedScreen extends StatelessWidget {
                   icon: Icons.report_problem_rounded,
                   title: 'Report an issue',
                   subtitle: 'Roads, water, ration — tell your branch',
-                  cta: 'Report',
+                  cta: trAs('Report', 'tell'),
                   onTap: () => _push(context, const PublicIssueScreen()),
                 ),
               ],

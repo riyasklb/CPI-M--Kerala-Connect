@@ -185,7 +185,7 @@ class _PartyRecordState extends State<PartyRecord> {
             children: [
               Expanded(child: _Stat(value: '${j.tasksGiven}', label: 'Tasks given')),
               const SizedBox(width: 8),
-              Expanded(child: _Stat(value: '${j.tasksDone}', label: 'Done', color: OrgColors.success)),
+              Expanded(child: _Stat(value: '${j.tasksDone}', label: trAs('Done', 'list'), color: OrgColors.success)),
               const SizedBox(width: 8),
               Expanded(
                 child: _Stat(
@@ -329,7 +329,7 @@ class _Stat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OrgCard(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
       child: Column(
         children: [
           Text(value, style: TextStyle(color: color, fontSize: 21, fontWeight: FontWeight.w700)),
@@ -338,7 +338,8 @@ class _Stat extends StatelessWidget {
             label,
             textAlign: TextAlign.center,
             maxLines: 2,
-            style: const TextStyle(color: OrgColors.muted, fontSize: 11.5, height: 1.2),
+            style: TextStyle(
+                color: OrgColors.muted, fontSize: AppLanguage.instance.isMalayalam ? 10.8 : 11.5, height: 1.2),
           ),
         ],
       ),
@@ -466,7 +467,7 @@ class _ResponsibilitySheetState extends State<_ResponsibilitySheet> {
         ),
         if (_unitId != null && repo.hasUnit(_unitId!)) ...[
           const SizedBox(height: 8),
-          Text('${tr('In')} ${repo.unit(_unitId!).name}',
+          Text('In ${repo.unit(_unitId!).name}',
               style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
         ],
         const SizedBox(height: 16),

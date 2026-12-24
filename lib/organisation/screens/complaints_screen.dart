@@ -276,6 +276,9 @@ class _PrivacyNote extends StatelessWidget {
   }
 }
 
+/// The state of one complaint; the tabs use the plural.
+String _statusText(ComplaintStatus s) => s == ComplaintStatus.closed ? trAs('Closed', 'one') : s.label;
+
 Color _statusColor(ComplaintStatus s) => switch (s) {
       ComplaintStatus.open => OrgColors.brandRed,
       ComplaintStatus.inReview => OrgColors.warning,
@@ -296,7 +299,7 @@ class _MyCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              TextPill(text: c.status.label, color: _statusColor(c.status)),
+              TextPill(text: _statusText(c.status), color: _statusColor(c.status)),
               const SizedBox(width: 8),
               Expanded(
                 child: Text('${tr(c.subject.label)} · ${relativeDay(c.createdAt)}',
@@ -378,7 +381,7 @@ class _InboxCardState extends State<_InboxCard> {
         children: [
           Row(
             children: [
-              TextPill(text: c.status.label, color: _statusColor(c.status)),
+              TextPill(text: _statusText(c.status), color: _statusColor(c.status)),
               const SizedBox(width: 8),
               Expanded(
                 child: Text('${tr(c.subject.label)} · ${relativeDay(c.createdAt)}',

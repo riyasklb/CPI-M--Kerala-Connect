@@ -7,10 +7,12 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter/material.dart' show MaterialPageRoute, Navigator;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../chat/chat_screen.dart';
 import '../geography/geo_repository.dart';
 import '../geography/voters/life_events_screen.dart' show openLifeEvents;
+import '../l10n/l10n.dart' show AppLanguage;
 import '../media/media_area_screen.dart' show openMediaArea;
 import '../media/media_feed_screen.dart' show openMediaFeed;
 import '../mass_org/mass_org_campaigns.dart' show openCampaign;
@@ -100,6 +102,7 @@ class PushService {
       // Tapped while the app was fully closed: it opened the app.
       final initial = await FirebaseMessaging.instance.getInitialMessage();
       if (initial != null) _open(initial.data);
+      AppLanguage.instance.addListener(_languageChanged);
       // Tapped a banner we showed ourselves while the app was open, then closed.
       final launch = await _local.getNotificationAppLaunchDetails();
       final launchPayload = launch?.notificationResponse?.payload;
@@ -141,10 +144,25 @@ class PushService {
 
   Future<void> _save(String token) async {
     _token = token;
-    await Backend.db.rpc('register_push_token', params: {
-      'p_token': token,
-      'p_platform': 'android',
-    });
+    final params = {'p_token': token, 'p_platform': 'android'};
+    try {
+      // The server words this phone's notifications in the app's language.
+      await Backend.db.rpc('register_push_token', params: {
+        ...params,
+        'p_lang': AppLanguage.instance.lang.name,
+      });
+    } on PostgrestException catch (e) {
+      // A database that does not know languages yet: English notifications.
+      if (e.code != 'PGRST202') rethrow;
+      await Backend.db.rpc('register_push_token', params: params);
+    }
+  }
+
+  /// The member switched the app's language.
+  void _languageChanged() {
+    final token = _token;
+    if (token == null) return;
+    unawaited(_save(token).catchError((Object e) => debugPrint('Push language not saved: $e')));
   }
 
   /// Before logout: this phone should stop getting this member's pushes.

@@ -873,7 +873,7 @@ class _Tally extends StatelessWidget {
       );
 }
 
-/// The six sides in one row, for a thumb.
+/// The six sides, for a thumb: one row in English, two in Malayalam.
 class SideButtons extends StatelessWidget {
   const SideButtons({super.key, required this.value, required this.onPick, this.height = 46});
 
@@ -882,41 +882,51 @@ class SideButtons extends StatelessWidget {
   final double height;
 
   @override
-  Widget build(BuildContext context) => Row(children: [
-        for (final (i, s) in VoterSide.values.indexed) ...[
+  Widget build(BuildContext context) {
+    // Six Malayalam words in one row get too small to read: two rows of three.
+    if (!AppLanguage.instance.isMalayalam) return _row(VoterSide.values);
+    return Column(children: [
+      _row(VoterSide.values.sublist(0, 3)),
+      const SizedBox(height: 6),
+      _row(VoterSide.values.sublist(3)),
+    ]);
+  }
+
+  Widget _row(List<VoterSide> sides) => Row(children: [
+        for (final (i, s) in sides.indexed) ...[
           if (i > 0) const SizedBox(width: 5),
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: s == value,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onPick(s),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  height: height,
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  decoration: BoxDecoration(
-                    color: s == value ? s.color : Color.alphaBlend(s.color.withValues(alpha: 0.10), Colors.white),
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(s.label,
-                        maxLines: 1,
-                        style: TextStyle(
-                          color: s == value ? (s.color.computeLuminance() < 0.32 ? Colors.white : Pal.ink) : Pal.ink,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        )),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          Expanded(child: _button(s)),
         ],
       ]);
+
+  Widget _button(VoterSide s) => Semantics(
+        button: true,
+        selected: s == value,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onPick(s),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            height: height,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: BoxDecoration(
+              color: s == value ? s.color : Color.alphaBlend(s.color.withValues(alpha: 0.10), Colors.white),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(s.label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: s == value ? (s.color.computeLuminance() < 0.32 ? Colors.white : Pal.ink) : Pal.ink,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  )),
+            ),
+          ),
+        ),
+      );
 }
 
 /// One voter of the house: the side at once, the rest when opened.
@@ -986,7 +996,7 @@ class _PersonCard extends StatelessWidget {
                   if (v.genderLabel.isNotEmpty) tr(v.genderLabel),
                   if (v.relationName != null) '${tr(v.relationLabel)}: ${v.relationName}',
                 ].join(', '),
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Pal.muted, fontSize: 13),
               ),
@@ -1059,9 +1069,9 @@ class _PersonCard extends StatelessWidget {
           if (u.status == null || u.status!.mayCome) ...[
             _head('Will they vote?'),
             _chips([
-              for (final (p, l) in const [
-                (VotePlan.coming, 'Yes'),
-                (VotePlan.notComing, 'No'),
+              for (final (p, l) in [
+                (VotePlan.coming, trAs('Yes', 'will vote')),
+                (VotePlan.notComing, trAs('No', 'will vote')),
                 (VotePlan.notSure, 'Not sure'),
               ])
                 SoftChip(

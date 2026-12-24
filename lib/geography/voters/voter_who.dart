@@ -69,7 +69,7 @@ class _VotersWhoState extends State<VotersWho> {
           rows.add((j.label, d.job[j.db] ?? 0, VoterFilter(job: j.db)));
         }
         rows.sort((a, b) => b.$2.compareTo(a.$2));
-        rows.add(('Other', d.job['other'] ?? 0, const VoterFilter(job: 'other')));
+        rows.add((trAs('Other', 'people'), d.job['other'] ?? 0, const VoterFilter(job: 'other')));
         none = d.job['none'] ?? 0;
         noneFilter = const VoterFilter(job: 'none');
       case _Who.community:

@@ -58,7 +58,7 @@ class _OrgTasksScreenState extends State<OrgTasksScreen> {
             backgroundColor: Pal.page,
             appBar: palAppBar(
               'Tasks',
-              subtitle: units > 1 ? '${tr(unit.name)} ${tr('and below')}' : tr(unit.name),
+              subtitle: units > 1 ? tr('${unit.name} and below') : tr(unit.name),
             ),
             floatingActionButton: !session.isSecretary
                 ? null
@@ -85,7 +85,7 @@ class _OrgTasksScreenState extends State<OrgTasksScreen> {
                 ),
                 const SizedBox(height: 10),
                 LineTabs(
-                  labels: const ['Mine', 'Committee', 'Overdue', 'Done'],
+                  labels: ['Mine', 'Committee', 'Overdue', trAs('Done', 'list')],
                   counts: [mine.length, committee.length, overdue.length, done.length],
                   index: tab,
                   alert: const {2},

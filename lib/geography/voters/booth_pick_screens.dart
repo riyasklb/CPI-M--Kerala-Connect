@@ -328,7 +328,7 @@ class _OurBoothsScreenState extends State<OurBoothsScreen> {
     final saved = await _save(
       context,
       () => BoothPicks.pick(widget.branchId, b.partId),
-      '${tr('Booth')} ${b.partNumber} ${tr('is yours')}',
+      tr('Booth ${b.partNumber} is yours'),
     );
     if (saved && mounted) _load();
   }
@@ -477,7 +477,7 @@ class _ChoiceCard extends StatelessWidget {
                 ),
                 if (b.station.isNotEmpty)
                   m.Text(b.station,
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
+                      maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
                 Text(_people(b.voters, b.houses), style: const TextStyle(color: Pal.muted, fontSize: 12.5)),
                 if (away > 0)
                   Padding(
@@ -488,8 +488,8 @@ class _ChoiceCard extends StatelessWidget {
                 if (b.holder != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 3),
-                    child: Text('${tr('With')} ${tr(b.holder!)}',
-                        maxLines: 1,
+                    child: Text(AppLanguage.instance.isMalayalam ? 'എടുത്തത്: ${tr(b.holder!)}' : 'With ${b.holder}',
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: _amber, fontSize: 12.5, fontWeight: FontWeight.w600)),
                   ),
@@ -624,7 +624,7 @@ class _BoothSplitScreenState extends State<BoothSplitScreen> {
     final ok = await showOrgSheet<bool>(
       context,
       OrgSheet(
-        title: '${tr('Leave booth')} ${b.partNumber}?',
+        title: tr('Leave booth ${b.partNumber}?'),
         children: [
           const Text('Its voters leave your pages, and another branch can pick the booth. What was noted about them stays.',
               style: TextStyle(color: Pal.muted, fontSize: 13.5, height: 1.4)),
@@ -638,7 +638,7 @@ class _BoothSplitScreenState extends State<BoothSplitScreen> {
       ),
     );
     if (ok != true || !mounted) return;
-    final saved = await _save(context, () => BoothPicks.drop(b.holder!.id, b.partId), '${tr('Your branch left booth')} ${b.partNumber}');
+    final saved = await _save(context, () => BoothPicks.drop(b.holder!.id, b.partId), tr('Your branch left booth ${b.partNumber}'));
     if (saved && mounted) Navigator.of(context).pop();
   }
 

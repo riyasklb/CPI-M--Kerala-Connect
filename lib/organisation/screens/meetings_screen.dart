@@ -116,16 +116,18 @@ class _OrgMeetingsScreenState extends State<OrgMeetingsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Meetings', style: Pal.serif(size: 19, weight: FontWeight.w600)),
-                  Text(
-                    hasBelow ? '${tr(unit.name)} ${tr('and below')}' : tr(unit.name),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontFamily: Pal.sansFont,
-                        fontFamilyFallback: Pal.sansFallback,
-                        color: Pal.muted,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w400),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      hasBelow ? '${unit.name} and below' : unit.name,
+                      maxLines: 1,
+                      style: const TextStyle(
+                          fontFamily: Pal.sansFont,
+                          fontFamilyFallback: Pal.sansFallback,
+                          color: Pal.muted,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w400),
+                    ),
                   ),
                 ],
               ),

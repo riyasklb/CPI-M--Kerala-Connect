@@ -17,7 +17,7 @@ PreferredSizeWidget palAppBar(String title, {String? subtitle, List<Widget>? act
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(title, style: Pal.serif(size: 19, weight: FontWeight.w600)),
+              PageTitle(title),
               if (subtitle != null)
                 Text(
                   subtitle,
@@ -35,6 +35,21 @@ PreferredSizeWidget palAppBar(String title, {String? subtitle, List<Widget>? act
           ),
       actions: [...?actions, if (actions != null) const SizedBox(width: 6)],
     );
+
+/// A page's title: a long one gets a little smaller instead of being cut.
+class PageTitle extends StatelessWidget {
+  const PageTitle(this.text, {super.key, this.size = 19});
+
+  final String text;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(text, maxLines: 1, style: Pal.serif(size: size, weight: FontWeight.w600)),
+      );
+}
 
 /// Tabs as words with a small count, and a red line under the chosen one.
 /// A tab in [alert] shows its count in red when it is above 0.

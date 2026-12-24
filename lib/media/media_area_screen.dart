@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
 import 'package:skeletonizer/skeletonizer.dart' show Skeleton;
 
+import '../home/page_bar.dart' show PageTitle;
 import '../home/party_style.dart';
 import '../l10n/l10n.dart';
 import '../organisation/utils/org_format.dart';
@@ -45,7 +46,7 @@ class _MediaAreaScreenState extends State<MediaAreaScreen> {
         backgroundColor: Pal.page,
         surfaceTintColor: Colors.transparent,
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Posts in my area', style: Pal.serif(size: 19, weight: FontWeight.w600)),
+          const PageTitle('Posts in my area'),
           m.Text(units, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: Pal.sansFont, fontFamilyFallback: Pal.sansFallback, color: Pal.muted, fontSize: 12, fontWeight: FontWeight.w400)),
         ]),
         actions: [
@@ -188,7 +189,7 @@ class _AreaRow extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(post.unitName,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12.5)),
               m.Text(

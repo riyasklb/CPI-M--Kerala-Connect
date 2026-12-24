@@ -472,8 +472,8 @@ class _VoterUpdateScreenState extends State<VoterUpdateScreen> {
                     for (final p in VotePlan.values)
                       SoftChip(
                         label: switch (p) {
-                          VotePlan.coming => 'Yes',
-                          VotePlan.notComing => 'No',
+                          VotePlan.coming => trAs('Yes', 'will vote'),
+                          VotePlan.notComing => trAs('No', 'will vote'),
                           VotePlan.notSure => 'Not sure',
                         },
                         color: OrgColors.success,

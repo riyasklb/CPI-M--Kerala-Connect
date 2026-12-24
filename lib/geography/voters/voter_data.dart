@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart' show Color, IconData, Icons, debugPrint;
 
-import '../../l10n/l10n.dart' show AppLanguage;
+import '../../l10n/l10n.dart' show AppLanguage, trAs;
 import 'voter_demo.dart';
 
 
@@ -44,10 +44,12 @@ enum VoterLeaning {
   leaningAway('leaning_away', 'Other', Color(0xFF5E5E5E)),
   opposed('opposed', 'UDF / BJP', Color(0xFF2D6A8F));
 
-  const VoterLeaning(this.db, this.label, this.color);
+  const VoterLeaning(this.db, this._label, this.color);
 
   final String db;
-  final String label;
+  final String _label;
+  /// "Other" here is people, so Malayalam says മറ്റുള്ളവർ.
+  String get label => this == leaningAway ? trAs(_label, 'people') : _label;
   final Color color;
 
   bool get withUs => this == supporter || this == leaningUs;
@@ -65,10 +67,12 @@ enum VoterSide {
   bjp('bjp', 'BJP', Color(0xFFE08A1E)),
   other('other', 'Other', Color(0xFF5E5E5E));
 
-  const VoterSide(this.db, this.label, this.color);
+  const VoterSide(this.db, this._label, this.color);
 
   final String db;
-  final String label;
+  final String _label;
+  /// "Other" here is people, so Malayalam says മറ്റുള്ളവർ.
+  String get label => this == other ? trAs(_label, 'people') : _label;
   final Color color;
 
   /// The group it is counted in on the overview pages.
@@ -100,10 +104,12 @@ enum VoterCommunity {
   other('other', 'Other'),
   notTold('not_told', 'Not told');
 
-  const VoterCommunity(this.db, this.label);
+  const VoterCommunity(this.db, this._label);
 
   final String db;
-  final String label;
+  final String _label;
+  /// "Other" here is people, so Malayalam says മറ്റുള്ളവർ.
+  String get label => this == other ? trAs(_label, 'people') : _label;
 
   static VoterCommunity? parse(Object? v) => values.where((s) => s.db == v).firstOrNull;
 }

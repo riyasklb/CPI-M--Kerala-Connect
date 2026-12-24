@@ -522,7 +522,7 @@ class _DraftsCard extends StatelessWidget {
                         children: [
                           Text(
                             d.title.isEmpty ? tr('Untitled draft') : d.title,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: d.title.isEmpty ? OrgColors.muted : OrgColors.text,

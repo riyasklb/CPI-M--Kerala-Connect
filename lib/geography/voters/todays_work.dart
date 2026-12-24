@@ -265,7 +265,7 @@ class _WorkRow extends StatelessWidget {
                         style: const TextStyle(color: OrgColors.text, fontSize: 14, fontWeight: FontWeight.w600)),
                     if (subtitle != null)
                       m.Text(subtitle!,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: OrgColors.muted, fontSize: 12.5)),
                   ],
@@ -363,7 +363,7 @@ class _WorkHousesScreenState extends State<WorkHousesScreen> {
                           m.Text(h.label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                           if (h.names.isNotEmpty)
                             m.Text(h.names,
-                                maxLines: 1,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(color: OrgColors.text, fontSize: 12.5)),
                           const SizedBox(height: 2),

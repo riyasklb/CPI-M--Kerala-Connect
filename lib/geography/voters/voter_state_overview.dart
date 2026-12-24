@@ -739,7 +739,7 @@ class _SpreadState extends State<_Spread> {
                     child: Row(children: [
                       Expanded(
                         child: m.Text('${a.number} ${tr(a.name)}, ${tr(a.district)}',
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: Pal.ink, fontSize: 14.5, fontWeight: FontWeight.w600)),
                       ),
@@ -907,7 +907,7 @@ class _PeopleState extends State<PeopleChart> {
           ([
             for (final j in VoterJob.values) (tr(j.label), p.job[j.db] ?? 0),
           ]..sort((a, b) => b.$2.compareTo(a.$2)))
-            ..add((tr('Other'), p.job['other'] ?? 0)),
+            ..add((trAs('Other', 'people'), p.job['other'] ?? 0)),
           tr('From house visits'),
         ),
       _Who.community => (
@@ -915,7 +915,7 @@ class _PeopleState extends State<PeopleChart> {
             for (final (k, l) in const [
               ('hindu', 'Hindu'), ('muslim', 'Muslim'), ('christian', 'Christian'), ('other', 'Other'), ('not_told', 'Not told'),
             ])
-              (tr(l), p.community[k] ?? 0),
+              (k == 'other' ? trAs(l, 'people') : tr(l), p.community[k] ?? 0),
           ],
           tr('Only as people told us, never guessed'),
         ),
@@ -942,7 +942,7 @@ class _PeopleState extends State<PeopleChart> {
                 SizedBox(
                   width: 98,
                   child: m.Text(label,
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Pal.ink, fontSize: 14)),
+                      maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Pal.ink, fontSize: 14)),
                 ),
                 Expanded(
                   child: Align(

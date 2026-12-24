@@ -264,7 +264,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         backgroundColor: Pal.page,
         appBar: palAppBar(
           'Reports',
-          subtitle: repo.childrenOf(unit.id).isEmpty ? tr(unit.name) : '${tr(unit.name)} ${tr('and below')}',
+          subtitle: repo.childrenOf(unit.id).isEmpty ? tr(unit.name) : tr('${unit.name} and below'),
         ),
         // The path and the tabs stay in place; only the page scrolls.
         body: Column(
@@ -770,7 +770,7 @@ class _PageTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LineTabs(
-        labels: [for (final p in pages) p.label],
+        labels: [for (final p in pages) p == _Page.work ? trAs(p.label, 'party') : p.label],
         index: pages.indexOf(value),
         onTap: (i) => onChanged(pages[i]),
       );

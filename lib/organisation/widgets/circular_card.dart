@@ -219,7 +219,7 @@ class CircularCard extends StatelessWidget {
                         const SizedBox(height: 10),
                         Text(
                           c.title,
-                          maxLines: 2,
+                          maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           style: Lux.serif(size: 16, height: 1.3),
                         ),

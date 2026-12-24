@@ -565,7 +565,7 @@ class _AreaCard extends StatelessWidget {
             () => openMoAreaPosts(context, unit.orgId)),
         if (admins) ...[
           const Divider(height: 1, indent: 66, color: Pal.line),
-          row(Icons.manage_accounts_rounded, 'Media admins', tr('People who can post for {0}').replaceFirst('{0}', unit.label),
+          row(Icons.manage_accounts_rounded, 'Media admins', tr('People who can post for ${unit.label}'),
               () => openMoMediaAdmins(context, unit.id)),
         ],
       ]),
@@ -1147,7 +1147,7 @@ class _MoComposeScreenState extends State<MoComposeScreen> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   m.Text(
-                    tr('Goes to {0} and everything below it').replaceFirst('{0}', _unit.name),
+                    tr('Goes to ${_unit.name} and everything below it'),
                     style: const TextStyle(fontWeight: FontWeight.w600, color: Pal.ink, height: 1.35),
                   ),
                   const SizedBox(height: 4),

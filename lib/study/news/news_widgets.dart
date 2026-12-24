@@ -435,7 +435,7 @@ class _Source extends StatelessWidget {
         if (channel != null) ...[ChannelLogo(channel: channel, size: 16), const SizedBox(width: 6)],
         Expanded(
           child: m.Text('${channel?.name ?? name ?? ''} · ${newsAgo(when)}',
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Pal.muted, fontSize: 12)),
+              maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Pal.muted, fontSize: 12)),
         ),
       ],
     );

@@ -60,7 +60,7 @@ String relativeDay(DateTime d) {
     if (n == 0) return 'ഇന്ന്';
     if (n == 1) return 'നാളെ';
     if (n == -1) return 'ഇന്നലെ';
-    return n > 1 ? '$n ദിവസത്തിനകം' : '${-n} ദിവസം മുമ്പ്';
+    return n > 1 ? 'ഇനി $n ദിവസം' : '${-n} ദിവസം മുമ്പ്';
   }
   if (n == 0) return 'Today';
   if (n == 1) return 'Tomorrow';

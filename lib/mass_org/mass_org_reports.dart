@@ -192,7 +192,11 @@ class NoteCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          // The day goes under the labels when the words are long (Malayalam).
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -206,15 +210,12 @@ class NoteCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (n.asksHelp) ...[
-                const SizedBox(width: 6),
+              if (n.asksHelp)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(color: Pal.redSoft, borderRadius: BorderRadius.circular(20)),
                   child: const Text('Help needed', style: TextStyle(color: Pal.red, fontWeight: FontWeight.w700, fontSize: 12.5)),
                 ),
-              ],
-              const Spacer(),
               Text(_ago(n.createdAt), style: const TextStyle(color: Pal.muted, fontSize: 12)),
             ],
           ),
@@ -730,7 +731,7 @@ class _MoReportsScreenState extends State<MoReportsScreen> {
               backgroundColor: Pal.page,
               appBar: palAppBar(
                 'Reports',
-                subtitle: store.childrenOf(unit.id).isEmpty ? unit.label : '${unit.label} ${tr('and below')}',
+                subtitle: store.childrenOf(unit.id).isEmpty ? unit.label : tr('${unit.label} and below'),
               ),
               body: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

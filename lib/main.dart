@@ -697,7 +697,7 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
                 child: _QuickActionCard(
                   icon: Icons.calendar_month_rounded,
                   title: 'Events',
-                  subtitle: 'Programmes',
+                  subtitle: trAs('Programmes', 'calendar'),
                   badge: _session.isSecretary && AppFeatures.meetings
                       ? _repo.awaitingMinutesWithin(_session.unitId).length
                       : 0,

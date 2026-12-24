@@ -465,7 +465,7 @@ class MetaText extends StatelessWidget {
         Flexible(
           child: Text(
             text,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: c, fontSize: 12),
           ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
 import 'package:skeletonizer/skeletonizer.dart' show Skeleton;
 
+import '../home/page_bar.dart' show PageTitle;
 import '../home/party_style.dart';
 import '../home/visitor/visitor_widgets.dart' show openLink;
 import '../l10n/l10n.dart';
@@ -76,7 +77,7 @@ class _MediaAccountsScreenState extends State<MediaAccountsScreen> {
       appBar: AppBar(
         backgroundColor: Pal.page,
         surfaceTintColor: Colors.transparent,
-        title: Text('Official accounts', style: Pal.serif(size: 21, weight: FontWeight.w600)),
+        title: const PageTitle('Official accounts', size: 21),
       ),
       floatingActionButton: _store.accountUnits.isEmpty
           ? null
@@ -204,7 +205,11 @@ class _AccountRow extends StatelessWidget {
         decoration: BoxDecoration(color: color.withValues(alpha: 0.12), shape: BoxShape.circle),
         child: Icon(icon, color: color, size: 21),
       ),
-      title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
+      title: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(name, maxLines: 1, style: const TextStyle(fontWeight: FontWeight.w600)),
+      ),
       subtitle: account.label.isEmpty ? null : m.Text(account.label),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         if (onRemove != null)

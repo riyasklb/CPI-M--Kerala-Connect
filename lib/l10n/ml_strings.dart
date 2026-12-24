@@ -6,15 +6,22 @@
 //   3. [_patterns]: strings with changing parts. `{0}`, `{1}` stand for any
 //      text and `{#0}`, `{#1}` for a number; the captured parts are
 //      translated too, so names and places inside a sentence change as well.
+//      An ending after a hyphen, `{0}-ലേക്ക്`, is joined to the name by
+//      [joinEnding] (ml_endings.dart). Never write it with a space.
 //   4. Several lines, or parts joined by " · ", are translated one by one.
 //   5. [_words]: names and places made of known words ("K. P. Anil",
 //      "Fort Kochi").
 // Anything else is shown in English.
 //
+// A word with more than one meaning ("Open", "Done", "Report") has its most
+// common meaning in [_exact] and the others in [mlByMeaning], used by [trAs].
+//
 // To add a translation, add the English text exactly as it appears on
 // screen. Keep Malayalam short where space is tight (tabs, buttons, cards).
 
+import 'ml_endings.dart';
 import 'ml_strings_geo.dart';
+import 'ml_strings_voters.dart';
 
 String translateToMalayalam(String text) {
   if (text.isEmpty) return text;
@@ -36,8 +43,12 @@ String _translate(String s, int depth) {
   final date = _englishDate(s);
   if (date != null) return date;
 
+  // "6 first visits · 4 to talk again" is two things: only a pattern that has
+  // the dot itself may take the whole of it.
+  final parts = s.contains(' · ');
   if (depth < 4) {
     for (final p in _compiled) {
+      if (parts && !p.hasDot) continue;
       if (p.hint.isNotEmpty && !s.contains(p.hint)) continue;
       final m = p.regex.firstMatch(s);
       if (m == null) continue;
@@ -68,11 +79,19 @@ String _translate(String s, int depth) {
 }
 
 final RegExp _numberRe = RegExp(r'^[0-9][0-9,.]*%?$');
+final RegExp _smallLetter = RegExp(r'^[a-z]');
 bool _isNumber(String s) => _numberRe.hasMatch(s);
 
-/// "K. P. Anil", "Fort Kochi", "Amaravathi, Ward 2": every word known.
+/// Small words that may follow a name: "Fort Kochi branch".
+const Set<String> _afterName = {'branch', 'committee', 'secretary', 'members', 'taluk'};
+
+/// "K. P. Anil", "Fort Kochi", "Amaravathi, Ward 2", "12 members": every
+/// word known. For names and counts only. A sentence put together word by
+/// word makes no sense ("Keep close" is not "keep" + "close"), so it stays
+/// English until it has its own entry.
 String? _byWords(String s) {
   final words = s.split(' ');
+  final isCount = _isNumber(words.first);
   var translatedAny = false;
   final out = <String>[];
   for (final w in words) {
@@ -86,7 +105,10 @@ String? _byWords(String s) {
       tail = core.substring(core.length - 1);
       core = core.substring(0, core.length - 1);
     }
-    final t = _words[core] ?? _exact[core];
+    if (!isCount && _smallLetter.hasMatch(core) && !_afterName.contains(core)) return null;
+    // The M in "Anoop M" is an initial, not "male".
+    final initial = words.length > 1 && core.length == 1 ? _words['$core.'] : null;
+    final t = initial != null ? initial.substring(0, initial.length - 1) : _words[core] ?? _exact[core];
     if (t == null) return null;
     translatedAny = true;
     out.add('$t$tail');
@@ -115,35 +137,46 @@ final Map<String, String> _lowerExact = {
 };
 
 class _Pattern {
-  _Pattern(this.regex, this.names, this.target, this.hint);
+  _Pattern(this.regex, this.names, this.target, this.hint, {required this.hasDot});
 
   final RegExp regex;
   final List<String> names;
   final String target;
 
+  /// Made of several parts joined by a dot.
+  final bool hasDot;
+
   /// Longest fixed part, to skip patterns quickly.
   final String hint;
 
   String fill(RegExpMatch m, int depth) {
-    var out = target;
-    for (var i = 0; i < names.length; i++) {
-      final value = m.group(i + 1) ?? '';
-      final name = names[i];
-      final shown = name.startsWith('#') ? value : _translate(value, depth + 1);
-      out = out.replaceAll('{$name}', shown);
-    }
-    return out;
+    final values = <String, String>{
+      for (var i = 0; i < names.length; i++)
+        names[i]: names[i].startsWith('#') ? m.group(i + 1) ?? '' : _translate(m.group(i + 1) ?? '', depth + 1),
+    };
+    return target.replaceAllMapped(_slotWithEnding, (s) {
+      final value = values[s.group(1)];
+      if (value == null) return s.group(0)!;
+      final ending = s.group(2);
+      return ending == null ? value : joinEnding(value, ending);
+    });
   }
 }
 
+final RegExp _unitName = RegExp(r'^\{0\} (?:(?:District|Area|Local) Committee|Branch)$');
 final RegExp _slot = RegExp(r'\{(#?\d+)\}');
+
+/// A slot and the ending written after it: `{0}-ലേക്ക്`, `{0}-ൽ നിന്ന്`.
+final RegExp _slotWithEnding = RegExp('\\{(#?\\d+)\\}(?:-((?:ൽ നിന്ന)?[\u0D00-\u0D7F]+))?');
 
 /// Most specific first: the pattern with the most fixed text wins, so
 /// 'Opened {#0} of {#1} circulars sent' is tried before 'Opened {0}'.
 /// Ties keep the order they are written in.
 final List<_Pattern> _compiled = () {
   final entries = _patterns.entries.toList();
-  int fixed(String k) => k.replaceAll(_slot, '').length;
+  // A committee's name comes last, so "From Kollam District Committee" is
+  // "from" + the name, not "From Kollam" + "District Committee".
+  int fixed(String k) => _unitName.hasMatch(k) ? 0 : k.replaceAll(_slot, '').length;
   final order = List<int>.generate(entries.length, (i) => i)
     ..sort((a, b) {
       final byFixed = fixed(entries[b].key).compareTo(fixed(entries[a].key));
@@ -171,13 +204,16 @@ _Pattern _compile(String source, String target) {
   buf
     ..write(RegExp.escape(tail))
     ..write(r'$');
-  return _Pattern(RegExp(buf.toString(), dotAll: true), names, target, hint.trim());
+  return _Pattern(RegExp(buf.toString(), dotAll: true), names, target, hint.trim(), hasDot: source.contains(' · '));
 }
 
 // ---------------------------------------------------------------- patterns
 // Specific patterns first; the general ones at the end.
 
 final Map<String, String> _patterns = {
+  'In {#0} days': 'ഇനി {#0} ദിവസം',
+  'Booth {#0} added.': 'ബൂത്ത് {#0} ചേർത്തു.',
+  'in {#0} days': 'ഇനി {#0} ദിവസം',
   'Page {#0} bookmarked.': 'പേജ് {#0} ബുക്ക്മാർക്ക് ചെയ്തു.',
   'Note on page {#0}': 'പേജ് {#0}-ലെ കുറിപ്പ്',
   '{#0} items': '{#0} ഇനങ്ങൾ',
@@ -195,7 +231,8 @@ final Map<String, String> _patterns = {
   'With {0}': '{0} എന്നിവർക്കൊപ്പം',
   'Secretary, {0}': 'സെക്രട്ടറി, {0}',
   'Since {0}': '{0} മുതൽ',
-  'Overdue · {0}': 'കാലാവധി കഴിഞ്ഞു · {0}',
+  'Overdue · due {0}': 'വൈകി · {0}',
+  'Overdue · {0}': 'വൈകി · {0}',
   '{#0} committee members can vote and will be notified': '{#0} കമ്മിറ്റി അംഗങ്ങൾക്ക് വോട്ട് ചെയ്യാം, അവരെ അറിയിക്കും',
   'Every member in {0} and below can vote': '{0}-ലെയും താഴെയുമുള്ള എല്ലാ അംഗങ്ങൾക്കും വോട്ട് ചെയ്യാം',
   '{#0} not voted yet': '{#0} പേർ ഇനിയും വോട്ട് ചെയ്തില്ല',
@@ -203,7 +240,7 @@ final Map<String, String> _patterns = {
   'Tie between {0}': '{0} തമ്മിൽ തുല്യം',
   'Decided: {0} ({#0} of {#1} votes)': 'തീരുമാനം: {0} ({#1}-ൽ {#0} വോട്ട്)',
   '{#0} members were reminded.': '{#0} അംഗങ്ങളെ ഓർമ്മിപ്പിച്ചു.',
-  '{#0} of {#1} voted': '{#1}-ൽ {#0} പേർ വോട്ട് ചെയ്തു',
+  '{#0} of {#1} voted': '{#1} പേരിൽ {#0} പേർ വോട്ട് ചെയ്തു',
   '{#0} people on {0}': '{0}-ൽ {#0} പേർ',
   'Every member in {0} and the committees and branches under it': '{0}-ലെയും അതിന് താഴെയുള്ള കമ്മിറ്റികളിലെയും ബ്രാഞ്ചുകളിലെയും എല്ലാ അംഗങ്ങളും',
   'Read by {0} and the committees above': '{0}-ഉം മേൽകമ്മിറ്റികളും വായിക്കും',
@@ -214,6 +251,17 @@ final Map<String, String> _patterns = {
   '{#0} asking for help': '{#0} സഹായം ചോദിക്കുന്നു',
   '{#0} need attention': '{#0} ശ്രദ്ധ വേണം',
   '{#0} of {#1} reported · {#2} meetings held': '{#1}-ൽ {#0} റിപ്പോർട്ട് ചെയ്തു · {#2} യോഗങ്ങൾ നടന്നു',
+  'People who can post for {0}': '{0}-നുവേണ്ടി പോസ്റ്റ് ചെയ്യാവുന്നവർ',
+  'Goes to {0} and everything below it': '{0}-ലും താഴെയുള്ള എല്ലാ ഘടകങ്ങളിലും എത്തും',
+  'Reaches members in every district, marked "from {0}"': 'എല്ലാ ജില്ലകളിലെയും അംഗങ്ങൾക്ക് എത്തും — "{0}-ൽ നിന്ന്" എന്ന് കാണിക്കും',
+  'Members in every district will get it, marked "from {0}". They are notified now.': 'എല്ലാ ജില്ലകളിലെയും അംഗങ്ങൾക്ക് "{0}-ൽ നിന്ന്" എന്ന പേരോടെ എത്തും. ഉടൻ അറിയിപ്പ് പോകും.',
+  'In {0} Branch': '{0} ബ്രാഞ്ചിൽ',
+  'In {0} Local Committee': '{0} ലോക്കൽ കമ്മിറ്റിയിൽ',
+  'In {0} Area Committee': '{0} ഏരിയ കമ്മിറ്റിയിൽ',
+  'In {0} District Committee': '{0} ജില്ലാ കമ്മിറ്റിയിൽ',
+  'Sent to {0}': '{0}-ലേക്ക് അയച്ചു',
+  'Kerala State Committee and below': 'സംസ്ഥാന കമ്മിറ്റിയും താഴെയും',
+  '{0} and below': '{0}-ഉം താഴെയും',
   'Transferred to {0}': '{0}-ലേക്ക് മാറ്റി',
   'From {0}': '{0}-ൽ നിന്ന്',
   'Fewer than {#0} members have a community recorded, so no breakdown is shown.': '{#0}-ൽ താഴെ അംഗങ്ങളുടെ സമുദായമേ രേഖപ്പെടുത്തിയിട്ടുള്ളൂ, അതിനാൽ വിഭജനം കാണിക്കുന്നില്ല.',
@@ -232,7 +280,7 @@ final Map<String, String> _patterns = {
   'Reported by the public': 'പൊതുജനങ്ങൾ അറിയിച്ചത്',
   'Tell your local branch about a problem in your area.': 'നിങ്ങളുടെ പ്രദേശത്തെ പ്രശ്നം പ്രാദേശിക ബ്രാഞ്ചിനെ അറിയിക്കുക.',
   'Something wrong in your area?': 'നിങ്ങളുടെ പ്രദേശത്ത് എന്തെങ്കിലും പ്രശ്നമുണ്ടോ?',
-  'Report': 'അറിയിക്കുക',
+  'Report': 'റിപ്പോർട്ട്',
   '{#0} to follow up': '{#0} എണ്ണം തുടർനടപടിക്ക്',
   'From the public': 'പൊതുജനങ്ങളിൽ നിന്ന്',
   'Volunteers · issues': 'സന്നദ്ധപ്രവർത്തകർ · പ്രശ്നങ്ങൾ',
@@ -247,8 +295,8 @@ final Map<String, String> _patterns = {
   'Closes in {#0} h': '{#0} മണിക്കൂറിൽ അവസാനിക്കും',
   'Closes in {#0} days': '{#0} ദിവസത്തിൽ അവസാനിക്കും',
   'Answer {#0}': 'ഉത്തരം {#0}',
-  'For everyone in {0}': '{0} ലെ എല്ലാവർക്കും',
-  '{#0} polls are waiting for your vote': '{#0} വോട്ടെടുപ്പുകൾ നിങ്ങളുടെ വോട്ടിനായി കാത്തിരിക്കുന്നു',
+  'For everyone in {0}': '{0}-ലെ എല്ലാവർക്കും',
+  '{#0} polls are waiting for your vote': '{#0} അഭിപ്രായ വോട്ടുകൾ നിങ്ങളെ കാത്തിരിക്കുന്നു',
   '{#0} waiting for your vote': '{#0} എണ്ണം നിങ്ങളുടെ വോട്ടിനായി',
   '{#0} voters': '{#0} വോട്ടർമാർ',
   '{#0} different house names': '{#0} വ്യത്യസ്ത വീട്ടുപേരുകൾ',
@@ -268,7 +316,7 @@ final Map<String, String> _patterns = {
   '{0} • {#0} min read': '{0} • {#0} മിനിറ്റ് വായന',
   '{#0} min read': '{#0} മിനിറ്റ് വായന',
   'Read more on {0}': '{0}-ൽ കൂടുതൽ വായിക്കുക',
-  'Add {#0} photos': '{#0} ചിത്രങ്ങൾ ചേർക്കുക',
+  'Add {#0} photos': '{#0} ഫോട്ടോകൾ ചേർക്കുക',
 
   // Donate
   'In the live app this step opens {0} to pay ₹{1} to the {2}, and then shows your receipt. No money has been taken.':
@@ -316,7 +364,7 @@ final Map<String, String> _patterns = {
 
   // Organisation: tiles & lists
   'Secretary: {0}': 'സെക്രട്ടറി: {0}',
-  'Meets {0}': '{0} യോഗം',
+  'Meets {0}': 'യോഗം: {0}',
   'All {#0} decisions done': 'എല്ലാ {#0} തീരുമാനങ്ങളും നടപ്പാക്കി',
   '{#0} of {#1} decisions done': '{#1}-ൽ {#0} തീരുമാനങ്ങൾ നടപ്പാക്കി',
   '{#0} of {#1} tasks completed': '{#1}-ൽ {#0} ചുമതലകൾ പൂർത്തിയായി',
@@ -368,7 +416,7 @@ final Map<String, String> _patterns = {
       '{0}-ലെ എല്ലാ കാര്യങ്ങളും നിങ്ങൾക്ക് കാണാം. യോഗം നിശ്ചയിക്കുന്നതും മിനിറ്റ്സ് രേഖപ്പെടുത്തുന്നതും സർക്കുലറുകൾക്ക് മറുപടി നൽകുന്നതും സെക്രട്ടറിയാണ്; നിങ്ങൾക്ക് നൽകിയ ചുമതലകൾ നിങ്ങൾ പുതുക്കുക.',
   'Now viewing as {0}, {1}': '{0} ({1}) ആയി കാണുന്നു',
   'Call {0}': '{0}-നെ വിളിക്കുക',
-  'WhatsApp {0}': '{0}-ന് WhatsApp',
+  'WhatsApp {0}': '{0}-ന് വാട്സ്ആപ്പ്',
   'With real member records this will call {0} from your phone. Sample members have no phone numbers.':
       'യഥാർത്ഥ അംഗ വിവരങ്ങൾ ചേർത്താൽ ഇവിടെ നിന്ന് {0}-നെ ഫോണിൽ വിളിക്കാം. മാതൃകാ അംഗങ്ങൾക്ക് ഫോൺ നമ്പറില്ല.',
   'With real member records this will open a WhatsApp chat with {0}. Sample members have no phone numbers.':
@@ -446,9 +494,9 @@ final Map<String, String> _patterns = {
   'Point {#0}':
       'പോയിന്റ് {#0}',
   'Save minutes · {#0} tasks':
-      'മിനിറ്റ്സ് സൂക്ഷിക്കുക · {#0} ജോലികൾ',
+      'മിനിറ്റ്സ് സേവ് ചെയ്യുക · {#0} ചുമതലകൾ',
   'Save minutes · {#0} task':
-      'മിനിറ്റ്സ് സൂക്ഷിക്കുക · {#0} ജോലി',
+      'മിനിറ്റ്സ് സേവ് ചെയ്യുക · {#0} ചുമതല',
   // ---- Adding a member who is already in the app
   'Already in the app: {0}':
       'ആപ്പിൽ ഇതിനകം ഉണ്ട്: {0}',
@@ -488,7 +536,7 @@ final Map<String, String> _patterns = {
   'It goes to the secretaries of {#0} committees now. You can edit it later; every version is kept.':
       'ഇത് ഇപ്പോൾ {#0} കമ്മിറ്റികളുടെ സെക്രട്ടറിമാർക്ക് ലഭിക്കും. പിന്നീട് തിരുത്താം; എല്ലാ പതിപ്പുകളും സൂക്ഷിക്കും.',
   'Saved as version {#0}.':
-      'പതിപ്പ് {#0} ആയി സൂക്ഷിച്ചു.',
+      'പതിപ്പ് {#0} ആയി സേവ് ചെയ്തു.',
   'Circular sent to {#0} committees.':
       'സർക്കുലർ {#0} കമ്മിറ്റികൾക്ക് അയച്ചു.',
   'Editing {0}':
@@ -498,7 +546,7 @@ final Map<String, String> _patterns = {
   'Goes to {#0} committee secretaries.':
       '{#0} കമ്മിറ്റി സെക്രട്ടറിമാർക്ക് ലഭിക്കും.',
   'Save version {#0}':
-      'പതിപ്പ് {#0} സൂക്ഷിക്കുക',
+      'പതിപ്പ് {#0} സേവ് ചെയ്യുക',
   'Send to {#0} committees':
       '{#0} കമ്മിറ്റികൾക്ക് അയയ്ക്കുക',
   'Version {#0}':
@@ -538,7 +586,7 @@ final Map<String, String> _patterns = {
   'Show version {#0}':
       'പതിപ്പ് {#0} കാണുക',
   'Reply for {0}':
-      '{0}-നു വേണ്ടി മറുപടി',
+      '{0}-നുവേണ്ടി മറുപടി',
   // ---- Circulars one way (seen, due by)
   'Due in {#0} days':
       '{#0} ദിവസത്തിനകം',
@@ -579,7 +627,7 @@ final Map<String, String> _patterns = {
   'delivered to {#0}':
       '{#0} കമ്മിറ്റികൾക്ക് ലഭിച്ചു',
   '{#0} of {#1} have opened it':
-      '{#1}-ൽ {#0} പേർ തുറന്നു',
+      '{#1} പേരിൽ {#0} പേർ തുറന്നു',
   'Delivered to {#0} committees in the app':
       'ആപ്പിലുള്ള {#0} കമ്മിറ്റികൾക്ക് ലഭിച്ചു',
   // ---- Circular drafts, attachments, search, sharing, alerts
@@ -647,13 +695,26 @@ final Map<String, String> _patterns = {
   '{#0} still to open it':
       '{#0} എണ്ണം ഇനിയും തുറക്കാനുണ്ട്',
   'Show all {#0}':
-      'എല്ലാ {#0}-ഉം കാണിക്കുക',
+      'എല്ലാം കാണിക്കുക ({#0})',
   // News & Media (14 Dec 2026).
   '{#0} channels': '{#0} ചാനലുകൾ',
   '{#0} min ago': '{#0} മിനിറ്റ് മുമ്പ്',
   '{#0} h ago': '{#0} മണിക്കൂർ മുമ്പ്',
   '{0} has no new videos yet.': '{0} — പുതിയ വീഡിയോകൾ ഇതുവരെയില്ല.',
   'No headlines from {0}': '{0} — തലക്കെട്ടുകളില്ല',
+
+  // ---- Texts that had no Malayalam (24 December 2026)
+  'You can follow everything in {0}. The secretary schedules meetings, records minutes and reads the State circulars.': '{0}: ഇവിടത്തെ എല്ലാ കാര്യങ്ങളും നിങ്ങൾക്ക് കാണാം. യോഗം വിളിക്കുന്നതും മിനിറ്റ്സ് എഴുതുന്നതും സംസ്ഥാന സർക്കുലറുകൾ വായിക്കുന്നതും സെക്രട്ടറിയാണ്.',
+  'The secretaries of all {0}': 'സെക്രട്ടറിമാർ: എല്ലാ {0}',
+  'Updated · version {#0}': 'പുതുക്കി · പതിപ്പ് {#0}',
+  'Updated on {0} · version {#0}': '{0}-ന് പുതുക്കി · പതിപ്പ് {#0}',
+  '{0} in the CPI(M) Kerala Connect app.': '{0}, സി.പി.ഐ(എം) കേരള കണക്ട് ആപ്പിൽ.',
+  'They move to {0} ({1}). Their positions on other committees stay as they are.': 'ഇവർ {0} ({1}) എന്നതിലേക്ക് മാറും. മറ്റ് കമ്മിറ്റികളിലെ സ്ഥാനങ്ങൾ അതേപടി തുടരും.',
+  '{0} transferred to {1}.': '{0}: {1} എന്നതിലേക്ക് മാറ്റി.',
+  '{0} taken off {1}.': '{0}: {1} എന്നതിൽ നിന്ന് ഒഴിവാക്കി.',
+
+  // ---- Voter pages (last, so they win)
+  ...voterPatterns,
 };
 
 // ------------------------------------------------------------- exact strings
@@ -672,7 +733,7 @@ final Map<String, String> _exact = {
   'Met': 'യോഗം ചേർന്നത്',
   'No note yet': 'കുറിപ്പ് ഇല്ല',
   'On leave': 'അവധി',
-  'Tap a name: present → absent → on leave': 'പേരിൽ തൊടുക: ഹാജർ → ഹാജരില്ല → അവധി',
+  'Tap a name: present → absent → on leave': 'പേരിൽ അമർത്തുക: ഹാജർ → ഹാജരില്ല → അവധി',
   'The committee has not met in 2 months': 'കമ്മിറ്റി 2 മാസമായി യോഗം ചേർന്നിട്ടില്ല',
   'The words are read by the area secretary and the DYFI / SFI in-charge.': 'വിശദാംശങ്ങൾ ഏരിയ സെക്രട്ടറിയും DYFI / SFI ചുമതലക്കാരനും വായിക്കും.',
   'To follow up': 'തുടർനടപടി വേണ്ടത്',
@@ -692,9 +753,9 @@ final Map<String, String> _exact = {
   'Write the note': 'കുറിപ്പ് എഴുതുക',
   'Saved. The committee above has been told.': 'സേവ് ചെയ്തു. മേൽകമ്മിറ്റിയെ അറിയിച്ചു.',
   'Saved. Committees above can read it.': 'സേവ് ചെയ്തു. മേൽകമ്മിറ്റികൾക്ക് വായിക്കാം.',
-  'Tap to see who was away or correct it': 'ആരൊക്കെ വന്നില്ല എന്ന് കാണാനോ തിരുത്താനോ തൊടുക',
+  'Tap to see who was away or correct it': 'ആരൊക്കെ വന്നില്ല എന്ന് കാണാനോ തിരുത്താനോ അമർത്തുക',
   'Marked by the committee': 'കമ്മിറ്റി രേഖപ്പെടുത്തിയത്',
-  'Everyone starts as present. Tap only those who were away.': 'എല്ലാവരും ഹാജർ എന്ന് തുടങ്ങും. വരാത്തവരെ മാത്രം തൊടുക.',
+  'Everyone starts as present. Tap only those who were away.': 'എല്ലാവരും ഹാജർ എന്ന് തുടങ്ങും. വരാത്തവരുടെ പേരിൽ മാത്രം അമർത്തുക.',
   'The committee marks it': 'കമ്മിറ്റി രേഖപ്പെടുത്തും',
   'Write a short note after the meeting: how things are going, issues, help needed. Committees above read it.': 'യോഗത്തിന് ശേഷം ഒരു ചെറിയ കുറിപ്പ് എഴുതുക: കാര്യങ്ങൾ എങ്ങനെ, പ്രശ്നങ്ങൾ, വേണ്ട സഹായം. മേൽകമ്മിറ്റികൾ വായിക്കും.',
   'The secretary writes a short note after the meeting.': 'യോഗത്തിന് ശേഷം സെക്രട്ടറി ഒരു ചെറിയ കുറിപ്പ് എഴുതും.',
@@ -731,7 +792,7 @@ final Map<String, String> _exact = {
   'Add a poster or photo': 'പോസ്റ്ററോ ഫോട്ടോയോ ചേർക്കുക',
   'Poster or photo from the gallery': 'ഗാലറിയിൽ നിന്ന് പോസ്റ്റർ / ഫോട്ടോ',
   'Or a YouTube link. Nothing added: a notice.': 'അല്ലെങ്കിൽ യൂട്യൂബ് ലിങ്ക്. ഒന്നും ചേർത്തില്ലെങ്കിൽ: അറിയിപ്പ്.',
-  'Write a notice, or add a poster': 'അറിയിപ്പ് എഴുതുക, അല്ലെങ്കിൽ പോസ്റ്റർ ചേർക്കുക',
+  'Write a notice, or add a poster': 'അറിയിപ്പ് എഴുതാം, പോസ്റ്റർ ചേർക്കാം',
   'Post for': 'ആർക്കുവേണ്ടി പോസ്റ്റ് ചെയ്യുന്നു',
   'Everyone is told now': 'എല്ലാവരെയും ഇപ്പോൾ അറിയിക്കും',
   'Do not post photos of children at school programmes, or anything about a named person that is not proven.':
@@ -751,14 +812,13 @@ final Map<String, String> _exact = {
   'Wrong date; a newer poster is coming': 'തീയതി തെറ്റാണ്; പുതിയ പോസ്റ്റർ വരുന്നു',
   'Who opened and shared it, committee by committee': 'ആരൊക്കെ തുറന്നു, ഷെയർ ചെയ്തു — കമ്മിറ്റി തിരിച്ച്',
   'Who opened and shared, committee by committee': 'ആരൊക്കെ തുറന്നു, ഷെയർ ചെയ്തു — കമ്മിറ്റി തിരിച്ച്',
-  'People who can post for {0}': '{0}-നുവേണ്ടി പോസ്റ്റ് ചെയ്യാവുന്നവർ',
   'Committee by committee · shared': 'കമ്മിറ്റി തിരിച്ച് · ഷെയർ ചെയ്തത്',
   'Red: well below the others. Tap one to look inside it.':
       'ചുവപ്പ്: മറ്റുള്ളവയേക്കാൾ വളരെ താഴെ. ഉള്ളിൽ നോക്കാൻ ടാപ്പ് ചെയ്യുക.',
   'Names show only for a unit, to its own office-bearers and the committee just above. Others see totals.':
       'പേരുകൾ യൂണിറ്റിന് മാത്രം — അതിന്റെ ഭാരവാഹികൾക്കും തൊട്ടുമുകളിലെ കമ്മിറ്റിക്കും. മറ്റുള്ളവർക്ക് ആകെ എണ്ണം മാത്രം.',
   'Not set up yet': 'ഇനിയും രൂപീകരിച്ചിട്ടില്ല',
-  '{#0} of {#1} shared': '{#1}-ൽ {#0} ഷെയർ ചെയ്തു',
+  '{#0} of {#1} shared': '{#1} പേരിൽ {#0} പേർ ഷെയർ ചെയ്തു',
   '{#0} opened': '{#0} തുറന്നു',
   '{#0} own posts': 'സ്വന്തം {#0} പോസ്റ്റുകൾ',
   '{#0} shares': '{#0} ഷെയറുകൾ',
@@ -850,10 +910,15 @@ final Map<String, String> _exact = {
   'Call a meeting or plan a programme': 'യോഗം വിളിക്കുക അല്ലെങ്കിൽ പരിപാടി പ്ലാൻ ചെയ്യുക',
 
   // Member Home: act from the Today card
-  'Update': 'അറിയിക്കുക',
+  'Update': 'പുതുക്കുക',
+  'Keep close': 'ഒപ്പം നിർത്തണം',
+  'More houses': 'കൂടുതൽ വീടുകൾ',
+  'All of Kerala': 'കേരളം മുഴുവൻ',
+  'Post Office': 'പോസ്റ്റ് ഓഫീസ്',
+  'CPI(M) Kerala State Committee': 'സി.പി.ഐ(എം) കേരള സംസ്ഥാന കമ്മിറ്റി',
   'post to share': 'പോസ്റ്റ് ഷെയർ ചെയ്യാൻ',
   'posts to share': 'പോസ്റ്റുകൾ ഷെയർ ചെയ്യാൻ',
-  'On WhatsApp, Facebook and Instagram': 'വാട്സ്ആപ്പ്, ഫേസ്ബുക്ക്, ഇൻസ്റ്റഗ്രാം',
+  'On WhatsApp, Facebook and Instagram': 'വാട്സ്ആപ്പിലും ഫേസ്ബുക്കിലും',
   'Open to see who is coming': 'ആരൊക്കെ വരുമെന്ന് കാണാൻ തുറക്കുക',
 
   // Notifications page
@@ -865,7 +930,7 @@ final Map<String, String> _exact = {
   'You have seen everything.': 'എല്ലാം കണ്ടുകഴിഞ്ഞു.',
   'No notifications yet.': 'ഇതുവരെ അറിയിപ്പുകളില്ല.',
   'Meetings, tasks, circulars and posts to share show here for 30 days.':
-      'യോഗങ്ങൾ, ജോലികൾ, സർക്കുലറുകൾ, ഷെയർ ചെയ്യാനുള്ള പോസ്റ്റുകൾ എന്നിവ 30 ദിവസം ഇവിടെ കാണാം.',
+      'യോഗങ്ങൾ, ചുമതലകൾ, സർക്കുലറുകൾ, ഷെയർ ചെയ്യാനുള്ള പോസ്റ്റുകൾ എന്നിവ 30 ദിവസം ഇവിടെ കാണാം.',
 
   // Member Party tab
   'Under': 'മേൽഘടകം:',
@@ -884,7 +949,7 @@ final Map<String, String> _exact = {
   'is now the voter admin': 'ഇനി വോട്ടർ അഡ്മിൻ',
   'Their updates stay. They can no longer open your branch\'s voters.': 'അവർ ചേർത്ത വിവരങ്ങൾ നിലനിൽക്കും. ഇനി അവർക്ക് ബ്രാഞ്ചിലെ വോട്ടർമാരെ തുറക്കാനാവില്ല.',
   'Voter admin removed': 'വോട്ടർ അഡ്മിനെ മാറ്റി',
-  'One member works on the voters with you': 'വോട്ടർ പ്രവർത്തനത്തിൽ നിങ്ങളോടൊപ്പം ഒരു അംഗം',
+  'One member works on the voters with you': 'വോട്ടർ പ്രവർത്തനത്തിന് ഒരംഗം കൂടി',
   'The branch secretary chooses the voter admin of the branch.': 'ബ്രാഞ്ചിന്റെ വോട്ടർ അഡ്മിനെ ബ്രാഞ്ച് സെക്രട്ടറിയാണ് തിരഞ്ഞെടുക്കുന്നത്.',
   'A branch has one voter admin. Choosing someone new ends the earlier one\'s access; their updates stay.': 'ഒരു ബ്രാഞ്ചിന് ഒരു വോട്ടർ അഡ്മിൻ മാത്രം. പുതിയ ആളെ തിരഞ്ഞെടുത്താൽ മുമ്പുള്ളയാളുടെ ചുമതല അവസാനിക്കും; അവർ ചേർത്ത വിവരങ്ങൾ നിലനിൽക്കും.',
   'The voter admin sees and updates the voters of this branch only, like you.': 'നിങ്ങളെപ്പോലെ, ഈ ബ്രാഞ്ചിലെ വോട്ടർമാരെ മാത്രമേ വോട്ടർ അഡ്മിൻ കാണുകയും പുതുക്കുകയും ചെയ്യൂ.',
@@ -933,7 +998,7 @@ final Map<String, String> _exact = {
   'Saved for the whole family.': 'കുടുംബത്തിലെ എല്ലാവർക്കും സേവ് ചെയ്തു.',
   'Note side and community only as the voter told you or as you saw yourself. Never guess them from a name.': 'വോട്ടർ പറഞ്ഞതോ നിങ്ങൾ നേരിട്ട് കണ്ടതോ മാത്രം രേഖപ്പെടുത്തുക. പേര് നോക്കി ഊഹിക്കരുത്.',
   'You can look, not change. The branch secretary, the voter admin or the booth secretary notes the visits.': 'നിങ്ങൾക്ക് കാണാം, മാറ്റാനാവില്ല. ബ്രാഞ്ച് സെക്രട്ടറി, വോട്ടർ അഡ്മിൻ, ബൂത്ത് സെക്രട്ടറി എന്നിവരാണ് സന്ദർശനം രേഖപ്പെടുത്തുന്നത്.',
-  'Phone, remark and more (optional)': 'ഫോൺ, കുറിപ്പ്, മറ്റുള്ളവ (ആവശ്യമെങ്കിൽ)',
+  'Phone, remark and more (optional)': 'ഫോൺ, കുറിപ്പ്, മറ്റുള്ളവ (നിർബന്ധമില്ല)',
   'Phone, remark, birthday, wedding day': 'ഫോൺ, കുറിപ്പ്, ജന്മദിനം, വിവാഹദിനം',
   'Save · next': 'സേവ് · അടുത്തത്',
 
@@ -967,7 +1032,7 @@ final Map<String, String> _exact = {
   'Booths we picked': 'നമ്മൾ എടുത്ത ബൂത്തുകൾ',
   'Booths near you': 'അടുത്തുള്ള ബൂത്തുകൾ',
   'Search results': 'തിരഞ്ഞതിന്റെ ഫലം',
-  'Booth number or school name': 'ബൂത്ത് നമ്പർ അല്ലെങ്കിൽ സ്കൂളിന്റെ പേര്',
+  'Booth number or school name': 'ബൂത്ത് നമ്പറോ സ്കൂളോ',
   'Branches and streets': 'ബ്രാഞ്ചുകളും ഭാഗങ്ങളും',
   'Branches in this booth': 'ഈ ബൂത്തിലെ ബ്രാഞ്ചുകൾ',
   'Streets on the roll': 'വോട്ടർ പട്ടികയിലെ ഭാഗങ്ങൾ',
@@ -1028,8 +1093,8 @@ final Map<String, String> _exact = {
   'Single houses can still be moved to the other branch afterwards.': 'പിന്നീട് ഓരോ വീടായി മറ്റേ ബ്രാഞ്ചിലേക്ക് മാറ്റാം.',
   'Its houses go to the other branches, or to "No branch yet"': 'വീടുകൾ മറ്റ് ബ്രാഞ്ചുകളിലേക്കോ "ബ്രാഞ്ച് ഇല്ല" പട്ടികയിലേക്കോ പോകും',
   'No booth secretary yet. The local secretary chooses one.': 'ബൂത്ത് സെക്രട്ടറി ആയിട്ടില്ല. ലോക്കൽ സെക്രട്ടറിയാണ് നിശ്ചയിക്കേണ്ടത്.',
-  'One street is asked for by more than one branch. Tap it to give it to one.': 'ഒരു ഭാഗം ഒന്നിലധികം ബ്രാഞ്ചുകൾ ചോദിച്ചിട്ടുണ്ട്. അതിൽ തൊട്ട് ഒരു ബ്രാഞ്ചിന് നൽകുക.',
-  'streets are asked for by more than one branch. Tap each to give it to one.': 'ഭാഗങ്ങൾ ഒന്നിലധികം ബ്രാഞ്ചുകൾ ചോദിച്ചിട്ടുണ്ട്. ഓരോന്നിലും തൊട്ട് ഒരു ബ്രാഞ്ചിന് നൽകുക.',
+  'One street is asked for by more than one branch. Tap it to give it to one.': 'ഒരു ഭാഗം ഒന്നിലധികം ബ്രാഞ്ചുകൾ ചോദിച്ചിട്ടുണ്ട്. അതിൽ അമർത്തി ഒരു ബ്രാഞ്ചിന് നൽകുക.',
+  'streets are asked for by more than one branch. Tap each to give it to one.': 'ഭാഗങ്ങൾ ഒന്നിലധികം ബ്രാഞ്ചുകൾ ചോദിച്ചിട്ടുണ്ട്. ഓരോന്നിലും അമർത്തി ഒരു ബ്രാഞ്ചിന് നൽകുക.',
   'Some streets are asked for by more than one branch. The booth secretary decides; until then they stay with the branch that picked the booth first.': 'ചില ഭാഗങ്ങൾ ഒന്നിലധികം ബ്രാഞ്ചുകൾ ചോദിച്ചിട്ടുണ്ട്. ബൂത്ത് സെക്രട്ടറി തീരുമാനിക്കും; അതുവരെ ആദ്യം എടുത്ത ബ്രാഞ്ചിന്റെ കൂടെ തുടരും.',
   'No branch has picked this booth yet.': 'ഈ ബൂത്ത് ഒരു ബ്രാഞ്ചും എടുത്തിട്ടില്ല.',
   'voters have no street on the roll (added later, or living abroad). They go with the branch that picked the booth first; move single houses if needed.': 'വോട്ടർമാർക്ക് പട്ടികയിൽ ഭാഗം ഇല്ല (പിന്നീട് ചേർത്തവരോ പ്രവാസികളോ). അവർ ആദ്യം ബൂത്ത് എടുത്ത ബ്രാഞ്ചിന്റെ കൂടെ; വേണമെങ്കിൽ ഓരോ വീടായി മാറ്റാം.',
@@ -1064,7 +1129,7 @@ final Map<String, String> _exact = {
   'No one is marked as voted yet.': 'ഇതുവരെ ആരെയും വോട്ട് ചെയ്തതായി അടയാളപ്പെടുത്തിയിട്ടില്ല.',
   'Everyone has voted.': 'എല്ലാവരും വോട്ട് ചെയ്തു.',
   'Everyone on this list has voted.': 'ഈ പട്ടികയിലെ എല്ലാവരും വോട്ട് ചെയ്തു.',
-  'No one in this booth is noted on this side yet. Sides are noted on house visits.': 'ഈ ബൂത്തിൽ ഈ വിഭാഗത്തിൽ ആരെയും രേഖപ്പെടുത്തിയിട്ടില്ല. ഗൃഹസന്ദർശനത്തിലാണ് ഇത് രേഖപ്പെടുത്തുന്നത്.',
+  'No one in this booth is noted on this side yet. Sides are noted on house visits.': 'ഈ ബൂത്തിൽ ഈ വിഭാഗത്തിൽ ആരെയും രേഖപ്പെടുത്തിയിട്ടില്ല. ഭവന സന്ദർശനത്തിലാണ് ഇത് രേഖപ്പെടുത്തുന്നത്.',
   'You can see the lists. The booth secretary, the branch secretary and the voter admin tick who voted.': 'നിങ്ങൾക്ക് പട്ടിക കാണാം. വോട്ട് ചെയ്തവരെ അടയാളപ്പെടുത്തുന്നത് ബൂത്ത് സെക്രട്ടറിയും ബ്രാഞ്ച് സെക്രട്ടറിയും വോട്ടർ അഡ്മിനുമാണ്.',
   'Ticks count for today only. The next election starts clean.': 'അടയാളങ്ങൾ ഇന്നത്തേക്ക് മാത്രം. അടുത്ത തിരഞ്ഞെടുപ്പിൽ പുതുതായി തുടങ്ങും.',
   'M': 'പു',
@@ -1092,7 +1157,7 @@ final Map<String, String> _exact = {
   'Jobs': 'തൊഴിൽ',
   'Needs help first': 'സഹായം വേണ്ടവ ആദ്യം',
   'Strongest first': 'ശക്തമായവ ആദ്യം',
-  'No sides noted yet. They come from house visits.': 'ഇതുവരെ ഒന്നും രേഖപ്പെടുത്തിയിട്ടില്ല. ഗൃഹസന്ദർശനത്തിലാണ് ഇത് വരുന്നത്.',
+  'No sides noted yet. They come from house visits.': 'ഇതുവരെ ഒന്നും രേഖപ്പെടുത്തിയിട്ടില്ല. ഭവന സന്ദർശനത്തിലാണ് ഇത് വരുന്നത്.',
   'Nothing noted yet.': 'ഇതുവരെ ഒന്നും രേഖപ്പെടുത്തിയിട്ടില്ല.',
   'Ours + can win': 'നമ്മുടെ + അനുകൂലമാക്കാവുന്നവർ',
   'UDF + BJP': 'യുഡിഎഫ് + ബിജെപി',
@@ -1107,7 +1172,7 @@ final Map<String, String> _exact = {
   'voters visited': 'വോട്ടർമാരെ സന്ദർശിച്ചു',
   '"Ours" is compared only where 50 or more voters are noted.': '50-ൽ അധികം വോട്ടർമാരെ രേഖപ്പെടുത്തിയ ഇടങ്ങളിൽ മാത്രം "നമ്മുടെ" താരതമ്യം ചെയ്യുന്നു.',
   // Voters: State overview, seats and funnel
-  'From house visits': 'ഗൃഹസന്ദർശനത്തിൽ നിന്ന്',
+  'From house visits': 'ഭവന സന്ദർശനത്തിൽ നിന്ന്',
   'Each dot is a constituency: are we ahead or behind among voters noted?': 'ഓരോ കുത്തും ഒരു മണ്ഡലം: രേഖപ്പെടുത്തിയ വോട്ടർമാരിൽ നമ്മൾ മുന്നിലോ പിന്നിലോ?',
   'ahead': 'മുന്നിൽ',
   'behind': 'പിന്നിൽ',
@@ -1118,7 +1183,7 @@ final Map<String, String> _exact = {
   'Behind by 3 to 10': '3 മുതൽ 10 വരെ പിന്നിൽ',
   'Behind by 10 or more': '10-ൽ കൂടുതൽ പിന്നിൽ',
   'Not enough visits yet': 'സന്ദർശനം മതിയായിട്ടില്ല',
-  'Not a forecast. Only what workers saw or heard on visits; tap a colour for its constituencies.': 'ഇതൊരു പ്രവചനമല്ല. സന്ദർശനത്തിൽ പ്രവർത്തകർ കണ്ടതും കേട്ടതും മാത്രം; മണ്ഡലങ്ങൾ കാണാൻ ഒരു നിറത്തിൽ തൊടുക.',
+  'Not a forecast. Only what workers saw or heard on visits; tap a colour for its constituencies.': 'ഇതൊരു പ്രവചനമല്ല. സന്ദർശനത്തിൽ പ്രവർത്തകർ കണ്ടതും കേട്ടതും മാത്രം; മണ്ഡലങ്ങൾ കാണാൻ ഒരു നിറത്തിൽ അമർത്തുക.',
   'From voter to vote': 'വോട്ടറിൽ നിന്ന് വോട്ടിലേക്ക്',
   'Side noted': 'നിലപാട് രേഖപ്പെടുത്തിയവർ',
   'With us (ours + can win)': 'നമ്മോടൊപ്പം (നമ്മുടെ + അനുകൂലമാക്കാവുന്നവർ)',
@@ -1146,7 +1211,7 @@ final Map<String, String> _exact = {
   'Kerala average': 'കേരള ശരാശരി',
   'Ours ↑': 'നമ്മുടെ ↑',
   // Voters: State page, needs attention
-  'Fewest house visits of all districts. Call the district secretary.': 'ഏറ്റവും കുറവ് ഗൃഹസന്ദർശനം ഉള്ള ജില്ല. ജില്ലാ സെക്രട്ടറിയെ വിളിക്കുക.',
+  'Fewest house visits of all districts. Call the district secretary.': 'ഏറ്റവും കുറവ് ഭവന സന്ദർശനം ഉള്ള ജില്ല. ജില്ലാ സെക്രട്ടറിയെ വിളിക്കുക.',
   'Visits fell': 'സന്ദർശനം കുറഞ്ഞു',
   'against': 'മുൻപ്',
   'last week': 'കഴിഞ്ഞ ആഴ്ച',
@@ -1185,7 +1250,7 @@ final Map<String, String> _exact = {
   'Nothing to share yet. When your committees add what happened with photos, or a campaign starts, the posts appear here.': 'ഇപ്പോൾ ഷെയർ ചെയ്യാൻ ഒന്നുമില്ല. കമ്മിറ്റികൾ ഫോട്ടോ സഹിതം നടന്നത് ചേർക്കുമ്പോഴോ ക്യാമ്പയിൻ തുടങ്ങുമ്പോഴോ പോസ്റ്റുകൾ ഇവിടെ വരും.',
   'Posts are made from your programmes and campaigns. Photos of children at school programmes should not be shared.': 'പോസ്റ്റുകൾ നിങ്ങളുടെ പരിപാടികളിൽ നിന്നും ക്യാമ്പയിനുകളിൽ നിന്നുമാണ്. സ്കൂൾ പരിപാടികളിലെ കുട്ടികളുടെ ഫോട്ടോ ഷെയർ ചെയ്യരുത്.',
   'Committees above and below': 'മുകളിലും താഴെയുമുള്ള കമ്മിറ്റികൾ',
-  'Nothing on this day. Tap to plan a programme.': 'ഈ ദിവസം ഒന്നുമില്ല. പരിപാടി പ്ലാൻ ചെയ്യാൻ തൊടുക.',
+  'Nothing on this day. Tap to plan a programme.': 'ഈ ദിവസം ഒന്നുമില്ല. പരിപാടി പ്ലാൻ ചെയ്യാൻ അമർത്തുക.',
   'Programmes, reminders, reports and campaigns': 'പരിപാടികൾ, ഓർമ്മപ്പെടുത്തലുകൾ, റിപ്പോർട്ടുകൾ, ക്യാമ്പയിനുകൾ',
   'Only your name and mobile number are kept. Office-bearers of your unit and the committee just above it see them.': 'നിങ്ങളുടെ പേരും മൊബൈൽ നമ്പറും മാത്രമേ സൂക്ഷിക്കൂ. നിങ്ങളുടെ യൂണിറ്റിലെയും തൊട്ടു മുകളിലെ കമ്മിറ്റിയിലെയും ഭാരവാഹികൾക്ക് മാത്രം കാണാം.',
   'reports in': 'റിപ്പോർട്ടുകൾ ലഭിച്ചു',
@@ -1210,7 +1275,7 @@ final Map<String, String> _exact = {
   'Nothing planned yet': 'ഇതുവരെ ഒന്നും പ്ലാൻ ചെയ്തിട്ടില്ല',
   'Members get a notice now and reminders the evening before and on the day.': 'അംഗങ്ങൾക്ക് ഉടൻ അറിയിപ്പും തലേന്ന് വൈകിട്ടും അന്നും ഓർമ്മപ്പെടുത്തലും കിട്ടും.',
   'Plan': 'പ്ലാൻ',
-  'On WhatsApp, Facebook, Instagram': 'വാട്സ്ആപ്പ്, ഫേസ്ബുക്ക്, ഇൻസ്റ്റഗ്രാം',
+  'On WhatsApp, Facebook, Instagram': 'വാട്സ്ആപ്പിലും ഫേസ്ബുക്കിലും',
   'Invite people': 'ആളുകളെ ക്ഷണിക്കുക',
   'Bring friends to the next programmes.': 'അടുത്ത പരിപാടികളിലേക്ക് സുഹൃത്തുക്കളെ കൊണ്ടുവരൂ.',
   'Show what you did': 'നിങ്ങൾ ചെയ്തത് കാണിക്കൂ',
@@ -1243,13 +1308,13 @@ final Map<String, String> _exact = {
   'Name of the campaign': 'ക്യാമ്പയിന്റെ പേര്',
   'What units should do': 'യൂണിറ്റുകൾ ചെയ്യേണ്ടത്',
   'For example: a camp in every unit; note how many gave blood': 'ഉദാ: എല്ലാ യൂണിറ്റിലും ക്യാമ്പ്; എത്ര പേർ രക്തം നൽകി എന്ന് രേഖപ്പെടുത്തുക',
-  'Programme type (optional)': 'പരിപാടിയുടെ തരം (ആവശ്യമെങ്കിൽ)',
+  'Programme type (optional)': 'പരിപാടിയുടെ തരം (നിർബന്ധമില്ല)',
   'From': 'മുതൽ',
   'The secretaries, presidents and reporters of every committee below are told now.': 'താഴെയുള്ള എല്ലാ കമ്മിറ്റികളിലെയും സെക്രട്ടറി, പ്രസിഡന്റ്, റിപ്പോർട്ടർമാരെ ഇപ്പോൾ അറിയിക്കും.',
   'Start campaign': 'ക്യാമ്പയിൻ തുടങ്ങുക',
   'Campaign started. The committees below have been told.': 'ക്യാമ്പയിൻ തുടങ്ങി. താഴെയുള്ള കമ്മിറ്റികളെ അറിയിച്ചു.',
   'Part of a campaign?': 'ഏതെങ്കിലും ക്യാമ്പയിന്റെ ഭാഗമാണോ?',
-  'Other campaign (optional)': 'മറ്റ് ക്യാമ്പയിൻ (ആവശ്യമെങ്കിൽ)',
+  'Other campaign (optional)': 'മറ്റ് ക്യാമ്പയിൻ (നിർബന്ധമില്ല)',
   'The programme date is outside the campaign.': 'പരിപാടിയുടെ തീയതി ക്യാമ്പയിൻ കാലയളവിന് പുറത്താണ്.',
   'This campaign is not for your committee.': 'ഈ ക്യാമ്പയിൻ നിങ്ങളുടെ കമ്മിറ്റിക്കുള്ളതല്ല.',
   'Only the secretary or president of a State or district committee can start a campaign.': 'സംസ്ഥാന / ജില്ലാ കമ്മിറ്റിയുടെ സെക്രട്ടറിക്കോ പ്രസിഡന്റിനോ മാത്രമേ ക്യാമ്പയിൻ തുടങ്ങാനാവൂ.',
@@ -1276,15 +1341,15 @@ final Map<String, String> _exact = {
   'No report yet.': 'ഇതുവരെ റിപ്പോർട്ട് ഇല്ല.',
   'report': 'റിപ്പോർട്ട്',
   'From the programmes added in the app': 'ആപ്പിൽ ചേർത്ത പരിപാടികളിൽ നിന്ന്',
-  'Send the': 'അയക്കണോ:',
+  'Send the': 'അയയ്ക്കണോ:',
   'report?': 'റിപ്പോർട്ട്?',
-  'It goes to the party area secretary and the in-charge. You can correct it for 7 days.': 'ഇത് പാർട്ടി ഏരിയാ സെക്രട്ടറിക്കും ചുമതലക്കാരനും പോകും. 7 ദിവസത്തിനകം തിരുത്താം.',
+  'It goes to the party area secretary and the in-charge. You can correct it for 7 days.': 'ഇത് പാർട്ടി ഏരിയ സെക്രട്ടറിക്കും ചുമതലക്കാരനും പോകും. 7 ദിവസത്തിനകം തിരുത്താം.',
   'Report corrected.': 'റിപ്പോർട്ട് തിരുത്തി.',
-  'Report sent to the Area Committee.': 'റിപ്പോർട്ട് ഏരിയാ കമ്മിറ്റിക്ക് അയച്ചു.',
+  'Report sent to the Area Committee.': 'റിപ്പോർട്ട് ഏരിയ കമ്മിറ്റിക്ക് അയച്ചു.',
   'Draft saved.': 'ഡ്രാഫ്റ്റ് സേവ് ചെയ്തു.',
-  'Tap to try again.': 'വീണ്ടും ശ്രമിക്കാൻ തൊടുക.',
+  'Tap to try again.': 'വീണ്ടും ശ്രമിക്കാൻ അമർത്തുക.',
   'programmes this month have no "what happened" yet. Add it so they count.': 'പരിപാടികൾക്ക് ഇതുവരെ "നടന്നത്" ചേർത്തിട്ടില്ല. എണ്ണത്തിൽ വരാൻ അത് ചേർക്കുക.',
-  'The area secretary is told at once. For an incident that cannot wait, call them as well.': 'ഏരിയാ സെക്രട്ടറിയെ ഉടൻ അറിയിക്കും. കാത്തിരിക്കാനാവാത്ത സംഭവമാണെങ്കിൽ ഫോണിലും വിളിക്കുക.',
+  'The area secretary is told at once. For an incident that cannot wait, call them as well.': 'ഏരിയ സെക്രട്ടറിയെ ഉടൻ അറിയിക്കും. കാത്തിരിക്കാനാവാത്ത സംഭവമാണെങ്കിൽ ഫോണിലും വിളിക്കുക.',
   'Total members': 'ആകെ അംഗങ്ങൾ',
   'New this month': 'ഈ മാസം പുതിയവർ',
   'The full membership, not only the members who use the app.': 'ആപ്പ് ഉപയോഗിക്കുന്നവർ മാത്രമല്ല, മുഴുവൻ അംഗത്വം.',
@@ -1295,15 +1360,15 @@ final Map<String, String> _exact = {
   'Speakers, support on an issue, anything else': 'പ്രസംഗകർ, ഒരു വിഷയത്തിൽ പിന്തുണ, മറ്റെന്തെങ്കിലും',
   'Write facts about activities and issues. Do not name people in allegations.': 'പ്രവർത്തനങ്ങളെയും പ്രശ്നങ്ങളെയും കുറിച്ചുള്ള വസ്തുതകൾ എഴുതുക. ആരോപണങ്ങളിൽ ആളുകളുടെ പേര് പറയരുത്.',
   'Save the correction': 'തിരുത്തൽ സേവ് ചെയ്യുക',
-  'Send to the Area Committee': 'ഏരിയാ കമ്മിറ്റിക്ക് അയക്കുക',
+  'Send to the Area Committee': 'ഏരിയ കമ്മിറ്റിക്ക് അയയ്ക്കുക',
   'corrected': 'തിരുത്തി',
   'new this month': 'ഈ മാസം പുതിയവർ',
-  'You see how things are going and the figures. The full report is read by the area secretary and the DYFI / SFI in-charge.': 'നിങ്ങൾക്ക് സ്ഥിതിയും കണക്കുകളും കാണാം. മുഴുവൻ റിപ്പോർട്ട് ഏരിയാ സെക്രട്ടറിക്കും DYFI / SFI ചുമതലക്കാരനും മാത്രം.',
+  'You see how things are going and the figures. The full report is read by the area secretary and the DYFI / SFI in-charge.': 'നിങ്ങൾക്ക് സ്ഥിതിയും കണക്കുകളും കാണാം. മുഴുവൻ റിപ്പോർട്ട് ഏരിയ സെക്രട്ടറിക്കും DYFI / SFI ചുമതലക്കാരനും മാത്രം.',
   'the party': 'പാർട്ടി',
   'Mark as seen': 'കണ്ടതായി രേഖപ്പെടുത്തുക',
   'Correct the report': 'റിപ്പോർട്ട് തിരുത്തുക',
   'A sent report can be corrected for 7 days.': 'അയച്ച റിപ്പോർട്ട് 7 ദിവസത്തിനകം തിരുത്താം.',
-  'Note to the committee (optional)': 'കമ്മിറ്റിക്കുള്ള കുറിപ്പ് (ആവശ്യമെങ്കിൽ)',
+  'Note to the committee (optional)': 'കമ്മിറ്റിക്കുള്ള കുറിപ്പ് (നിർബന്ധമില്ല)',
   'A reply, a decision, help the party will give': 'മറുപടി, തീരുമാനം, പാർട്ടി നൽകുന്ന സഹായം',
   'The secretary and the reporter are told that the party has seen it.': 'പാർട്ടി കണ്ടുവെന്ന് സെക്രട്ടറിയെയും റിപ്പോർട്ടറെയും അറിയിക്കും.',
   'Marked as seen.': 'കണ്ടതായി രേഖപ്പെടുത്തി.',
@@ -1312,12 +1377,12 @@ final Map<String, String> _exact = {
   'Only the office-bearers and the reporter of this committee can write its report.': 'ഈ കമ്മിറ്റിയുടെ ഭാരവാഹികൾക്കും റിപ്പോർട്ടർക്കും മാത്രമേ റിപ്പോർട്ട് എഴുതാനാവൂ.',
   'Choose this month or one of the last two.': 'ഈ മാസമോ കഴിഞ്ഞ രണ്ട് മാസങ്ങളിൽ ഒന്നോ തിരഞ്ഞെടുക്കുക.',
   'This report was sent more than 7 days ago and can no longer be changed.': 'ഈ റിപ്പോർട്ട് അയച്ചിട്ട് 7 ദിവസം കഴിഞ്ഞു; ഇനി മാറ്റാനാവില്ല.',
-  'Only the area secretary and the in-charge can mark this report as seen.': 'ഏരിയാ സെക്രട്ടറിക്കും ചുമതലക്കാരനും മാത്രമേ കണ്ടതായി രേഖപ്പെടുത്താനാവൂ.',
+  'Only the area secretary and the in-charge can mark this report as seen.': 'ഏരിയ സെക്രട്ടറിക്കും ചുമതലക്കാരനും മാത്രമേ കണ്ടതായി രേഖപ്പെടുത്താനാവൂ.',
   'Keep the note under 500 letters.': 'കുറിപ്പ് 500 അക്ഷരത്തിൽ താഴെയാക്കുക.',
   // DYFI / SFI on the party side
-  'DYFI and SFI, by Area Committee': 'ഏരിയാ കമ്മിറ്റി തിരിച്ച് DYFI, SFI',
+  'DYFI and SFI, by Area Committee': 'ഏരിയ കമ്മിറ്റി തിരിച്ച് DYFI, SFI',
   'Last': 'അവസാനം',
-  'No DYFI or SFI committee is linked to this Area Committee yet.': 'ഈ ഏരിയാ കമ്മിറ്റിയുമായി DYFI അല്ലെങ്കിൽ SFI കമ്മിറ്റി ഇതുവരെ ബന്ധിപ്പിച്ചിട്ടില്ല.',
+  'No DYFI or SFI committee is linked to this Area Committee yet.': 'ഈ ഏരിയ കമ്മിറ്റിയുമായി DYFI അല്ലെങ്കിൽ SFI കമ്മിറ്റി ഇതുവരെ ബന്ധിപ്പിച്ചിട്ടില്ല.',
   'No office-bearers named yet.': 'ഭാരവാഹികളെ ഇതുവരെ ചേർത്തിട്ടില്ല.',
   'No programme added yet': 'ഇതുവരെ പരിപാടി ചേർത്തിട്ടില്ല',
   'No programme added yet.': 'ഇതുവരെ പരിപാടി ചേർത്തിട്ടില്ല.',
@@ -1329,9 +1394,9 @@ final Map<String, String> _exact = {
   'units held a programme in the last 30 days': 'യൂണിറ്റുകൾ കഴിഞ്ഞ 30 ദിവസത്തിൽ പരിപാടി നടത്തി',
   'No programme in 30 days': '30 ദിവസമായി പരിപാടി ഇല്ലാത്തവ',
   'DYFI / SFI': 'DYFI / SFI',
-  'You see office-bearers, reports and photos. The rest of the Area Committee sees names, dates and counts. DYFI and SFI members are not shown here.': 'നിങ്ങൾക്ക് ഭാരവാഹികൾ, റിപ്പോർട്ടുകൾ, ഫോട്ടോകൾ കാണാം. ഏരിയാ കമ്മിറ്റിയിലെ മറ്റുള്ളവർക്ക് പേരുകളും തീയതികളും എണ്ണവും മാത്രം. DYFI, SFI അംഗങ്ങളെ ഇവിടെ കാണിക്കില്ല.',
-  'You see names, dates and counts. Office-bearers, reports and photos are seen by the area secretary and the DYFI / SFI in-charge.': 'നിങ്ങൾക്ക് പേരുകളും തീയതികളും എണ്ണവും കാണാം. ഭാരവാഹികൾ, റിപ്പോർട്ടുകൾ, ഫോട്ടോകൾ ഏരിയാ സെക്രട്ടറിക്കും DYFI / SFI ചുമതലക്കാരനും മാത്രം.',
-  'The one-line report and photos are seen by the area secretary and the DYFI / SFI in-charge.': 'ഒറ്റവരി റിപ്പോർട്ടും ഫോട്ടോകളും ഏരിയാ സെക്രട്ടറിക്കും DYFI / SFI ചുമതലക്കാരനും മാത്രം കാണാം.',
+  'You see office-bearers, reports and photos. The rest of the Area Committee sees names, dates and counts. DYFI and SFI members are not shown here.': 'നിങ്ങൾക്ക് ഭാരവാഹികൾ, റിപ്പോർട്ടുകൾ, ഫോട്ടോകൾ കാണാം. ഏരിയ കമ്മിറ്റിയിലെ മറ്റുള്ളവർക്ക് പേരുകളും തീയതികളും എണ്ണവും മാത്രം. DYFI, SFI അംഗങ്ങളെ ഇവിടെ കാണിക്കില്ല.',
+  'You see names, dates and counts. Office-bearers, reports and photos are seen by the area secretary and the DYFI / SFI in-charge.': 'നിങ്ങൾക്ക് പേരുകളും തീയതികളും എണ്ണവും കാണാം. ഭാരവാഹികൾ, റിപ്പോർട്ടുകൾ, ഫോട്ടോകൾ ഏരിയ സെക്രട്ടറിക്കും DYFI / SFI ചുമതലക്കാരനും മാത്രം.',
+  'The one-line report and photos are seen by the area secretary and the DYFI / SFI in-charge.': 'ഒറ്റവരി റിപ്പോർട്ടും ഫോട്ടോകളും ഏരിയ സെക്രട്ടറിക്കും DYFI / SFI ചുമതലക്കാരനും മാത്രം കാണാം.',
   // DYFI / SFI programmes
   '+ Plan': '+ പ്ലാൻ ചെയ്യുക',
   'Add what happened': 'നടന്നത് ചേർക്കുക',
@@ -1339,7 +1404,7 @@ final Map<String, String> _exact = {
   'Already added?': 'നേരത്തെ ചേർത്തതാണോ?',
   'At school programmes, keep children\'s faces out of the photos.': 'സ്കൂൾ പരിപാടികളിൽ കുട്ടികളുടെ മുഖം ഫോട്ടോയിൽ വരാതെ നോക്കുക.',
   'Gallery': 'ഗാലറി',
-  'Campaign (optional)': 'ക്യാമ്പയിൻ (ആവശ്യമെങ്കിൽ)',
+  'Campaign (optional)': 'ക്യാമ്പയിൻ (നിർബന്ധമില്ല)',
   'Cancel it': 'റദ്ദാക്കുക',
   'Cancel the programme': 'പരിപാടി റദ്ദാക്കുക',
   'Cancel the programme?': 'പരിപാടി റദ്ദാക്കണോ?',
@@ -1351,14 +1416,14 @@ final Map<String, String> _exact = {
   'Go back': 'തിരികെ',
   'It is another one': 'ഇത് വേറെ പരിപാടിയാണ്',
   'Last 60 days': 'കഴിഞ്ഞ 60 ദിവസം',
-  'Notes for members (optional)': 'അംഗങ്ങൾക്കുള്ള കുറിപ്പ് (ആവശ്യമെങ്കിൽ)',
+  'Notes for members (optional)': 'അംഗങ്ങൾക്കുള്ള കുറിപ്പ് (നിർബന്ധമില്ല)',
   'One line on how it went': 'എങ്ങനെ നടന്നു എന്ന് ഒരു വരി',
   'Over': 'കഴിഞ്ഞു',
   'Programme cancelled.': 'പരിപാടി റദ്ദാക്കി.',
   'Programme changed.': 'പരിപാടി മാറ്റി.',
   'Programme planned.': 'പരിപാടി പ്ലാൻ ചെയ്തു.',
   'Programme planned. Members have been told.': 'പരിപാടി പ്ലാൻ ചെയ്തു. അംഗങ്ങളെ അറിയിച്ചു.',
-  'Reason (optional)': 'കാരണം (ആവശ്യമെങ്കിൽ)',
+  'Reason (optional)': 'കാരണം (നിർബന്ധമില്ല)',
   'Reminder at 6 pm the day before and 7 am on the day': 'തലേന്ന് വൈകിട്ട് 6-നും അന്ന് രാവിലെ 7-നും ഓർമ്മപ്പെടുത്തും',
   'Said they would come': 'വരാമെന്ന് പറഞ്ഞവർ',
   'said they would come.': 'പേർ വരാമെന്ന് പറഞ്ഞിരുന്നു.',
@@ -1454,14 +1519,14 @@ final Map<String, String> _exact = {
   'Members are added to a unit.': 'അംഗങ്ങളെ യൂണിറ്റിലാണ് ചേർക്കുന്നത്.',
   'DYFI in-charge': 'ഡിവൈഎഫ്ഐ ചുമതലക്കാരൻ',
   'SFI in-charge': 'എസ്എഫ്ഐ ചുമതലക്കാരൻ',
-  'Reads the DYFI reports of an area committee and follows them up': 'ഏരിയാ കമ്മിറ്റിയുടെ ഡിവൈഎഫ്ഐ റിപ്പോർട്ടുകൾ വായിച്ച് തുടർനടപടി എടുക്കുന്നു',
-  'Reads the SFI reports of an area committee and follows them up': 'ഏരിയാ കമ്മിറ്റിയുടെ എസ്എഫ്ഐ റിപ്പോർട്ടുകൾ വായിച്ച് തുടർനടപടി എടുക്കുന്നു',
+  'Reads the DYFI reports of an area committee and follows them up': 'ഏരിയ കമ്മിറ്റിയുടെ ഡിവൈഎഫ്ഐ റിപ്പോർട്ടുകൾ വായിച്ച് തുടർനടപടി എടുക്കുന്നു',
+  'Reads the SFI reports of an area committee and follows them up': 'ഏരിയ കമ്മിറ്റിയുടെ എസ്എഫ്ഐ റിപ്പോർട്ടുകൾ വായിച്ച് തുടർനടപടി എടുക്കുന്നു',
   'Read every monthly DYFI report of your area': 'ഏരിയയിലെ എല്ലാ ഡിവൈഎഫ്ഐ മാസ റിപ്പോർട്ടുകളും വായിക്കുക',
   'Read every monthly SFI report of your area': 'ഏരിയയിലെ എല്ലാ എസ്എഫ്ഐ മാസ റിപ്പോർട്ടുകളും വായിക്കുക',
   'Call the block secretary when a report is late or asks for help': 'റിപ്പോർട്ട് വൈകുകയോ സഹായം ചോദിക്കുകയോ ചെയ്താൽ ബ്ലോക്ക് സെക്രട്ടറിയെ വിളിക്കുക',
-  'Call the SFI area secretary when a report is late or asks for help': 'റിപ്പോർട്ട് വൈകുകയോ സഹായം ചോദിക്കുകയോ ചെയ്താൽ എസ്എഫ്ഐ ഏരിയാ സെക്രട്ടറിയെ വിളിക്കുക',
-  'Bring DYFI work to the area committee meeting': 'ഡിവൈഎഫ്ഐ പ്രവർത്തനം ഏരിയാ കമ്മിറ്റി യോഗത്തിൽ അവതരിപ്പിക്കുക',
-  'Bring SFI work to the area committee meeting': 'എസ്എഫ്ഐ പ്രവർത്തനം ഏരിയാ കമ്മിറ്റി യോഗത്തിൽ അവതരിപ്പിക്കുക',
+  'Call the SFI area secretary when a report is late or asks for help': 'റിപ്പോർട്ട് വൈകുകയോ സഹായം ചോദിക്കുകയോ ചെയ്താൽ എസ്എഫ്ഐ ഏരിയ സെക്രട്ടറിയെ വിളിക്കുക',
+  'Bring DYFI work to the area committee meeting': 'ഡിവൈഎഫ്ഐ പ്രവർത്തനം ഏരിയ കമ്മിറ്റി യോഗത്തിൽ അവതരിപ്പിക്കുക',
+  'Bring SFI work to the area committee meeting': 'എസ്എഫ്ഐ പ്രവർത്തനം ഏരിയ കമ്മിറ്റി യോഗത്തിൽ അവതരിപ്പിക്കുക',
   'Respect DYFI as a separate organisation: follow up, do not run it': 'ഡിവൈഎഫ്ഐ സ്വതന്ത്ര സംഘടനയാണ്: തുടർനടപടി എടുക്കുക, നടത്തിക്കൊണ്ടുപോകരുത്',
   'Respect SFI as a separate organisation: follow up, do not run it': 'എസ്എഫ്ഐ സ്വതന്ത്ര സംഘടനയാണ്: തുടർനടപടി എടുക്കുക, നടത്തിക്കൊണ്ടുപോകരുത്',
   // Home and module tabs
@@ -1502,7 +1567,7 @@ final Map<String, String> _exact = {
   'Books & documents': 'പുസ്തകങ്ങളും രേഖകളും',
   'Party books, official documents, committee reports, studies and articles': 'പാർട്ടി പുസ്തകങ്ങൾ, ഔദ്യോഗിക രേഖകൾ, കമ്മിറ്റി റിപ്പോർട്ടുകൾ, പഠനങ്ങൾ, ലേഖനങ്ങൾ',
   'Committee report': 'കമ്മിറ്റി റിപ്പോർട്ട്',
-  'Study assistant': 'പഠന സഹായി',
+  'Study assistant': 'പഠന അസിസ്റ്റന്റ്',
   'Library first · then the web': 'ആദ്യം ലൈബ്രറി · പിന്നെ ഇന്റർനെറ്റ്',
   'Try asking': 'ഇങ്ങനെ ചോദിച്ചുനോക്കൂ',
   'Something went wrong. Please try again.': 'എന്തോ പിശക് സംഭവിച്ചു. വീണ്ടും ശ്രമിക്കൂ.',
@@ -1519,7 +1584,7 @@ final Map<String, String> _exact = {
   'Not in the party library — found on the web': 'പാർട്ടി ലൈബ്രറിയിൽ ഇല്ല — ഇന്റർനെറ്റിൽ കണ്ടെത്തിയത്',
   'Not party-approved. AI can make mistakes — check the sources.': 'പാർട്ടി അംഗീകരിച്ചതല്ല. AI-ക്ക് തെറ്റ് പറ്റാം — ഉറവിടങ്ങൾ പരിശോധിക്കുക.',
   'Not found': 'കണ്ടെത്തിയില്ല',
-  'The library and the web did not give a reliable answer. The assistant does not guess. You can ask for material on this topic.': 'ലൈബ്രറിയിലും ഇന്റർനെറ്റിലും വിശ്വസനീയമായ ഉത്തരം കണ്ടെത്തിയില്ല. പഠന സഹായി ഊഹിച്ച് ഉത്തരം നൽകില്ല. ഈ വിഷയത്തിൽ സാമഗ്രി ആവശ്യപ്പെടാം.',
+  'The library and the web did not give a reliable answer. The assistant does not guess. You can ask for material on this topic.': 'ലൈബ്രറിയിലും ഇന്റർനെറ്റിലും വിശ്വസനീയമായ ഉത്തരം കണ്ടെത്തിയില്ല. പഠന അസിസ്റ്റന്റ് ഊഹിച്ച് ഉത്തരം നൽകില്ല. ഈ വിഷയത്തിൽ സാമഗ്രി ആവശ്യപ്പെടാം.',
   'Sources': 'ഉറവിടങ്ങൾ',
   'Helpful': 'ഉപകാരപ്പെട്ടു',
   'Not helpful': 'ഉപകാരപ്പെട്ടില്ല',
@@ -1536,7 +1601,7 @@ final Map<String, String> _exact = {
   'Nothing closed yet': 'ഇതുവരെ ഒന്നും അടച്ചിട്ടില്ല',
   'When members ask for material the library does not have, it appears here.': 'ലൈബ്രറിയിൽ ഇല്ലാത്ത സാമഗ്രി അംഗങ്ങൾ ആവശ്യപ്പെടുമ്പോൾ അത് ഇവിടെ കാണാം.',
   'Topics members asked the library for': 'അംഗങ്ങൾ ലൈബ്രറിയിൽ ആവശ്യപ്പെട്ട വിഷയങ്ങൾ',
-  'Ask the study assistant': 'പഠന സഹായിയോട് ചോദിക്കൂ',
+  'Ask the study assistant': 'പഠന അസിസ്റ്റന്റിനോട് ചോദിക്കൂ',
   'Answers from the party library, with the page': 'പാർട്ടി ലൈബ്രറിയിൽ നിന്നുള്ള ഉത്തരം, പേജ് സഹിതം',
   "From the party's own publications": 'പാർട്ടിയുടെ സ്വന്തം പ്രസിദ്ധീകരണങ്ങളിൽ നിന്ന്',
   'Add a news link': 'വാർത്താ ലിങ്ക് ചേർക്കുക',
@@ -1563,10 +1628,10 @@ final Map<String, String> _exact = {
   'Listen': 'കേൾക്കാം',
   'Bookmark removed.': 'ബുക്ക്മാർക്ക് നീക്കി.',
   'Listening in Malayalam comes in the next phase.': 'മലയാളത്തിൽ കേൾക്കാനുള്ള സൗകര്യം അടുത്ത ഘട്ടത്തിൽ.',
-  'Note saved.': 'കുറിപ്പ് സൂക്ഷിച്ചു.',
-  'The line it is about (optional)': 'ഏത് വരിയെക്കുറിച്ച് (ആവശ്യമെങ്കിൽ)',
+  'Note saved.': 'കുറിപ്പ് സേവ് ചെയ്തു.',
+  'The line it is about (optional)': 'ഏത് വരിയെക്കുറിച്ച് (നിർബന്ധമില്ല)',
   'My note': 'എന്റെ കുറിപ്പ്',
-  'Save note': 'കുറിപ്പ് സൂക്ഷിക്കുക',
+  'Save note': 'കുറിപ്പ് സേവ് ചെയ്യുക',
   'Bookmark a page or write a note, and it shows here.': 'ഒരു പേജ് ബുക്ക്മാർക്ക് ചെയ്യുകയോ കുറിപ്പ് എഴുതുകയോ ചെയ്താൽ ഇവിടെ കാണാം.',
   'Page': 'പേജ്',
   'Write the name.': 'പേര് എഴുതുക.',
@@ -1670,14 +1735,14 @@ final Map<String, String> _exact = {
   'You have not added anything yet': 'നിങ്ങൾ ഇതുവരെ ഒന്നും ചേർത്തിട്ടില്ല',
   'New material from the committees below you will appear here.': 'താഴെയുള്ള കമ്മിറ്റികൾ ചേർക്കുന്ന പുതിയ സാമഗ്രികൾ ഇവിടെ കാണാം.',
   'For': 'ആർക്കുവേണ്ടി',
-  'Written by (optional)': 'എഴുതിയത് (ആവശ്യമെങ്കിൽ)',
+  'Written by (optional)': 'എഴുതിയത് (നിർബന്ധമില്ല)',
   'Source (needed)': 'ഉറവിടം (നിർബന്ധം)',
-  'Source (optional)': 'ഉറവിടം (ആവശ്യമെങ്കിൽ)',
-  'e.g. Area study class, December 2026': 'ഉദാ: ഏരിയ പഠന ക്ലാസ്, ഡിസംബർ 2026',
+  'Source (optional)': 'ഉറവിടം (നിർബന്ധമില്ല)',
+  'e.g. Area study class, December 2026': 'ഉദാ: ഏരിയ പഠന ക്ലാസ്',
   'Year (needed)': 'വർഷം (നിർബന്ധം)',
   'e.g. 1957': 'ഉദാ: 1957',
   'Add a topic': 'വിഷയം ചേർക്കുക',
-  'e.g. Organisation, Land reform': 'ഉദാ: സംഘടന, ഭൂപരിഷ്കരണം',
+  'e.g. Organisation, Land reform': 'ഉദാ: സംഘടന, ചരിത്രം',
   'The material': 'സാമഗ്രി',
   'Write here': 'ഇവിടെ എഴുതുക',
   'Choose the PDF': 'PDF തിരഞ്ഞെടുക്കുക',
@@ -1686,14 +1751,14 @@ final Map<String, String> _exact = {
   'Choose a photo': 'ഫോട്ടോ തിരഞ്ഞെടുക്കുക',
   'Change the photo': 'ഫോട്ടോ മാറ്റുക',
   'A photo is attached. Choose another to replace it.': 'ഒരു ഫോട്ടോ ചേർത്തിട്ടുണ്ട്. മാറ്റാൻ മറ്റൊന്ന് തിരഞ്ഞെടുക്കുക.',
-  'Photo (optional)': 'ഫോട്ടോ (ആവശ്യമെങ്കിൽ)',
+  'Photo (optional)': 'ഫോട്ടോ (നിർബന്ധമില്ല)',
   'The reading': 'വായനാ ഭാഗം',
   'A short lesson members can read in 5–10 minutes': '5–10 മിനിറ്റിൽ വായിക്കാവുന്ന ചെറിയ പാഠം',
   'Video link (YouTube)': 'വീഡിയോ ലിങ്ക് (യൂട്യൂബ്)',
-  'Reading time in minutes (optional)': 'വായനാസമയം മിനിറ്റിൽ (ആവശ്യമെങ്കിൽ)',
+  'Reading time in minutes (optional)': 'വായിക്കാൻ എത്ര മിനിറ്റ്',
   'Another secretary or a study admin checks the source and approves it before members see it.': 'അംഗങ്ങൾ കാണും മുമ്പ് മറ്റൊരു സെക്രട്ടറിയോ പഠന അഡ്മിനോ ഉറവിടം പരിശോധിച്ച് അംഗീകരിക്കും.',
   'Another secretary or a study admin approves it before members see it.': 'അംഗങ്ങൾ കാണും മുമ്പ് മറ്റൊരു സെക്രട്ടറിയോ പഠന അഡ്മിനോ അംഗീകരിക്കും.',
-  'Exact date (optional)': 'കൃത്യമായ തീയതി (ആവശ്യമെങ്കിൽ)',
+  'Exact date (optional)': 'കൃത്യമായ തീയതി (നിർബന്ധമില്ല)',
   'Place': 'സ്ഥലം',
   'e.g. Pinarayi, Kannur': 'ഉദാ: പിണറായി, കണ്ണൂർ',
   'What happened': 'എന്താണ് സംഭവിച്ചത്',
@@ -1743,7 +1808,7 @@ final Map<String, String> _exact = {
   'Delete task': 'ചുമതല ഒഴിവാക്കുക',
   'Update this task': 'ഈ ചുമതല പുതുക്കുക',
   'Set how each task is going. Whoever gave it sees your progress.': 'ഓരോ ചുമതലയും എവിടെ വരെയായി എന്ന് രേഖപ്പെടുത്തുക. ചുമതല നൽകിയയാൾക്ക് പുരോഗതി കാണാം.',
-  'Tap a task to see it, update it or add a note.': 'കാണാനും പുതുക്കാനും കുറിപ്പ് ചേർക്കാനും ചുമതലയിൽ തൊടുക.',
+  'Tap a task to see it, update it or add a note.': 'കാണാനും പുതുക്കാനും കുറിപ്പ് ചേർക്കാനും ചുമതലയിൽ അമർത്തുക.',
   'Write': 'എഴുതുക',
   'Deadline': 'സമയപരിധി',
   'Priority': 'മുൻഗണന',
@@ -1751,7 +1816,7 @@ final Map<String, String> _exact = {
   'Which levels': 'ഏതൊക്കെ തലങ്ങൾ',
   'Secretaries of these committees receive it.': 'ഈ കമ്മിറ്റികളുടെ സെക്രട്ടറിമാർക്ക് ലഭിക്കും.',
   'It goes one way to the committee secretaries you choose: nobody replies, and nothing records who has opened it.': 'നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന കമ്മിറ്റി സെക്രട്ടറിമാർക്ക് ഇത് ഒരു വഴിക്ക് മാത്രം പോകുന്നു: ആരും മറുപടി നൽകേണ്ട, ആര് തുറന്നു എന്നും രേഖപ്പെടുത്തില്ല.',
-  'Share with your committee': 'നിങ്ങളുടെ കമ്മിറ്റിയുമായി പങ്കിടുക',
+  'Share with your committee': 'നിങ്ങളുടെ കമ്മിറ്റിയുമായി ഷെയർ ചെയ്യുക',
   'Open file': 'ഫയൽ തുറക്കുക',
   'Files': 'ഫയലുകൾ',
   'Attachments': 'അനുബന്ധങ്ങൾ',
@@ -1761,11 +1826,11 @@ final Map<String, String> _exact = {
   'Complaints to the district secretary are sent by branch members. Raise this in your committee.': 'ജില്ലാ സെക്രട്ടറിക്ക് പരാതി അയയ്ക്കുന്നത് ബ്രാഞ്ച് അംഗങ്ങളാണ്. ഇത് നിങ്ങളുടെ കമ്മിറ്റിയിൽ ഉന്നയിക്കുക.',
   'Ask a question': 'ചോദ്യം ചോദിക്കുക',
   'Closes': 'അവസാനിക്കുന്നത്',
-  'Voting closes': 'വോട്ടെടുപ്പ് അവസാനിക്കുന്നത്',
+  'Voting closes': 'വോട്ട് അവസാനിക്കുന്നത്',
   'How members will see it': 'അംഗങ്ങൾ കാണുന്നത് ഇങ്ങനെ',
   'Your question': 'നിങ്ങളുടെ ചോദ്യം',
-  'Yes / No': 'അതെ / ഇല്ല',
-  'Yes / No / Not sure': 'അതെ / ഇല്ല / ഉറപ്പില്ല',
+  'Yes / No': 'അതെ / അല്ല',
+  'Yes / No / Not sure': 'അതെ / അല്ല / ഉറപ്പില്ല',
   'Agree / Disagree': 'യോജിക്കുന്നു / വിയോജിക്കുന്നു',
   'Not sure': 'ഉറപ്പില്ല',
   'Agree': 'യോജിക്കുന്നു',
@@ -1779,14 +1844,14 @@ final Map<String, String> _exact = {
   'No one voted': 'ആരും വോട്ട് ചെയ്തില്ല',
   '1 member was reminded.': '1 അംഗത്തെ ഓർമ്മിപ്പിച്ചു.',
   'Reminder sent': 'ഓർമ്മപ്പെടുത്തൽ അയച്ചു',
-  'Tap an answer to cast your vote': 'വോട്ട് ചെയ്യാൻ ഒരു ഉത്തരത്തിൽ തൊടുക',
-  'Tap an answer to vote': 'വോട്ട് ചെയ്യാൻ ഒരു ഉത്തരത്തിൽ തൊടുക',
+  'Tap an answer to cast your vote': 'വോട്ട് ചെയ്യാൻ ഒരു ഉത്തരത്തിൽ അമർത്തുക',
+  'Tap an answer to vote': 'വോട്ട് ചെയ്യാൻ ഒരു ഉത്തരത്തിൽ അമർത്തുക',
   'Your vote': 'നിങ്ങളുടെ വോട്ട്',
-  'Tap another answer to change it': 'മാറ്റാൻ മറ്റൊരു ഉത്തരത്തിൽ തൊടുക',
-  'Poll': 'വോട്ടെടുപ്പ്',
+  'Tap another answer to change it': 'മാറ്റാൻ മറ്റൊരു ഉത്തരത്തിൽ അമർത്തുക',
+  'Poll': 'അഭിപ്രായ വോട്ട്',
   'Votes are secret unless marked open': 'തുറന്ന വോട്ടല്ലെങ്കിൽ വോട്ട് രഹസ്യം',
   'From your committees': 'നിങ്ങളുടെ കമ്മിറ്റികളിൽ നിന്ന്',
-  'Polls': 'വോട്ടെടുപ്പുകൾ',
+  'Polls': 'അഭിപ്രായ വോട്ട്',
   'All members': 'എല്ലാ അംഗങ്ങളും',
   'Open vote': 'തുറന്ന വോട്ട്',
   'Secret vote': 'രഹസ്യ വോട്ട്',
@@ -1799,8 +1864,8 @@ final Map<String, String> _exact = {
   'Open vote: names are shown with the result.': 'തുറന്ന വോട്ട്: ഫലത്തിനൊപ്പം പേരുകളും കാണിക്കും.',
   'Committee members can vote now.': 'കമ്മിറ്റി അംഗങ്ങൾക്ക് ഇപ്പോൾ വോട്ട് ചെയ്യാം.',
   'Ask the committee': 'കമ്മിറ്റിയോട് ചോദിക്കുക',
-  'A quick vote among committee members, or among all members below.': 'കമ്മിറ്റി അംഗങ്ങൾക്കിടയിലോ താഴെയുള്ള എല്ലാ അംഗങ്ങൾക്കിടയിലോ ഒരു പെട്ടെന്നുള്ള വോട്ടെടുപ്പ്.',
-  'No polls in this committee yet.': 'ഈ കമ്മിറ്റിയിൽ ഇതുവരെ വോട്ടെടുപ്പുകളില്ല.',
+  'A quick vote among committee members, or among all members below.': 'കമ്മിറ്റി അംഗങ്ങൾക്കിടയിലോ താഴെയുള്ള എല്ലാ അംഗങ്ങൾക്കിടയിലോ ഒരു അഭിപ്രായ വോട്ട്.',
+  'No polls in this committee yet.': 'ഈ കമ്മിറ്റിയിൽ ഇതുവരെ അഭിപ്രായ വോട്ടുകളില്ല.',
   'Questions from your committees. Votes are secret unless the poll is an open vote.': 'നിങ്ങളുടെ കമ്മിറ്റികളിൽ നിന്നുള്ള ചോദ്യങ്ങൾ. തുറന്ന വോട്ടല്ലെങ്കിൽ വോട്ട് രഹസ്യമാണ്.',
   'Going well': 'നന്നായി പോകുന്നു',
   'Serious': 'ഗുരുതരം',
@@ -1826,7 +1891,7 @@ final Map<String, String> _exact = {
   'How are things going?': 'കാര്യങ്ങൾ എങ്ങനെ പോകുന്നു?',
   'Pick all that apply. The committees above see these added up.': 'ബാധകമായവയെല്ലാം തിരഞ്ഞെടുക്കുക. മേൽകമ്മിറ്റികൾ ഇവയുടെ ആകെ എണ്ണം കാണും.',
   'Political situation (optional)': 'രാഷ്ട്രീയ സാഹചര്യം (വേണമെങ്കിൽ)',
-  'House visits, campaigns, fund collection, voter list work…': 'ഗൃഹസന്ദർശനം, പ്രചാരണം, ഫണ്ട് പിരിവ്, വോട്ടർ പട്ടിക പ്രവർത്തനം…',
+  'House visits, campaigns, fund collection, voter list work…': 'ഭവന സന്ദർശനം, ക്യാമ്പയിൻ, ഫണ്ട് പിരിവ്, വോട്ടർ പട്ടിക പ്രവർത്തനം…',
   'Problems people face, or problems inside the committee': 'ജനങ്ങൾ നേരിടുന്ന പ്രശ്നങ്ങൾ, അല്ലെങ്കിൽ കമ്മിറ്റിക്കുള്ളിലെ പ്രശ്നങ്ങൾ',
   'Leave empty if nothing is needed': 'ഒന്നും വേണ്ടെങ്കിൽ ഒഴിച്ചിടുക',
   'How people are responding, opposition activity': 'ജനങ്ങളുടെ പ്രതികരണം, എതിരാളികളുടെ പ്രവർത്തനം',
@@ -1838,8 +1903,8 @@ final Map<String, String> _exact = {
   'What the reports are about': 'റിപ്പോർട്ടുകളിലെ വിഷയങ്ങൾ',
   'Needs your attention': 'ശ്രദ്ധ വേണ്ടവ',
   'Committees below': 'താഴെയുള്ള കമ്മിറ്റികൾ',
-  'Tap one to see the committees under it.': 'അതിന് താഴെയുള്ള കമ്മിറ്റികൾ കാണാൻ ഒന്നിൽ തൊടുക.',
-  'Tap one to read its report.': 'റിപ്പോർട്ട് വായിക്കാൻ ഒന്നിൽ തൊടുക.',
+  'Tap one to see the committees under it.': 'അതിന് താഴെയുള്ള കമ്മിറ്റികൾ കാണാൻ ഒന്നിൽ അമർത്തുക.',
+  'Tap one to read its report.': 'റിപ്പോർട്ട് വായിക്കാൻ ഒന്നിൽ അമർത്തുക.',
   'Latest reports': 'പുതിയ റിപ്പോർട്ടുകൾ',
   'OVERALL': 'ആകെ',
   'Meetings held': 'നടന്ന യോഗങ്ങൾ',
@@ -1859,13 +1924,13 @@ final Map<String, String> _exact = {
   'List': 'പട്ടിക',
   'Calendar': 'കലണ്ടർ',
   'Waiting for minutes': 'മിനിറ്റ്സ് കാത്തിരിക്കുന്നു',
-  'My tasks this week': 'ഈ ആഴ്ചത്തെ എന്റെ ജോലികൾ',
+  'My tasks this week': 'ഈ ആഴ്ചത്തെ എന്റെ ചുമതലകൾ',
   'Every meeting has its minutes.': 'എല്ലാ യോഗങ്ങൾക്കും മിനിറ്റ്സ് ഉണ്ട്.',
   'Nothing on this day.': 'ഈ ദിവസം ഒന്നുമില്ല.',
   'Schedule on this day': 'ഈ ദിവസം യോഗം നിശ്ചയിക്കുക',
   'Meeting or GB': 'യോഗം / ജനറൽ ബോഡി',
   'Meeting': 'യോഗം',
-  'My task': 'എന്റെ ജോലി',
+  'My task': 'എന്റെ ചുമതല',
   'You are coming': 'നിങ്ങൾ വരുന്നു',
   'Previous month': 'മുൻ മാസം',
   'Next month': 'അടുത്ത മാസം',
@@ -1970,30 +2035,30 @@ final Map<String, String> _exact = {
   'Voters': 'വോട്ടർമാർ',
   'Study': 'പഠനം',
   'Media': 'മീഡിയ',
-  'Meetings, tasks, circulars, members': 'യോഗങ്ങൾ, ജോലികൾ, സർക്കുലറുകൾ, അംഗങ്ങൾ',
-  'Meetings, tasks, circulars, members, reports': 'യോഗങ്ങൾ, ജോലികൾ, സർക്കുലറുകൾ, അംഗങ്ങൾ, റിപ്പോർട്ടുകൾ',
+  'Meetings, tasks, circulars, members': 'യോഗങ്ങൾ, ചുമതലകൾ, സർക്കുലറുകൾ, അംഗങ്ങൾ',
+  'Meetings, tasks, circulars, members, reports': 'യോഗങ്ങൾ, ചുമതലകൾ, സർക്കുലറുകൾ, അംഗങ്ങൾ, റിപ്പോർട്ടുകൾ',
   'Booths, houses and families': 'ബൂത്തുകൾ, വീടുകൾ, കുടുംബങ്ങൾ',
-  'News, posters and videos to share': 'വാർത്ത, പങ്കിടാൻ പോസ്റ്ററുകളും വീഡിയോകളും',
+  'News, posters and videos to share': 'വാർത്ത, ഷെയർ ചെയ്യാൻ പോസ്റ്ററുകളും വീഡിയോകളും',
   'From the party': 'പാർട്ടിയിൽ നിന്ന്',
   'Next programme': 'അടുത്ത പരിപാടി',
-  'task due this week': 'ജോലി ഈ ആഴ്ച',
-  'tasks due this week': 'ജോലികൾ ഈ ആഴ്ച',
+  'task due this week': 'ചുമതല ഈ ആഴ്ച',
+  'tasks due this week': 'ചുമതലകൾ ഈ ആഴ്ച',
   'more due this week': 'കൂടി ഈ ആഴ്ച',
-  'Tap to update how it is going': 'പുരോഗതി അറിയിക്കാൻ തൊടുക',
+  'Tap to update how it is going': 'പുരോഗതി അറിയിക്കാൻ അമർത്തുക',
   'Given to you': 'നിങ്ങൾക്ക് ലഭിച്ചവ',
   'circular to act on': 'സർക്കുലർ നടപ്പാക്കാൻ',
   'circulars to act on': 'സർക്കുലറുകൾ നടപ്പാക്കാൻ',
   'Nothing waiting for you today.': 'ഇന്ന് നിങ്ങൾക്കായി ഒന്നും കാത്തിരിക്കുന്നില്ല.',
-  'News, programmes and posters to share': 'വാർത്ത, പരിപാടികൾ, പങ്കിടാൻ പോസ്റ്ററുകൾ',
+  'News, programmes and posters to share': 'വാർത്ത, പരിപാടികൾ, ഷെയർ ചെയ്യാൻ പോസ്റ്ററുകൾ',
   'Read, and post for your area': 'വായിക്കുക, നിങ്ങളുടെ പ്രദേശത്തിനായി പോസ്റ്റ് ചെയ്യുക',
   'Public events': 'പൊതു പരിപാടികൾ',
   'coming up': 'വരുന്നു',
   'Speeches and party channels': 'പ്രസംഗങ്ങളും പാർട്ടി ചാനലുകളും',
   'Gallery of programmes': 'പരിപാടികളുടെ ഗാലറി',
-  'Posters & videos to share': 'പങ്കിടാൻ പോസ്റ്ററുകളും വീഡിയോകളും',
+  'Posters & videos to share': 'ഷെയർ ചെയ്യാൻ പോസ്റ്ററുകളും വീഡിയോകളും',
   'Ready for WhatsApp, Facebook and Instagram': 'വാട്സ്ആപ്പ്, ഫേസ്ബുക്ക്, ഇൻസ്റ്റഗ്രാം എന്നിവയ്ക്ക് തയ്യാർ',
   'Your committee and everything below it': 'നിങ്ങളുടെ കമ്മിറ്റിയും താഴെയുള്ള എല്ലാം',
-  'Meetings & work': 'യോഗങ്ങളും ജോലിയും',
+  'Meetings & work': 'യോഗങ്ങളും പ്രവർത്തനവും',
   'Calendar and minutes': 'കലണ്ടറും മിനിറ്റ്സും',
   'open': 'ബാക്കി',
   'Write and follow up': 'എഴുതുക, തുടർനടപടി',
@@ -2027,7 +2092,7 @@ final Map<String, String> _exact = {
   'No': 'ഇല്ല',
   'Recorded with the member’s consent. Only secretaries above see it.': 'അംഗത്തിന്റെ സമ്മതത്തോടെ രേഖപ്പെടുത്തിയത്. മുകളിലുള്ള സെക്രട്ടറിമാർക്ക് മാത്രം കാണാം.',
   'Party work': 'പാർട്ടി പ്രവർത്തനം',
-  'Tasks given': 'ലഭിച്ച ജോലികൾ',
+  'Tasks given': 'ലഭിച്ച ചുമതലകൾ',
   'Meeting attendance': 'യോഗ ഹാജർ',
   'Responsibilities': 'ചുമതലകൾ',
   'Give': 'നൽകുക',
@@ -2057,13 +2122,13 @@ final Map<String, String> _exact = {
   'e.g. Co-operative bank, Edappal': 'ഉദാ: സഹകരണ ബാങ്ക്, എടപ്പാൾ',
   'The member agreed to record these details': 'ഈ വിവരങ്ങൾ രേഖപ്പെടുത്താൻ അംഗം സമ്മതിച്ചു',
   'Tick this, or leave caste and party job empty': 'ഇത് ടിക്ക് ചെയ്യുക, അല്ലെങ്കിൽ ജാതിയും പാർട്ടി തൊഴിലും ഒഴിച്ചിടുക',
-  'Tasks done': 'പൂർത്തിയാക്കിയ ജോലികൾ',
+  'Tasks done': 'തീർത്ത ചുമതലകൾ',
   'Attendance': 'ഹാജർ',
-  'Built from what happens in the app: meetings, tasks, positions and responsibilities. History from before the app can be added later by the secretary.': 'ആപ്പിലെ പ്രവർത്തനങ്ങളിൽ നിന്ന് സ്വയം രൂപപ്പെടുന്നു: യോഗങ്ങൾ, ജോലികൾ, സ്ഥാനങ്ങൾ, ചുമതലകൾ. ആപ്പിന് മുമ്പുള്ള ചരിത്രം സെക്രട്ടറിക്ക് പിന്നീട് ചേർക്കാം.',
+  'Built from what happens in the app: meetings, tasks, positions and responsibilities. History from before the app can be added later by the secretary.': 'ആപ്പിലെ പ്രവർത്തനങ്ങളിൽ നിന്ന് സ്വയം രൂപപ്പെടുന്നു: യോഗങ്ങൾ, ചുമതലകൾ, സ്ഥാനങ്ങൾ. ആപ്പിന് മുമ്പുള്ള ചരിത്രം സെക്രട്ടറിക്ക് പിന്നീട് ചേർക്കാം.',
   'Nothing recorded yet.': 'ഇതുവരെ ഒന്നും രേഖപ്പെടുത്തിയില്ല.',
   'Party membership': 'പാർട്ടി അംഗത്വം',
   'Responsibility given': 'ചുമതല ലഭിച്ചു',
-  'Task done': 'ജോലി പൂർത്തിയാക്കി',
+  'Task done': 'ചുമതല പൂർത്തിയാക്കി',
   'Present in': 'ഹാജർ:',
   'meetings': 'യോഗങ്ങൾ',
   'Thank you. See you at the meeting.': 'നന്ദി. യോഗത്തിൽ കാണാം.',
@@ -2084,7 +2149,7 @@ final Map<String, String> _exact = {
   'of': '/',
   'present': 'ഹാജർ',
   'You can mark attendance once the meeting starts.': 'യോഗം തുടങ്ങിയാൽ ഹാജർ രേഖപ്പെടുത്താം.',
-  'Not marked yet. Everyone starts as present: tap only those who did not come.': 'ഇതുവരെ രേഖപ്പെടുത്തിയില്ല. എല്ലാവരും \'ഹാജർ\' ആയി തുടങ്ങുന്നു — വരാത്തവരെ മാത്രം തൊടുക.',
+  'Not marked yet. Everyone starts as present: tap only those who did not come.': 'ഇതുവരെ രേഖപ്പെടുത്തിയില്ല. എല്ലാവരും \'ഹാജർ\' ആയി തുടങ്ങുന്നു — വരാത്തവരുടെ പേരിൽ മാത്രം അമർത്തുക.',
   'Change attendance': 'ഹാജർ മാറ്റുക',
   'Mark attendance': 'ഹാജർ രേഖപ്പെടുത്തുക',
   'General body attendance': 'ജനറൽ ബോഡി ഹാജർ',
@@ -2095,17 +2160,17 @@ final Map<String, String> _exact = {
   'the secretary': 'സെക്രട്ടറി',
   'Waiting': 'കാത്തിരിക്കുന്നു',
   'Mark': 'രേഖപ്പെടുത്തുക',
-  'Attendance saved.': 'ഹാജർ സൂക്ഷിച്ചു.',
+  'Attendance saved.': 'ഹാജർ സേവ് ചെയ്തു.',
   'called': 'ക്ഷണിച്ചവർ',
-  'Save attendance': 'ഹാജർ സൂക്ഷിക്കുക',
+  'Save attendance': 'ഹാജർ സേവ് ചെയ്യുക',
   'Present': 'ഹാജർ',
   'Leave': 'അവധി',
-  'Absent': 'ഇല്ല',
-  'Everyone starts as present. Tap only those who did not come: once for absent, twice for leave.': 'എല്ലാവരും \'ഹാജർ\' ആയാണ് തുടങ്ങുന്നത്. വരാത്തവരെ മാത്രം തൊടുക: ഒരിക്കൽ \'ഇല്ല\', രണ്ടുതവണ \'അവധി\'.',
+  'Absent': 'ഹാജരില്ല',
+  'Everyone starts as present. Tap only those who did not come: once for absent, twice for leave.': 'എല്ലാവരും \'ഹാജർ\' ആയാണ് തുടങ്ങുന്നത്. വരാത്തവരുടെ പേരിൽ മാത്രം അമർത്തുക: ഒരിക്കൽ \'ഹാജരില്ല\', രണ്ടുതവണ \'അവധി\'.',
   'Nobody is called to this meeting.': 'ഈ യോഗത്തിന് ആരെയും ക്ഷണിച്ചിട്ടില്ല.',
   'Said they will come': 'വരുമെന്ന് അറിയിച്ചു',
   'Said they can’t attend': 'വരാനാവില്ലെന്ന് അറിയിച്ചു',
-  'Task updated.': 'ജോലി പുതുക്കി.',
+  'Task updated.': 'ചുമതല പുതുക്കി.',
   'Given to': 'നൽകിയത്',
   'Together with': 'ഒപ്പം',
   'Due': 'അവസാന തീയതി',
@@ -2126,28 +2191,28 @@ final Map<String, String> _exact = {
   'members of every branch below': 'താഴെയുള്ള എല്ലാ ബ്രാഞ്ചുകളിലെയും അംഗങ്ങൾ',
   'committee members': 'കമ്മിറ്റി അംഗങ്ങൾ',
   'reminders the evening before (6 pm) and that morning (7 am)': 'ഓർമ്മപ്പെടുത്തൽ: തലേന്ന് വൈകിട്ട് 6, അന്ന് രാവിലെ 7',
-  'Type of work': 'ജോലിയുടെ തരം',
+  'Type of work': 'ചുമതലയുടെ തരം',
   'Details': 'വിവരം',
   'e.g. Booth 185: add new voters, mark those who died': 'ഉദാ: ബൂത്ത് 185 — പുതിയ വോട്ടർമാരെ ചേർക്കുക, മരിച്ചവരെ രേഖപ്പെടുത്തുക',
   'Who will do it': 'ആർക്ക്',
   'chosen': 'പേർ തിരഞ്ഞെടുത്തു',
-  'Choose who will do it.': 'ജോലി ആർക്കെന്ന് തിരഞ്ഞെടുക്കുക.',
+  'Choose who will do it.': 'ചുമതല ആർക്കെന്ന് തിരഞ്ഞെടുക്കുക.',
   'A reminder goes out the evening before the due date.': 'അവസാന തീയതിയുടെ തലേന്ന് വൈകിട്ട് ഓർമ്മപ്പെടുത്തൽ പോകും.',
   'Give to': 'നൽകുക:',
   'people': 'പേർ',
-  'Give task': 'ജോലി നൽകുക',
-  'Give party work': 'പാർട്ടി ജോലി നൽകുക',
+  'Give task': 'ചുമതല നൽകുക',
+  'Give party work': 'പാർട്ടി ചുമതല നൽകുക',
   'Summary of discussion': 'ചർച്ചയുടെ ചുരുക്കം',
-  'Make it a task': 'ജോലിയാക്കുക',
+  'Make it a task': 'ചുമതലയാക്കുക',
   'The report and attendance reach every committee above, up to the State.': 'റിപ്പോർട്ടും ഹാജറും മുകളിലെ എല്ലാ കമ്മിറ്റികളിലേക്കും — സംസ്ഥാനം വരെ — എത്തും.',
   'Follow up': 'തുടർനടപടി',
   'Schedule a meeting or general body': 'യോഗമോ ജനറൽ ബോഡിയോ നിശ്ചയിക്കുക',
-  'My task deadlines': 'എന്റെ ജോലികളുടെ അവസാന തീയതി',
+  'My task deadlines': 'എന്റെ ചുമതലകളുടെ അവസാന തീയതി',
   'Things to watch': 'ശ്രദ്ധിക്കേണ്ടവ',
   'Next meeting': 'അടുത്ത യോഗം',
-  'task past its date': 'ജോലി സമയം കഴിഞ്ഞു',
-  'tasks past their date': 'ജോലികൾ സമയം കഴിഞ്ഞു',
-  'Late tasks': 'സമയം കഴിഞ്ഞ ജോലികൾ',
+  'task past its date': 'ചുമതല സമയം കഴിഞ്ഞു',
+  'tasks past their date': 'ചുമതലകൾ സമയം കഴിഞ്ഞു',
+  'Late tasks': 'സമയം കഴിഞ്ഞ ചുമതലകൾ',
   'and below': 'താഴെയുള്ളവയും',
   'Last meeting': 'കഴിഞ്ഞ യോഗം',
   'attendance': 'ഹാജർ',
@@ -2168,13 +2233,13 @@ final Map<String, String> _exact = {
   'You have not sent any complaint.': 'നിങ്ങൾ പരാതിയൊന്നും അയച്ചിട്ടില്ല.',
   'Organisational matter': 'സംഘടനാ കാര്യം',
   'Reply from the district secretary': 'ജില്ലാ സെക്രട്ടറിയുടെ മറുപടി',
-  'Saved. The member sees your reply.': 'സൂക്ഷിച്ചു. അംഗത്തിന് മറുപടി കാണാം.',
+  'Saved. The member sees your reply.': 'സേവ് ചെയ്തു. അംഗത്തിന് മറുപടി കാണാം.',
   'Reply (the member sees it)': 'മറുപടി (അംഗത്തിന് കാണാം)',
-  'Save reply': 'മറുപടി സൂക്ഷിക്കുക',
+  'Save reply': 'മറുപടി സേവ് ചെയ്യുക',
   'Write the complaint (a few words at least).': 'പരാതി എഴുതുക (കുറച്ച് വാക്കുകളെങ്കിലും).',
   'Sent to the district secretary.': 'ജില്ലാ സെക്രട്ടറിക്ക് അയച്ചു.',
   'Sending…': 'അയയ്ക്കുന്നു…',
-  'To': 'ആർക്ക്',
+  'To': 'വരെ',
   'District secretary': 'ജില്ലാ സെക്രട്ടറി',
   'secretary': 'സെക്രട്ടറി',
   'Branch, local and area secretaries cannot see this. Your name is shown only to the district secretary.': 'ബ്രാഞ്ച്, ലോക്കൽ, ഏരിയ സെക്രട്ടറിമാർക്ക് ഇത് കാണാനാവില്ല. നിങ്ങളുടെ പേര് ജില്ലാ സെക്രട്ടറിക്ക് മാത്രം.',
@@ -2195,11 +2260,11 @@ final Map<String, String> _exact = {
   'days': 'ദിവസം',
   'meetings without a report': 'യോഗങ്ങൾക്ക് റിപ്പോർട്ടില്ല',
   'General body attendance not marked': 'ജനറൽ ബോഡി ഹാജർ രേഖപ്പെടുത്തിയില്ല',
-  'Found by the app from meetings, reports and tasks.': 'യോഗങ്ങൾ, റിപ്പോർട്ടുകൾ, ജോലികൾ എന്നിവയിൽ നിന്ന് ആപ്പ് സ്വയം കണ്ടെത്തിയത്.',
+  'Found by the app from meetings, reports and tasks.': 'യോഗങ്ങൾ, റിപ്പോർട്ടുകൾ, ചുമതലകൾ എന്നിവയിൽ നിന്ന് ആപ്പ് സ്വയം കണ്ടെത്തിയത്.',
   'more': 'കൂടി',
   'Late': 'വൈകി',
-  'Tap a branch to open it.': 'ബ്രാഞ്ച് തൊട്ടാൽ തുറക്കും.',
-  'Tap a row to see the committees under it.': 'വരി തൊട്ടാൽ അതിന് താഴെയുള്ള കമ്മിറ്റികൾ കാണാം.',
+  'Tap a branch to open it.': 'ബ്രാഞ്ചിൽ അമർത്തിയാൽ തുറക്കും.',
+  'Tap a row to see the committees under it.': 'വരിയിൽ അമർത്തിയാൽ അതിന് താഴെയുള്ള കമ്മിറ്റികൾ കാണാം.',
   'All committee secretaries': 'എല്ലാ കമ്മിറ്റി സെക്രട്ടറിമാർക്കും',
   'State committee members only': 'സംസ്ഥാന കമ്മിറ്റി അംഗങ്ങൾക്ക് മാത്രം',
   'State committee + district secretaries': 'സംസ്ഥാന കമ്മിറ്റി + ജില്ലാ സെക്രട്ടറിമാർ',
@@ -2208,14 +2273,14 @@ final Map<String, String> _exact = {
   'districts': 'ജില്ലകൾ',
   'Custom group': 'ഇഷ്ടാനുസരണം',
   'Choose at least one group.': 'ഒരു കൂട്ടമെങ്കിലും തിരഞ്ഞെടുക്കുക.',
-  'Give the group a name to save it.': 'സൂക്ഷിക്കാൻ ഈ കൂട്ടത്തിന് ഒരു പേര് നൽകുക.',
-  'Could not save the group.': 'കൂട്ടം സൂക്ഷിക്കാനായില്ല.',
+  'Give the group a name to save it.': 'സേവ് ചെയ്യാൻ ഈ കൂട്ടത്തിന് ഒരു പേര് നൽകുക.',
+  'Could not save the group.': 'കൂട്ടം സേവ് ചെയ്യാനായില്ല.',
   'Level × position, and which districts': 'തലം × സ്ഥാനം, ഏതെല്ലാം ജില്ലകൾ',
   'Everyone': 'എല്ലാവരും',
   '“Committee” means members of the committee who are not secretary or secretariat; for a branch, its members.': '‘കമ്മിറ്റി’ എന്നാൽ സെക്രട്ടറിയോ സെക്രട്ടേറിയറ്റോ അല്ലാത്ത കമ്മിറ്റി അംഗങ്ങൾ; ബ്രാഞ്ചിന് അതിലെ അംഗങ്ങൾ.',
   'Counting…': 'എണ്ണുന്നു…',
   'Reaches': 'എത്തുന്നത്:',
-  'Save this group: one tap next time': 'ഈ രീതി സൂക്ഷിക്കുക — അടുത്ത തവണ ഒറ്റ ടാപ്പ്',
+  'Save this group: one tap next time': 'ഈ രീതി സേവ് ചെയ്യുക — അടുത്ത തവണ ഒറ്റ ടാപ്പ്',
   'Name of the group': 'കൂട്ടത്തിന്റെ പേര്',
   'e.g. State + all area secretaries': 'ഉദാ: സംസ്ഥാനം + എല്ലാ ഏരിയ സെക്രട്ടറിമാരും',
   'Use this group': 'ഈ കൂട്ടം ഉപയോഗിക്കുക',
@@ -2243,31 +2308,31 @@ final Map<String, String> _exact = {
   'Already in this branch.': 'ഇതിനകം ഈ ബ്രാഞ്ചിൽ ഉണ്ട്.',
   // Quick polls & birthdays
   'Quick polls': 'അഭിപ്രായ വോട്ട്',
-  'New poll': 'പുതിയ വോട്ടെടുപ്പ്',
-  'No polls yet.': 'ഇതുവരെ വോട്ടെടുപ്പുകളില്ല.',
-  'Tap New poll to ask the members of your committee a quick question.': 'നിങ്ങളുടെ കമ്മിറ്റിയിലെ അംഗങ്ങളോട് ഒരു ചോദ്യം ചോദിക്കാൻ \'പുതിയ വോട്ടെടുപ്പ്\' അമർത്തുക.',
+  'New poll': 'പുതിയ അഭിപ്രായ വോട്ട്',
+  'No polls yet.': 'ഇതുവരെ അഭിപ്രായ വോട്ടുകളില്ല.',
+  'Tap New poll to ask the members of your committee a quick question.': 'നിങ്ങളുടെ കമ്മിറ്റിയിലെ അംഗങ്ങളോട് ഒരു ചോദ്യം ചോദിക്കാൻ \'പുതിയ അഭിപ്രായ വോട്ട്\' അമർത്തുക.',
   'When your committee asks a question, it appears here.': 'നിങ്ങളുടെ കമ്മിറ്റി ഒരു ചോദ്യം ചോദിക്കുമ്പോൾ അത് ഇവിടെ കാണാം.',
   'Questions from your committee. Your vote is secret; only the totals are shown.': 'നിങ്ങളുടെ കമ്മിറ്റിയിൽ നിന്നുള്ള ചോദ്യങ്ങൾ. നിങ്ങളുടെ വോട്ട് രഹസ്യമാണ്; ആകെ എണ്ണം മാത്രമേ കാണിക്കൂ.',
   'Your vote is counted.': 'നിങ്ങളുടെ വോട്ട് രേഖപ്പെടുത്തി.',
   'Voted': 'വോട്ട് ചെയ്തു',
   'Could not vote': 'വോട്ട് ചെയ്യാനായില്ല',
-  'Close this poll now?': 'ഈ വോട്ടെടുപ്പ് ഇപ്പോൾ അവസാനിപ്പിക്കണോ?',
+  'Close this poll now?': 'ഈ അഭിപ്രായ വോട്ട് ഇപ്പോൾ അവസാനിപ്പിക്കണോ?',
   'Members can no longer vote, and everyone sees the result.': 'ഇനി അംഗങ്ങൾക്ക് വോട്ട് ചെയ്യാനാവില്ല; ഫലം എല്ലാവർക്കും കാണാം.',
-  'Close poll': 'വോട്ടെടുപ്പ് അവസാനിപ്പിക്കുക',
-  'Poll closed.': 'വോട്ടെടുപ്പ് അവസാനിപ്പിച്ചു.',
+  'Close poll': 'അവസാനിപ്പിക്കുക',
+  'Poll closed.': 'അഭിപ്രായ വോട്ട് അവസാനിപ്പിച്ചു.',
   'Tap another answer to change your vote': 'വോട്ട് മാറ്റാൻ മറ്റൊരു ഉത്തരം അമർത്തുക',
   'Vote to see the result': 'ഫലം കാണാൻ വോട്ട് ചെയ്യുക',
-  'A poll is waiting for your vote': 'ഒരു വോട്ടെടുപ്പ് നിങ്ങളുടെ വോട്ടിനായി കാത്തിരിക്കുന്നു',
+  'A poll is waiting for your vote': 'ഒരു അഭിപ്രായ വോട്ട് നിങ്ങളെ കാത്തിരിക്കുന്നു',
   'Write the question.': 'ചോദ്യം എഴുതുക.',
   'Give at least two answers.': 'കുറഞ്ഞത് രണ്ട് ഉത്തരങ്ങൾ നൽകുക.',
   'Members can vote now.': 'അംഗങ്ങൾക്ക് ഇപ്പോൾ വോട്ട് ചെയ്യാം.',
-  'Poll started': 'വോട്ടെടുപ്പ് ആരംഭിച്ചു',
+  'Poll started': 'അഭിപ്രായ വോട്ട് തുടങ്ങി',
   'Question': 'ചോദ്യം',
   'Answers': 'ഉത്തരങ്ങൾ',
   'Add an answer': 'ഒരു ഉത്തരം കൂടി ചേർക്കുക',
   'Open for': 'എത്ര ദിവസം തുറന്നിരിക്കും',
   '1 day': '1 ദിവസം',
-  'Start the poll': 'വോട്ടെടുപ്പ് ആരംഭിക്കുക',
+  'Start the poll': 'അഭിപ്രായ വോട്ട് തുടങ്ങുക',
   'Votes are secret. You will see only the totals.': 'വോട്ടുകൾ രഹസ്യമാണ്. ആകെ എണ്ണം മാത്രമേ നിങ്ങൾക്ക് കാണാനാകൂ.',
   'Ask your members': 'അംഗങ്ങളോട് ചോദിക്കുക',
   'Vote on questions': 'ചോദ്യങ്ങളിൽ വോട്ട് ചെയ്യുക',
@@ -2283,7 +2348,7 @@ final Map<String, String> _exact = {
   'Members add their own date of birth in Profile. Only the day and month are shown.': 'അംഗങ്ങൾ പ്രൊഫൈലിൽ സ്വന്തം ജനനത്തീയതി ചേർക്കുന്നു. ദിവസവും മാസവും മാത്രമേ കാണിക്കൂ.',
   // Party study library
   'Party study': 'പാർട്ടി പഠനം',
-  'Classes, documents, books': 'ക്ലാസുകൾ, രേഖകൾ, പുസ്തകങ്ങൾ',
+  'Classes, documents, books': 'ക്ലാസ്, രേഖ, പുസ്തകം',
   'Party class notes, documents and books for members.': 'അംഗങ്ങൾക്കുള്ള പാർട്ടി ക്ലാസ് കുറിപ്പുകൾ, രേഖകൾ, പുസ്തകങ്ങൾ.',
   'Party classes': 'പാർട്ടി ക്ലാസുകൾ',
   'Documents': 'രേഖകൾ',
@@ -2297,8 +2362,8 @@ final Map<String, String> _exact = {
   'Remove this from the library?': 'ഇത് ലൈബ്രറിയിൽ നിന്ന് നീക്കണോ?',
   'Add to the library': 'ലൈബ്രറിയിൽ ചേർക്കുക',
   'Added to the library.': 'ലൈബ്രറിയിൽ ചേർത്തു.',
-  'Author or source (optional)': 'രചയിതാവ് / ഉറവിടം (ആവശ്യമെങ്കിൽ)',
-  'Short note (optional)': 'ചെറുകുറിപ്പ് (ആവശ്യമെങ്കിൽ)',
+  'Author or source (optional)': 'രചയിതാവ് / ഉറവിടം (നിർബന്ധമില്ല)',
+  'Short note (optional)': 'ചെറുകുറിപ്പ് (നിർബന്ധമില്ല)',
   'What it covers, for which class': 'എന്തിനെക്കുറിച്ച്, ഏത് ക്ലാസിന്',
   'PDF file': 'PDF ഫയൽ',
   'Choose the PDF (up to 25 MB)': 'PDF തിരഞ്ഞെടുക്കുക (25 MB വരെ)',
@@ -2307,7 +2372,7 @@ final Map<String, String> _exact = {
   'That file is larger than 25 MB.': 'ഫയൽ 25 MB-യിൽ കൂടുതലാണ്.',
   'Could not open': 'തുറക്കാനായില്ല',
   // Crowded houses
-  'Crowded houses': 'തിരക്കുള്ള വീടുകൾ',
+  'Crowded houses': 'ആളേറെയുള്ള വീടുകൾ',
   'Many voters on one house number': 'ഒരേ വീട്ടുനമ്പറിൽ നിരവധി വോട്ടർമാർ',
   'House numbers with many voters': 'നിരവധി വോട്ടർമാരുള്ള വീട്ടുനമ്പറുകൾ',
   'A big joint family is normal. Many voters under different house names on one number is worth a visit: the number may be wrong, or some may not live there.': 'വലിയ കൂട്ടുകുടുംബം സാധാരണമാണ്. ഒരേ നമ്പറിൽ വ്യത്യസ്ത വീട്ടുപേരുകളിൽ നിരവധി വോട്ടർമാരുണ്ടെങ്കിൽ നേരിട്ട് പോയി നോക്കണം: നമ്പർ തെറ്റാകാം, ചിലർ അവിടെ താമസിക്കുന്നില്ലായിരിക്കാം.',
@@ -2348,7 +2413,7 @@ final Map<String, String> _exact = {
   'Reply sent.': 'മറുപടി അയച്ചു.',
   'Edit reply': 'മറുപടി തിരുത്തുക',
   'Welfare & pension': 'ക്ഷേമം, പെൻഷൻ',
-  'Where? (optional)': 'എവിടെ? (ആവശ്യമെങ്കിൽ)',
+  'Where? (optional)': 'എവിടെ? (നിർബന്ധമില്ല)',
   'Ward, road, landmark': 'വാർഡ്, റോഡ്, അടയാളം',
   'What is the problem?': 'എന്താണ് പ്രശ്നം?',
   'Who is affected, since when': 'ആരെയാണ് ബാധിക്കുന്നത്, എന്നുമുതൽ',
@@ -2358,21 +2423,21 @@ final Map<String, String> _exact = {
   'Could not send. Check your connection and try again.': 'അയയ്ക്കാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
   // Posters & videos (share kit)
   'Posters & videos': 'പോസ്റ്ററുകളും വീഡിയോകളും',
-  'Share on social media': 'സോഷ്യൽ മീഡിയയിൽ പങ്കിടാം',
-  'Share the party’s posters and videos on WhatsApp, Facebook and Instagram.': 'പാർട്ടിയുടെ പോസ്റ്ററുകളും വീഡിയോകളും WhatsApp, Facebook, Instagram എന്നിവയിൽ പങ്കിടുക.',
+  'Share on social media': 'സോഷ്യൽ മീഡിയയിൽ ഷെയർ ചെയ്യാം',
+  'Share the party’s posters and videos on WhatsApp, Facebook and Instagram.': 'പാർട്ടിയുടെ പോസ്റ്ററുകളും വീഡിയോകളും WhatsApp, Facebook, Instagram എന്നിവയിൽ ഷെയർ ചെയ്യുക.',
   'Poster': 'പോസ്റ്റർ',
   'Posters': 'പോസ്റ്ററുകൾ',
   'Video': 'വീഡിയോ',
   'Watch': 'കാണുക',
-  'Add for sharing': 'പങ്കിടാൻ ചേർക്കുക',
+  'Add for sharing': 'ഷെയർ ചെയ്യാൻ ചേർക്കുക',
   'Choose the poster': 'പോസ്റ്റർ തിരഞ്ഞെടുക്കുക',
   'Choose the poster picture.': 'പോസ്റ്റർ ചിത്രം തിരഞ്ഞെടുക്കുക.',
-  'Cover picture (optional)': 'കവർ ചിത്രം (ആവശ്യമെങ്കിൽ)',
+  'Cover picture (optional)': 'കവർ ചിത്രം (നിർബന്ധമില്ല)',
   'Without one, the YouTube picture is used.': 'ഇല്ലെങ്കിൽ YouTube ചിത്രം ഉപയോഗിക്കും.',
   'Video link': 'വീഡിയോ ലിങ്ക്',
   'Paste the video link.': 'വീഡിയോ ലിങ്ക് ചേർക്കുക.',
   'Write a title.': 'തലക്കെട്ട് എഴുതുക.',
-  'Text to send with it (optional)': 'ഒപ്പം അയയ്ക്കേണ്ട വാചകം (ആവശ്യമെങ്കിൽ)',
+  'Text to send with it (optional)': 'ഒപ്പം അയയ്ക്കേണ്ട വാചകം (നിർബന്ധമില്ല)',
   'Message, hashtags…': 'സന്ദേശം, ഹാഷ്ടാഗുകൾ…',
   'Show to members': 'അംഗങ്ങൾക്ക് കാണിക്കുക',
   'Hide from members': 'അംഗങ്ങളിൽ നിന്ന് മറയ്ക്കുക',
@@ -2380,9 +2445,9 @@ final Map<String, String> _exact = {
   'Now shown to members.': 'ഇപ്പോൾ അംഗങ്ങൾക്ക് കാണാം.',
   'Post for members': 'അംഗങ്ങൾക്കായി പോസ്റ്റ് ചെയ്യുക',
   'Posted for members.': 'അംഗങ്ങൾക്കായി പോസ്റ്റ് ചെയ്തു.',
-  'Nothing to share yet.': 'പങ്കിടാൻ ഇതുവരെ ഒന്നുമില്ല.',
+  'Nothing to share yet.': 'ഷെയർ ചെയ്യാൻ ഇതുവരെ ഒന്നുമില്ല.',
   'Posters and videos from the party will appear here.': 'പാർട്ടിയുടെ പോസ്റ്ററുകളും വീഡിയോകളും ഇവിടെ വരും.',
-  'Tap Add to post a poster or a video for members to share.': 'അംഗങ്ങൾക്ക് പങ്കിടാൻ പോസ്റ്ററോ വീഡിയോയോ ചേർക്കാൻ "ചേർക്കുക" അമർത്തുക.',
+  'Tap Add to post a poster or a video for members to share.': 'അംഗങ്ങൾക്ക് ഷെയർ ചെയ്യാൻ പോസ്റ്ററോ വീഡിയോയോ ചേർക്കാൻ "ചേർക്കുക" അമർത്തുക.',
   'Remove this poster?': 'ഈ പോസ്റ്റർ നീക്കണോ?',
   'Remove this video?': 'ഈ വീഡിയോ നീക്കണോ?',
   'Removed.': 'നീക്കി.',
@@ -2391,7 +2456,7 @@ final Map<String, String> _exact = {
   'Paste it into your post if it does not appear.': 'പോസ്റ്റിൽ വന്നില്ലെങ്കിൽ പേസ്റ്റ് ചെയ്യുക.',
   'Could not load.': 'ലോഡ് ചെയ്യാനായില്ല.',
   'Could not save': 'സേവ് ചെയ്യാനായില്ല',
-  'Could not share': 'പങ്കിടാനായില്ല',
+  'Could not share': 'ഷെയർ ചെയ്യാനായില്ല',
   // Videos (YouTube)
   'Videos': 'വീഡിയോകൾ',
   'Latest videos from the party’s YouTube channels.': 'പാർട്ടിയുടെ YouTube ചാനലുകളിലെ പുതിയ വീഡിയോകൾ.',
@@ -2407,7 +2472,7 @@ final Map<String, String> _exact = {
   'District and Local': 'ജില്ലാ, ലോക്കൽ',
   ...geoExact,
   // ---- Brand
-  'Visit Fort Kochi branches about the house-visit campaign': 'ഗൃഹസന്ദർശന പ്രചാരണത്തെക്കുറിച്ച് ഫോർട്ട് കൊച്ചി ബ്രാഞ്ചുകൾ സന്ദർശിക്കുക',
+  'Visit Fort Kochi branches about the house-visit campaign': 'ഭവന സന്ദർശന ക്യാമ്പയിനെക്കുറിച്ച് ഫോർട്ട് കൊച്ചി ബ്രാഞ്ചുകൾ സന്ദർശിക്കുക',
   'Collect membership renewal figures from Palluruthy': 'പള്ളുരുത്തിയിൽ നിന്ന് അംഗത്വം പുതുക്കൽ കണക്കുകൾ ശേഖരിക്കുക',
   'Committee member': 'കമ്മിറ്റി അംഗം',
   'View only': 'കാണാൻ മാത്രം',
@@ -2439,7 +2504,7 @@ final Map<String, String> _exact = {
   'Updates': 'വാർത്തകൾ',
   'News & Media': 'മാധ്യമങ്ങൾ',
   'Events': 'പരിപാടികൾ',
-  'Programmes': 'കലണ്ടർ',
+  'Programmes': 'പരിപാടികൾ',
   'Public\nServices': 'പൊതു\nസേവനങ്ങൾ',
   'Report an Issue': 'പരാതി നൽകുക',
   'Membership': 'അംഗത്വം',
@@ -2478,7 +2543,7 @@ final Map<String, String> _exact = {
       'കേരളത്തിലെ ജനങ്ങൾക്കിടയിലുള്ള പാർട്ടി പ്രവർത്തനങ്ങളെ പിന്തുണയ്ക്കൂ.',
   'Contribute to': 'സംഭാവന ഏതിലേക്ക്',
   'Amount': 'തുക',
-  'Other': 'മറ്റ് തുക',
+  'Other': 'മറ്റുള്ളവ',
   'Amount in ₹': 'തുക (₹)',
   'Your details': 'നിങ്ങളുടെ വിവരങ്ങൾ',
   'Full name': 'മുഴുവൻ പേര്',
@@ -2622,7 +2687,7 @@ final Map<String, String> _exact = {
   'Address, name, photo, replacement card': 'വിലാസം, പേര്, ഫോട്ടോ, പുതിയ കാർഡ്',
   'Download e-EPIC': 'e-EPIC ഡൗൺലോഡ്',
   'Digital voter ID': 'ഡിജിറ്റൽ വോട്ടർ ഐഡി',
-  'Save your card as a PDF': 'കാർഡ് PDF ആയി സൂക്ഷിക്കാം',
+  'Save your card as a PDF': 'കാർഡ് PDF ആയി സേവ് ചെയ്യാം',
   'Living abroad': 'വിദേശത്ത് താമസം',
   'Overseas Indian voters': 'പ്രവാസി ഇന്ത്യൻ വോട്ടർമാർ',
   'Add Aadhaar': 'ആധാർ ചേർക്കുക',
@@ -2664,7 +2729,7 @@ final Map<String, String> _exact = {
 
   // ---- Volunteer
   'House visits': 'ഭവന സന്ദർശനം',
-  'Campaigns': 'പ്രചാരണം',
+  'Campaigns': 'ക്യാമ്പയിനുകൾ',
   'Relief work': 'ദുരിതാശ്വാസം',
   'Blood donation': 'രക്തദാനം',
   'Social media': 'സോഷ്യൽ മീഡിയ',
@@ -2730,7 +2795,7 @@ final Map<String, String> _exact = {
   'Secretariat Member': 'സെക്രട്ടേറിയറ്റ് അംഗം',
   'Branch Member': 'ബ്രാഞ്ച് അംഗം',
   'Committee Member': 'കമ്മിറ്റി അംഗം',
-  'Open': 'ബാക്കി',
+  'Open': 'തുറക്കുക',
   'In progress': 'നടന്നുവരുന്നു',
   'Done': 'പൂർത്തിയായി',
   'Pending': 'ബാക്കി',
@@ -2866,7 +2931,7 @@ final Map<String, String> _exact = {
   'Circulars, meetings': 'സർക്കുലറുകൾ, യോഗങ്ങൾ',
   'Meetings, tasks': 'യോഗങ്ങൾ, ചുമതലകൾ',
   'Privacy': 'സ്വകാര്യത',
-  'Phone numbers hidden': 'ഫോൺ നമ്പറുകൾ മറച്ചിരിക്കുന്നു',
+  'Phone numbers hidden': 'ഫോൺ നമ്പർ കാണിക്കില്ല',
   'Signing out is turned off in the demo.': 'ഡെമോയിൽ സൈൻ ഔട്ട് ലഭ്യമല്ല.',
   'Sign out': 'സൈൻ ഔട്ട്',
   'Sample data for demonstration. All names are fictional.': 'പ്രദർശനത്തിനുള്ള മാതൃകാ വിവരങ്ങൾ. എല്ലാ പേരുകളും സാങ്കൽപ്പികം.',
@@ -2966,7 +3031,7 @@ final Map<String, String> _exact = {
   'Branch secretary': 'ബ്രാഞ്ച് സെക്രട്ടറി',
   'Committee members': 'കമ്മിറ്റി അംഗങ്ങൾ',
   'Task added.': 'ചുമതല ചേർത്തു.',
-  'Tap the circle on a task to move it to the next status.': 'അടുത്ത ഘട്ടത്തിലേക്ക് മാറ്റാൻ ചുമതലയിലെ വൃത്തത്തിൽ തൊടുക.',
+  'Tap the circle on a task to move it to the next status.': 'അടുത്ത ഘട്ടത്തിലേക്ക് മാറ്റാൻ ചുമതലയിലെ വൃത്തത്തിൽ അമർത്തുക.',
 
   // ---- Organisation hub
   'Replies awaited': 'മറുപടി കാത്തിരിക്കുന്നു',
@@ -2980,7 +3045,7 @@ final Map<String, String> _exact = {
   'Health combines meeting decisions carried out, replies to circulars and tasks done on time.':
       'നടപ്പാക്കിയ യോഗതീരുമാനങ്ങൾ, സർക്കുലറുകൾക്കുള്ള മറുപടി, സമയത്ത് പൂർത്തിയാക്കിയ ചുമതലകൾ എന്നിവ ചേർന്നതാണ് ആരോഗ്യ സൂചിക.',
   'View all': 'എല്ലാം കാണുക',
-  'Tap a level to see every unit at that level.': 'ആ തലത്തിലെ എല്ലാ ഘടകങ്ങളും കാണാൻ ഒരു തലത്തിൽ തൊടുക.',
+  'Tap a level to see every unit at that level.': 'ആ തലത്തിലെ എല്ലാ ഘടകങ്ങളും കാണാൻ ഒരു തലത്തിൽ അമർത്തുക.',
   'Coming up': 'വരാനിരിക്കുന്നത്',
   'Good morning': 'സുപ്രഭാതം',
   'Good afternoon': 'നമസ്കാരം',
@@ -3008,7 +3073,7 @@ final Map<String, String> _exact = {
   'Your committee has no open tasks.': 'കമ്മിറ്റിക്ക് ബാക്കി ചുമതലകളില്ല.',
   'Nothing overdue. Well done.': 'വൈകിയതൊന്നുമില്ല. നന്നായി!',
   'No completed tasks yet.': 'പൂർത്തിയായ ചുമതലകൾ ഇതുവരെയില്ല.',
-  'Tap the circle on your own task to update it.': 'സ്വന്തം ചുമതല പുതുക്കാൻ അതിലെ വൃത്തത്തിൽ തൊടുക.',
+  'Tap the circle on your own task to update it.': 'സ്വന്തം ചുമതല പുതുക്കാൻ അതിലെ വൃത്തത്തിൽ അമർത്തുക.',
   'Contact members': 'അംഗങ്ങളെ ബന്ധപ്പെടുക',
   'Search by name, committee or occupation': 'പേര്, കമ്മിറ്റി, തൊഴിൽ എന്നിവ ഉപയോഗിച്ച് തിരയുക',
   'No one matches your search.': 'തിരഞ്ഞതുമായി യോജിക്കുന്ന ആരുമില്ല.',
@@ -3067,7 +3132,7 @@ final Map<String, String> _exact = {
   'Fund collection status': 'ഫണ്ട് പിരിവിന്റെ സ്ഥിതി',
   'Report from the District Committee': 'ജില്ലാ കമ്മിറ്റി റിപ്പോർട്ട്',
   'Local committee reports': 'ലോക്കൽ കമ്മിറ്റി റിപ്പോർട്ടുകൾ',
-  'House-visit campaign schedule': 'ഗൃഹസന്ദർശന പ്രചാരണ സമയക്രമം',
+  'House-visit campaign schedule': 'ഭവന സന്ദർശന ക്യാമ്പയിൻ സമയക്രമം',
   'Issues raised by the public': 'പൊതുജനങ്ങൾ ഉന്നയിച്ച പ്രശ്നങ്ങൾ',
   'Mass organisation activities': 'ബഹുജന സംഘടനാ പ്രവർത്തനങ്ങൾ',
   'Report from the Area Committee': 'ഏരിയ കമ്മിറ്റി റിപ്പോർട്ട്',
@@ -3076,7 +3141,7 @@ final Map<String, String> _exact = {
   'Membership fee collection': 'അംഗത്വ ഫീസ് പിരിവ്',
   'Upcoming programmes': 'വരാനിരിക്കുന്ന പരിപാടികൾ',
   'Report from the Local Committee': 'ലോക്കൽ കമ്മിറ്റി റിപ്പോർട്ട്',
-  'House visits in the ward': 'വാർഡിലെ ഗൃഹസന്ദർശനം',
+  'House visits in the ward': 'വാർഡിലെ ഭവന സന്ദർശനം',
   'Local issues to take up': 'ഏറ്റെടുക്കേണ്ട പ്രാദേശിക പ്രശ്നങ്ങൾ',
   'Study class': 'പഠന ക്ലാസ്',
   'Consolidate district-wise membership renewal report': 'ജില്ല തിരിച്ചുള്ള അംഗത്വം പുതുക്കൽ റിപ്പോർട്ട് ഏകീകരിക്കുക',
@@ -3086,13 +3151,13 @@ final Map<String, String> _exact = {
   'Organise the district cadre convention': 'ജില്ലാ കേഡർ കൺവെൻഷൻ സംഘടിപ്പിക്കുക',
   'Send the monthly report to the State Committee': 'പ്രതിമാസ റിപ്പോർട്ട് സംസ്ഥാന കമ്മിറ്റിക്ക് അയയ്ക്കുക',
   'Verify local committee membership registers': 'ലോക്കൽ കമ്മിറ്റി അംഗത്വ രജിസ്റ്ററുകൾ പരിശോധിക്കുക',
-  'Prepare the house-visit campaign schedule': 'ഗൃഹസന്ദർശന പ്രചാരണ സമയക്രമം തയ്യാറാക്കുക',
+  'Prepare the house-visit campaign schedule': 'ഭവന സന്ദർശന ക്യാമ്പയിൻ സമയക്രമം തയ്യാറാക്കുക',
   'Send the monthly report to the District Committee': 'പ്രതിമാസ റിപ്പോർട്ട് ജില്ലാ കമ്മിറ്റിക്ക് അയയ്ക്കുക',
   'Collect branch reports for the Area Committee': 'ഏരിയ കമ്മിറ്റിക്കായി ബ്രാഞ്ച് റിപ്പോർട്ടുകൾ ശേഖരിക്കുക',
   'Book a venue for the general body meeting': 'ജനറൽ ബോഡി യോഗത്തിന് സ്ഥലം ബുക്ക് ചെയ്യുക',
   'Follow up on ward-level public complaints': 'വാർഡ് തല പൊതു പരാതികളിൽ തുടർനടപടി',
   'Collect membership fees': 'അംഗത്വ ഫീസ് പിരിക്കുക',
-  'Complete house visits in the ward': 'വാർഡിലെ ഗൃഹസന്ദർശനം പൂർത്തിയാക്കുക',
+  'Complete house visits in the ward': 'വാർഡിലെ ഭവന സന്ദർശനം പൂർത്തിയാക്കുക',
   'Distribute party publications': 'പാർട്ടി പ്രസിദ്ധീകരണങ്ങൾ വിതരണം ചെയ്യുക',
 
   // ---- Occupations
@@ -3131,7 +3196,7 @@ final Map<String, String> _exact = {
   'Too many tries. Wait a minute and try again.':
       'ഒരുപാട് ശ്രമങ്ങൾ. ഒരു മിനിറ്റ് കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക.',
   'Could not send a code to this number. Check the number and try again.':
-      'ഈ നമ്പറിലേക്ക് കോഡ് അയക്കാനായില്ല. നമ്പർ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+      'ഈ നമ്പറിലേക്ക് കോഡ് അയയ്ക്കാനായില്ല. നമ്പർ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
   'No internet connection. Check your connection and try again.':
       'ഇന്റർനെറ്റ് കണക്ഷനില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
   'You cannot make this change. Showing the saved version.':
@@ -3141,7 +3206,7 @@ final Map<String, String> _exact = {
   // Issues from the public
   'Issues from the public': 'പൊതുജന പരാതികൾ',
   'No issues reported yet. They appear here when someone uses "Report an issue" in the app.':
-      'ഇതുവരെ പരാതികളില്ല. ആപ്പിലെ "പരാതി അറിയിക്കുക" വഴി ആരെങ്കിലും അയക്കുമ്പോൾ ഇവിടെ കാണാം.',
+      'ഇതുവരെ പരാതികളില്ല. ആപ്പിലെ "പരാതി അറിയിക്കുക" വഴി ആരെങ്കിലും അയയ്ക്കുമ്പോൾ ഇവിടെ കാണാം.',
   'New': 'പുതിയത്',
   'Resolved': 'പരിഹരിച്ചു',
   'Start work': 'നടപടി തുടങ്ങുക',
@@ -3151,7 +3216,7 @@ final Map<String, String> _exact = {
   'Chats': 'ചാറ്റുകൾ',
   'Your committee groups and messages': 'നിങ്ങളുടെ കമ്മിറ്റി ഗ്രൂപ്പുകളും സന്ദേശങ്ങളും',
   'Search chats': 'ചാറ്റുകൾ തിരയുക',
-  'No chats yet. Tap + to message someone.': 'ഇതുവരെ ചാറ്റുകളില്ല. സന്ദേശം അയക്കാൻ + അമർത്തുക.',
+  'No chats yet. Tap + to message someone.': 'ഇതുവരെ ചാറ്റുകളില്ല. സന്ദേശം അയയ്ക്കാൻ + അമർത്തുക.',
   'No chats match your search.': 'തിരഞ്ഞതുമായി പൊരുത്തപ്പെടുന്ന ചാറ്റുകളില്ല.',
   'New chat': 'പുതിയ ചാറ്റ്',
   'No messages yet': 'ഇതുവരെ സന്ദേശങ്ങളില്ല',
@@ -3161,11 +3226,11 @@ final Map<String, String> _exact = {
   'You': 'നിങ്ങൾ',
   'Search by name or committee': 'പേരോ കമ്മിറ്റിയോ ഉപയോഗിച്ച് തിരയുക',
   'Could not open the chat. Check your connection and try again.': 'ചാറ്റ് തുറക്കാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
-  'Send a photo': 'ഫോട്ടോ അയക്കുക',
+  'Send a photo': 'ഫോട്ടോ അയയ്ക്കുക',
   'Photo library': 'ഫോട്ടോ ലൈബ്രറി',
   'Camera': 'ക്യാമറ',
   'Could not open the photos. Allow access in Settings.': 'ഫോട്ടോകൾ തുറക്കാനായില്ല. സെറ്റിംഗ്സിൽ അനുമതി നൽകുക.',
-  'Try sending again': 'വീണ്ടും അയക്കാൻ ശ്രമിക്കുക',
+  'Try sending again': 'വീണ്ടും അയയ്ക്കാൻ ശ്രമിക്കുക',
   'Reply': 'മറുപടി',
   'Copy text': 'വാചകം പകർത്തുക',
   'Delete for everyone': 'എല്ലാവർക്കുമായി നീക്കം ചെയ്യുക',
@@ -3176,20 +3241,20 @@ final Map<String, String> _exact = {
   'You deleted this message': 'നിങ്ങൾ ഈ സന്ദേശം നീക്കം ചെയ്തു',
   'Earlier message': 'മുമ്പത്തെ സന്ദേശം',
   'Cancel reply': 'മറുപടി റദ്ദാക്കുക',
-  'Send': 'അയക്കുക',
+  'Send': 'അയയ്ക്കുക',
   'Add a caption': 'അടിക്കുറിപ്പ് ചേർക്കുക',
   'Group': 'ഗ്രൂപ്പ്',
 
   // ---- Public news, programmes & photos (posted by secretaries)
-  'Photos': 'ചിത്രങ്ങൾ',
+  'Photos': 'ഫോട്ടോകൾ',
   'Post news': 'വാർത്ത നൽകുക',
   'Add programme': 'പരിപാടി ചേർക്കുക',
-  'Add photos': 'ചിത്രങ്ങൾ ചേർക്കുക',
+  'Add photos': 'ഫോട്ടോകൾ ചേർക്കുക',
   'Hidden': 'മറച്ചത്',
   'No news yet.': 'ഇതുവരെ വാർത്തകളില്ല.',
   'Nothing here yet.': 'ഇവിടെ ഇതുവരെ ഒന്നുമില്ല.',
   'No programmes coming up.': 'വരാനിരിക്കുന്ന പരിപാടികളില്ല.',
-  'No photos yet.': 'ഇതുവരെ ചിത്രങ്ങളില്ല.',
+  'No photos yet.': 'ഇതുവരെ ഫോട്ടോകളില്ല.',
   'Could not load. Check your connection.': 'ലോഡ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിക്കുക.',
   'Could not load the news.': 'വാർത്തകൾ ലോഡ് ചെയ്യാനായില്ല.',
   'Held recently': 'അടുത്തിടെ നടന്നവ',
@@ -3198,8 +3263,8 @@ final Map<String, String> _exact = {
   'Hidden: only your committee’s secretary can see this.':
       'മറച്ചത്: നിങ്ങളുടെ കമ്മിറ്റി സെക്രട്ടറിക്ക് മാത്രമേ ഇത് കാണാനാകൂ.',
   'More': 'കൂടുതൽ',
-  'Remove photo': 'ചിത്രം നീക്കുക',
-  'Remove this photo from the gallery?': 'ഈ ചിത്രം ഗാലറിയിൽ നിന്ന് നീക്കണോ?',
+  'Remove photo': 'ഫോട്ടോ നീക്കുക',
+  'Remove this photo from the gallery?': 'ഈ ഫോട്ടോ ഗാലറിയിൽ നിന്ന് നീക്കണോ?',
   'This cannot be undone.': 'ഇത് തിരിച്ചെടുക്കാനാവില്ല.',
   'Remove': 'നീക്കുക',
   'News post': 'വാർത്ത',
@@ -3211,47 +3276,47 @@ final Map<String, String> _exact = {
   'Remove this news post?': 'ഈ വാർത്ത നീക്കണോ?',
   'Programme': 'പരിപാടി',
   'Remove this programme?': 'ഈ പരിപാടി നീക്കണോ?',
-  'Add a photo': 'ചിത്രം ചേർക്കുക',
-  'Add a photo (optional)': 'ചിത്രം ചേർക്കുക (ആവശ്യമെങ്കിൽ)',
+  'Add a photo': 'ഫോട്ടോ ചേർക്കുക',
+  'Add a photo (optional)': 'ഫോട്ടോ ചേർക്കുക (നിർബന്ധമില്ല)',
   'Edit news': 'വാർത്ത തിരുത്തുക',
   'Post': 'പ്രസിദ്ധീകരിക്കുക',
-  'Save as hidden': 'മറച്ച് സൂക്ഷിക്കുക',
+  'Save as hidden': 'മറച്ച് സേവ് ചെയ്യുക',
   'Section': 'വിഭാഗം',
   'Label': 'ലേബൽ',
-  'Campaign': 'പ്രചാരണം',
+  'Campaign': 'ക്യാമ്പയിൻ',
   'Announcement': 'അറിയിപ്പ്',
   'Local News': 'പ്രാദേശിക വാർത്ത',
   'Headline': 'തലക്കെട്ട്',
   'Story': 'വാർത്ത',
   'Leave a blank line between paragraphs': 'ഖണ്ഡികകൾക്കിടയിൽ ഒരു വരി ഒഴിച്ചിടുക',
-  'Headline in Malayalam (optional)': 'മലയാളത്തിൽ തലക്കെട്ട് (ആവശ്യമെങ്കിൽ)',
-  'Story in Malayalam (optional)': 'മലയാളത്തിൽ വാർത്ത (ആവശ്യമെങ്കിൽ)',
+  'Headline in Malayalam (optional)': 'മലയാളത്തിൽ തലക്കെട്ട് (നിർബന്ധമില്ല)',
+  'Story in Malayalam (optional)': 'മലയാളത്തിൽ വാർത്ത (നിർബന്ധമില്ല)',
   'If left empty, the English story is shown': 'ഒഴിച്ചിട്ടാൽ ഇംഗ്ലീഷ് വാർത്ത കാണിക്കും',
-  'Link (optional)': 'ലിങ്ക് (ആവശ്യമെങ്കിൽ)',
-  'Turn off to save it without publishing': 'പ്രസിദ്ധീകരിക്കാതെ സൂക്ഷിക്കാൻ ഓഫ് ചെയ്യുക',
+  'Link (optional)': 'ലിങ്ക് (നിർബന്ധമില്ല)',
+  'Turn off to save it without publishing': 'പ്രസിദ്ധീകരിക്കാതെ സേവ് ചെയ്യാൻ ഓഫ് ചെയ്യുക',
   'Write a headline in English.': 'ഇംഗ്ലീഷിൽ തലക്കെട്ട് എഴുതുക.',
   'This does not look like a web address.': 'ഇത് ശരിയായ വെബ് വിലാസമല്ലെന്ന് തോന്നുന്നു.',
   'Write the story, or add a link to it.': 'വാർത്ത എഴുതുക, അല്ലെങ്കിൽ അതിന്റെ ലിങ്ക് ചേർക്കുക.',
   'Posted.': 'പ്രസിദ്ധീകരിച്ചു.',
-  'Saved as hidden.': 'മറച്ച് സൂക്ഷിച്ചു.',
-  'Saved.': 'സൂക്ഷിച്ചു.',
+  'Saved as hidden.': 'മറച്ച് സേവ് ചെയ്തു.',
+  'Saved.': 'സേവ് ചെയ്തു.',
   'Could not upload the photo. Check your connection and try again.':
-      'ചിത്രം അപ്‌ലോഡ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+      'ഫോട്ടോ അപ്‌ലോഡ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
   'Could not upload the photos. Check your connection and try again.':
-      'ചിത്രങ്ങൾ അപ്‌ലോഡ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+      'ഫോട്ടോകൾ അപ്‌ലോഡ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
   'Add a programme': 'പരിപാടി ചേർക്കുക',
   'Edit programme': 'പരിപാടി തിരുത്തുക',
   'Name of the programme': 'പരിപാടിയുടെ പേര്',
   'Who it is for, what will happen': 'ആർക്കുവേണ്ടി, എന്തൊക്കെ നടക്കും',
-  'Name in Malayalam (optional)': 'മലയാളത്തിൽ പേര് (ആവശ്യമെങ്കിൽ)',
-  'Venue in Malayalam (optional)': 'മലയാളത്തിൽ സ്ഥലം (ആവശ്യമെങ്കിൽ)',
-  'About, in Malayalam (optional)': 'വിവരണം മലയാളത്തിൽ (ആവശ്യമെങ്കിൽ)',
+  'Name in Malayalam (optional)': 'മലയാളത്തിൽ പേര് (നിർബന്ധമില്ല)',
+  'Venue in Malayalam (optional)': 'മലയാളത്തിൽ സ്ഥലം (നിർബന്ധമില്ല)',
+  'About, in Malayalam (optional)': 'വിവരണം മലയാളത്തിൽ (നിർബന്ധമില്ല)',
   'Give the programme a name in English.': 'പരിപാടിക്ക് ഇംഗ്ലീഷിൽ ഒരു പേര് നൽകുക.',
   'Where will it be held?': 'എവിടെ വെച്ചാണ് നടക്കുക?',
   'Programme added.': 'പരിപാടി ചേർത്തു.',
-  'Caption (optional)': 'അടിക്കുറിപ്പ് (ആവശ്യമെങ്കിൽ)',
-  'Caption in Malayalam (optional)': 'മലയാളത്തിൽ അടിക്കുറിപ്പ് (ആവശ്യമെങ്കിൽ)',
-  'Add 1 photo': '1 ചിത്രം ചേർക്കുക',
+  'Caption (optional)': 'അടിക്കുറിപ്പ് (നിർബന്ധമില്ല)',
+  'Caption in Malayalam (optional)': 'മലയാളത്തിൽ അടിക്കുറിപ്പ് (നിർബന്ധമില്ല)',
+  'Add 1 photo': '1 ഫോട്ടോ ചേർക്കുക',
   'Added to the gallery.': 'ഗാലറിയിൽ ചേർത്തു.',
 
   // ---- Visitor entry & welcome
@@ -3263,7 +3328,7 @@ final Map<String, String> _exact = {
       'കേരളമാകെ പാർട്ടി എന്തു ചെയ്യുന്നുവെന്ന് അറിയാം, അടുത്തുള്ള പരിപാടികൾ കണ്ടെത്താം, ഒപ്പം ചേരാം.',
   'Latest news': 'പുതിയ വാർത്തകൾ',
   'Events & programmes': 'പരിപാടികൾ',
-  'Tap to continue': 'തുടരാൻ തൊടുക',
+  'Tap to continue': 'തുടരാൻ അമർത്തുക',
   // ---- Login polish
   'We will send a 6-digit code. No password needed.':
       '6 അക്ക കോഡ് അയയ്ക്കും. പാസ്‌വേഡ് വേണ്ട.',
@@ -3468,7 +3533,7 @@ final Map<String, String> _exact = {
   'CPI(M) State Committee':
       'സി.പി.ഐ(എം) സംസ്ഥാന കമ്മിറ്റി',
   'Photos & videos':
-      'ചിത്രങ്ങളും വീഡിയോകളും',
+      'ഫോട്ടോകളും വീഡിയോകളും',
   'Photo gallery':
       'ഫോട്ടോ ഗാലറി',
   'Video gallery':
@@ -3535,7 +3600,7 @@ final Map<String, String> _exact = {
   'Vision':
       'കാഴ്ചപ്പാട്',
   'Election':
-      'തെരഞ്ഞെടുപ്പ്',
+      'തിരഞ്ഞെടുപ്പ്',
   'Party documents':
       'പാർട്ടി രേഖകൾ',
   'All documents on cpimkerala.org':
@@ -3613,9 +3678,9 @@ final Map<String, String> _exact = {
   'district committees':
       'ജില്ലാ കമ്മിറ്റികൾ',
   'Tap a district on the map to meet its secretary and reach the office.':
-      'സെക്രട്ടറിയെ അറിയാനും ഓഫീസുമായി ബന്ധപ്പെടാനും മാപ്പിൽ ഒരു ജില്ല തൊടുക.',
+      'സെക്രട്ടറിയെ അറിയാനും ഓഫീസുമായി ബന്ധപ്പെടാനും മാപ്പിൽ ഒരു ജില്ലയിൽ അമർത്തുക.',
   'Tap the map':
-      'മാപ്പിൽ തൊടുക',
+      'മാപ്പിൽ അമർത്തുക',
   'Map: DataMeet (CC BY 2.5)':
       'മാപ്പ്: DataMeet (CC BY 2.5)',
   'District Secretary':
@@ -3652,7 +3717,7 @@ final Map<String, String> _exact = {
   'e.g. No piped water in ward 7 for two weeks':
       'ഉദാ: വാർഡ് 7-ൽ രണ്ടാഴ്ചയായി പൈപ്പ് വെള്ളമില്ല',
   'Where exactly? (optional)':
-      'കൃത്യമായി എവിടെ? (നിർബന്ധമല്ല)',
+      'കൃത്യമായി എവിടെ? (നിർബന്ധമില്ല)',
   'Landmark, ward or house name':
       'അടയാളം, വാർഡ് അല്ലെങ്കിൽ വീട്ടുപേര്',
   'Your area':
@@ -3708,7 +3773,7 @@ final Map<String, String> _exact = {
   'to the relief fund':
       'ദുരിതാശ്വാസ ഫണ്ടിലേക്ക്',
   'to the election fund':
-      'തെരഞ്ഞെടുപ്പ് ഫണ്ടിലേക്ക്',
+      'തിരഞ്ഞെടുപ്പ് ഫണ്ടിലേക്ക്',
   'PAN is needed for contributions above ₹20,000':
       '₹20,000-ന് മുകളിലുള്ള സംഭാവനകൾക്ക് പാൻ ആവശ്യമാണ്',
   'Address is needed for contributions above ₹20,000':
@@ -3716,7 +3781,7 @@ final Map<String, String> _exact = {
   'Check the email address':
       'ഇമെയിൽ വിലാസം പരിശോധിക്കുക',
   'Contributions above ₹20,000 are reported to the Election Commission with your name and address, so we need your PAN and address below.':
-      '₹20,000-ന് മുകളിലുള്ള സംഭാവനകൾ നിങ്ങളുടെ പേരും വിലാസവും സഹിതം തെരഞ്ഞെടുപ്പ് കമ്മീഷനെ അറിയിക്കണം, അതിനാൽ താഴെ പാനും വിലാസവും വേണം.',
+      '₹20,000-ന് മുകളിലുള്ള സംഭാവനകൾ നിങ്ങളുടെ പേരും വിലാസവും സഹിതം തിരഞ്ഞെടുപ്പ് കമ്മീഷനെ അറിയിക്കണം, അതിനാൽ താഴെ പാനും വിലാസവും വേണം.',
   'With your PAN on the receipt you can claim a tax deduction under Section 80GGC (old tax regime only).':
       'രസീതിൽ പാൻ ഉണ്ടെങ്കിൽ സെക്ഷൻ 80GGC പ്രകാരം നികുതിയിളവ് അവകാശപ്പെടാം (പഴയ നികുതി സമ്പ്രദായത്തിൽ മാത്രം).',
   'No cash: every contribution goes through a bank':
@@ -3748,7 +3813,7 @@ final Map<String, String> _exact = {
   'Put a party member on the rolls of a branch':
       'ഒരു പാർട്ടി അംഗത്തെ ബ്രാഞ്ചിന്റെ പട്ടികയിൽ ചേർക്കുക',
   'Membership no. (optional)':
-      'അംഗത്വ നമ്പർ (നിർബന്ധമല്ല)',
+      'അംഗത്വ നമ്പർ (നിർബന്ധമില്ല)',
   'Choose the branch':
       'ബ്രാഞ്ച് തിരഞ്ഞെടുക്കുക',
   'The member can sign in to the app with this mobile number.':
@@ -3782,7 +3847,7 @@ final Map<String, String> _exact = {
   'Removed':
       'നീക്കി',
   'Note (optional)':
-      'കുറിപ്പ് (നിർബന്ധമല്ല)',
+      'കുറിപ്പ് (നിർബന്ധമില്ല)',
   'e.g. Did not renew for 2026':
       'ഉദാ: 2026-ൽ പുതുക്കിയില്ല',
   'They will be taken off every committee, including their branch.':
@@ -3929,7 +3994,7 @@ final Map<String, String> _exact = {
   'The circular':
       'സർക്കുലർ',
   'e.g. Membership renewal drive 2027':
-      'ഉദാ: അംഗത്വ പുതുക്കൽ കാമ്പയിൻ 2027',
+      'ഉദാ: അംഗത്വം പുതുക്കൽ 2027',
   'Text of the circular':
       'സർക്കുലറിന്റെ വാചകം',
   'What each committee must do, by when, and how to report back.':
@@ -4013,9 +4078,9 @@ final Map<String, String> _exact = {
   'Instructions to carry out':
       'നടപ്പാക്കേണ്ട നിർദ്ദേശങ്ങൾ',
   'A drive or protest to organise':
-      'സംഘടിപ്പിക്കേണ്ട കാമ്പയിനോ പ്രക്ഷോഭമോ',
+      'ക്യാമ്പയിൻ, പ്രക്ഷോഭം',
   'An event or meeting to hold':
-      'നടത്തേണ്ട പരിപാടിയോ യോഗമോ',
+      'പരിപാടി, യോഗം',
   'Information':
       'അറിയിപ്പ്',
   'For the committee to know':
@@ -4114,9 +4179,9 @@ final Map<String, String> _exact = {
   'Uploading…':
       'അപ്‌ലോഡ് ചെയ്യുന്നു…',
   'Share':
-      'പങ്കിടുക',
+      'ഷെയർ',
   'Share this circular':
-      'ഈ സർക്കുലർ പങ്കിടുക',
+      'ഈ സർക്കുലർ ഷെയർ ചെയ്യുക',
   'Sends the text. Attached files stay in the app.':
       'വാചകം മാത്രം അയയ്ക്കും. ഫയലുകൾ ആപ്പിൽ തന്നെ.',
   'WhatsApp':
@@ -4154,7 +4219,7 @@ final Map<String, String> _exact = {
   'Wait for the files to finish uploading.':
       'ഫയലുകൾ അപ്‌ലോഡ് ആകുന്നതുവരെ കാത്തിരിക്കുക.',
   'Attachments (optional)':
-      'ഫയലുകൾ (ആവശ്യമെങ്കിൽ)',
+      'ഫയലുകൾ (നിർബന്ധമില്ല)',
   'PDF or photo, up to 10 MB each. Secretaries open them from the circular.':
       'PDF അല്ലെങ്കിൽ ഫോട്ടോ, ഓരോന്നും 10 MB വരെ. സെക്രട്ടറിമാർ സർക്കുലറിൽ നിന്ന് തുറക്കും.',
   'Add PDF':
@@ -4172,7 +4237,7 @@ final Map<String, String> _exact = {
   'No circulars in this month.':
       'ഈ മാസം സർക്കുലറുകളൊന്നുമില്ല.',
   'Search by subject, number or text':
-      'വിഷയം, നമ്പർ അല്ലെങ്കിൽ വാചകം കൊണ്ട് തിരയുക',
+      'വിഷയമോ നമ്പറോ തിരയുക',
   'Delete this draft?':
       'ഈ ഡ്രാഫ്റ്റ് ഡിലീറ്റ് ചെയ്യണോ?',
   'Untitled draft':
@@ -4280,7 +4345,7 @@ final Map<String, String> _exact = {
   'Nothing sent':
       'ഒന്നും അയച്ചിട്ടില്ല',
   'Tap a district':
-      'ഒരു ജില്ലയിൽ തൊടുക',
+      'ഒരു ജില്ലയിൽ അമർത്തുക',
   'Open district':
       'ജില്ല തുറക്കുക',
   'Nothing sent here yet':
@@ -4364,31 +4429,31 @@ final Map<String, String> _exact = {
   'Just now': 'ഇപ്പോൾ',
   // Media Centre: Today's posts, + Post, media admins (14 Dec)
   "Today's posts": 'ഇന്നത്തെ പോസ്റ്റുകൾ',
-  '{#0} new to share · {#1} shared': 'പങ്കിടാൻ {#0} പുതിയവ · {#1} പങ്കിട്ടു',
+  '{#0} new to share · {#1} shared': '{#0} പുതിയവ · {#1} ഷെയർ ചെയ്തു',
   'See all posts ({#0})': 'എല്ലാ പോസ്റ്റുകളും ({#0})',
   'Media admins': 'മീഡിയ അഡ്മിൻമാർ',
   'Media admin': 'മീഡിയ അഡ്മിൻ',
-  'To share': 'പങ്കിടാൻ',
-  'Shared': 'പങ്കിട്ടു',
-  'Nothing shared yet.': 'ഇതുവരെ ഒന്നും പങ്കിട്ടിട്ടില്ല.',
-  'Nothing new to share.': 'പുതുതായി പങ്കിടാൻ ഒന്നുമില്ല.',
+  'To share': 'ഷെയർ ചെയ്യാൻ',
+  'Shared': 'ഷെയർ ചെയ്തു',
+  'Nothing shared yet.': 'ഇതുവരെ ഒന്നും ഷെയർ ചെയ്തിട്ടില്ല.',
+  'Nothing new to share.': 'പുതുതായി ഷെയർ ചെയ്യാൻ ഒന്നുമില്ല.',
   'Posts from your committees will appear here.': 'നിങ്ങളുടെ കമ്മിറ്റികളുടെ പോസ്റ്റുകൾ ഇവിടെ കാണാം.',
   'Earlier': 'മുമ്പുള്ളവ',
-  'Your branch secretary can see whether you shared. Others see totals only.': 'നിങ്ങൾ പങ്കിട്ടോ എന്ന് ബ്രാഞ്ച് സെക്രട്ടറിക്ക് കാണാം. മറ്റുള്ളവർക്ക് ആകെ എണ്ണം മാത്രം.',
-  'All shared. Well done, comrade.': 'എല്ലാം പങ്കിട്ടു. അഭിനന്ദനങ്ങൾ, സഖാവേ.',
+  'Your branch secretary can see whether you shared. Others see totals only.': 'നിങ്ങൾ ഷെയർ ചെയ്തോ എന്ന് ബ്രാഞ്ച് സെക്രട്ടറിക്ക് കാണാം. മറ്റുള്ളവർക്ക് ആകെ എണ്ണം മാത്രം.',
+  'All shared. Well done, comrade.': 'എല്ലാം ഷെയർ ചെയ്തു. അഭിനന്ദനങ്ങൾ, സഖാവേ.',
   'Less': 'കുറച്ച്',
-  'Where to share?': 'എവിടെ പങ്കിടണം?',
+  'Where to share?': 'എവിടെ ഷെയർ ചെയ്യണം?',
   'The caption is copied, so you can paste it.': 'അടിക്കുറിപ്പ് പകർത്തി — ഒട്ടിച്ചാൽ മതി.',
-  'WhatsApp Status': 'വാട്സാപ്പ് സ്റ്റാറ്റസ്',
+  'WhatsApp Status': 'വാട്സ്ആപ്പ് സ്റ്റാറ്റസ്',
   'Status size (9:16) made for you': 'സ്റ്റാറ്റസ് വലുപ്പം (9:16) തയ്യാർ',
   'Post it on your status': 'നിങ്ങളുടെ സ്റ്റാറ്റസിൽ ഇടുക',
-  'WhatsApp group or chat': 'വാട്സാപ്പ് ഗ്രൂപ്പ് / ചാറ്റ്',
+  'WhatsApp group or chat': 'വാട്സ്ആപ്പ് ഗ്രൂപ്പ് / ചാറ്റ്',
   'With the caption': 'അടിക്കുറിപ്പ് സഹിതം',
   'Paste the caption into the post': 'അടിക്കുറിപ്പ് പോസ്റ്റിൽ ഒട്ടിക്കുക',
   'Instagram': 'ഇൻസ്റ്റഗ്രാം',
   'Square size (1:1) made for you': 'ചതുര വലുപ്പം (1:1) തയ്യാർ',
-  'Save or other apps': 'ഫോണിൽ സൂക്ഷിക്കുക / മറ്റ് ആപ്പുകൾ',
-  'Save to the phone, Telegram, X and more': 'ഫോണിൽ സൂക്ഷിക്കാം, ടെലിഗ്രാം, എക്സ് തുടങ്ങിയവ',
+  'Save or other apps': 'ഫോണിൽ സേവ് ചെയ്യുക / മറ്റ് ആപ്പുകൾ',
+  'Save to the phone, Telegram, X and more': 'ഫോണിൽ സേവ് ചെയ്യാം, ടെലിഗ്രാം, എക്സ് തുടങ്ങിയവ',
   'Copy the caption only': 'അടിക്കുറിപ്പ് മാത്രം പകർത്തുക',
   'Caption copied.': 'അടിക്കുറിപ്പ് പകർത്തി.',
   'Caption copied': 'അടിക്കുറിപ്പ് പകർത്തി',
@@ -4397,7 +4462,7 @@ final Map<String, String> _exact = {
   'Nothing was sent.': 'ഒന്നും അയച്ചിട്ടില്ല.',
   'Post undone': 'പോസ്റ്റ് റദ്ദാക്കി',
   'Not undone': 'റദ്ദാക്കാനായില്ല',
-  'Goes live in {0}': '{0}-ൽ അംഗങ്ങളിലെത്തും',
+  'Goes live in {0}': '{0} കഴിഞ്ഞ് അംഗങ്ങളിലെത്തും',
   'Scheduled for {0}': '{0}-ന് അയയ്ക്കും',
   'Goes out {0}': '{0} അയയ്ക്കും',
   'New post': 'പുതിയ പോസ്റ്റ്',
@@ -4409,18 +4474,18 @@ final Map<String, String> _exact = {
   'From the gallery or the camera': 'ഗാലറിയിൽ നിന്നോ ക്യാമറയിൽ നിന്നോ',
   'Choose a video': 'വീഡിയോ തിരഞ്ഞെടുക്കുക',
   'Up to 50 MB. Longer videos: use a YouTube link.': '50 MB വരെ. വലിയ വീഡിയോ: യൂട്യൂബ് ലിങ്ക് നൽകുക.',
-  'Tap to change': 'മാറ്റാൻ തൊടുക',
+  'Tap to change': 'മാറ്റാൻ അമർത്തുക',
   'YouTube or video link': 'യൂട്യൂബ് / വീഡിയോ ലിങ്ക്',
   'Just text. Write it below.': 'എഴുത്ത് മാത്രം. താഴെ എഴുതുക.',
   'Notice': 'അറിയിപ്പ്',
   'Caption': 'അടിക്കുറിപ്പ്',
   'What members should know': 'അംഗങ്ങൾ അറിയേണ്ടത്',
-  'The text that goes with it on WhatsApp': 'വാട്സാപ്പിൽ ഇതിനൊപ്പം പോകുന്ന എഴുത്ത്',
+  'The text that goes with it on WhatsApp': 'വാട്സ്ആപ്പിൽ ഇതിനൊപ്പം പോകുന്ന എഴുത്ത്',
   'Posting…': 'പോസ്റ്റ് ചെയ്യുന്നു…',
   'Send later': 'പിന്നീട് അയയ്ക്കുക',
   'Send now instead': 'ഇപ്പോൾ തന്നെ അയയ്ക്കുക',
   'After you send, you have 5 minutes to undo before it reaches members.': 'അയച്ച ശേഷം, അംഗങ്ങളിലെത്തും മുമ്പ് റദ്ദാക്കാൻ 5 മിനിറ്റ് സമയമുണ്ട്.',
-  'Choose a time at least 5 minutes from now, or just tap Send.': 'ഇപ്പോൾ മുതൽ 5 മിനിറ്റെങ്കിലും കഴിഞ്ഞുള്ള സമയം തിരഞ്ഞെടുക്കുക, അല്ലെങ്കിൽ ‘അയയ്ക്കുക’ തൊടുക.',
+  'Choose a time at least 5 minutes from now, or just tap Send.': 'ഇപ്പോൾ മുതൽ 5 മിനിറ്റെങ്കിലും കഴിഞ്ഞുള്ള സമയം തിരഞ്ഞെടുക്കുക, അല്ലെങ്കിൽ ‘അയയ്ക്കുക’ അമർത്തുക.',
   'Videos can be up to 50 MB. Share longer videos as a YouTube link.': 'വീഡിയോ 50 MB വരെ. വലിയ വീഡിയോ യൂട്യൂബ് ലിങ്കായി നൽകുക.',
   'Video too big': 'വീഡിയോ വളരെ വലുതാണ്',
   'Could not open the videos. Allow access in Settings.': 'വീഡിയോകൾ തുറക്കാനായില്ല. സെറ്റിങ്സിൽ അനുമതി നൽകുക.',
@@ -4448,26 +4513,24 @@ final Map<String, String> _exact = {
   'Media admins post posters, videos and notices for a committee, just like its secretary. Their posts reach that committee and everything below it.': 'മീഡിയ അഡ്മിൻമാർക്ക് സെക്രട്ടറിയെപ്പോലെ ഒരു കമ്മിറ്റിക്കായി പോസ്റ്ററും വീഡിയോയും അറിയിപ്പും പോസ്റ്റ് ചെയ്യാം. അവ ആ കമ്മിറ്റിയിലും താഴെയുള്ള എല്ലാ ഘടകങ്ങളിലും എത്തും.',
   'No media admins yet.': 'ഇതുവരെ മീഡിയ അഡ്മിൻമാരില്ല.',
   'Appoint a media admin': 'മീഡിയ അഡ്മിനെ നിയമിക്കുക',
-  'Posts to share, news and programmes': 'പങ്കിടാനുള്ള പോസ്റ്റുകൾ, വാർത്തകൾ, പരിപാടികൾ',
-  'Share on WhatsApp': 'വാട്സാപ്പിൽ പങ്കിടുക',
+  'Posts to share, news and programmes': 'ഷെയർ ചെയ്യാനുള്ള പോസ്റ്റുകൾ, വാർത്തകൾ, പരിപാടികൾ',
+  'Share on WhatsApp': 'വാട്സ്ആപ്പിൽ ഷെയർ ചെയ്യുക',
   // Media Centre: flows 4-6 and the simpler share flow (14 Dec)
   'Options': 'ഓപ്ഷനുകൾ',
-  'Other ways to share': 'മറ്റ് വഴികളിൽ പങ്കിടുക',
-  'Shared to all Kerala': 'കേരളം മുഴുവൻ പങ്കിട്ടത്',
+  'Other ways to share': 'മറ്റ് വഴികളിൽ ഷെയർ ചെയ്യുക',
+  'Shared to all Kerala': 'കേരളം മുഴുവൻ ഷെയർ ചെയ്തത്',
   'Show less': 'ചുരുക്കുക',
   'Facebook or Instagram': 'ഫേസ്ബുക്ക് / ഇൻസ്റ്റഗ്രാം',
   'Reach': 'റീച്ച്',
-  'How many opened and shared it': 'എത്ര പേർ തുറന്നു, പങ്കിട്ടു',
-  'Share to all Kerala': 'കേരളം മുഴുവൻ പങ്കിടുക',
-  'Reaches members in every district, marked "from {0}"': 'എല്ലാ ജില്ലകളിലെയും അംഗങ്ങൾക്ക് എത്തും — "{0}-ൽ നിന്ന്" എന്ന് കാണിക്കും',
+  'How many opened and shared it': 'എത്ര പേർ തുറന്നു, ഷെയർ ചെയ്തു',
+  'Share to all Kerala': 'കേരളം മുഴുവൻ ഷെയർ ചെയ്യുക',
   'Remove post': 'പോസ്റ്റ് നീക്കം ചെയ്യുക',
   'Taken out of every feed': 'എല്ലാ ഫീഡിൽ നിന്നും മാറും',
-  'Share to all Kerala?': 'കേരളം മുഴുവൻ പങ്കിടണോ?',
-  'Members in every district will get it, marked "from {0}". They are notified now.': 'എല്ലാ ജില്ലകളിലെയും അംഗങ്ങൾക്ക് "{0}-ൽ നിന്ന്" എന്ന പേരോടെ എത്തും. ഉടൻ അറിയിപ്പ് പോകും.',
+  'Share to all Kerala?': 'കേരളം മുഴുവൻ ഷെയർ ചെയ്യണോ?',
   'Every district gets it now.': 'എല്ലാ ജില്ലകളിലേക്കും ഇപ്പോൾ എത്തും.',
-  'Not shared': 'പങ്കിട്ടില്ല',
+  'Not shared': 'ഷെയർ ചെയ്തില്ല',
   'Remove this post?': 'ഈ പോസ്റ്റ് നീക്കം ചെയ്യണോ?',
-  "It is taken out of every member's feed and can't be shared any more.": 'എല്ലാ അംഗങ്ങളുടെയും ഫീഡിൽ നിന്ന് മാറും; ഇനി പങ്കിടാനാവില്ല.',
+  "It is taken out of every member's feed and can't be shared any more.": 'എല്ലാ അംഗങ്ങളുടെയും ഫീഡിൽ നിന്ന് മാറും; ഇനി ഷെയർ ചെയ്യാനാവില്ല.',
   'Reason': 'കാരണം',
   'The date is wrong; fix it and post again.': 'തീയതി തെറ്റാണ്; ശരിയാക്കി വീണ്ടും ഇടുക.',
   'The person who posted it is told, with this reason.': 'പോസ്റ്റ് ചെയ്തയാളെ ഈ കാരണം സഹിതം അറിയിക്കും.',
@@ -4482,29 +4545,28 @@ final Map<String, String> _exact = {
   'Link': 'ലിങ്ക്',
   'Paste the full link, starting with https://': 'https:// മുതലുള്ള മുഴുവൻ ലിങ്കും ഒട്ടിക്കുക',
   'Send {0}': '{0} അയയ്ക്കുക',
-  'Write a notice, or add a photo': 'അറിയിപ്പ് എഴുതുക, അല്ലെങ്കിൽ ഫോട്ടോ ചേർക്കുക',
-  'Caption that goes with it on WhatsApp': 'വാട്സാപ്പിൽ ഇതിനൊപ്പം പോകുന്ന അടിക്കുറിപ്പ്',
-  'Goes to {0} and everything below it': '{0}-ലും താഴെയുള്ള എല്ലാ ഘടകങ്ങളിലും എത്തും',
+  'Write a notice, or add a photo': 'അറിയിപ്പ് എഴുതാം, ഫോട്ടോ ചേർക്കാം',
+  'Caption that goes with it on WhatsApp': 'വാട്സ്ആപ്പിൽ ഇതിനൊപ്പം പോകുന്ന അടിക്കുറിപ്പ്',
   'Notified as soon as it goes live': 'എത്തുമ്പോൾ തന്നെ അറിയിപ്പ്',
   'Notified in the 8 am or 6 pm digest': 'രാവിലെ 8-ന്റെയോ വൈകിട്ട് 6-ന്റെയോ സംഗ്രഹത്തിൽ അറിയിപ്പ്',
   '{#0} members · {#1} use the app': '{#0} അംഗങ്ങൾ · {#1} പേർ ആപ്പ് ഉപയോഗിക്കുന്നു',
-  'Unit by unit · shared': 'ഘടകം തിരിച്ച് · പങ്കിട്ടവർ',
-  'Red: well below the others. Tap a unit to look inside it.': 'ചുവപ്പ്: മറ്റുള്ളവയേക്കാൾ വളരെ കുറവ്. ഉള്ളിൽ കാണാൻ ഘടകം തൊടുക.',
+  'Unit by unit · shared': 'ഘടകം തിരിച്ച് · ഷെയർ ചെയ്തവർ',
+  'Red: well below the others. Tap a unit to look inside it.': 'ചുവപ്പ്: മറ്റുള്ളവയേക്കാൾ വളരെ കുറവ്. ഉള്ളിൽ കാണാൻ ഘടകത്തിൽ അമർത്തുക.',
   'Only you see names, for your own branch. Committees above see totals.': 'പേരുകൾ നിങ്ങൾക്ക് മാത്രം, സ്വന്തം ബ്രാഞ്ചിന്റേത്. മുകളിലുള്ളവർക്ക് എണ്ണം മാത്രം.',
-  '{#0} of {#1} shared · {#2} opened': '{#1}-ൽ {#0} പേർ പങ്കിട്ടു · {#2} തുറന്നു',
+  '{#0} of {#1} shared · {#2} opened': '{#1} പേരിൽ {#0} പേർ ഷെയർ ചെയ്തു · {#2} തുറന്നു',
   'No app': 'ആപ്പ് ഇല്ല',
   'Reach is for secretaries and media admins.': 'റീച്ച് സെക്രട്ടറിമാർക്കും മീഡിയ അഡ്മിൻമാർക്കും മാത്രം.',
   'This post did not go to your units.': 'ഈ പോസ്റ്റ് നിങ്ങളുടെ ഘടകങ്ങളിലേക്ക് പോയിട്ടില്ല.',
   'You can see reach only for your own units.': 'സ്വന്തം ഘടകങ്ങളുടെ റീച്ച് മാത്രം കാണാം.',
   'This post did not go to that unit.': 'ഈ പോസ്റ്റ് ആ ഘടകത്തിലേക്ക് പോയിട്ടില്ല.',
-  'Posts in my area': 'എന്റെ ഘടകത്തിലെ പോസ്റ്റുകൾ',
+  'Posts in my area': 'എന്റെ കീഴിലെ പോസ്റ്റുകൾ',
   'Posts in 30 days': '30 ദിവസത്തെ പോസ്റ്റുകൾ',
-  'Shared, on average': 'ശരാശരി പങ്കിട്ടത്',
+  'Shared, on average': 'ശരാശരി ഷെയർ ചെയ്തത്',
   'No posts yet.': 'ഇതുവരെ പോസ്റ്റുകളില്ല.',
   'Posts by you and the committees below you will appear here.': 'നിങ്ങളുടെയും താഴെയുള്ള കമ്മിറ്റികളുടെയും പോസ്റ്റുകൾ ഇവിടെ കാണാം.',
-  '{#0}% shared': '{#0}% പങ്കിട്ടു',
+  '{#0}% shared': '{#0}% ഷെയർ ചെയ്തു',
   'All Kerala': 'കേരളം മുഴുവൻ',
-  'Who shared, unit by unit · remove a wrong post': 'ഘടകം തിരിച്ച് ആര് പങ്കിട്ടു · തെറ്റായ പോസ്റ്റ് നീക്കാം',
+  'Who shared, unit by unit · remove a wrong post': 'ഘടകം തിരിച്ച് ആര് ഷെയർ ചെയ്തു · തെറ്റായ പോസ്റ്റ് നീക്കാം',
   'Search old posts': 'പഴയ പോസ്റ്റുകൾ തിരയുക',
   'Notices': 'അറിയിപ്പുകൾ',
   'Posts move here 30 days after they go out.': '30 ദിവസം കഴിഞ്ഞ പോസ്റ്റുകൾ ഇവിടേക്ക് മാറും.',
@@ -4520,17 +4582,89 @@ final Map<String, String> _exact = {
   'A link only. Never type a password here.': 'ലിങ്ക് മാത്രം. പാസ്‌വേഡ് ഇവിടെ ഒരിക്കലും നൽകരുത്.',
   'Name shown (optional)': 'കാണിക്കുന്ന പേര് (വേണമെങ്കിൽ)',
   'Account added.': 'അക്കൗണ്ട് ചേർത്തു.',
-  'Search and share again': 'തിരയാം, വീണ്ടും പങ്കിടാം',
+  'Search and share again': 'തിരയാം, വീണ്ടും ഷെയർ ചെയ്യാം',
   'Follow the real party pages': 'പാർട്ടിയുടെ ശരിയായ പേജുകൾ പിന്തുടരുക',
   'Write the reason. The person who posted it will see it.': 'കാരണം എഴുതുക. പോസ്റ്റ് ചെയ്തയാൾക്ക് അത് കാണാം.',
   'You cannot remove this post.': 'ഈ പോസ്റ്റ് നിങ്ങൾക്ക് നീക്കം ചെയ്യാനാവില്ല.',
-  'Only the State team can share a post to all of Kerala.': 'കേരളം മുഴുവൻ പങ്കിടാൻ സംസ്ഥാന ടീമിന് മാത്രമേ കഴിയൂ.',
-  'It can be shared once it is live.': 'അംഗങ്ങളിലെത്തിയ ശേഷമേ പങ്കിടാനാകൂ.',
+  'Only the State team can share a post to all of Kerala.': 'കേരളം മുഴുവൻ ഷെയർ ചെയ്യാൻ സംസ്ഥാന ടീമിന് മാത്രമേ കഴിയൂ.',
+  'It can be shared once it is live.': 'അംഗങ്ങളിലെത്തിയ ശേഷമേ ഷെയർ ചെയ്യാനാകൂ.',
   'This is already a State post.': 'ഇത് ഇതിനകം സംസ്ഥാന പോസ്റ്റാണ്.',
   'Only the State and district media teams can add official accounts.': 'ഔദ്യോഗിക അക്കൗണ്ടുകൾ സംസ്ഥാന, ജില്ലാ മീഡിയ ടീമുകൾക്ക് മാത്രമേ ചേർക്കാനാകൂ.',
+
+  // ---- Texts that had no Malayalam (24 December 2026)
+  'Telegram': 'ടെലിഗ്രാം',
+  'WhatsApp channel': 'വാട്സ്ആപ്പ് ചാനൽ',
+  'People’s Democracy': 'പീപ്പിൾസ് ഡെമോക്രസി',
+  'The Marxist': 'ദ മാർക്സിസ്റ്റ്',
+  'What does the 24th Congress say about strengthening branches?': 'ബ്രാഞ്ചുകൾ ശക്തിപ്പെടുത്തുന്നതിനെക്കുറിച്ച് 24-ാം പാർട്ടി കോൺഗ്രസ് എന്ത് പറയുന്നു?',
+  'You cannot remove this.': 'ഇത് നിങ്ങൾക്ക് നീക്കാനാവില്ല.',
+  'First Chief Minister of Kerala (1957)': 'കേരളത്തിന്റെ ആദ്യ മുഖ്യമന്ത്രി (1957)',
+  '2004 Unit secretary\n2012 District president': '2004 യൂണിറ്റ് സെക്രട്ടറി\n2012 ജില്ലാ പ്രസിഡന്റ്',
+  '1957 Chief Minister\n1964 CPI(M) formed': '1957 മുഖ്യമന്ത്രി\n1964 സി.പി.ഐ(എം) രൂപീകരണം',
+  'I added': 'ഞാൻ ചേർത്തവ',
+  'Books, class notes and party history': 'പുസ്തകങ്ങൾ, ക്ലാസ് കുറിപ്പുകൾ, പാർട്ടി ചരിത്രം',
+  'Could not save. Check your connection.': 'സേവ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിക്കുക.',
+  'Not allowed to change this photo.': 'ഈ ഫോട്ടോ മാറ്റാൻ അനുമതിയില്ല.',
+  'what changed': 'എന്താണ് മാറിയത്',
+  'a subject': 'വിഷയം',
+  'the text': 'വാചകം',
+  'Party updates': 'പാർട്ടി അറിയിപ്പുകൾ',
+  'Circulars, chat messages and posts to share': 'സർക്കുലറുകൾ, ചാറ്റ് സന്ദേശങ്ങൾ, ഷെയർ ചെയ്യാനുള്ള പോസ്റ്റുകൾ',
+  'Could not send': 'അയയ്ക്കാനായില്ല',
+  'Sub: ': 'വിഷയം: ',
+  'Could not reach the server. Check your connection.': 'സെർവറുമായി ബന്ധപ്പെടാനായില്ല. കണക്ഷൻ പരിശോധിക്കുക.',
+  'You can give responsibilities only in your own area.': 'നിങ്ങളുടെ പ്രദേശത്ത് മാത്രമേ ചുമതലകൾ നൽകാനാകൂ.',
+  'You can change responsibilities only in your own area.': 'നിങ്ങളുടെ പ്രദേശത്തെ ചുമതലകൾ മാത്രമേ മാറ്റാനാകൂ.',
+  '24th State Conference, Kollam': '24-ാം സംസ്ഥാന സമ്മേളനം, കൊല്ലം',
+  'Could not load attendance. Please try again.': 'ഹാജർ ലോഡ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കുക.',
+  'Could not load attendance. Check your connection and try again.': 'ഹാജർ ലോഡ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  'Sign in again and try.': 'വീണ്ടും ലോഗിൻ ചെയ്ത് ശ്രമിക്കുക.',
+  'You read their meeting notes and see their office-bearers. The rest of the Area Committee sees how things are going and the figures. DYFI and SFI members are not shown here. Their programmes are on your calendar.': 'നിങ്ങൾക്ക് അവരുടെ യോഗക്കുറിപ്പുകൾ വായിക്കാം, ഭാരവാഹികളെ കാണാം. ഏരിയ കമ്മിറ്റിയിലെ മറ്റുള്ളവർക്ക് സ്ഥിതിയും കണക്കുകളും മാത്രം. DYFI, SFI അംഗങ്ങളെ ഇവിടെ കാണിക്കില്ല. അവരുടെ പരിപാടികൾ നിങ്ങളുടെ കലണ്ടറിലുണ്ട്.',
+  'You see how things are going and the figures. The words of the notes and the office-bearers are seen by the area secretary and the DYFI / SFI in-charge. Their programmes are on your calendar.': 'നിങ്ങൾക്ക് സ്ഥിതിയും കണക്കുകളും കാണാം. കുറിപ്പുകളും ഭാരവാഹികളെയും ഏരിയ സെക്രട്ടറിക്കും DYFI / SFI ചുമതലക്കാരനും മാത്രം കാണാം. അവരുടെ പരിപാടികൾ നിങ്ങളുടെ കലണ്ടറിലുണ്ട്.',
+  'Issues': 'പ്രശ്നങ്ങൾ',
+  'Meetings not marked as held': 'നടന്നതായി രേഖപ്പെടുത്താത്ത യോഗങ്ങൾ',
+  'members in the app': 'അംഗങ്ങൾ ആപ്പിലുണ്ട്',
+  'The file is too big. Videos can be up to 50 MB; share longer ones as a YouTube link.': 'ഫയൽ വലുതാണ്. വീഡിയോ 50 MB വരെ; വലിയവ യൂട്യൂബ് ലിങ്കായി നൽകുക.',
+  'The file could not be uploaded. Check the internet connection and try again.': 'ഫയൽ അപ്‌ലോഡ് ചെയ്യാനായില്ല. ഇന്റർനെറ്റ് കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+
+  // ---- Voter pages (last, so they win)
+  ...voterExact,
+};
+
+// ------------------------------------------ one English word, many meanings
+
+/// 'English|meaning' for [trAs]. The meaning says where or how it is used.
+const Map<String, String> mlByMeaning = {
+  // Report: the page is a റിപ്പോർട്ട്; these buttons tell someone.
+  'Report|tell': 'അറിയിക്കുക',
+  // Open: the button is തുറക്കുക; these are lists of what is not finished.
+  'Open|poll': 'നടക്കുന്നവ',
+  'Open|tasks': 'ബാക്കിയുള്ളവ',
+  'Open|requests': 'മറുപടി നൽകാനുള്ളവ',
+  // Closed: a list is അവസാനിച്ചവ; this is the state of one.
+  'Closed|one': 'അവസാനിച്ചു',
+  // Other: things are മറ്റുള്ളവ; these are people.
+  'Other|people': 'മറ്റുള്ളവർ',
+  // Done: the state of one is പൂർത്തിയായി.
+  'Done|list': 'പൂർത്തിയായവ',
+  'Done|button': 'ശരി',
+  // Yes and No: "is there" is ഉണ്ട് / ഇല്ല.
+  'Yes|will vote': 'ചെയ്യും',
+  'No|will vote': 'ചെയ്യില്ല',
+  'Yes|poll': 'അതെ',
+  'No|poll': 'അല്ല',
+  // Saved: the state of one is സേവ് ചെയ്തു.
+  'Saved|list': 'സേവ് ചെയ്തവ',
+  // Work: a person's work is ജോലി.
+  'Work|party': 'പ്രവർത്തനം',
+  // The visitor's Events tile, under the word പരിപാടികൾ.
+  'Programmes|calendar': 'കലണ്ടർ',
 };
 
 // ------------------------------------------------- names and places (by word)
+
+/// One word of a person's or place's name, for ml_notices.dart.
+String? mlNameWord(String word) => _words[word];
 
 final Map<String, String> _words = {
   // Initials
@@ -4541,6 +4675,13 @@ final Map<String, String> _words = {
   // Places
   'Kerala': 'കേരളം',
   'Thiruvananthapuram': 'തിരുവനന്തപുരം', 'City': 'സിറ്റി',
+  'Thavanur': 'തവനൂർ', 'Edappal': 'എടപ്പാൾ', 'Ponnani': 'പൊന്നാനി',
+  'Vattiyoorkavu': 'വട്ടിയൂർക്കാവ്', 'Chellanam': 'ചെല്ലാനം',
+  'Kumbalangi': 'കുമ്പളങ്ങി', 'Alathur': 'ആലത്തൂർ',
+  'Nasar': 'നാസർ', 'Arif': 'ആരിഫ്', 'Ramla': 'റംല',
+  // Before the button "Post" (publish).
+  'Post': 'പോസ്റ്റ്', 'Office': 'ഓഫീസ്', 'Junction': 'ജംഗ്ഷൻ',
+  'Amaravathy': 'അമരാവതി',
   'Neyyattinkara': 'നെയ്യാറ്റിൻകര', 'Attingal': 'ആറ്റിങ്ങൽ',
   'Nedumangad': 'നെടുമങ്ങാട്', 'Kollam': 'കൊല്ലം',
   'Karunagappally': 'കരുനാഗപ്പള്ളി', 'Punalur': 'പുനലൂർ',
@@ -4561,7 +4702,16 @@ final Map<String, String> _words = {
   'Mattancherry': 'മട്ടാഞ്ചേരി', 'Palluruthy': 'പള്ളുരുത്തി',
   'Thoppumpady': 'തോപ്പുംപടി', 'Pettah': 'പേട്ട', 'Kowdiar': 'കവടിയാർ',
   'Amaravathi': 'അമരാവതി', 'Beach': 'ബീച്ച്', 'Road': 'റോഡ്',
+  'Market': 'മാർക്കറ്റ്', 'Canal': 'കനാൽ', 'School': 'സ്കൂൾ', 'Library': 'ലൈബ്രറി',
   'Bazaar': 'ബസാർ', 'Chakkamadam': 'ചക്കാമാടം', 'Vanchiyoor': 'വഞ്ചിയൂർ',
+  'Angadi': 'അങ്ങാടി', 'Cheralayi': 'ചെറളായി', 'Cheriyakadavu': 'ചെറിയകടവ്',
+  'Chullikkal': 'ചുള്ളിക്കൽ', 'Earavely': 'ഈരവേലി', 'Kallancherry': 'കല്ലഞ്ചേരി',
+  'Kalvathy': 'കൽവത്തി', 'Kandakkadavu': 'കണ്ടക്കടവ്', 'Kannamaly': 'കണ്ണമാലി',
+  'Karippalam': 'കരിപ്പാലം', 'Karuvelippady': 'കരുവേലിപ്പടി',
+  'Kochangadi': 'കൊച്ചങ്ങാടി', 'Kololamb': 'കോലളമ്പ്', 'Manassery': 'മാനാശ്ശേരി',
+  'Mulamkuzhi': 'മൂലംകുഴി', 'Mundamveli': 'മുണ്ടംവേലി', 'Nazareth': 'നസ്രത്ത്',
+  'Panayapilly': 'പനയപ്പിള്ളി', 'Pulikkad': 'പുലിക്കാട്', 'Ayilakkad': 'അയിലക്കാട്',
+  'Thuyyam': 'തുയ്യം', 'East': 'ഈസ്റ്റ്', 'West': 'വെസ്റ്റ്', 'Town': 'ടൗൺ',
   'North': 'നോർത്ത്', 'South': 'സൗത്ത്', 'Veli': 'വേളി', 'Ward': 'വാർഡ്',
 
   // Given names
@@ -4583,4 +4733,9 @@ final Map<String, String> _words = {
   'Haridas': 'ഹരിദാസ്', 'Sobhana': 'ശോഭന', 'Aswathy': 'അശ്വതി',
   'Rahul': 'രാഹുൽ', 'Sherin': 'ഷെറിൻ', 'Thomas': 'തോമസ്', 'Nikhil': 'നിഖിൽ',
   'Raj': 'രാജ്',
+  'Antony': 'ആന്റണി', 'Noushad': 'നൗഷാദ്', 'Abdul': 'അബ്ദുൽ', 'Gafoor': 'ഗഫൂർ',
+  'Naseema': 'നസീമ', 'Basheer': 'ബഷീർ', 'Mary': 'മേരി', 'Hamza': 'ഹംസ',
+  'Amina': 'ആമിന', 'Jessy': 'ജെസ്സി', 'Rajan': 'രാജൻ', 'Raju': 'രാജു',
+  'Abraham': 'എബ്രഹാം', 'Suresh': 'സുരേഷ്', 'Mohanan': 'മോഹനൻ', 'Joseph': 'ജോസഫ്',
+  'Shobhana': 'ശോഭന',
 };

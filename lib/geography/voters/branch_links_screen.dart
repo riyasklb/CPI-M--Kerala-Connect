@@ -833,7 +833,7 @@ class _BranchHousesScreenState extends State<BranchHousesScreen> {
       if (!mounted) return;
       final to = pick.branch?.name ?? holder?.name;
       showOrgSnack(
-          context, holder == null ? 'Saved.' : '${ids.length} ${tr(ids.length == 1 ? 'house is now with' : 'houses are now with')} ${tr(to!)}');
+          context, holder == null ? 'Saved.' : tr('${ids.length} ${ids.length == 1 ? 'house is' : 'houses are'} now with ${to!}'));
       setState(() => _saving = false);
       await _reload();
     } catch (e) {
