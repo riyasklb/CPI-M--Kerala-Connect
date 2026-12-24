@@ -42,7 +42,7 @@ enum VoterLeaning {
   leaningUs('leaning_us', 'Can win', Color(0xFFE0603A)),
   undecided('undecided', 'Neutral', Color(0xFF9A8F88)),
   leaningAway('leaning_away', 'Other', Color(0xFF5E5E5E)),
-  opposed('opposed', 'UDF / BJP', Color(0xFF2D6A8F));
+  opposed('opposed', 'UDF / BJP', Color(0xFF1F5FAE));
 
   const VoterLeaning(this.db, this._label, this.color);
 
@@ -63,8 +63,8 @@ enum VoterSide {
   ours('ours', 'Ours', Color(0xFFB3121B)),
   canWin('can_win', 'Can win', Color(0xFFE0603A)),
   neutral('neutral', 'Neutral', Color(0xFF9A8F88)),
-  udf('udf', 'UDF', Color(0xFF2D6A8F)),
-  bjp('bjp', 'BJP', Color(0xFFE08A1E)),
+  udf('udf', 'UDF', Color(0xFF1F5FAE)),
+  bjp('bjp', 'BJP', Color(0xFFE8780C)),
   other('other', 'Other', Color(0xFF5E5E5E));
 
   const VoterSide(this.db, this._label, this.color);
@@ -905,6 +905,8 @@ class BoothOverview {
         households = _i(r['households']),
         updated = _i(r['updated']),
         leanings = {for (final l in VoterLeaning.values) l: _i(r[l.db])},
+        udf = _i(r['udf']),
+        bjp = _i(r['bjp']),
         statuses = {for (final s in VoterStatus.values) s: _i(r[s.db])},
         needs = {for (final n in VoterNeed.values) n: _i(r[n.db])},
         withPhone = _i(r['with_phone']),
@@ -937,6 +939,8 @@ class BoothOverview {
     required this.withPhone,
     required this.lastUpdate,
     required this.taluk,
+    this.udf = 0,
+    this.bjp = 0,
     this.isSample = true,
   });
 
@@ -972,6 +976,8 @@ class BoothOverview {
         withPhone: withPhone,
         lastUpdate: lastUpdate,
         taluk: taluk,
+        udf: udf,
+        bjp: bjp,
         isSample: false,
       )
         ..offRoll = offRoll
@@ -999,6 +1005,11 @@ class BoothOverview {
   final Map<VoterNeed, int> needs;
   final int withPhone;
   final DateTime? lastUpdate;
+
+  /// Of those against us, which front. Set after loading; 0 where the count
+  /// does not say.
+  int udf;
+  int bjp;
 
   /// Revenue taluk (sample data only for now).
   final String? taluk;
@@ -1030,6 +1041,8 @@ class OverviewTotals {
         households = booths.fold(0, (a, b) => a + b.households),
         updated = booths.fold(0, (a, b) => a + b.updated),
         withPhone = booths.fold(0, (a, b) => a + b.withPhone),
+        udf = booths.fold(0, (a, b) => a + b.udf),
+        bjp = booths.fold(0, (a, b) => a + b.bjp),
         leanings = {
           for (final l in VoterLeaning.values) l: booths.fold(0, (a, b) => a + (b.leanings[l] ?? 0)),
         },
@@ -1056,6 +1069,8 @@ class OverviewTotals {
         households = parts.fold(0, (a, b) => a + b.households),
         updated = parts.fold(0, (a, b) => a + b.updated),
         withPhone = parts.fold(0, (a, b) => a + b.withPhone),
+        udf = parts.fold(0, (a, b) => a + b.udf),
+        bjp = parts.fold(0, (a, b) => a + b.bjp),
         leanings = {for (final l in VoterLeaning.values) l: parts.fold(0, (a, b) => a + (b.leanings[l] ?? 0))},
         statuses = {for (final s in VoterStatus.values) s: parts.fold(0, (a, b) => a + (b.statuses[s] ?? 0))},
         needs = {for (final n in VoterNeed.values) n: parts.fold(0, (a, b) => a + (b.needs[n] ?? 0))},
@@ -1074,6 +1089,8 @@ class OverviewTotals {
   final int households;
   final int updated;
   final int withPhone;
+  final int udf;
+  final int bjp;
   final Map<VoterLeaning, int> leanings;
   final Map<VoterStatus, int> statuses;
   final Map<VoterNeed, int> needs;
@@ -1232,6 +1249,7 @@ class VoterOverviewData {
     final r = await Future.wait([
       voterRpc('voter_overview').then((v) => v as List),
       _places(),
+      _sides(),
       if (people) voterRpc('voter_off_roll_counts').then((v) => v as List),
     ]);
     final places = {
@@ -1239,12 +1257,17 @@ class VoterOverviewData {
     };
     final off = {
       if (people)
-        for (final x in r[2]) (x as Map)['part_id'] as String: OffRollCounts.fromRow(x.cast<String, dynamic>()),
+        for (final x in r[3]) (x as Map)['part_id'] as String: OffRollCounts.fromRow(x.cast<String, dynamic>()),
+    };
+    final sides = {
+      for (final x in r[2]) (x as Map)['part_id'] as String: (_i(x['udf']), _i(x['bjp'])),
     };
     return [
       for (final x in r[0])
         if (BoothOverview.fromRow((x as Map).cast<String, dynamic>()) case final b)
           b
+            ..udf = sides[b.partId]?.$1 ?? b.udf
+            ..bjp = sides[b.partId]?.$2 ?? b.bjp
             ..offRoll = off[b.partId] ?? const OffRollCounts()
             ..place = places[b.partId],
     ];
@@ -1256,6 +1279,16 @@ class VoterOverviewData {
       return await voterRpc('voter_places') as List;
     } catch (e) {
       debugPrint('voter_places: $e');
+      return const [];
+    }
+  }
+
+  /// UDF and BJP apart; on a database without this count they stay together.
+  static Future<List> _sides() async {
+    try {
+      return await voterRpc('voter_side_counts') as List;
+    } catch (e) {
+      debugPrint('voter_side_counts: $e');
       return const [];
     }
   }

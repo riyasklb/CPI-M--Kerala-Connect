@@ -9,6 +9,7 @@ import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart' show OrgSheet, showOrgSheet;
 import '../geo_repository.dart';
 import 'fit_words.dart';
+import 'voter_fronts.dart';
 import 'ac_map_data.dart';
 import 'voter_data.dart';
 import 'voter_widgets.dart';
@@ -17,8 +18,8 @@ import 'voter_widgets.dart';
 // Tap a district and the map moves in to it; tap a constituency there for its
 // figures and open it. The same map heads the district and constituency pages.
 //
-// Colours keep the app's meaning: green is "visited", red is "with us", blue
-// is "behind", gold is "go here first". A share of fewer than 50 noted voters
+// Colours keep the app's meaning: green is "visited", red is "with us", gold
+// is "go here first", and each front has its own (voter_fronts.dart). A share of fewer than 50 noted voters
 // misleads, so it is never coloured.
 
 /// One constituency with its totals.
@@ -34,14 +35,16 @@ class AcStat {
   String get name => _b.acName;
   String get district => _b.districtName ?? '';
 
-  int get against => (t.leanings[VoterLeaning.leaningAway] ?? 0) + (t.leanings[VoterLeaning.opposed] ?? 0);
   int get undecided => t.leanings[VoterLeaning.undecided] ?? 0;
   int get left => math.max(0, t.total - t.updated);
   double get visited => t.total == 0 ? 0 : t.updated / t.total;
   double? get withUs => t.assessed < 50 ? null : t.withUs / t.assessed;
 
-  /// Points ahead (+) or behind (-) among voters noted.
-  int? get margin => t.assessed < 50 ? null : ((t.withUs - against) * 100 / t.assessed).round();
+  /// Who is ahead; null before 50 are noted.
+  late final Standing? standing = Standing.of(t);
+
+  /// Points ahead (+) or behind (-) of the strongest rival, among voters noted.
+  int? get margin => standing?.margin;
 
   /// Where a visit counts most: many people still to meet or undecided, in a
   /// close place. Used only to put places in order, never shown as a number.
@@ -63,9 +66,10 @@ class AcStat {
 }
 
 enum AtlasLayer {
+  /// First, so the map opens on it (owner, 24 December 2026).
+  lead('Lead'),
   visits('Visited'),
   withUs('With us'),
-  lead('Lead'),
   goFirst('Go first');
 
   const AtlasLayer(this.label);
@@ -74,7 +78,7 @@ enum AtlasLayer {
 
 const Color atlasNoData = Color(0xFFEDE8E5);
 const Color atlasGreen = Color(0xFF14633F);
-const Color atlasBlue = Color(0xFF2D6A8F);
+const Color atlasBlue = Color(0xFF1F5FAE);
 const Color atlasGold = Color(0xFF9A5B00);
 
 const _greens = [Color(0xFFDDEFE4), Color(0xFFB0D9C1), Color(0xFF74BC94), Color(0xFF379163), atlasGreen];
@@ -87,19 +91,6 @@ Color visitColour(double r) => _greens[r >= .65 ? 4 : r >= .5 ? 3 : r >= .35 ? 2
 Color withUsColour(double? r) =>
     r == null ? atlasNoData : _reds[r >= .55 ? 4 : r >= .48 ? 3 : r >= .42 ? 2 : r >= .35 ? 1 : 0];
 
-/// Red ahead, blue behind, grey when close.
-Color leadColour(int? p) => p == null
-    ? atlasNoData
-    : p >= 10
-        ? Pal.red
-        : p >= 3
-            ? const Color(0xFFE88C82)
-            : p > -3
-                ? const Color(0xFFB9ADA6)
-                : p > -10
-                    ? const Color(0xFF8FB3CF)
-                    : atlasBlue;
-
 Color _orderColour(int? rank) => rank == null || rank > 15
     ? atlasNoData
     : rank <= 5
@@ -111,7 +102,7 @@ Color _colourOf(AcStat? a, AtlasLayer l, Map<int, int> order) => a == null || a.
     : switch (l) {
         AtlasLayer.visits => visitColour(a.visited),
         AtlasLayer.withUs => withUsColour(a.withUs),
-        AtlasLayer.lead => leadColour(a.margin),
+        AtlasLayer.lead => a.standing?.color ?? atlasNoData,
         AtlasLayer.goFirst => _orderColour(order[a.number]),
       };
 
@@ -122,10 +113,8 @@ List<(Color, String)> _legend(AtlasLayer l) => switch (l) {
       AtlasLayer.withUs => [
           (_reds[0], '<35%'), (_reds[1], '35–41'), (_reds[2], '42–47'), (_reds[3], '48–54'), (_reds[4], '55%+'),
         ],
-      AtlasLayer.lead => [
-          (atlasBlue, tr('Behind')), (const Color(0xFF8FB3CF), ''), (const Color(0xFFB9ADA6), tr('Even')),
-          (const Color(0xFFE88C82), ''), (Pal.red, tr('Ahead')),
-        ],
+      // Drawn by _FrontsLegend.
+      AtlasLayer.lead => const [],
       AtlasLayer.goFirst => [(atlasGold, tr('First 5')), (const Color(0xFFE6B45C), tr('Next 10'))],
     };
 
@@ -207,7 +196,7 @@ class KeralaAtlas extends StatefulWidget {
     this.ac,
     this.height = 446,
     this.aside,
-    this.layer = AtlasLayer.visits,
+    this.layer,
     this.layers = AtlasLayer.values,
     this.chosen,
     this.compare = true,
@@ -241,7 +230,9 @@ class KeralaAtlas extends StatefulWidget {
 
   /// Shown in the empty corner over the sea, on the whole map only.
   final Widget? aside;
-  final AtlasLayer layer;
+
+  /// What the map opens on; the first of [layers] when null.
+  final AtlasLayer? layer;
 
   @override
   State<KeralaAtlas> createState() => _KeralaAtlasState();
@@ -253,7 +244,7 @@ class _KeralaAtlasState extends State<KeralaAtlas> with TickerProviderStateMixin
   late final AnimationController _tint =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 700))..forward();
 
-  late AtlasLayer _layer = widget.layer;
+  late AtlasLayer _layer = widget.layer ?? widget.layers.first;
   late Map<int, AcStat> _by;
   late Map<int, int> _order;
   late Map<int, Color> _to;
@@ -494,11 +485,13 @@ class _KeralaAtlasState extends State<KeralaAtlas> with TickerProviderStateMixin
                       child: AnimatedOpacity(
                         opacity: whole ? 1 : 0,
                         duration: const Duration(milliseconds: 220),
-                        child: _Headline(layer: _layer, all: all, stats: widget.stats),
+                        child: _layer == AtlasLayer.lead
+                            ? _LeadBoard(stats: widget.stats)
+                            : _Headline(layer: _layer, all: all, stats: widget.stats),
                       ),
                     ),
                   ),
-                  if (widget.aside != null)
+                  if (widget.aside != null || _layer == AtlasLayer.lead)
                     Positioned(
                       // Over the sea, clear of the land: on a narrow phone
                       // lower down, where the coast has moved away.
@@ -509,7 +502,7 @@ class _KeralaAtlasState extends State<KeralaAtlas> with TickerProviderStateMixin
                         child: AnimatedOpacity(
                           opacity: whole ? 1 : 0,
                           duration: const Duration(milliseconds: 220),
-                          child: widget.aside!,
+                          child: _layer == AtlasLayer.lead ? _LeadTitle(all: all) : widget.aside!,
                         ),
                       ),
                     ),
@@ -558,7 +551,7 @@ class _KeralaAtlasState extends State<KeralaAtlas> with TickerProviderStateMixin
           );
         }),
         const SizedBox(height: 12),
-        Padding(padding: EdgeInsets.symmetric(horizontal: widget.inset), child: _LegendBar(items: _legend(_layer))),
+        Padding(padding: EdgeInsets.symmetric(horizontal: widget.inset), child: _layer == AtlasLayer.lead ? _FrontsLegend(stats: widget.stats) : _LegendBar(items: _legend(_layer))),
         if (whole || _locked) Padding(padding: EdgeInsets.fromLTRB(widget.inset, 14, widget.inset, 0), child: _panel(all)),
       ],
     );
@@ -621,9 +614,6 @@ class _Headline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final margins = [for (final a in stats) if (a.margin case final x?) x];
-    final ahead = margins.where((x) => x >= 3).length;
-    final behind = margins.where((x) => x <= -3).length;
     final (big, line, colour) = switch (layer) {
       AtlasLayer.visits => (
           '${voterPct(all.updated, all.total)}%',
@@ -635,11 +625,8 @@ class _Headline extends StatelessWidget {
           tr('with us, among ${voterCompact(all.assessed)} voters noted'),
           Pal.red,
         ),
-      AtlasLayer.lead => (
-          '$ahead',
-          '${tr('of ${stats.length} ahead')}\n${margins.length - ahead - behind} ${tr('close')}, $behind ${tr('behind')}',
-          Pal.red,
-        ),
+      // Its own board: _LeadBoard.
+      AtlasLayer.lead => ('', '', Pal.red),
       AtlasLayer.goFirst => ('${math.min(15, AcStat.order(stats).length)}', tr('places where house visits count most now'), atlasGold),
     };
     return Column(
@@ -657,6 +644,109 @@ class _Headline extends StatelessWidget {
         m.Text(line, style: const TextStyle(color: Pal.inkSoft, fontSize: 13.5, height: 1.35, fontWeight: FontWeight.w500)),
       ],
     );
+  }
+}
+
+/// What the lead map shows, over the sea at the top.
+class _LeadTitle extends StatelessWidget {
+  const _LeadTitle({required this.all});
+
+  final OverviewTotals all;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Who is ahead', style: Pal.serif(size: 20, height: 1.2)),
+        const SizedBox(height: 3),
+        m.Text(tr('Among ${voterCompact(all.assessed)} voters noted. Not a forecast.'),
+            style: const TextStyle(color: Pal.muted, fontSize: 12.5, height: 1.35)),
+      ]);
+}
+
+/// The constituencies each front is ahead in, like a result board.
+class _LeadBoard extends StatelessWidget {
+  const _LeadBoard({required this.stats});
+
+  final List<AcStat> stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = frontCounts(stats);
+    final close = stats.where((a) => a.standing?.close ?? false).length;
+    final rest = [for (final f in Front.values) if (f != Front.ldf && (count[f] ?? 0) > 0) f];
+    Widget key(Color c, String label, int n) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 10, height: 10, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3))),
+          const SizedBox(width: 6),
+          Flexible(child: Text(label, style: const TextStyle(color: Pal.inkSoft, fontSize: 13, height: 1.3))),
+          const SizedBox(width: 5),
+          m.Text('$n', style: const TextStyle(color: Pal.ink, fontSize: 15, fontWeight: FontWeight.w700, height: 1.3)),
+        ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        m.Text('${count[Front.ldf] ?? 0}',
+            style: TextStyle(color: Front.ldf.color, fontSize: 56, fontWeight: FontWeight.w700, height: 1, letterSpacing: -2.2)),
+        const SizedBox(height: 3),
+        m.Text(tr('LDF ahead, of ${stats.length}'),
+            style: const TextStyle(color: Pal.ink, fontSize: 13.5, fontWeight: FontWeight.w600, height: 1.35)),
+        const SizedBox(height: 8),
+        FrontsBar(parts: [
+          for (final f in [Front.ldf, ...rest]) (f.color, count[f] ?? 0),
+          (frontsClose, close),
+        ]),
+        const SizedBox(height: 8),
+        Wrap(spacing: 14, runSpacing: 3, children: [
+          for (final f in rest) key(f.color, f.label, count[f]!),
+          if (close > 0) key(frontsClose, 'Level', close),
+        ]),
+      ],
+    );
+  }
+}
+
+/// Constituencies by the front ahead; the close ones are left out.
+Map<Front, int> frontCounts(Iterable<AcStat> stats) {
+  final out = <Front, int>{};
+  for (final a in stats) {
+    if (a.standing?.ahead case final f?) out[f] = (out[f] ?? 0) + 1;
+  }
+  return out;
+}
+
+/// Each front with its two shades, and grey for close.
+class _FrontsLegend extends StatelessWidget {
+  const _FrontsLegend({required this.stats});
+
+  final List<AcStat> stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = frontCounts(stats);
+    final split = !count.containsKey(Front.against);
+    final shown = [
+      Front.ldf,
+      if (split) ...[Front.udf, Front.bjp],
+      for (final f in Front.values) if (f.index > Front.bjp.index && count.containsKey(f)) f,
+    ];
+    Widget part(List<Color> shades, String label, int flex) => Expanded(
+          flex: flex,
+          child: Column(children: [
+            Row(children: [for (final c in shades) Expanded(child: Container(height: 8, color: c))]),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label, maxLines: 1, style: const TextStyle(color: Pal.ink, fontSize: 12, fontWeight: FontWeight.w600)),
+            ),
+          ]),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (final f in shown) ...[part([f.pale, f.color], f.label, 3), const SizedBox(width: 6)],
+        part(const [frontsClose], 'Level', 2),
+      ]),
+      const SizedBox(height: 6),
+      const Text('Dark: ahead by 10 points or more. Pale: by less.', style: TextStyle(color: Pal.muted, fontSize: 12)),
+    ]);
   }
 }
 
@@ -699,12 +789,6 @@ class PlaceSummary extends StatelessWidget {
   final OverviewTotals? kerala;
   final VoidCallback? onOpen;
 
-  static int? _margin(OverviewTotals t) {
-    if (t.assessed < 50) return null;
-    final against = (t.leanings[VoterLeaning.leaningAway] ?? 0) + (t.leanings[VoterLeaning.opposed] ?? 0);
-    return ((t.withUs - against) * 100 / t.assessed).round();
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = this.t;
@@ -717,8 +801,7 @@ class PlaceSummary extends StatelessWidget {
             if (all != null) m.Text('${tr('Kerala')} $all', style: const TextStyle(color: Pal.muted, fontSize: 12)),
           ]),
         );
-    final margin = t == null ? null : _margin(t);
-    final kMargin = k == null ? null : _margin(k);
+    final standing = t == null || visitsOnly ? null : Standing.of(t);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -752,10 +835,8 @@ class PlaceSummary extends StatelessWidget {
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             figure('${voterPct(t.updated, t.total)}%', tr('visited'), atlasGreen,
                 k == null ? null : '${voterPct(k.updated, k.total)}%'),
-            if (!visitsOnly) figure(t.assessed < 50 ? '–' : '${voterPct(t.withUs, t.assessed)}%', tr('with us'), Pal.red,
-                k == null || k.assessed < 50 ? null : '${voterPct(k.withUs, k.assessed)}%'),
-            if (!visitsOnly) figure(margin == null ? '–' : '${margin.abs()}', tr((margin ?? 0) < 0 ? 'points behind' : 'points ahead'), (margin ?? 0) < 0 ? atlasBlue : Pal.ink,
-                kMargin == null ? null : signed(kMargin)),
+            if (standing != null) Expanded(flex: 2, child: _FrontsLine(standing)),
+            if (standing == null && !visitsOnly) figure('–', tr('with us'), Pal.red, null),
           ]),
           if (t.assessed < 50 && !visitsOnly) ...[
             const SizedBox(height: 8),
@@ -764,6 +845,44 @@ class PlaceSummary extends StatelessWidget {
         ],
       ],
     );
+  }
+}
+
+/// Who is ahead in one place, and every front's share.
+class _FrontsLine extends StatelessWidget {
+  const _FrontsLine(this.standing);
+
+  final Standing standing;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = standing;
+    final shown = [
+      for (final f in Front.values)
+        if (f == Front.ldf || (s.votes[f] ?? 0) > 0) f,
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      m.Text(
+        s.close ? tr('Too close to call') : tr('${s.first.label} ahead by ${s.lead} points'),
+        style: TextStyle(
+            color: s.close || s.first == Front.bjp ? Pal.ink : s.first.color, fontSize: 15, fontWeight: FontWeight.w700, height: 1.25),
+      ),
+      const SizedBox(height: 6),
+      FrontsBar(
+        parts: [for (final f in shown) (f.color, s.votes[f]!)],
+        rest: s.noted - s.votes.values.fold(0, (a, b) => a + b),
+      ),
+      const SizedBox(height: 6),
+      Wrap(spacing: 10, runSpacing: 2, children: [
+        for (final f in shown)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 8, height: 8, decoration: BoxDecoration(color: f.color, borderRadius: BorderRadius.circular(2))),
+            const SizedBox(width: 4),
+            m.Text('${f == Front.other ? trAs('Other', 'people') : tr(f.label)} ${s.share(f)}%',
+                style: const TextStyle(color: Pal.inkSoft, fontSize: 12)),
+          ]),
+      ]),
+    ]);
   }
 }
 

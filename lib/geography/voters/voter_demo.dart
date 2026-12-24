@@ -61,6 +61,9 @@ class VoterDemo {
     switch (name) {
       case 'voter_overview':
         return _Rows(_mine.length, (i) => _overviewOf(_mine[i]));
+      case 'voter_side_counts':
+        // Already in the overview.
+        return const <Map<String, dynamic>>[];
       case 'voter_places':
         return _cityPlaces();
       case 'voter_off_roll_counts':
@@ -224,7 +227,7 @@ class VoterDemo {
     final neutral = sum((b) => b.undecided);
     final other = sum((b) => b.leaningAway);
     final opposed = sum((b) => b.opposed);
-    final udf = (opposed * 0.64).round();
+    final udf = sum((b) => b.udf);
     final bjp = opposed - udf;
     final noted = ours + canWin + neutral + other + opposed;
     int of(int n, double share) => (n * share).round();
@@ -427,6 +430,7 @@ class VoterDemo {
       'updated': n((x) => x['updated_at'] != null),
       for (final l in const ['supporter', 'leaning_us', 'undecided', 'leaning_away', 'opposed'])
         l: n((x) => x['leaning'] == l),
+      for (final s in const ['udf', 'bjp']) s: n((x) => x['side'] == s),
       for (final st in const ['abroad', 'away', 'shifted', 'married', 'died']) st: n((x) => x['status'] == st),
       for (final nd in const ['transport', 'home_vote', 'correction', 'follow_up'])
         nd: n((x) => (x['needs'] as List? ?? const []).contains(nd)),
@@ -1087,6 +1091,13 @@ class VoterDemo {
       final acPace = (districtPace + (r.nextDouble() - 0.5) * 0.22).clamp(0.02, 0.92);
       final here = bodies[ac.id] ?? const <GeoLocalBody>[];
       final count = 150 + r.nextInt(42);
+      // Made up, so that the map has every colour: some constituencies lean to
+      // another front, chosen by a throw of dice and not by what is known of them.
+      final fr = math.Random(ac.number * 104729);
+      final dice = fr.nextDouble();
+      final rivals = ac.number != 80 && dice < 0.26;
+      final acWithUs = rivals ? 0.14 + fr.nextDouble() * 0.15 : withUs;
+      final bjpShare = !rivals ? 0.22 + fr.nextDouble() * 0.24 : dice < 0.05 ? 0.84 : 0.1 + fr.nextDouble() * 0.08;
       if (ac.number == 80 && here.length > 1) {
         // Kochi in full: its wards, both panchayats and their committees.
         var n = 0;
@@ -1100,6 +1111,7 @@ class VoterDemo {
               number: ++n,
               pace: (s.pace + (r.nextDouble() - 0.5) * 0.22).clamp(0.0, 0.97),
               withUs: s.withUs,
+              bjpShare: bjpShare,
               abroadRate: abroad,
               r: r,
               now: now,
@@ -1117,7 +1129,8 @@ class VoterDemo {
           body: here.isEmpty ? null : here[(n - 1) * here.length ~/ count],
           number: n,
           pace: (acPace + (r.nextDouble() - 0.5) * 0.3).clamp(0.0, 0.97),
-          withUs: withUs,
+          withUs: acWithUs,
+          bjpShare: bjpShare,
           abroadRate: abroad,
           r: r,
           now: now,
@@ -1795,6 +1808,7 @@ class _Booth {
     required this.number,
     required double pace,
     required double withUs,
+    required double bjpShare,
     required double abroadRate,
     required math.Random r,
     required DateTime now,
@@ -1813,6 +1827,8 @@ class _Booth {
     undecided = share(0.14 + r.nextDouble() * 0.10);
     leaningAway = share(0.06 + r.nextDouble() * 0.07);
     opposed = math.max(0, updated - supporter - leaningUs - undecided - leaningAway - share(0.04));
+    bjp = (opposed * bjpShare).round();
+    udf = opposed - bjp;
     abroad = share(abroadRate * (0.6 + r.nextDouble() * 0.8));
     away = share(0.015);
     shifted = share(0.01);
@@ -1842,7 +1858,7 @@ class _Booth {
   final int number;
   final int total;
   late final int women, updated, firstTime, seniors, households;
-  late final int supporter, leaningUs, undecided, leaningAway, opposed;
+  late final int supporter, leaningUs, undecided, leaningAway, opposed, udf, bjp;
   late final int abroad, away, shifted, married, died;
   late final int transport, homeVote, correction, followUp;
   late final int adults, children, turning18, week;
@@ -1864,7 +1880,7 @@ class _Booth {
   Map<String, int> get counts => {
         'total': total, 'men': total - women, 'women': women, 'first_time': firstTime, 'seniors': seniors,
         'households': households, 'updated': updated, 'supporter': supporter, 'leaning_us': leaningUs,
-        'undecided': undecided, 'leaning_away': leaningAway, 'opposed': opposed, 'abroad': abroad, 'away': away,
+        'undecided': undecided, 'leaning_away': leaningAway, 'opposed': opposed, 'udf': udf, 'bjp': bjp, 'abroad': abroad, 'away': away,
         'shifted': shifted, 'married': married, 'died': died, 'transport': transport, 'home_vote': homeVote,
         'correction': correction, 'follow_up': followUp,
       };
@@ -1992,6 +2008,7 @@ class _Person {
   int age;
   int name = 0;
   String? leaning;
+  bool bjp = false;
   String? status;
   final Set<String> needs = {};
   DateTime? at;
@@ -2126,6 +2143,11 @@ class _People {
     for (final (i, l) in [for (final t in threes) ...t].indexed) {
       if (i < seen.length) seen[i].leaning = l;
     }
+    // Families together, as many as the booth's own count says.
+    final against = [for (final p in seen) if (p.leaning == 'opposed') p];
+    for (final (i, p) in against.indexed) {
+      p.bjp = i >= b.udf;
+    }
     final pool = [...seen]..shuffle(r);
     void pick(int n, bool Function(_Person) fits, bool Function(_Person) free, void Function(_Person) mark) {
       var left = n;
@@ -2187,8 +2209,7 @@ class _People {
           'leaning_us' => 'can_win',
           'undecided' => 'neutral',
           'leaning_away' => 'other',
-          // Families together, about two in three UDF.
-          _ => p.house % 14 < 9 ? 'udf' : 'bjp',
+          _ => p.bjp ? 'bjp' : 'udf',
         };
       }
       if (p.at != null) {

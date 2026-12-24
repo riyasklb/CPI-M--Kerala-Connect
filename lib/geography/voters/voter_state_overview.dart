@@ -9,6 +9,7 @@ import '../../l10n/l10n.dart';
 import '../../organisation/org_ui.dart';
 import '../../organisation/utils/org_format.dart' show formatDate;
 import 'voter_atlas.dart';
+import 'voter_fronts.dart';
 import 'voter_big_picture.dart';
 import 'voter_data.dart';
 import 'voter_demo.dart';
@@ -165,13 +166,6 @@ class _GoFirst extends StatefulWidget {
 class _GoFirstState extends State<_GoFirst> {
   bool _more = false;
 
-  String _standing(AcStat a) {
-    final x = a.margin;
-    if (x == null) return tr('Too few noted to compare');
-    if (x == 0) return tr('Level');
-    return tr('${x > 0 ? 'Ahead' : 'Behind'} by ${x.abs()} ${x.abs() == 1 ? 'point' : 'points'}');
-  }
-
   /// Places and visits only: how we stand never leaves the app.
   Future<void> _share(List<AcStat> list) async {
     final box = context.findRenderObject() as RenderBox?;
@@ -225,7 +219,7 @@ class _GoFirstState extends State<_GoFirst> {
                     m.Text('${a.number} ${tr(a.name)}',
                         style: const TextStyle(color: Pal.ink, fontSize: 15.5, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 2),
-                    m.Text('${tr(a.district)} · ${_standing(a)}',
+                    m.Text('${tr(a.district)} · ${standingLine(a)}',
                         style: const TextStyle(color: Pal.muted, fontSize: 12.5, height: 1.35)),
                   ]),
                 ),
@@ -325,8 +319,11 @@ class _AttentionState extends State<_Attention> {
     if (behind > 0) {
       items.add((
         '${tr('Behind in')} $behind ${tr('constituencies')}',
-        tr('Where UDF and BJP are ahead among voters noted'),
-        atlasBlue,
+        [
+          for (final e in frontCounts(widget.stats).entries)
+            if (e.key != Front.ldf) tr('${e.key.label} ahead in ${e.value}'),
+        ].join(', '),
+        Pal.ink,
         () => _list('Behind', (x) => x <= -3),
       ));
     }
@@ -411,8 +408,14 @@ extension<T> on T {
   R let<R>(R Function(T) f) => f(this);
 }
 
-/// Constituencies in a sheet, with how far ahead or behind; returns the one
-/// tapped.
+/// "UDF ahead by 4 points", for one constituency.
+String standingLine(AcStat a) => switch (a.standing) {
+      null => tr('Too few noted to compare'),
+      Standing(close: true) => tr('Too close to call'),
+      final s => tr('${s.first.label} ahead by ${s.lead} points'),
+    };
+
+/// Constituencies in a sheet, with who is ahead; returns the one tapped.
 Future<AcStat?> showAcSheet(BuildContext context, String title, List<AcStat> list) => showOrgSheet<AcStat>(
       context,
       OrgSheet(
@@ -424,13 +427,12 @@ Future<AcStat?> showAcSheet(BuildContext context, String title, List<AcStat> lis
               builder: (context) => ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Container(
-                    width: 12, height: 12, decoration: BoxDecoration(color: leadColour(a.margin), shape: BoxShape.circle)),
+                    width: 12, height: 12, decoration: BoxDecoration(color: a.standing?.color ?? atlasNoData, shape: BoxShape.circle)),
                 minLeadingWidth: 12,
                 title: m.Text('${a.number} ${tr(a.name)}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: m.Text('${tr(a.district)} · ${(a.visited * 100).round()}% ${tr('visited')}'),
-                trailing: m.Text(a.margin == null ? '–' : signed(a.margin!),
-                    style: TextStyle(
-                        color: (a.margin ?? 0) < 0 ? atlasBlue : Pal.red, fontSize: 15, fontWeight: FontWeight.w700)),
+                subtitle: m.Text('${tr(a.district)} · ${standingLine(a)}'),
+                trailing: m.Text('${(a.visited * 100).round()}%',
+                    style: const TextStyle(color: atlasGreen, fontSize: 15, fontWeight: FontWeight.w700)),
                 onTap: () => Navigator.of(context).pop(a),
               ),
             ),
@@ -687,16 +689,15 @@ class _SpreadState extends State<_Spread> {
     final acs = [for (final a in widget.stats) if (a.margin != null) a]..sort((a, b) => a.margin!.compareTo(b.margin!));
     final p = widget.p;
     final noted = p.noted;
-    final ahead = acs.where((a) => a.margin! >= 3).length;
-    final behind = acs.where((a) => a.margin! <= -3).length;
     final a = _at;
-    Widget jump(String label, int n, Color c, bool Function(int) test) => Expanded(
+    final count = frontCounts(acs);
+    Widget jump(String label, int n, Color c, bool Function(Standing) test) => Expanded(
           child: InkWell(
             borderRadius: BorderRadius.circular(10),
             onTap: n == 0
                 ? null
                 : () async {
-                    final a = await showAcSheet(context, label, [for (final a in acs) if (test(a.margin!)) a]);
+                    final a = await showAcSheet(context, label, [for (final a in acs) if (test(a.standing!)) a]);
                     if (a != null) widget.onOpen(a);
                   },
             child: Padding(
@@ -746,17 +747,17 @@ class _SpreadState extends State<_Spread> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: Pal.ink, fontSize: 14.5, fontWeight: FontWeight.w600)),
                       ),
-                      m.Text(signed(a.margin!),
-                          style: TextStyle(
-                              color: a.margin! < 0 ? atlasBlue : Pal.red, fontSize: 15, fontWeight: FontWeight.w700)),
+                      const SizedBox(width: 8),
+                      m.Text(standingLine(a),
+                          style: const TextStyle(color: Pal.inkSoft, fontSize: 13.5, fontWeight: FontWeight.w600)),
                       const Icon(Icons.chevron_right_rounded, color: Pal.muted),
                     ]),
                   ),
           ),
           Row(children: [
-            jump('Behind', behind, atlasBlue, (x) => x <= -3),
-            jump('Close fights', acs.length - ahead - behind, Pal.inkSoft, (x) => x.abs() < 3),
-            jump('In front', ahead, Pal.red, (x) => x >= 3),
+            for (final f in Front.values)
+              if (f == Front.ldf || (count[f] ?? 0) > 0) jump(f.label, count[f] ?? 0, f.color, (s) => s.ahead == f),
+            jump('Level', acs.where((a) => a.standing!.close).length, Pal.inkSoft, (s) => s.close),
           ]),
         ],
         if (noted > 0) ...[
@@ -849,13 +850,13 @@ class _DotPainter extends CustomPainter {
                   fontFamily: Pal.sansFont, fontFamilyFallback: Pal.sansFallback, color: c, fontSize: 12, fontWeight: FontWeight.w600)),
           textDirection: TextDirection.ltr,
         )..layout();
-    final b = t(behind, atlasBlue), a = t(ahead, Pal.red);
+    final b = t(behind, Pal.muted), a = t(ahead, Pal.red);
     b.paint(canvas, Offset(math.max(0, l.zero - b.width - 8), l.base + 6));
     a.paint(canvas, Offset(math.min(size.width - a.width, l.zero + 8), l.base + 6));
     final r = math.min(l.cell, l.rise) * 0.43;
     for (final s in l.spots) {
       final o = l.at(s);
-      canvas.drawCircle(o, r, Paint()..color = leadColour(s.$1.margin));
+      canvas.drawCircle(o, r, Paint()..color = s.$1.standing!.color);
       if (s.$1.number == chosen?.number) {
         canvas.drawCircle(o, r + 2.5, Paint()
           ..style = PaintingStyle.stroke
