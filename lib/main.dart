@@ -35,6 +35,7 @@ import 'organisation/screens/organisation_hub_screen.dart';
 import 'organisation/screens/polls_screen.dart' show OpenPollBanner;
 import 'media/media_feed_screen.dart' show openMediaFeed;
 import 'study/study_home_screen.dart' show openStudyCentre, StudyHomeScreen;
+import 'home/look.dart';
 import 'home/member_home_screen.dart';
 import 'home/media_hub_screen.dart';
 import 'home/party_style.dart' show openAsPage, PartyEmblem;
@@ -475,13 +476,20 @@ class _CpimHomeScreenState extends State<CpimHomeScreen> {
           ),
 
           // Floating Pill Bottom Navigation Bar
+          // Visitors keep their floating bar; members get the flat white one
+          // of the new look.
           Positioned(
-            left: 13,
-            right: 13,
-            bottom: MediaQuery.of(context).padding.bottom + 2,
+            left: 0,
+            right: 0,
+            bottom: 0,
             child: ListenableBuilder(
               listenable: Listenable.merge([_session, _repo, ChatService.instance, GeoRepository.instance]),
-              builder: (context, _) => _buildFloatingBottomNav(),
+              builder: (context, _) => _isGuest
+                  ? Padding(
+                      padding: EdgeInsets.fromLTRB(13, 0, 13, MediaQuery.of(context).padding.bottom + 2),
+                      child: _buildFloatingBottomNav(),
+                    )
+                  : LxNavBar(tabs: _memberTabs, selected: _selectedNavIndex, onTap: _goToTab),
             ),
           ),
         ],

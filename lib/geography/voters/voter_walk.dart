@@ -209,6 +209,9 @@ class WalkHouse {
   int count(VoterGroup g) => people.where((p) => p.group == g).length;
   bool has(VoterGroup g) => people.any((p) => p.group == g);
 
+  /// Somebody here has been met.
+  bool get seen => people.any((p) => p.visited);
+
   static bool _today(DateTime? t, DateTime now) =>
       t != null && t.year == now.year && t.month == now.month && t.day == now.day;
 
@@ -331,6 +334,7 @@ class VoterWalk {
   late final List<WalkPerson> people = [for (final h in houses) ...h.people];
 
   int get visited => people.where((p) => p.visited).length;
+  int get housesSeen => houses.where((h) => h.seen).length;
   int ofSide(VoterSide s) => people.where((p) => p.side == s).length;
   int get sideNoted => people.where((p) => p.side != null).length;
 
@@ -462,4 +466,58 @@ class EveningWalk {
       await (await SharedPreferences.getInstance()).setInt('voter_walk_size', n);
     } catch (_) {}
   }
+}
+
+/// How this evening's walk stands.
+enum WalkState {
+  /// Houses are picked, not begun.
+  fresh,
+
+  /// Begun today, some houses left.
+  going,
+
+  /// Begun today, every house gone to.
+  done,
+
+  /// Nothing is due today.
+  none,
+}
+
+/// This evening's walk, for the red block on Home and on the Voters page:
+/// the houses, how many are done, and what to offer next.
+class WalkToday {
+  WalkToday(VoterWalk w, EveningWalk? begun, int size, {DateTime? at}) : now = at ?? DateTime.now() {
+    final by = {for (final h in w.houses) h.id: h};
+    final kept = [for (final id in begun?.ids ?? const <String>[]) if (by[id] case final h?) h];
+    if (kept.isNotEmpty) {
+      stops = kept;
+      helping = false;
+      done = kept.where((h) => h.goneToday(now)).length;
+      state = done >= kept.length ? WalkState.done : WalkState.going;
+    } else {
+      final p = w.pick(size, at: now);
+      stops = p.stops;
+      helping = p.helping && w.shared;
+      done = 0;
+      state = stops.isEmpty ? WalkState.none : WalkState.fresh;
+    }
+    nextDue = w.nextDue;
+  }
+
+  final DateTime now;
+
+  /// The houses of this evening, in walking order.
+  late final List<WalkHouse> stops;
+
+  /// My own houses are done: these are the team's.
+  late final bool helping;
+  late final int done;
+  late final WalkState state;
+  late final DateTime? nextDue;
+
+  /// First visits among the houses.
+  int get first => stops.where((h) => h.first).length;
+
+  /// The next house to go to.
+  WalkHouse? get next => stops.where((h) => !h.goneToday(now)).firstOrNull;
 }

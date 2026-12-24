@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 
 import '../../app_features.dart';
+import '../../home/look.dart';
 import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/data/org_repository.dart';
@@ -66,6 +67,28 @@ class _VotersTabState extends State<VotersTab> {
   _View _view = _View.overview;
 
   VoterAccess get _access => GeoRepository.instance.voterAccess;
+
+  /// One branch or one booth is the whole of this person's voters: its page
+  /// is the tab, with nothing to open first. Null for everyone else.
+  VoterScope? get _alone {
+    final branches = BranchTotals.of(_slices);
+    final single = _branchOnly && branches.length == 1 ? branches.first : null;
+    return single?.branchId != null
+        ? VoterScope.branch(null, single!.branchId!)
+        : _boothOnly && _access.booths.length == 1
+            ? VoterScope.booth(_access.booths.first.id)
+            : null;
+  }
+
+  /// The booth and polling station under the name, for [_alone].
+  String _aloneLine(List<BoothOverview> booths, VoterScope alone) => alone.partId != null
+      ? _access.booths.first.station
+      : booths.length == 1
+          ? [
+              '${tr('Booth')} ${booths.first.partNumber}',
+              if ((booths.first.stationName ?? '').isNotEmpty) booths.first.stationName!,
+            ].join(' · ')
+          : '${booths.length} ${tr('booths')}';
 
   /// A branch secretary, or a voter admin chosen for some branches, with no
   /// wider voter role: those branches are all there is.
@@ -398,9 +421,10 @@ class _VotersTabState extends State<VotersTab> {
     final t = OverviewTotals(booths ?? const []);
     var step = 0;
     Widget reveal(Widget child) => FadeSlideIn(index: step++, child: child);
+    final alone = booths == null || booths.isEmpty ? null : _alone;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
-      child: ColoredBox(
+      child: Material(
         color: Pal.page,
         child: Stack(children: [
           RefreshIndicator(
@@ -411,6 +435,21 @@ class _VotersTabState extends State<VotersTab> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top + 6, bottom: 130),
             children: [
+              if (alone != null)
+                // One branch or one booth: the new look, with whose voters
+                // these are under the title.
+                LxPageTitle(
+                  title: 'Voters',
+                  subtitle: [_heroName, _aloneLine(booths!, alone)].where((x) => x.trim().isNotEmpty).join(' · '),
+                  trailing: _names
+                      ? IconButton(
+                          tooltip: tr('Find a voter'),
+                          onPressed: _findVoter,
+                          icon: const Icon(Icons.search_rounded, color: Lx.ink),
+                        )
+                      : null,
+                )
+              else
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 16, 14),
                 child: Row(children: [
@@ -428,7 +467,7 @@ class _VotersTabState extends State<VotersTab> {
                 ]),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                padding: EdgeInsets.symmetric(horizontal: alone != null ? 0 : 20),
                 child: booths == null
                     ? (_failed
                         ? PaperCard(
@@ -454,9 +493,6 @@ class _VotersTabState extends State<VotersTab> {
 
   Widget _content(List<BoothOverview> booths, OverviewTotals t, Widget Function(Widget) reveal) {
     final areas = _areas(booths);
-    final branches = BranchTotals.of(_slices);
-    // One branch is the whole of it: no list of one under the same numbers.
-    final single = _branchOnly && branches.length == 1 ? branches.first : null;
     final byPlace = !_branchOnly && areas.isNotEmpty;
     final both = _access.byBranch && byPlace;
     final showPlace = !_access.byBranch || (both && _place);
@@ -466,11 +502,9 @@ class _VotersTabState extends State<VotersTab> {
     final electoral = GeoRepository.instance.isElectoralAdmin && _slices.isNotEmpty;
     final linked = _slices.fold(0, (a, s) => s.branchId == null ? a : a + s.voters);
     // One branch or one booth: its dashboard is the page, nothing to open.
-    final alone = single?.branchId != null
-        ? VoterScope.branch(null, single!.branchId!)
-        : _boothOnly && _access.booths.length == 1
-            ? VoterScope.booth(_access.booths.first.id)
-            : null;
+    final alone = _alone;
+    // Their page keeps its own margins; what follows it lines up with it.
+    final inset = booths.isNotEmpty && alone != null ? 24.0 : 0.0;
     final team = _team();
     final checks = _checks(booths, alone: alone != null);
     final eyebrow = _access.secretary
@@ -505,6 +539,7 @@ class _VotersTabState extends State<VotersTab> {
             checks: checks,
             checkCount: (_today?.duplicates ?? 0) + (_today?.suspicious ?? 0) + (_today?.counts[WorkList.match] ?? 0),
             onChanged: _load,
+            page: true,
           )),
           const SizedBox(height: 28),
         ] else if (booths.isNotEmpty) ...[
@@ -525,6 +560,9 @@ class _VotersTabState extends State<VotersTab> {
           )),
           const SizedBox(height: 22),
         ],
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (booths.isEmpty && _access.pickBranches.isNotEmpty) ...[
           reveal(PaperCard(
             onTap: () => _pushAsync(openOurBooths),
@@ -627,6 +665,8 @@ class _VotersTabState extends State<VotersTab> {
               icon: Icons.visibility_outlined),
         const GeoNote('Keep what you see private. Every voter list opened is recorded.',
             icon: Icons.lock_outline_rounded),
+          ]),
+        ),
       ],
     );
   }

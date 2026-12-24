@@ -1,339 +1,164 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/material.dart' as m show Text;
 import 'package:flutter/services.dart';
 
+import '../backend/backend.dart' show Backend;
 import '../chat/chat_list_screen.dart';
 import '../chat/chat_service.dart';
 import '../geography/geo_repository.dart';
+import '../geography/voters/house_visit_screen.dart';
+import '../geography/voters/my_walk.dart';
+import '../geography/voters/voter_data.dart' show VoterSide;
+import '../geography/voters/voter_walk.dart';
+import '../geography/voters/voter_widgets.dart' show voterNum;
 import '../l10n/l10n.dart';
-import '../l10n/language_picker.dart';
-import '../organisation/data/org_models.dart';
-import '../organisation/data/org_repository.dart';
-import '../organisation/data/org_session.dart';
-import '../organisation/org_routes.dart';
-import '../organisation/screens/circulars_screen.dart';
-import '../organisation/screens/polls_screen.dart' show OpenPollBanner;
-import '../organisation/screens/task_list_screen.dart';
-import '../organisation/utils/org_format.dart';
-import '../organisation/widgets/account_actions.dart';
 import '../media/media_feed_screen.dart' show openMediaFeed;
 import '../media/media_store.dart' show MediaStore;
 import '../notifications/notifications_screen.dart' show openNotifications;
 import '../notifications/notifications_store.dart' show Notifications;
 import '../organisation/data/org_api.dart' show MeetingReply, OrgApi, OrgApiError;
+import '../organisation/data/org_models.dart';
+import '../organisation/data/org_repository.dart';
+import '../organisation/data/org_session.dart';
+import '../organisation/org_routes.dart';
 import '../organisation/org_ui.dart' show showOrgSheet, showOrgSnack;
+import '../organisation/screens/circulars_screen.dart';
+import '../organisation/screens/polls_screen.dart' show OpenPollBanner;
+import '../organisation/screens/task_list_screen.dart';
+import '../organisation/utils/org_format.dart';
+import '../organisation/widgets/account_actions.dart';
 import '../organisation/widgets/meeting_attendance.dart' show CantAttendSheet, isCalledTo;
-import '../organisation/widgets/task_sheet.dart' show showTaskSheet;
-import '../organisation/widgets/top_toast.dart' show ToastKind;
 import '../organisation/widgets/member_photo.dart' show MemberPhotoImage;
 import '../organisation/widgets/refresh_list.dart';
-import 'home_pages.dart' show openNewsPost;
-import 'party_style.dart';
-import 'public_content.dart';
+import '../organisation/widgets/skeleton.dart' show SkeletonBlock;
+import '../organisation/widgets/task_sheet.dart' show showTaskSheet;
+import '../organisation/widgets/top_toast.dart' show ToastKind;
+import 'look.dart';
+import 'party_style.dart' show PartyEmblem, openAsPage;
 
-// Colours of the Home screen: white page and cards, party red.
-class _C {
-  static const Color card = Color(0xFFFFFFFF);
-  static const Color red = Color(0xFFB3121B);
-  static const Color redDeep = Color(0xFF7E0A0F);
-  static const Color redSoft = Color(0xFFF7E3DF);
-  static const Color ink = Color(0xFF17110F);
-  static const Color body = Color(0xFF3E3430);
-  static const Color muted = Color(0xFF6F625B);
-  static const Color beige = Color(0xFFF0E1D2);
+// Home for a signed-in member, in the new look (look.dart).
+//
+// Only what waits for this person:
+//  1. one red block: this evening's walk for those who visit houses,
+//     otherwise the next meeting;
+//  2. "Today": the meeting, the nearest task, posts to share, circulars and
+//     unread chats, each with its one button;
+//  3. three numbers, for those who visit houses.
+// The four modules are in the bottom bar and news is in Media, so neither is
+// repeated here.
 
-  static List<BoxShadow> get shadow => [
-        BoxShadow(color: const Color(0xFF7A3A2A).withValues(alpha: 0.08), blurRadius: 28, offset: const Offset(0, 12)),
-      ];
-}
+const _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const _months = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
 
-TextStyle _serif(double size, {Color color = _C.ink, FontWeight weight = FontWeight.w700, FontStyle? style, double? height}) =>
-    TextStyle(
-      fontFamily: 'Fraunces',
-      fontFamilyFallback: const ['NotoSerifMalayalam', 'NotoSansMalayalam'],
-      fontSize: size,
-      fontWeight: weight,
-      fontStyle: style,
-      color: color,
-      height: height,
-      letterSpacing: -0.3,
-    );
-
-/// Home for a signed-in member: a greeting, what waits
-/// today, the modules, and the latest from the party.
-class HomeDashboard extends StatelessWidget {
+class HomeDashboard extends StatefulWidget {
   const HomeDashboard({super.key, required this.onOpenTab});
 
   /// Switches the bottom bar to 'Party', 'Voters', 'Study' or 'Media'.
   final void Function(String tab) onOpenTab;
 
-  String _greeting() {
-    final h = DateTime.now().hour;
-    if (h < 12) return 'Good morning,';
-    if (h < 17) return 'Good afternoon,';
-    return 'Good evening,';
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final repo = OrgRepository.instance;
-    final session = OrgSession.instance;
-    final content = PublicContent.instance;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
-      child: ListenableBuilder(
-        listenable: Listenable.merge([repo, session, content, ChatService.instance, GeoRepository.instance, AppLanguage.instance, Notifications.instance]),
-        builder: (context, _) {
-          final me = session.me;
-          final hasVoters = GeoRepository.instance.hasAccess;
-          final news = content.publishedPosts.take(3).toList();
-          return DecoratedBox(
-            decoration: const BoxDecoration(color: Pal.page),
-            child: Stack(
-              children: [
-                PullToRefreshList(
-                  padding: EdgeInsets.zero,
-                  children: [
-                    _Hero(greeting: _greeting(), name: me.name, initials: me.initials, photoPath: me.photoPath),
-                    Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const _TodayCard(),
-                            const OpenPollBanner(padding: EdgeInsets.only(top: 14)),
-                            const SizedBox(height: 24),
-                            _SectionTitle('Your work', onSeeAll: () => onOpenTab('Party')),
-                            const SizedBox(height: 12),
-                            _PartyBanner(onTap: () => onOpenTab('Party')),
-                            if (hasVoters) ...[
-                              const SizedBox(height: 14),
-                              _WideWhiteCard(
-                                icon: Icons.how_to_vote_rounded,
-                                title: 'Voters',
-                                subtitle: 'Booths, houses and families',
-                                onTap: () => onOpenTab('Voters'),
-                              ),
-                            ],
-                            const SizedBox(height: 12),
-                            IntrinsicHeight(
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Expanded(
-                                    child: _ModuleCard(
-                                      icon: Icons.menu_book_rounded,
-                                      title: 'Study',
-                                      subtitle: 'Classes, documents, books',
-                                      onTap: () => onOpenTab('Study'),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: _ModuleCard(
-                                      icon: Icons.play_circle_fill_rounded,
-                                      title: 'Media',
-                                      subtitle: 'Posts to share, and news',
-                                      onTap: () => onOpenTab('Media'),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (news.isNotEmpty) ...[
-                              const SizedBox(height: 26),
-                              _SectionTitle('From the party', onSeeAll: () => onOpenTab('Media')),
-                              const SizedBox(height: 12),
-                              for (final n in news) ...[
-                                _NewsCard(post: n),
-                                const SizedBox(height: 10),
-                              ],
-                            ],
-                            const SizedBox(height: 90),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-                // Keeps the clock and battery readable over scrolled content.
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  height: MediaQuery.paddingOf(context).top,
-                  child: const ColoredBox(color: Color(0xF5FFFFFF)),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
+  State<HomeDashboard> createState() => _HomeDashboardState();
 }
 
-// ------------------------------------------------------------------ hero
+class _HomeDashboardState extends State<HomeDashboard> {
+  /// The walk last loaded, so that coming back to Home does not blink.
+  static ({String member, MyWalk walk})? _kept;
 
-class _Hero extends StatelessWidget {
-  const _Hero({required this.greeting, required this.name, required this.initials, this.photoPath});
+  MyWalk? _walk;
+  bool _walkLoading = false;
+  bool _walkTried = false;
 
-  final String greeting;
-  final String name;
-  final String initials;
-
-  /// The member's own photo, shown in the round button at the top.
-  final String? photoPath;
-
-  @override
-  Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, top + 8, 16, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Top bar.
-          Row(
-            children: [
-              const PartyEmblem(size: 40, color: _C.red),
-              const SizedBox(width: 10),
-              Container(width: 1.2, height: 32, color: _C.red.withValues(alpha: 0.8)),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text('CPI(M)',
-                          maxLines: 1,
-                          style: TextStyle(color: _C.red, fontSize: 21, fontWeight: FontWeight.w800, height: 1.05, letterSpacing: 0.2)),
-                    ),
-                    SizedBox(height: 2),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text('KERALA CONNECT',
-                          maxLines: 1,
-                          style: TextStyle(color: _C.ink, fontSize: 8.6, fontWeight: FontWeight.w500, letterSpacing: 3.0)),
-                    ),
-                  ],
-                ),
-              ),
-              _TopButton(
-                tooltip: tr('Language'),
-                onTap: () => showLanguagePicker(context),
-                child: const Icon(Icons.translate_rounded, size: 18, color: _C.ink),
-              ),
-              const SizedBox(width: 8),
-              _TopButton(
-                tooltip: tr('Chats'),
-                badge: ChatService.instance.totalUnread,
-                onTap: () => openAsPage(context, const ChatListScreen()),
-                child: const Icon(Icons.chat_bubble_rounded, size: 16, color: _C.ink),
-              ),
-              const SizedBox(width: 8),
-              _TopButton(
-                tooltip: tr('Notifications'),
-                badge: Notifications.instance.unread,
-                onTap: () => openNotifications(context),
-                child: const Icon(Icons.notifications_rounded, size: 19, color: _C.ink),
-              ),
-              const SizedBox(width: 8),
-              _TopButton(
-                tooltip: tr('Profile'),
-                color: _C.beige,
-                onTap: () => openProfile(context),
-                child: photoPath == null
-                    ? Text(initials, style: const TextStyle(color: _C.ink, fontWeight: FontWeight.w600, fontSize: 13.5))
-                    : SizedBox(
-                        width: 38,
-                        height: 38,
-                        child: ClipOval(
-                          child: MemberPhotoImage(
-                            path: photoPath!,
-                            cacheWidth: 120,
-                            fallback: Center(
-                              child: Text(initials,
-                                  style: const TextStyle(color: _C.ink, fontWeight: FontWeight.w600, fontSize: 13.5)),
-                            ),
-                          ),
-                        ),
-                      ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 26),
-          Text(greeting, style: const TextStyle(color: _C.muted, fontSize: 15, height: 1.3)),
-          const SizedBox(height: 2),
-          Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: _serif(29, weight: FontWeight.w600, height: 1.12)),
-        ],
-      ),
-    );
-  }
-}
-
-class _TopButton extends StatelessWidget {
-  const _TopButton({required this.child, required this.onTap, this.badge = 0, this.tooltip, this.color});
-
-  final Widget child;
-  final VoidCallback onTap;
-  final int badge;
-  final String? tooltip;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip ?? '',
-      child: Badge(
-        isLabelVisible: badge > 0,
-        label: Text(badge > 99 ? '99+' : '$badge'),
-        backgroundColor: _C.red,
-        offset: const Offset(-2, 2),
-        child: Material(
-          color: color ?? Colors.white.withValues(alpha: 0.75),
-          shape: const CircleBorder(),
-          elevation: 0,
-          shadowColor: Colors.transparent,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Container(
-              width: 38,
-              height: 38,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: _C.shadow),
-              child: child,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ----------------------------------------------------------------- today
-
-/// What waits for the member today, each with the thing to do right there:
-/// answer the next meeting, update a task, share today's posts, read a
-/// circular. Nothing here needs another page to get done.
-class _TodayCard extends StatefulWidget {
-  const _TodayCard();
-
-  @override
-  State<_TodayCard> createState() => _TodayCardState();
-}
-
-class _TodayCardState extends State<_TodayCard> {
   /// The member's answers to meetings, by meeting id.
   Map<String, MeetingReply> _replies = const {};
 
   /// The meeting the answers were last loaded for.
   String? _repliesFor;
   bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final kept = _kept;
+    if (kept != null && kept.member == OrgSession.instance.memberId) _walk = kept.walk;
+    _walkLoading = _walk == null && GeoRepository.instance.canUpdateVoters;
+    GeoRepository.instance.addListener(_onGeo);
+    unawaited(_loadWalk());
+  }
+
+  @override
+  void dispose() {
+    GeoRepository.instance.removeListener(_onGeo);
+    super.dispose();
+  }
+
+  /// Voter access arrives a moment after sign-in.
+  void _onGeo() {
+    if (_walkTried || !mounted || !GeoRepository.instance.canUpdateVoters) return;
+    unawaited(_loadWalk());
+  }
+
+  Future<void> _loadWalk() async {
+    final member = OrgSession.instance.memberId;
+    if (member == null || !GeoRepository.instance.canUpdateVoters) {
+      if (mounted && (_walk != null || _walkLoading)) {
+        setState(() {
+          _walk = null;
+          _walkLoading = false;
+        });
+      }
+      return;
+    }
+    _walkTried = true;
+    MyWalk? w;
+    try {
+      w = await MyWalk.load();
+    } catch (e) {
+      debugPrint('home walk: $e');
+      w = _walk;
+    }
+    _kept = w == null ? null : (member: member, walk: w);
+    if (!mounted) return;
+    setState(() {
+      _walk = w;
+      _walkLoading = false;
+    });
+  }
+
+  Future<void> _refresh() async {
+    await Backend.refresh();
+    await _loadWalk();
+  }
+
+  // ------------------------------------------------------------- the walk
+
+  Future<void> _startWalk() async {
+    final w = _walk;
+    if (w == null) return;
+    final t = w.today;
+    if (t.stops.isEmpty) return;
+    if (t.state == WalkState.fresh) await EveningWalk.begin(w.scope, t.stops);
+    if (!mounted) return;
+    await HouseVisitScreen.open(context, w.scope, stops: [for (final h in t.stops) h.id]);
+    if (mounted) unawaited(_loadWalk());
+  }
+
+  /// Today's walk is done: other houses.
+  Future<void> _moreHouses() async {
+    final w = _walk;
+    if (w == null) return;
+    await EveningWalk.clear(w.scope);
+    if (!mounted) return;
+    setState(() => _walk = w.afresh);
+    _kept = (member: OrgSession.instance.memberId ?? '', walk: _walk!);
+  }
+
+  // ---------------------------------------------------------- the meeting
 
   Future<void> _loadReplies(String meetingId) async {
     _repliesFor = meetingId;
@@ -345,17 +170,17 @@ class _TodayCardState extends State<_TodayCard> {
     }
   }
 
-  Future<void> _answer(Meeting m, bool coming) async {
+  Future<void> _answer(Meeting meeting, bool coming) async {
     if (_sending) return;
     final MeetingReply? picked = coming
         ? const MeetingReply(coming: true)
-        : await showOrgSheet<MeetingReply>(context, CantAttendSheet(meeting: m));
+        : await showOrgSheet<MeetingReply>(context, CantAttendSheet(meeting: meeting));
     if (picked == null || !mounted) return;
     setState(() => _sending = true);
     try {
-      await OrgApi.reply(m.id, picked);
+      await OrgApi.reply(meeting.id, picked);
       if (!mounted) return;
-      setState(() => _replies = {..._replies, m.id: picked});
+      setState(() => _replies = {..._replies, meeting.id: picked});
       showOrgSnack(
         context,
         coming ? 'Thank you. See you at the meeting.' : 'Your secretary will see you as on leave.',
@@ -368,22 +193,62 @@ class _TodayCardState extends State<_TodayCard> {
     }
   }
 
+  // ----------------------------------------------------------------- page
+
+  /// The member's committee; empty until the committees are loaded.
+  String _unitName() {
+    try {
+      return OrgSession.instance.isDataAdmin ? '' : OrgSession.instance.unit.name;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  String _greeting() {
+    final h = DateTime.now().hour;
+    if (h < 12) return 'Good morning,';
+    if (h < 17) return 'Good afternoon,';
+    return 'Good evening,';
+  }
+
+  String _dateLine(DateTime now) => AppLanguage.instance.isMalayalam
+      ? '${weekdayShort(now)}, ${formatDayMonth(now)}'
+      : '${_weekdays[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}';
+
+  /// "Tomorrow", or the weekday for a day further off.
+  String _dayWord(DateTime d) => daysFromToday(d).abs() <= 1 ? relativeDay(d) : weekdayShort(d);
+
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: MediaStore.instance,
-      builder: (context, _) => _build(context),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: ListenableBuilder(
+        listenable: Listenable.merge([
+          OrgRepository.instance,
+          OrgSession.instance,
+          ChatService.instance,
+          GeoRepository.instance,
+          AppLanguage.instance,
+          Notifications.instance,
+          MediaStore.instance,
+        ]),
+        builder: (context, _) => _page(context),
+      ),
     );
   }
 
-  Widget _build(BuildContext context) {
+  Widget _page(BuildContext context) {
     final repo = OrgRepository.instance;
     final session = OrgSession.instance;
+    final me = session.me;
     final meId = session.memberId;
     final now = DateTime.now();
+    final top = MediaQuery.paddingOf(context).top;
+
+    // The next meeting, and whether this person still has to answer it.
     final next = repo
         .upcomingMeetings()
-        .where((m) => daysFromToday(m.startsAt) >= 0 && (isCalledTo(m) || session.runs(m.unitId)))
+        .where((mt) => daysFromToday(mt.startsAt) >= 0 && (isCalledTo(mt) || session.runs(mt.unitId)))
         .firstOrNull;
     final runsNext = next != null && session.runs(next.unitId);
     final canAnswer = next != null &&
@@ -393,7 +258,9 @@ class _TodayCardState extends State<_TodayCard> {
         !next.attendanceMarked &&
         next.startsAt.isAfter(now.subtract(const Duration(hours: 3)));
     if (canAnswer && _repliesFor != next.id) unawaited(_loadReplies(next.id));
+    final reply = next == null ? null : _replies[next.id];
 
+    // What else waits.
     final open = meId == null
         ? <ActionItem>[]
         : (repo.actionsAssignedTo(meId).where((a) => !a.isDone).toList()..sort((a, b) => a.due.compareTo(b.due)));
@@ -402,6 +269,7 @@ class _TodayCardState extends State<_TodayCard> {
     final circulars = session.receivesCirculars
         ? repo.circularsFor(session.memberId).where((c) => daysFromToday(c.dueBy) >= 0).length
         : 0;
+    final chats = ChatService.instance.totalUnread;
 
     void openTasks() => Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => TaskListScreen(
@@ -411,100 +279,202 @@ class _TodayCardState extends State<_TodayCard> {
               ..sort((a, b) => a.due.compareTo(b.due)),
           ),
         ));
-    void openCirculars() =>
-        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CircularsScreen()));
 
-    final rows = <Widget>[
+    final walk = _walk;
+    final meetingOnTop = walk == null && !_walkLoading && next != null;
+
+    Widget answers(Meeting mt) => Row(
+          children: [
+            Expanded(
+              child: LxButton(
+                'Coming',
+                fill: reply?.coming == true ? LxFill.black : LxFill.line,
+                icon: reply?.coming == true ? Icons.check_rounded : null,
+                onTap: _sending ? null : () => _answer(mt, true),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: LxButton(
+                'Can’t attend',
+                fill: reply != null && !reply.coming ? LxFill.black : LxFill.line,
+                icon: reply != null && !reply.coming ? Icons.check_rounded : null,
+                onTap: _sending ? null : () => _answer(mt, false),
+              ),
+            ),
+          ],
+        );
+
+    final rows = <LxFigRow>[
+      if (next != null && !meetingOnTop)
+        LxFigRow(
+          figure: '${next.startsAt.day}',
+          caption: _dayWord(next.startsAt),
+          title: next.title,
+          subtitle: [formatTime(next.startsAt), if (next.venue.isNotEmpty) next.venue].join(' · '),
+          trailing: canAnswer ? null : LxButton('Open', onTap: () => openMeeting(context, next.id)),
+          below: canAnswer ? answers(next) : null,
+          onTap: () => openMeeting(context, next.id),
+        ),
       if (soon.isNotEmpty)
-        _TodayRow(
-          icon: Icons.assignment_turned_in_rounded,
+        LxFigRow(
+          figure: '${soon.first.due.day}',
+          caption: soon.first.isOverdue ? 'Late' : _dayWord(soon.first.due),
+          alert: soon.first.isOverdue,
           title: soon.first.title,
           subtitle: [
             _dueLine(soon.first),
             if (soon.length > 1) '+${soon.length - 1} ${tr('more')}',
           ].join(' · '),
-          alert: soon.first.isOverdue,
-          action: 'Update',
-          onAction: () => showTaskSheet(context, soon.first.id),
+          trailing: LxButton('Update', onTap: () => showTaskSheet(context, soon.first.id)),
           onTap: soon.length > 1 ? openTasks : () => showTaskSheet(context, soon.first.id),
         ),
       if (toShare > 0)
-        _TodayRow(
-          icon: Icons.campaign_rounded,
-          title: '$toShare ${tr(toShare == 1 ? 'post to share' : 'posts to share')}',
+        LxFigRow(
+          figure: '$toShare',
+          title: toShare == 1 ? 'Post to share' : 'Posts to share',
           subtitle: tr('On WhatsApp, Facebook and Instagram'),
-          action: 'Share',
-          onAction: () => openMediaFeed(context),
+          trailing: LxButton('Share', onTap: () => openMediaFeed(context)),
+          onTap: () => openMediaFeed(context),
         ),
       if (circulars > 0)
-        _TodayRow(
-          icon: Icons.mark_email_unread_rounded,
-          title: '$circulars ${tr(circulars == 1 ? 'circular to act on' : 'circulars to act on')}',
+        LxFigRow(
+          figure: '$circulars',
+          title: circulars == 1 ? 'Circular to act on' : 'Circulars to act on',
           subtitle: tr('From the State Committee'),
-          action: 'Read',
-          onAction: openCirculars,
+          trailing: LxButton('Read',
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => const CircularsScreen()))),
+          onTap: () =>
+              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CircularsScreen())),
+        ),
+      if (chats > 0)
+        LxFigRow(
+          figure: chats > 99 ? '99+' : '$chats',
+          title: chats == 1 ? 'Unread message' : 'Unread messages',
+          subtitle: tr('In your chats'),
+          trailing: LxButton('Open', onTap: () => openAsPage(context, const ChatListScreen())),
+          onTap: () => openAsPage(context, const ChatListScreen()),
         ),
     ];
 
-    if (next == null && rows.isEmpty) {
-      return _WhiteCard(
-        padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
-        child: Row(
-          children: [
-            const _IconBox(icon: Icons.check_circle_outline_rounded),
-            const SizedBox(width: 14),
-            Container(width: 1.2, height: 46, color: _C.red.withValues(alpha: 0.7)),
-            const SizedBox(width: 14),
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Today', style: TextStyle(color: _C.red, fontWeight: FontWeight.w700, fontSize: 12.5)),
-                  SizedBox(height: 2),
-                  Text('Nothing waiting for you today.',
-                      style: TextStyle(color: _C.ink, fontWeight: FontWeight.w600, fontSize: 14.5)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return _WhiteCard(
-      padding: const EdgeInsets.fromLTRB(14, 14, 12, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Material(
+      color: Lx.page,
+      child: Stack(
         children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 2, bottom: 10),
-            child: Row(
-              children: [
-                const Text('Today', style: TextStyle(color: _C.red, fontWeight: FontWeight.w700, fontSize: 12.5)),
-                const Spacer(),
-                Text(formatDayMonth(now), style: const TextStyle(color: _C.muted, fontSize: 12)),
-              ],
-            ),
-          ),
-          if (next != null)
-            _MeetingToday(
-              meeting: next,
-              reply: _replies[next.id],
-              canAnswer: canAnswer,
-              runs: runsNext,
-              sending: _sending,
-              onOpen: () => openMeeting(context, next.id),
-              onComing: () => _answer(next, true),
-              onCant: () => _answer(next, false),
-            ),
-          for (var i = 0; i < rows.length; i++) ...[
-            if (next != null || i > 0)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 10),
-                child: Divider(height: 1, thickness: 0.6, color: Color(0xFFEADDD3)),
+          PullToRefreshList(
+            padding: EdgeInsets.only(bottom: 120 + MediaQuery.paddingOf(context).bottom),
+            onRefresh: _refresh,
+            children: [
+              _TopBar(
+                top: top,
+                unit: _unitName(),
+                unread: Notifications.instance.unread,
+                initials: me.initials,
+                photoPath: me.photoPath,
               ),
-            rows[i],
-          ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 30, 24, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    m.Text(_dateLine(now), style: const TextStyle(color: Lx.muted, fontSize: 14.5)),
+                    const SizedBox(height: 8),
+                    Text(_greeting(), style: Lx.serif(44, height: 1.04, spacing: -0.6)),
+                    Text(me.name,
+                        maxLines: 2, overflow: TextOverflow.ellipsis, style: Lx.serif(44, height: 1.04, spacing: -0.6)),
+                  ],
+                ),
+              ),
+              if (walk != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 26, 16, 0),
+                  child: _WalkBlock(
+                    walk: walk,
+                    onStart: _startWalk,
+                    onMore: _moreHouses,
+                    onOpen: () => widget.onOpenTab('Voters'),
+                  ),
+                )
+              else if (_walkLoading)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 26, 16, 0),
+                  child: SkeletonBlock(height: 330, radius: 24),
+                )
+              else if (next != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 26, 16, 0),
+                  child: _MeetingBlock(
+                    meeting: next,
+                    reply: reply,
+                    canAnswer: canAnswer,
+                    runs: runsNext,
+                    sending: _sending,
+                    onOpen: () => openMeeting(context, next.id),
+                    onComing: () => _answer(next, true),
+                    onCant: () => _answer(next, false),
+                  ),
+                ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 24),
+                child: OpenPollBanner(padding: EdgeInsets.only(top: 18)),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 40, 24, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const LxTitle('Today'),
+                    const SizedBox(height: 2),
+                    if (rows.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 14),
+                        child: Text('Nothing waiting for you today.',
+                            style: TextStyle(color: Lx.muted, fontSize: 15, height: 1.4)),
+                      )
+                    else
+                      for (final (i, r) in rows.indexed)
+                        i == rows.length - 1
+                            ? LxFigRow(
+                                figure: r.figure,
+                                caption: r.caption,
+                                title: r.title,
+                                subtitle: r.subtitle,
+                                trailing: r.trailing,
+                                below: r.below,
+                                onTap: r.onTap,
+                                alert: r.alert,
+                                last: true,
+                              )
+                            : r,
+                  ],
+                ),
+              ),
+              if (walk != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 22, 24, 0),
+                  child: LxStats(
+                    [
+                      (
+                        voterNum(walk.walk.housesSeen),
+                        '${tr('of')} ${voterNum(walk.walk.houses.length)} ${tr('houses visited')}',
+                      ),
+                      (voterNum(walk.walk.voters), tr('voters')),
+                      (voterNum(walk.walk.ofSide(VoterSide.ours)), tr('ours')),
+                    ],
+                    onTap: () => widget.onOpenTab('Voters'),
+                  ),
+                ),
+            ],
+          ),
+          // Keeps the clock and battery readable over scrolled content.
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: top,
+            child: const ColoredBox(color: Lx.page),
+          ),
         ],
       ),
     );
@@ -521,9 +491,257 @@ String _dueLine(ActionItem a) {
   return ml ? '$day തീർക്കണം' : 'Due ${day.toLowerCase()}';
 }
 
+// ------------------------------------------------------------------ top
+
+/// The emblem and the committee on the left; notifications and the member's
+/// own page on the right. Language is on the member's page; chats are in
+/// Party, and unread ones show under "Today".
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.top, required this.unit, required this.unread, required this.initials, this.photoPath});
+
+  final double top;
+  final String unit;
+  final int unread;
+  final String initials;
+  final String? photoPath;
+
+  @override
+  Widget build(BuildContext context) {
+    final letters = Text(initials, style: const TextStyle(color: Lx.ink, fontWeight: FontWeight.w600, fontSize: 14));
+    return Padding(
+      padding: EdgeInsets.fromLTRB(24, top + 10, 18, 0),
+      child: Row(
+        children: [
+          const PartyEmblem(size: 30, color: Lx.red),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(unit,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Lx.muted, fontSize: 14, fontWeight: FontWeight.w500)),
+          ),
+          Tooltip(
+            message: tr('Notifications'),
+            child: InkResponse(
+              onTap: () => openNotifications(context),
+              radius: 26,
+              child: SizedBox(
+                width: 46,
+                height: 46,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    const Icon(Icons.notifications_none_rounded, size: 26, color: Lx.ink),
+                    if (unread > 0)
+                      Positioned(
+                        top: 10,
+                        right: 11,
+                        child: Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            color: Lx.red,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Tooltip(
+            message: tr('Profile'),
+            child: InkResponse(
+              onTap: () => openProfile(context),
+              radius: 26,
+              child: Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Lx.ink)),
+                child: photoPath == null
+                    ? letters
+                    : SizedBox(
+                        width: 42,
+                        height: 42,
+                        child: ClipOval(
+                          child: MemberPhotoImage(path: photoPath!, cacheWidth: 120, fallback: Center(child: letters)),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// -------------------------------------------------------- the red block
+
+/// This evening's walk: how many houses, and one button.
+class _WalkBlock extends StatelessWidget {
+  const _WalkBlock({required this.walk, required this.onStart, required this.onMore, required this.onOpen});
+
+  final MyWalk walk;
+  final VoidCallback onStart;
+  final VoidCallback onMore;
+
+  /// Opens the Voters tab.
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = walk.today;
+    final n = t.stops.length;
+    final first = t.first;
+    String houses(int k) => tr(k == 1 ? 'house' : 'houses');
+
+    final Widget words;
+    final Widget button;
+    switch (t.state) {
+      case WalkState.fresh:
+        words = LxBigFigure(
+          figure: '$n',
+          word: houses(n),
+          line: [
+            if (first > 0) '$first ${tr(first == 1 ? 'first visit' : 'first visits')}',
+            if (n > first) '${n - first} ${tr('to talk again')}',
+          ].join(', '),
+        );
+        button = LxButton('Start walking', fill: LxFill.white, wide: true, onTap: onStart);
+      case WalkState.going:
+        final left = n - t.done;
+        words = LxBigFigure(
+          figure: '$left',
+          word: '${houses(left)} ${tr('left')}',
+          line: '${t.done} ${tr('of')} $n ${tr('done')}',
+        );
+        button = LxButton('${tr('Next')}: ${t.next?.label ?? ''}', raw: true, fill: LxFill.white, wide: true, onTap: onStart);
+      case WalkState.done:
+        words = LxBigFigure(
+          figure: '${t.done}',
+          word: '${houses(t.done)} ${tr('done')}',
+          line: tr('Walk done for today. Well done.'),
+        );
+        button = LxButton('Go to more houses', fill: LxFill.white, wide: true, onTap: onMore);
+      case WalkState.none:
+        words = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Nothing to visit today', style: Lx.serif(38, color: Colors.white, height: 1.05)),
+            const SizedBox(height: 8),
+            m.Text(
+              t.nextDue == null
+                  ? tr('Every house is visited.')
+                  : '${tr('The next second visits are due on')} ${formatDate(t.nextDue!)}.',
+              style: const TextStyle(color: Lx.tint, fontSize: 13.5, height: 1.35),
+            ),
+          ],
+        );
+        button = LxButton('Open voters', fill: LxFill.white, wide: true, onTap: onOpen);
+    }
+
+    return LxHero(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onOpen,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text('This evening', style: TextStyle(color: Lx.tint, fontSize: 13.5)),
+                    ),
+                    m.Text(walk.place, style: const TextStyle(color: Lx.tint, fontSize: 13.5)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                words,
+                if (n > 0) ...[
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    height: 46,
+                    child: CustomPaint(
+                      painter: _RoutePainter([
+                        for (final h in t.stops) h.goneToday(t.now) ? 2 : (h.first ? 0 : 1),
+                      ]),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+          button,
+        ],
+      ),
+    );
+  }
+}
+
+/// The houses of the walk as marks along a path: filled for a first visit,
+/// a ring for a second talk, faint once gone to.
+class _RoutePainter extends CustomPainter {
+  _RoutePainter(this.kinds);
+
+  final List<int> kinds;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    Offset at(double t) => Offset(
+          6 + t * (size.width - 12),
+          size.height / 2 + size.height * 0.3 * math.sin(t * 2 * math.pi * 1.1 + 0.5),
+        );
+    final path = Path()..moveTo(at(0).dx, at(0).dy);
+    for (var i = 1; i <= 60; i++) {
+      final p = at(i / 60);
+      path.lineTo(p.dx, p.dy);
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = const Color(0xFFE0A3A7),
+    );
+    final n = kinds.length;
+    final r = n > 16 ? 3.4 : 4.4;
+    for (var i = 0; i < n; i++) {
+      final c = at(n == 1 ? 0.5 : i / (n - 1));
+      switch (kinds[i]) {
+        case 0:
+          canvas.drawCircle(c, r, Paint()..color = Colors.white);
+        case 1:
+          canvas.drawCircle(c, r, Paint()..color = Lx.red);
+          canvas.drawCircle(
+            c,
+            r - 0.75,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.5
+              ..color = Colors.white,
+          );
+        default:
+          canvas.drawCircle(c, r, Paint()..color = Lx.redLine);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RoutePainter old) => old.kinds.join() != kinds.join();
+}
+
 /// The next meeting, large, with "Will you come?" answered right here.
-class _MeetingToday extends StatelessWidget {
-  const _MeetingToday({
+class _MeetingBlock extends StatelessWidget {
+  const _MeetingBlock({
     required this.meeting,
     required this.reply,
     required this.canAnswer,
@@ -545,532 +763,75 @@ class _MeetingToday extends StatelessWidget {
   final VoidCallback onComing;
   final VoidCallback onCant;
 
-  static const _green = Color(0xFF1E8E4E);
-  static const _greenSoft = Color(0xFFE6F4EC);
-
   @override
   Widget build(BuildContext context) {
-    final m = meeting;
+    final mt = meeting;
     final r = reply;
-    Widget line(IconData icon, String text) => Padding(
-          padding: const EdgeInsets.only(top: 2),
-          child: Row(
-            children: [
-              Icon(icon, size: 14, color: _C.body),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(text,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _C.body, fontSize: 12.5)),
-              ),
-            ],
-          ),
-        );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        InkWell(
-          onTap: onOpen,
-          borderRadius: BorderRadius.circular(12),
-          child: Row(
-            children: [
-              const _IconBox(icon: Icons.calendar_month_rounded),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(m.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: _C.ink, fontWeight: FontWeight.w700, fontSize: 15.5, letterSpacing: -0.2, height: 1.25)),
-                    const SizedBox(height: 3),
-                    line(Icons.schedule_rounded, '${relativeDay(m.startsAt)}, ${formatTime(m.startsAt)}'),
-                    if (m.venue.isNotEmpty) line(Icons.location_on_outlined, m.venue),
-                    if (runs && !m.isHeld) line(Icons.groups_rounded, tr('Open to see who is coming')),
-                  ],
-                ),
-              ),
-              const _ChevronDot(),
-            ],
-          ),
-        ),
-        if (canAnswer) ...[
-          const SizedBox(height: 12),
-          const Text('Will you come?', style: TextStyle(color: _C.muted, fontWeight: FontWeight.w600, fontSize: 12.5)),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: _AnswerButton(
-                  label: 'Coming',
-                  icon: Icons.check_rounded,
-                  picked: r?.coming == true,
-                  color: _green,
-                  soft: _greenSoft,
-                  onTap: sending ? null : onComing,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _AnswerButton(
-                  label: 'Can’t attend',
-                  icon: Icons.close_rounded,
-                  picked: r != null && !r.coming,
-                  color: _C.red,
-                  soft: _C.redSoft,
-                  onTap: sending ? null : onCant,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _AnswerButton extends StatelessWidget {
-  const _AnswerButton({
-    required this.label,
-    required this.icon,
-    required this.picked,
-    required this.color,
-    required this.soft,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-
-  /// The member's answer: shown filled.
-  final bool picked;
-  final Color color;
-  final Color soft;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = picked ? Colors.white : color;
-    return Material(
-      color: picked ? color : soft,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: SizedBox(
-          height: 44,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(picked ? Icons.check_circle_rounded : icon, size: 18, color: fg),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 14)),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A smaller line of the Today card with its one action on the right.
-class _TodayRow extends StatelessWidget {
-  const _TodayRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.action,
-    required this.onAction,
-    this.onTap,
-    this.alert = false,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String action;
-  final VoidCallback onAction;
-
-  /// Tapping the line itself; the action when not given.
-  final VoidCallback? onTap;
-  final bool alert;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap ?? onAction,
-      borderRadius: BorderRadius.circular(12),
-      child: Row(
-        children: [
-          SizedBox(width: 46, child: Icon(icon, size: 21, color: _C.red)),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: alert ? _C.red : _C.ink, fontWeight: FontWeight.w600, fontSize: 14)),
-                const SizedBox(height: 2),
-                Text(subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: alert ? _C.red : _C.muted, fontSize: 12.5)),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Material(
-            color: _C.redSoft,
-            shape: const StadiumBorder(),
-            child: InkWell(
-              onTap: onAction,
-              customBorder: const StadiumBorder(),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                child: Text(action, style: const TextStyle(color: _C.red, fontWeight: FontWeight.w700, fontSize: 13)),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _IconBox extends StatelessWidget {
-  const _IconBox({required this.icon});
-
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 46,
-      height: 46,
-      decoration: BoxDecoration(color: _C.redSoft, borderRadius: BorderRadius.circular(14)),
-      child: Icon(icon, color: _C.red, size: 25),
-    );
-  }
-}
-
-class _ChevronDot extends StatelessWidget {
-  const _ChevronDot({this.onDark = false});
-
-  final bool onDark;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 32,
-      height: 32,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: onDark ? Colors.transparent : _C.redSoft.withValues(alpha: 0.7),
-        border: onDark ? Border.all(color: Colors.white.withValues(alpha: 0.75), width: 1.2) : null,
-      ),
-      child: Icon(Icons.chevron_right_rounded, color: onDark ? Colors.white : _C.red, size: 20),
-    );
-  }
-}
-
-// --------------------------------------------------------------- sections
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.title, {this.onSeeAll});
-
-  final String title;
-  final VoidCallback? onSeeAll;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 3.5,
-          height: 20,
-          decoration: BoxDecoration(color: _C.red, borderRadius: BorderRadius.circular(2)),
-        ),
-        const SizedBox(width: 12),
-        Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _serif(20.5, weight: FontWeight.w600))),
-        if (onSeeAll != null)
-          InkWell(
-            onTap: onSeeAll,
-            borderRadius: BorderRadius.circular(16),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('See all', style: TextStyle(color: _C.red, fontWeight: FontWeight.w600, fontSize: 13)),
-                  SizedBox(width: 4),
-                  Icon(Icons.chevron_right_rounded, color: _C.red, size: 19),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _WhiteCard extends StatelessWidget {
-  const _WhiteCard({required this.child, this.onTap, this.padding = const EdgeInsets.all(16), this.radius = 22});
-
-  final Widget child;
-  final VoidCallback? onTap;
-  final EdgeInsetsGeometry padding;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = BorderRadius.circular(radius);
-    return DecoratedBox(
-      decoration: BoxDecoration(borderRadius: r, boxShadow: _C.shadow),
-      child: Material(
-        color: _C.card,
-        borderRadius: r,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            padding: padding,
-            decoration: BoxDecoration(
-              borderRadius: r,
-              border: Border.all(color: Pal.edge),
-            ),
-            child: child,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The Party module: a red banner with the emblem.
-class _PartyBanner extends StatelessWidget {
-  const _PartyBanner({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = BorderRadius.circular(22);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: r,
-        boxShadow: [
-          BoxShadow(color: _C.redDeep.withValues(alpha: 0.30), blurRadius: 26, offset: const Offset(0, 12)),
-        ],
-      ),
-      child: Material(
-        borderRadius: r,
-        clipBehavior: Clip.antiAlias,
-        child: Ink(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [_C.redDeep, Color(0xFF9E0E15), Color(0xFFC8232A)],
-            ),
-          ),
-          child: InkWell(
-            onTap: onTap,
-            child: SizedBox(
-              height: 96,
-              child: Stack(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 14, 0),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 64,
-                          height: 64,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.black.withValues(alpha: 0.10),
-                            border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-                          ),
-                          alignment: Alignment.center,
-                          child: const PartyEmblem(size: 36, color: Colors.white),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Party', style: _serif(24, color: Colors.white, weight: FontWeight.w600)),
-                              const SizedBox(height: 2),
-                              const Text('Meetings, members, reports',
-                                  maxLines: 2,
-                                  style: TextStyle(color: Color(0xF2FFFFFF), fontSize: 13, height: 1.3)),
-                            ],
-                          ),
-                        ),
-                        const _ChevronDot(onDark: true),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _WideWhiteCard extends StatelessWidget {
-  const _WideWhiteCard({required this.icon, required this.title, required this.subtitle, required this.onTap});
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return _WhiteCard(
-      onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
-      child: Row(
-        children: [
-          _IconBox(icon: icon),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: _serif(20, weight: FontWeight.w600)),
-                Text(subtitle, style: const TextStyle(color: _C.muted, fontSize: 12.5)),
-              ],
-            ),
-          ),
-          const _ChevronDot(),
-        ],
-      ),
-    );
-  }
-}
-
-/// Study or Media: icon, title and a line.
-class _ModuleCard extends StatelessWidget {
-  const _ModuleCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return _WhiteCard(
-      onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(14, 14, 12, 16),
-      radius: 20,
+    final coming = r?.coming == true;
+    final cant = r != null && !r.coming;
+    return LxHero(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _IconBox(icon: icon),
-              const Spacer(),
-              const _ChevronDot(),
-            ],
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onOpen,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Next meeting', style: TextStyle(color: Lx.tint, fontSize: 13.5)),
+                const SizedBox(height: 14),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: m.Text(relativeDay(mt.startsAt),
+                      maxLines: 1, style: Lx.serif(64, color: Colors.white, height: 1.0, spacing: -1)),
+                ),
+                m.Text(formatTime(mt.startsAt), style: Lx.serif(34, color: Colors.white, italic: true, height: 1.1)),
+                const SizedBox(height: 16),
+                Text(mt.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600, height: 1.25)),
+                if (mt.venue.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  m.Text(mt.venue,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Lx.tint, fontSize: 13.5)),
+                ],
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
-          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _serif(20, weight: FontWeight.w600)),
-          const SizedBox(height: 2),
-          Padding(
-            padding: const EdgeInsets.only(right: 18),
-            child: Text(subtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: _C.body, fontSize: 12.5, height: 1.3)),
-          ),
+          const SizedBox(height: 22),
+          if (canAnswer)
+            Row(
+              children: [
+                Expanded(
+                  child: LxButton(
+                    'Coming',
+                    height: 52,
+                    fill: cant ? LxFill.onRed : LxFill.white,
+                    icon: coming ? Icons.check_rounded : null,
+                    onTap: sending ? null : onComing,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: LxButton(
+                    'Can’t attend',
+                    height: 52,
+                    fill: cant ? LxFill.white : LxFill.onRed,
+                    icon: cant ? Icons.check_rounded : null,
+                    onTap: sending ? null : onCant,
+                  ),
+                ),
+              ],
+            )
+          else
+            LxButton(runs && !mt.isHeld ? 'See who is coming' : 'Open', fill: LxFill.white, wide: true, onTap: onOpen),
         ],
       ),
     );
   }
 }
-
-class _NewsCard extends StatelessWidget {
-  const _NewsCard({required this.post});
-
-  final NewsPost post;
-
-  @override
-  Widget build(BuildContext context) {
-    return _WhiteCard(
-      onTap: () => openNewsPost(context, post),
-      padding: EdgeInsets.zero,
-      radius: 20,
-      child: SizedBox(
-        height: 86,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              width: 108,
-              child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(colors: [Color(0xFFC8232A), _C.redDeep]),
-                ),
-                child: PublicImage(
-                  post.imagePath,
-                  cacheWidth: 400,
-                  fallback: const Center(child: PartyEmblem(size: 36, color: Colors.white)),
-                ),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(post.title,
-                              maxLines: 2, overflow: TextOverflow.ellipsis, style: _serif(15, weight: FontWeight.w600, height: 1.22)),
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              const Icon(Icons.calendar_month_outlined, size: 14, color: _C.red),
-                              const SizedBox(width: 6),
-                              Text(formatDate(post.publishedAt), style: const TextStyle(color: _C.body, fontSize: 12.5)),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const _ChevronDot(),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
