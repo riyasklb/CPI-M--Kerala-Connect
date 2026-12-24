@@ -13,6 +13,7 @@ import '../../organisation/data/org_repository.dart';
 import '../../organisation/data/org_session.dart';
 import '../geo_models.dart';
 import '../geo_repository.dart';
+import 'election/election_data.dart' show electionSeats;
 import 'voter_data.dart' show VoterJob;
 import 'voter_field_map.dart' show fieldMapKey;
 import 'voter_walk.dart' show latKey;
@@ -1085,19 +1086,24 @@ class VoterDemo {
       // Each district moves at its own pace, so the map has colour.
       final dr = math.Random(key.codeUnits.fold<int>(7, (a, c) => (a * 31 + c) & 0xffffff));
       final districtPace = 0.06 + dr.nextDouble() * 0.66;
-      final withUs = 0.30 + dr.nextDouble() * 0.22;
+      // What the house visits find, made to look real: each constituency
+      // starts from its real 2026 shares, our side a little up (the district's
+      // mood, 3 to 8 points) and a little more because people are polite to
+      // a party worker at the door. Kochi keeps its own spots below.
+      final mood = 3 + dr.nextDouble() * 5;
       final abroad = const {'d-malappuram', 'd-kozhikode', 'd-kannur'}.contains(key) ? 0.08 : 0.035;
       final r = math.Random(ac.number * 7919);
       final acPace = (districtPace + (r.nextDouble() - 0.5) * 0.22).clamp(0.02, 0.92);
       final here = bodies[ac.id] ?? const <GeoLocalBody>[];
       final count = 150 + r.nextInt(42);
-      // Made up, so that the map has every colour: some constituencies lean to
-      // another front, chosen by a throw of dice and not by what is known of them.
       final fr = math.Random(ac.number * 104729);
-      final dice = fr.nextDouble();
-      final rivals = ac.number != 80 && dice < 0.26;
-      final acWithUs = rivals ? 0.14 + fr.nextDouble() * 0.15 : withUs;
-      final bjpShare = !rivals ? 0.22 + fr.nextDouble() * 0.24 : dice < 0.05 ? 0.84 : 0.1 + fr.nextDouble() * 0.08;
+      final real = ac.number >= 1 && ac.number <= electionSeats.length ? electionSeats[ac.number - 1].shares : const [38.0, 47.0, 14.0];
+      final local = (fr.nextDouble() - 0.5) * 8;
+      // Supporters among those noted: our 2026 share, the mood, the local
+      // swing, and the politeness that the prediction takes off again.
+      final acWithUs = ((real[0] + mood + local + 3.25) / 100).clamp(0.12, 0.72);
+      final acOpposed = ((real[1] + real[2] - mood - 4) / 100).clamp(0.08, 0.75);
+      final bjpShare = real[1] + real[2] == 0 ? 0.2 : real[2] / (real[1] + real[2]);
       if (ac.number == 80 && here.length > 1) {
         // Kochi in full: its wards, both panchayats and their committees.
         var n = 0;
@@ -1130,6 +1136,7 @@ class VoterDemo {
           number: n,
           pace: (acPace + (r.nextDouble() - 0.5) * 0.3).clamp(0.0, 0.97),
           withUs: acWithUs,
+          opposedShare: acOpposed,
           bjpShare: bjpShare,
           abroadRate: abroad,
           r: r,
@@ -1808,6 +1815,7 @@ class _Booth {
     required this.number,
     required double pace,
     required double withUs,
+    double? opposedShare,
     required double bjpShare,
     required double abroadRate,
     required math.Random r,
@@ -1822,11 +1830,30 @@ class _Booth {
     seniors = (total * (0.16 + r.nextDouble() * 0.06)).round();
     households = (total / (3.4 + r.nextDouble() * 0.6)).round();
     int share(double f) => (updated * f).round();
-    supporter = share(withUs * (0.75 + r.nextDouble() * 0.2));
-    leaningUs = share(0.06 + r.nextDouble() * 0.07);
-    undecided = share(0.14 + r.nextDouble() * 0.10);
-    leaningAway = share(0.06 + r.nextDouble() * 0.07);
-    opposed = math.max(0, updated - supporter - leaningUs - undecided - leaningAway - share(0.04));
+    if (opposedShare != null) {
+      // From the real result: supporters, the other side, and the rest
+      // neutral or not saying.
+      final sup = share(withUs * (0.95 + r.nextDouble() * 0.1)), can = share(0.05 + r.nextDouble() * 0.05);
+      final away = share(0.03 + r.nextDouble() * 0.03);
+      var neutral = share(0.07 + r.nextDouble() * 0.06);
+      var against = math.max(0, updated - sup - can - away - neutral - share(0.03));
+      final want = share(opposedShare);
+      if (against > want) {
+        neutral += against - want;
+        against = want;
+      }
+      supporter = sup;
+      leaningUs = can;
+      leaningAway = away;
+      undecided = neutral;
+      opposed = against;
+    } else {
+      supporter = share(withUs * (0.75 + r.nextDouble() * 0.2));
+      leaningUs = share(0.06 + r.nextDouble() * 0.07);
+      undecided = share(0.14 + r.nextDouble() * 0.10);
+      leaningAway = share(0.06 + r.nextDouble() * 0.07);
+      opposed = math.max(0, updated - supporter - leaningUs - undecided - leaningAway - share(0.04));
+    }
     bjp = (opposed * bjpShare).round();
     udf = opposed - bjp;
     abroad = share(abroadRate * (0.6 + r.nextDouble() * 0.8));

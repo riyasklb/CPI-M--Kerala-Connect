@@ -9,6 +9,7 @@ import '../../organisation/org_ui.dart';
 import '../../organisation/widgets/org_visuals.dart' show FadeSlideIn;
 import '../geo_ui.dart';
 import 'committee_tree.dart';
+import 'election/election_card.dart';
 import 'roll_checks.dart' show CheckPills, VoterChecks;
 import 'voter_atlas.dart';
 import 'voter_data.dart';
@@ -194,15 +195,18 @@ class _StateVotersViewState extends State<StateVotersView> {
             onChanged: (v) => setState(() => _view = v),
           ),
           const SizedBox(height: 16),
-          if (_view == _View.overview)
+          if (_view == _View.overview) ...[
+            // The State office and district secretaries only: nobody else
+            // reaches this page.
+            const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 20), child: ElectionPictureCard()),
             StateOverview(
               key: ValueKey('overview-$_loads'),
               stats: _stats,
               onOpenAc: (a) => _push(VoterOverviewScreen(startAc: a.id)),
               onOpenDistrict: (key) => _push(VoterOverviewScreen(startDistrict: key)),
               onTree: () => setState(() => _view = _View.committees),
-            )
-          else
+            ),
+          ] else
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Column(

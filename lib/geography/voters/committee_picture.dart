@@ -7,7 +7,9 @@ import '../../home/party_style.dart';
 import '../../l10n/l10n.dart';
 import '../../organisation/data/org_models.dart';
 import '../../organisation/org_ui.dart';
+import '../geo_repository.dart';
 import 'committee_tree.dart';
+import 'election/election_card.dart';
 import 'voter_atlas.dart';
 import 'voter_big_picture.dart';
 import 'voter_dashboard_screen.dart';
@@ -344,6 +346,12 @@ class PictureView extends StatefulWidget {
 class _PictureViewState extends State<PictureView> {
   final _wall = GlobalKey();
 
+  /// 'd-kannur' -> 'Kannur', as the election data names districts.
+  static String _districtName(String key) {
+    final k = key.startsWith('d-') ? key.substring(2) : key;
+    return k[0].toUpperCase() + k.substring(1);
+  }
+
   /// The constituency whose booths are shown, where there are several.
   String? _ac;
 
@@ -387,6 +395,9 @@ class _PictureViewState extends State<PictureView> {
               : [AtlasLayer.visits, AtlasLayer.withUs, AtlasLayer.lead, if (stats.length > 3) AtlasLayer.goFirst],
           onOpenAc: stats.length > 1 ? _toBooths : null,
         ),
+      // A district secretary gets the election picture of their district.
+      if (!widget.part && districts.length == 1 && districts.first != null && GeoRepository.instance.voterAccess.level == 'district')
+        ElectionPictureCard(district: _districtName(districts.first!)),
       if (level != null && level.children.isNotEmpty) UnderChart(level: level),
       if (widget.onRetry != null)
         PaperCard(
